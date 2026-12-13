@@ -21,3 +21,7 @@ td,th{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-ali
 .toc{display:flex;flex-wrap:wrap;gap:6px 18px;padding:0;list-style:none}
 .roadmap li{margin-bottom:10px}
 footer{border-top:1px solid var(--line);padding:24px;text-align:center;color:var(--muted);font-size:.9rem}
+main code{overflow-wrap:anywhere}
+pre code{overflow-wrap:normal}
+nav{display:flex;flex-wrap:wrap;gap:4px 16px}
+nav a{margin-left:0}
