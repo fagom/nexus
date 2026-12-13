@@ -1,0 +1,370 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    gold:
+      kind: dataset
+      x: 0
+      y: 2.2
+      label: golden set
+      sub: 300 Qs · relevant chunks · answers
+    ret:
+      kind: search
+      x: 3.2
+      y: 0.6
+      label: retrieval
+    gen:
+      kind: llm
+      x: 3.2
+      y: 3.8
+      label: generation
+    rm:
+      kind: panel
+      x: 6.2
+      y: -0.2
+      w: 3.4
+      h: 1.9
+      label: retrieval metrics
+      lines:
+      - recall@5 89%
+      - tables 70% ↓
+    gm:
+      kind: panel
+      x: 6.2
+      y: 3
+      w: 3.4
+      h: 1.9
+      label: generation metrics
+      lines:
+      - faithfulness 96%
+      - abstention 82%
+    gate:
+      kind: guardrail
+      x: 11
+      y: 2.2
+      label: CI gate
+      sub: block per-category regressions
+  links:
+    a:
+      from: gold
+      to: ret
+    b:
+      from: ret
+      to: gen
+    c:
+      from: ret
+      to: rm
+    d:
+      from: gen
+      to: gm
+    e:
+      from: rm
+      to: gate
+    f:
+      from: gm
+      to: gate
+  flows:
+  - route:
+    - a
+    - b
+    - d
+    - f
+    kind: data
+    rate: 0.7
+  - route:
+    - c
+    - e
+    kind: data
+    rate: 0.7
+goals:
+- text: Build a RAG evaluation set
+  step: 2
+- text: Measure retrieval quality and groundedness
+  step: 3
+steps:
+- short: Gold
+  chapter: setup
+  title: Questions with known answers
+  body:
+  - Collect real questions, the passages that answer them, and some that have no answer.
+  scene:
+    entities:
+      gold:
+        kind: dataset
+        x: 0
+        y: 2.2
+        label: golden set
+        sub: 300 Qs · relevant chunks · answers
+    links: {}
+    flows: []
+- short: Retrieval
+  chapter: technique
+  title: Did we fetch the right text?
+  body:
+  - Recall@k and ranking quality. If the passage isn't retrieved, no prompt can fix the answer.
+  scene:
+    entities:
+      gold:
+        kind: dataset
+        x: 0
+        y: 2.2
+        label: golden set
+        sub: 300 Qs · relevant chunks · answers
+      ret:
+        kind: search
+        x: 3.2
+        y: 0.6
+        label: retrieval
+        state: new
+      rm:
+        kind: panel
+        x: 6.2
+        y: -0.2
+        w: 3.4
+        h: 1.9
+        label: retrieval metrics
+        lines:
+        - recall@5 89%
+        - tables 70% ↓
+        state: new
+    links:
+      a:
+        from: gold
+        to: ret
+      c:
+        from: ret
+        to: rm
+    flows:
+    - route:
+      - a
+      kind: data
+    - route:
+      - c
+      kind: data
+- short: Generation
+  chapter: technique
+  title: Did we use it faithfully?
+  body:
+  - Faithfulness to the sources, relevance, citation accuracy and correct refusals.
+  scene:
+    entities:
+      gold:
+        kind: dataset
+        x: 0
+        y: 2.2
+        label: golden set
+        sub: 300 Qs · relevant chunks · answers
+      ret:
+        kind: search
+        x: 3.2
+        y: 0.6
+        label: retrieval
+      gen:
+        kind: llm
+        x: 3.2
+        y: 3.8
+        label: generation
+        state: new
+      rm:
+        kind: panel
+        x: 6.2
+        y: -0.2
+        w: 3.4
+        h: 1.9
+        label: retrieval metrics
+        lines:
+        - recall@5 89%
+        - tables 70% ↓
+      gm:
+        kind: panel
+        x: 6.2
+        y: 3
+        w: 3.4
+        h: 1.9
+        label: generation metrics
+        lines:
+        - faithfulness 96%
+        - abstention 82%
+        state: new
+    links:
+      a:
+        from: gold
+        to: ret
+      b:
+        from: ret
+        to: gen
+      c:
+        from: ret
+        to: rm
+      d:
+        from: gen
+        to: gm
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+    - route:
+      - d
+      kind: data
+- short: Gate
+  chapter: solution
+  title: Block regressions
+  body:
+  - Run the set on every change to chunking, prompts or models.
+  scene:
+    entities:
+      gold:
+        kind: dataset
+        x: 0
+        y: 2.2
+        label: golden set
+        sub: 300 Qs · relevant chunks · answers
+      ret:
+        kind: search
+        x: 3.2
+        y: 0.6
+        label: retrieval
+      gen:
+        kind: llm
+        x: 3.2
+        y: 3.8
+        label: generation
+      rm:
+        kind: panel
+        x: 6.2
+        y: -0.2
+        w: 3.4
+        h: 1.9
+        label: retrieval metrics
+        lines:
+        - recall@5 89%
+        - tables 70% ↓
+      gm:
+        kind: panel
+        x: 6.2
+        y: 3
+        w: 3.4
+        h: 1.9
+        label: generation metrics
+        lines:
+        - faithfulness 96%
+        - abstention 82%
+      gate:
+        kind: guardrail
+        x: 11
+        y: 2.2
+        label: CI gate
+        sub: block per-category regressions
+        state: new
+    links:
+      a:
+        from: gold
+        to: ret
+      b:
+        from: ret
+        to: gen
+      c:
+        from: ret
+        to: rm
+      d:
+        from: gen
+        to: gm
+      e:
+        from: rm
+        to: gate
+      f:
+        from: gm
+        to: gate
+    flows:
+    - route:
+      - c
+      - e
+      kind: data
+    - route:
+      - d
+      - f
+      kind: data
+- short: Live
+  chapter: tradeoff
+  title: Offline is not enough
+  body:
+  - Sample real traffic, watch feedback and add failures back to the set.
+  callout:
+    kind: interview
+    text: Separate the two halves so you know which to fix.
+  scene:
+    entities:
+      gold:
+        kind: dataset
+        x: 0
+        y: 2.2
+        label: golden set
+        sub: 300 Qs · relevant chunks · answers
+      ret:
+        kind: search
+        x: 3.2
+        y: 0.6
+        label: retrieval
+      gen:
+        kind: llm
+        x: 3.2
+        y: 3.8
+        label: generation
+      rm:
+        kind: panel
+        x: 6.2
+        y: -0.2
+        w: 3.4
+        h: 1.9
+        label: retrieval metrics
+        lines:
+        - recall@5 89%
+        - tables 70% ↓
+      gm:
+        kind: panel
+        x: 6.2
+        y: 3
+        w: 3.4
+        h: 1.9
+        label: generation metrics
+        lines:
+        - faithfulness 96%
+        - abstention 82%
+      gate:
+        kind: guardrail
+        x: 11
+        y: 2.2
+        label: CI gate
+        sub: block per-category regressions
+    links:
+      a:
+        from: gold
+        to: ret
+      b:
+        from: ret
+        to: gen
+      c:
+        from: ret
+        to: rm
+      d:
+        from: gen
+        to: gm
+      e:
+        from: rm
+        to: gate
+      f:
+        from: gm
+        to: gate
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      - f
+      kind: data
+      rate: 0.7
+    - route:
+      - c
+      - e
+      kind: data
+      rate: 0.7

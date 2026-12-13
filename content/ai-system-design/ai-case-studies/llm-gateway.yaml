@@ -1,0 +1,744 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    teams:
+      kind: crowd
+      x: 0
+      y: 2.4
+      label: 50 teams
+      count: 8
+    gw:
+      kind: gateway
+      x: 3
+      y: 2.4
+      label: gateway
+      sub: auth · budget · redaction
+    router:
+      kind: service
+      x: 6.2
+      y: 2.4
+      label: policy router
+      sub: region · cost · health
+    p1:
+      kind: llm
+      x: 9.6
+      y: 0.4
+      label: provider A
+      sub: circuit open
+      state: dead
+    p2:
+      kind: llm
+      x: 9.6
+      y: 2.4
+      label: provider B
+      sub: fallback
+    own:
+      kind: gpu
+      x: 9.6
+      y: 4.4
+      label: self-hosted
+      sub: in-region data
+    cfg:
+      kind: service
+      x: 6.2
+      y: 0
+      label: control plane
+    meter:
+      kind: stream
+      x: 3
+      y: 4.8
+      label: usage events
+    cost:
+      kind: db
+      x: 6.2
+      y: 4.8
+      label: cost by team
+  links:
+    a:
+      from: teams
+      to: gw
+      both: true
+    b:
+      from: gw
+      to: router
+    c:
+      from: router
+      to: p1
+      style: dashed
+    d:
+      from: router
+      to: p2
+    e:
+      from: router
+      to: own
+    f:
+      from: cfg
+      to: router
+      style: faint
+    g:
+      from: gw
+      to: meter
+      style: dashed
+    h:
+      from: meter
+      to: cost
+  flows:
+  - route:
+    - a
+    - b
+    - d
+    kind: req
+    rate: 1
+  - route:
+    - e
+    kind: req
+    rate: 0.5
+  - route:
+    - g
+    - h
+    kind: data
+    rate: 0.6
+goals:
+- text: Design a provider-agnostic gateway
+  step: 3
+- text: Route requests by cost, latency and quality
+  step: 5
+steps:
+- short: Scope
+  chapter: setup
+  title: One door to many models
+  body:
+  - Fifty teams, several providers, budgets and residency rules.
+  scene:
+    entities:
+      teams:
+        kind: crowd
+        x: 0
+        y: 2.4
+        label: 50 teams
+        count: 8
+      gw:
+        kind: gateway
+        x: 3
+        y: 2.4
+        label: gateway
+        sub: auth · budget · redaction
+    links:
+      a:
+        from: teams
+        to: gw
+        both: true
+    flows:
+    - route:
+      - a
+      kind: req
+- short: Route
+  chapter: technique
+  title: Logical model names
+  body:
+  - Teams ask for a capability; policy picks provider and region.
+  scene:
+    entities:
+      teams:
+        kind: crowd
+        x: 0
+        y: 2.4
+        label: 50 teams
+        count: 8
+      gw:
+        kind: gateway
+        x: 3
+        y: 2.4
+        label: gateway
+        sub: auth · budget · redaction
+      router:
+        kind: service
+        x: 6.2
+        y: 2.4
+        label: policy router
+        sub: region · cost · health
+        state: new
+      p2:
+        kind: llm
+        x: 9.6
+        y: 2.4
+        label: provider B
+        sub: fallback
+        state: new
+      cfg:
+        kind: service
+        x: 6.2
+        y: 0
+        label: control plane
+        state: new
+    links:
+      a:
+        from: teams
+        to: gw
+        both: true
+      b:
+        from: gw
+        to: router
+      d:
+        from: router
+        to: p2
+      f:
+        from: cfg
+        to: router
+        style: faint
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      kind: req
+    - route:
+      - f
+      kind: ping
+- short: Outage
+  chapter: solution
+  title: Circuit breakers and fallbacks
+  body:
+  - A failing provider is skipped.
+  scene:
+    entities:
+      teams:
+        kind: crowd
+        x: 0
+        y: 2.4
+        label: 50 teams
+        count: 8
+      gw:
+        kind: gateway
+        x: 3
+        y: 2.4
+        label: gateway
+        sub: auth · budget · redaction
+      router:
+        kind: service
+        x: 6.2
+        y: 2.4
+        label: policy router
+        sub: region · cost · health
+      p1:
+        kind: llm
+        x: 9.6
+        y: 0.4
+        label: provider A
+        sub: circuit open
+        state: dead
+      p2:
+        kind: llm
+        x: 9.6
+        y: 2.4
+        label: provider B
+        sub: fallback
+      cfg:
+        kind: service
+        x: 6.2
+        y: 0
+        label: control plane
+    links:
+      a:
+        from: teams
+        to: gw
+        both: true
+      b:
+        from: gw
+        to: router
+      c:
+        from: router
+        to: p1
+        style: dashed
+      d:
+        from: router
+        to: p2
+      f:
+        from: cfg
+        to: router
+        style: faint
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      kind: req
+- short: Local
+  chapter: technique
+  title: Sensitive data stays in region
+  body:
+  - It goes to self-hosted models.
+  scene:
+    entities:
+      teams:
+        kind: crowd
+        x: 0
+        y: 2.4
+        label: 50 teams
+        count: 8
+      gw:
+        kind: gateway
+        x: 3
+        y: 2.4
+        label: gateway
+        sub: auth · budget · redaction
+      router:
+        kind: service
+        x: 6.2
+        y: 2.4
+        label: policy router
+        sub: region · cost · health
+      p1:
+        kind: llm
+        x: 9.6
+        y: 0.4
+        label: provider A
+        sub: circuit open
+        state: dead
+      p2:
+        kind: llm
+        x: 9.6
+        y: 2.4
+        label: provider B
+        sub: fallback
+      own:
+        kind: gpu
+        x: 9.6
+        y: 4.4
+        label: self-hosted
+        sub: in-region data
+        state: new
+      cfg:
+        kind: service
+        x: 6.2
+        y: 0
+        label: control plane
+    links:
+      a:
+        from: teams
+        to: gw
+        both: true
+      b:
+        from: gw
+        to: router
+      c:
+        from: router
+        to: p1
+        style: dashed
+      d:
+        from: router
+        to: p2
+      e:
+        from: router
+        to: own
+      f:
+        from: cfg
+        to: router
+        style: faint
+    flows:
+    - route:
+      - a
+      - b
+      - e
+      kind: req
+- short: Meter
+  chapter: technique
+  title: Cost per team
+  body:
+  - Usage events feed budgets and dashboards.
+  changes:
+  - + metering pipeline
+  scene:
+    entities:
+      teams:
+        kind: crowd
+        x: 0
+        y: 2.4
+        label: 50 teams
+        count: 8
+      gw:
+        kind: gateway
+        x: 3
+        y: 2.4
+        label: gateway
+        sub: auth · budget · redaction
+      router:
+        kind: service
+        x: 6.2
+        y: 2.4
+        label: policy router
+        sub: region · cost · health
+      p1:
+        kind: llm
+        x: 9.6
+        y: 0.4
+        label: provider A
+        sub: circuit open
+        state: dead
+      p2:
+        kind: llm
+        x: 9.6
+        y: 2.4
+        label: provider B
+        sub: fallback
+      own:
+        kind: gpu
+        x: 9.6
+        y: 4.4
+        label: self-hosted
+        sub: in-region data
+      cfg:
+        kind: service
+        x: 6.2
+        y: 0
+        label: control plane
+      meter:
+        kind: stream
+        x: 3
+        y: 4.8
+        label: usage events
+        state: new
+      cost:
+        kind: db
+        x: 6.2
+        y: 4.8
+        label: cost by team
+        state: new
+    links:
+      a:
+        from: teams
+        to: gw
+        both: true
+      b:
+        from: gw
+        to: router
+      c:
+        from: router
+        to: p1
+        style: dashed
+      d:
+        from: router
+        to: p2
+      e:
+        from: router
+        to: own
+      f:
+        from: cfg
+        to: router
+        style: faint
+      g:
+        from: gw
+        to: meter
+        style: dashed
+      h:
+        from: meter
+        to: cost
+    flows:
+    - route:
+      - g
+      - h
+      kind: data
+- short: Risk
+  chapter: tradeoff
+  title: Don't become the single failure
+  body:
+  - Stateless across zones, running on cached configuration if the control plane is down.
+  callout:
+    kind: interview
+    text: Retry only before the first token has been sent.
+  scene:
+    entities:
+      teams:
+        kind: crowd
+        x: 0
+        y: 2.4
+        label: 50 teams
+        count: 8
+      gw:
+        kind: gateway
+        x: 3
+        y: 2.4
+        label: gateway
+        sub: auth · budget · redaction
+      router:
+        kind: service
+        x: 6.2
+        y: 2.4
+        label: policy router
+        sub: region · cost · health
+      p1:
+        kind: llm
+        x: 9.6
+        y: 0.4
+        label: provider A
+        sub: circuit open
+        state: dead
+      p2:
+        kind: llm
+        x: 9.6
+        y: 2.4
+        label: provider B
+        sub: fallback
+      own:
+        kind: gpu
+        x: 9.6
+        y: 4.4
+        label: self-hosted
+        sub: in-region data
+      cfg:
+        kind: service
+        x: 6.2
+        y: 0
+        label: control plane
+      meter:
+        kind: stream
+        x: 3
+        y: 4.8
+        label: usage events
+      cost:
+        kind: db
+        x: 6.2
+        y: 4.8
+        label: cost by team
+    links:
+      a:
+        from: teams
+        to: gw
+        both: true
+      b:
+        from: gw
+        to: router
+      c:
+        from: router
+        to: p1
+        style: dashed
+      d:
+        from: router
+        to: p2
+      e:
+        from: router
+        to: own
+      f:
+        from: cfg
+        to: router
+        style: faint
+      g:
+        from: gw
+        to: meter
+        style: dashed
+      h:
+        from: meter
+        to: cost
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      kind: req
+      rate: 1
+    - route:
+      - e
+      kind: req
+      rate: 0.5
+    - route:
+      - g
+      - h
+      kind: data
+      rate: 0.6
+- short: Settle
+  chapter: technique
+  title: Reserve, then count
+  body:
+  - Charge an estimate before the call and correct it when the response ends.
+  callout:
+    kind: tip
+    text: Retries need idempotency keys or teams pay twice.
+  scene:
+    entities:
+      teams:
+        kind: crowd
+        x: 0
+        y: 2.4
+        label: 50 teams
+        count: 8
+      gw:
+        kind: gateway
+        x: 3
+        y: 2.4
+        label: gateway
+        sub: auth · budget · redaction
+      router:
+        kind: service
+        x: 6.2
+        y: 2.4
+        label: policy router
+        sub: region · cost · health
+      p1:
+        kind: llm
+        x: 9.6
+        y: 0.4
+        label: provider A
+        sub: circuit open
+        state: dead
+      p2:
+        kind: llm
+        x: 9.6
+        y: 2.4
+        label: provider B
+        sub: fallback
+      own:
+        kind: gpu
+        x: 9.6
+        y: 4.4
+        label: self-hosted
+        sub: in-region data
+      cfg:
+        kind: service
+        x: 6.2
+        y: 0
+        label: control plane
+      meter:
+        kind: stream
+        x: 3
+        y: 4.8
+        label: usage events
+      cost:
+        kind: db
+        x: 6.2
+        y: 4.8
+        label: cost by team
+    links:
+      a:
+        from: teams
+        to: gw
+        both: true
+      b:
+        from: gw
+        to: router
+      c:
+        from: router
+        to: p1
+        style: dashed
+      d:
+        from: router
+        to: p2
+      e:
+        from: router
+        to: own
+      f:
+        from: cfg
+        to: router
+        style: faint
+      g:
+        from: gw
+        to: meter
+        style: dashed
+      h:
+        from: meter
+        to: cost
+    flows:
+    - route:
+      - a
+      - b
+      - e
+      kind: req
+- short: Breaker
+  chapter: tradeoff
+  title: The provider is slow, not down
+  body:
+  - Cap concurrency, open the circuit and use an evaluated fallback.
+  callout:
+    kind: staff
+    text: A gateway is a single point of failure you chose to build.
+  scene:
+    entities:
+      teams:
+        kind: crowd
+        x: 0
+        y: 2.4
+        label: 50 teams
+        count: 8
+      gw:
+        kind: gateway
+        x: 3
+        y: 2.4
+        label: gateway
+        sub: auth · budget · redaction
+      router:
+        kind: service
+        x: 6.2
+        y: 2.4
+        label: policy router
+        sub: region · cost · health
+      p1:
+        kind: llm
+        x: 9.6
+        y: 0.4
+        label: provider A
+        sub: circuit open
+        state: dead
+      p2:
+        kind: llm
+        x: 9.6
+        y: 2.4
+        label: provider B
+        sub: fallback
+      own:
+        kind: gpu
+        x: 9.6
+        y: 4.4
+        label: self-hosted
+        sub: in-region data
+      cfg:
+        kind: service
+        x: 6.2
+        y: 0
+        label: control plane
+      meter:
+        kind: stream
+        x: 3
+        y: 4.8
+        label: usage events
+      cost:
+        kind: db
+        x: 6.2
+        y: 4.8
+        label: cost by team
+    links:
+      a:
+        from: teams
+        to: gw
+        both: true
+      b:
+        from: gw
+        to: router
+      c:
+        from: router
+        to: p1
+        style: dashed
+      d:
+        from: router
+        to: p2
+      e:
+        from: router
+        to: own
+      f:
+        from: cfg
+        to: router
+        style: faint
+      g:
+        from: gw
+        to: meter
+        style: dashed
+      h:
+        from: meter
+        to: cost
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      kind: req
+    - route:
+      - f
+      kind: ping

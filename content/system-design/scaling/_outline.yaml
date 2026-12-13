@@ -1,0 +1,207 @@
+vertical-horizontal:
+  title: Vertical vs Horizontal Scaling
+  level: beginner
+  minutes: 15
+  summary: When one server isn't enough, you can buy a bigger machine or add more machines. This lesson covers the trade-offs of each and what each choice commits you to.
+  goals:
+    - text: Explain scaling up versus scaling out
+    - text: Name what must change in an app before it can scale out
+    - text: Know the limits and costs of each
+  key_points:
+    - "**Vertical (scale up):** add CPU, RAM or faster disks to one machine. It needs no code changes, but there is a ceiling, costs rise steeply as you approach it, and that one machine is a single point of failure."
+    - "**Horizontal (scale out):** run many identical machines behind a load balancer. Capacity grows almost linearly and you get redundancy, but the app must be stateless and the data must be shared or split."
+    - Databases are usually the last thing to scale out. Add read replicas and caching before you shard.
+    - Scale up first while it's cheap; a bigger database server often buys years. A strong senior answer explains when to switch, rather than saying "always use microservices".
+    - Autoscaling adds and removes instances based on metrics such as CPU, queue depth or latency. It only works if instances start quickly and you handle warm-up.
+  videos:
+    - {youtube_id: xpDnVSmNFX0, title: "Horizontal vs vertical scaling", channel: "Gaurav Sen"}
+  further_reading:
+    - {title: "How do we design for high availability", url: "https://bytebytego.com/guides/how-do-we-design-for-high-availability", source: ByteByteGo}
+  interview:
+    - q: Your single Postgres server is running at 85% CPU. What do you do first?
+      a: First find out why. Look for slow queries, missing indexes and N+1 query patterns, and fix those. Then cache hot reads, add read replicas for read-heavy traffic, or move to a bigger machine. Leave sharding for last, because it's expensive to build and to run.
+      level: beginner
+
+load-balancing:
+  title: Load Balancing
+  level: beginner
+  minutes: 20
+  summary: A load balancer puts one address in front of many servers. This lesson covers how it spreads requests, how it skips dead servers, and the difference between L4 and L7 balancing.
+  goals:
+    - text: Compare round robin, least connections and hashing
+    - text: Explain health checks and connection draining
+    - text: Tell L4 and L7 load balancers apart
+  key_points:
+    - "**Algorithms:**"
+    - "Round robin is the simplest. Weighted round robin sends more traffic to bigger servers."
+    - "Least connections, or least outstanding requests, copes better when requests vary a lot in cost."
+    - "Consistent hashing sends the same key to the same server, which helps caches."
+    - "Power of two random choices (pick two servers at random, use the less busy one) is cheap and works very well."
+    - "**Health checks** take failed instances out of rotation. **Draining** lets requests already in progress finish during a deploy."
+    - "**L4** balancers work on TCP/UDP connections, so they are fast and don't care about the protocol. **L7** balancers understand HTTP, so they can route by path or header, terminate TLS, retry failed requests and rate-limit."
+    - "The load balancer must be redundant itself. Common options are an active/passive pair sharing a floating IP, anycast, or a managed cloud load balancer."
+    - "Global load balancing uses DNS (GeoDNS) or anycast to send each user to the nearest healthy region."
+  videos:
+    - {youtube_id: K0Ta65OqQkY, title: "What is load balancing?", channel: "Gaurav Sen"}
+  further_reading:
+    - {title: "Top 6 load balancing algorithms", url: "https://bytebytego.com/guides/top-6-load-balancing-algorithms", source: ByteByteGo}
+  interview:
+    - q: Why can round robin perform badly, and what would you use instead?
+      a: Round robin ignores how busy each server is. When some requests cost far more than others, work piles up on a few servers while the rest sit idle. "Least outstanding requests" or "power of two choices" (pick two servers at random and send to the less loaded one) adapt to the real load with very little coordination.
+      level: intermediate
+
+stateless-services:
+  title: Stateless Services
+  level: beginner
+  minutes: 12
+  summary: Move session and file state out of the web servers so any server can handle any request. This is what makes scaling out and painless deploys possible.
+  goals:
+    - text: Find hidden state in an application server
+    - text: Move sessions, uploads and caches to shared stores
+  key_points:
+    - State kept on the server (in-memory sessions, uploaded files on local disk, in-process caches) ties each user to one machine, and it's lost when that machine dies.
+    - Keep sessions in a shared store such as Redis, or in a signed token (a JWT or a signed cookie). Put files in object storage.
+    - "Sticky sessions are a stop-gap: they make load uneven, and a failover loses the sessions on the failed server."
+    - You can add, remove and replace stateless servers freely, and both autoscaling and rolling deploys depend on that.
+  further_reading:
+    - {title: "Session, cookie, JWT, token, SSO and OAuth 2.0 explained", url: "https://bytebytego.com/guides/session-cookie-jwt-token-sso-and-oauth-2", source: ByteByteGo}
+  interview:
+    - q: When would you still keep some state in the server process?
+      a: For small caches you can rebuild (config, hot lookup tables), and for per-connection state on long-lived connections such as WebSockets. Losing these must be harmless, and the connection state needs a way for clients to reconnect.
+      level: intermediate
+
+caching:
+  title: Caching
+  level: beginner
+  minutes: 25
+  summary: Keep hot answers close so you stop recomputing them. This lesson covers the caching patterns, the invalidation problem, and the failure modes that take sites down.
+  goals:
+    - text: Compare cache-aside, read-through, write-through and write-back
+    - text: Choose eviction policies and TTLs
+    - text: Prevent stampedes, penetration and hot keys
+  key_points:
+    - "**The main write patterns:**"
+    - "**Cache-aside** is the default: the app reads the cache, falls back to the database on a miss, then fills the cache."
+    - "**Write-through** updates the cache and the database on every write."
+    - "**Write-back** writes to the cache first and flushes to the database later. It's fast, but you can lose data."
+    - Invalidation is the hard part. Use TTLs plus delete-on-write, and watch for the race where a stale read puts the old value back into the cache after the delete.
+    - "**Stampede:** a hot key expires and thousands of requests hit the database at once. Fix it with request coalescing (single-flight), a lock, or refreshing the key slightly early at random."
+    - "**Penetration:** repeated lookups for keys that don't exist, each one a miss that reaches the database. Cache the \"not found\" result, or check a Bloom filter first."
+    - "**Hot keys:** one key gets so much traffic it overloads its cache node. Replicate the key, add a small in-process cache, or split the key."
+    - Measure the hit ratio. Also beware that a cache hiding a struggling database becomes a dependency you can't afford to lose.
+  code:
+    - title: An LRU cache in a few lines
+      python: |
+        from collections import OrderedDict
+
+        class LRU:
+            def __init__(self, cap): self.cap, self.d = cap, OrderedDict()
+            def get(self, k):
+                if k not in self.d: return None
+                self.d.move_to_end(k); return self.d[k]
+            def put(self, k, v):
+                self.d[k] = v; self.d.move_to_end(k)
+                if len(self.d) > self.cap: print("evict", self.d.popitem(last=False)[0])
+
+        c = LRU(2)
+        c.put("a", 1); c.put("b", 2); c.get("a"); c.put("c", 3)   # evicts b
+        print(list(c.d))
+      go: |
+        package main
+
+        import (
+        	"container/list"
+        	"fmt"
+        )
+
+        type entry struct{ k string; v int }
+
+        type LRU struct {
+        	cap int
+        	ll  *list.List
+        	m   map[string]*list.Element
+        }
+
+        func (c *LRU) Get(k string) (int, bool) {
+        	if e, ok := c.m[k]; ok {
+        		c.ll.MoveToFront(e)
+        		return e.Value.(entry).v, true
+        	}
+        	return 0, false
+        }
+
+        func (c *LRU) Put(k string, v int) {
+        	if e, ok := c.m[k]; ok {
+        		e.Value = entry{k, v}
+        		c.ll.MoveToFront(e)
+        		return
+        	}
+        	c.m[k] = c.ll.PushFront(entry{k, v})
+        	if c.ll.Len() > c.cap {
+        		old := c.ll.Remove(c.ll.Back()).(entry)
+        		delete(c.m, old.k)
+        		fmt.Println("evict", old.k)
+        	}
+        }
+
+        func main() {
+        	c := &LRU{cap: 2, ll: list.New(), m: map[string]*list.Element{}}
+        	c.Put("a", 1); c.Put("b", 2); c.Get("a"); c.Put("c", 3) // evicts b
+        	for e := c.ll.Front(); e != nil; e = e.Next() {
+        		fmt.Print(e.Value.(entry).k, " ")
+        	}
+        	fmt.Println()
+        }
+      java: |
+        import java.util.*;
+
+        public class Main {
+            public static void main(String[] args) {
+                int cap = 2;
+                LinkedHashMap<String, Integer> c = new LinkedHashMap<>(16, 0.75f, true) {
+                    protected boolean removeEldestEntry(Map.Entry<String, Integer> e) {
+                        if (size() > cap) { System.out.println("evict " + e.getKey()); return true; }
+                        return false;
+                    }
+                };
+                c.put("a", 1); c.put("b", 2); c.get("a"); c.put("c", 3); // evicts b
+                System.out.println(c.keySet());
+            }
+        }
+  videos:
+    - {youtube_id: U3RkDLtS7uY, title: "What is a cache?", channel: "Gaurav Sen"}
+    - {youtube_id: dGAgxozNWFE, title: "Cache systems every developer should know", channel: "ByteByteGo"}
+    - {youtube_id: G1rOthIU-uo, title: "Redis in 100 seconds", channel: "Fireship"}
+  further_reading:
+    - {title: "Top 5 caching strategies", url: "https://bytebytego.com/guides/top-5-caching-strategies", source: ByteByteGo}
+    - {title: "Cache systems every developer should know", url: "https://bytebytego.com/guides/cache-systems-every-developer-should-know", source: ByteByteGo}
+  interview:
+    - q: A celebrity's profile is read 200,000 times a second and the cache node holding it is melting. What do you do?
+      a: Treat it as a hot key. Add a short-TTL in-process cache on the app servers. Replicate the key across several cache nodes (key#1 to key#N, with readers picking one at random). Coalesce misses so that only one request refills it.
+      level: advanced
+    - q: How can cache-aside serve stale data even with delete-on-write?
+      a: Reader A misses the cache and reads the old value from the database. Writer B then updates the database and deletes the cache key. Finally A writes the old value it read into the cache. Short TTLs limit how long the stale value survives; leases or versioned writes prevent the race entirely.
+      level: advanced
+
+cdn:
+  title: CDNs and Edge Caching
+  level: beginner
+  minutes: 15
+  summary: A CDN serves bytes from a server near the user, whether static assets, video segments or even API responses. This lesson covers what that does to latency, cost and freshness.
+  goals:
+    - text: Explain how a CDN serves and refreshes content
+    - text: Choose cache keys, TTLs and invalidation strategies
+  key_points:
+    - A CDN caches content at points of presence close to users. A miss goes to an origin shield (a mid-tier cache), and only then to your origin servers.
+    - Give assets versioned names (app.3f9c.js) and long TTLs; that works better than purging. Give HTML short TTLs.
+    - A push CDN has you upload content ahead of time. A pull CDN fetches it from your origin on the first request.
+    - Edge compute lets you personalise or authenticate at the edge. Watch out for cache-key explosion when cookies and headers become part of the key.
+    - CDNs also absorb DDoS traffic and reduce egress costs from your origin.
+  videos:
+    - {youtube_id: RI9np1LWzqw, title: "What is a CDN?", channel: "ByteByteGo"}
+  further_reading:
+    - {title: "What is a CDN?", url: "https://bytebytego.com/guides/what-is-cdn-content-delivery-network", source: ByteByteGo}
+  interview:
+    - q: You deployed a fix but users still get the old JavaScript. Why, and how do you avoid it next time?
+      a: Browsers and the CDN cached the old file under the same URL. Use content-hashed file names so each deploy produces new URLs that can be cached forever, and keep the HTML that references them on a short TTL.
+      level: beginner

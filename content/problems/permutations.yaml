@@ -1,0 +1,76 @@
+title: All Orderings
+difficulty: medium
+topics:
+- backtracking
+compare: unordered
+statement: Return every ordering of the distinct integers in `nums`, in any order.
+signature:
+  function: permute
+  params:
+  - name: nums
+    type: int[]
+  returns: list<list<int>>
+examples:
+- input: nums = [1, 2, 3]
+  output: '[[1,2,3],[1,3,2],[2,1,3],[2,3,1],[3,1,2],[3,2,1]]'
+constraints:
+- 1 ≤ len(nums) ≤ 6
+- values distinct
+hints:
+- Build the ordering one position at a time, tracking which values are used.
+editorial: Backtrack over positions; at each step try every unused value, recurse, and undo. Swapping in place (`swap(i, k)`,
+  recurse on `i+1`, swap back) avoids the used-array.
+complexity: O(n · n!) time
+tests:
+  - {args: [[1, 2, 3]], expected: [[1, 2, 3], [1, 3, 2], [2, 1, 3], [2, 3, 1], [3, 2, 1], [3, 1, 2]]}
+  - {args: [[0, 1]], expected: [[0, 1], [1, 0]]}
+  - {args: [[1]], expected: [[1]]}
+hidden:
+  - {args: [[5, -1, 3, 8]], expected: [[5, -1, 3, 8], [5, -1, 8, 3], [5, 3, -1, 8], [5, 3, 8, -1], [5, 8, 3, -1], [5, 8, -1, 3], [-1, 5, 3, 8], [-1, 5, 8, 3], [-1, 3, 5, 8], [-1, 3, 8, 5], [-1, 8, 3, 5], [-1, 8, 5, 3], [3, -1, 5, 8], [3, -1, 8, 5], [3, 5, -1, 8], [3, 5, 8, -1], [3, 8, 5, -1], [3, 8, -1, 5], [8, -1, 3, 5], [8, -1, 5, 3], [8, 3, -1, 5], [8, 3, 5, -1], [8, 5, 3, -1], [8, 5, -1, 3]]}
+solutions:
+  python: |
+    class Solution:
+        def permute(self, nums: List[int]) -> List[List[int]]:
+            out = []
+            def go(i):
+                if i == len(nums): out.append(nums[:]); return
+                for k in range(i, len(nums)):
+                    nums[i], nums[k] = nums[k], nums[i]
+                    go(i + 1)
+                    nums[i], nums[k] = nums[k], nums[i]
+            go(0)
+            return out
+  go: |
+    func permute(nums []int) [][]int {
+    	out := [][]int{}
+    	var gen func(i int)
+    	gen = func(i int) {
+    		if i == len(nums) {
+    			out = append(out, append([]int{}, nums...))
+    			return
+    		}
+    		for k := i; k < len(nums); k++ {
+    			nums[i], nums[k] = nums[k], nums[i]
+    			gen(i + 1)
+    			nums[i], nums[k] = nums[k], nums[i]
+    		}
+    	}
+    	gen(0)
+    	return out
+    }
+  java: |
+    class Solution {
+        public List<List<Integer>> permute(int[] nums) {
+            List<List<Integer>> out = new ArrayList<>();
+            gen(nums, 0, out);
+            return out;
+        }
+        private void gen(int[] a, int i, List<List<Integer>> out) {
+            if (i == a.length) { List<Integer> p = new ArrayList<>(); for (int x : a) p.add(x); out.add(p); return; }
+            for (int k = i; k < a.length; k++) {
+                int t = a[i]; a[i] = a[k]; a[k] = t;
+                gen(a, i + 1, out);
+                t = a[i]; a[i] = a[k]; a[k] = t;
+            }
+        }
+    }

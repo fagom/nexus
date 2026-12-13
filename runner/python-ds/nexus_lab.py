@@ -1,0 +1,351 @@
+"""In-sandbox support for Nexus hands-on labs.
+
+A lab run is one fresh Python process: earlier cells are replayed silently, then the target cell
+runs and its output is shown. Anything that must leave the sandbox (plots, check results, spans,
+model requests) is a line starting with MARK on the real stdout, which the API picks out.
+
+Labs use:
+    nexus_lab.model(script)     a chat model: scripted here, or your real one in "live" mode
+    nexus_lab.embeddings()      small deterministic embeddings (no model download, no network)
+    nexus_lab.tracing()         OpenTelemetry tracing of LangChain/LangGraph, with the spans readable
+"""
+
+from __future__ import annotations
+
+import ast
+import asyncio
+import base64
+import contextlib
+import hashlib
+import inspect
+import io
+import json
+import re
+import sys
+import traceback
+import types
+import warnings
+
+MARK = "\x1eNEXUS "
+_REAL_OUT = sys.__stdout__
+_mode = "sim"
+_tracing = None
+
+warnings.filterwarnings("ignore", category=DeprecationWarning)
+warnings.filterwarnings("ignore", message=".*FigureCanvasAgg is non-interactive.*")
+
+
+def _emit(kind: str, value) -> None:
+    sys.stdout.flush()
+    _REAL_OUT.write(f"{MARK}{json.dumps({kind: value})}\n")
+    _REAL_OUT.flush()
+
+
+# ------------------------------------------------------------------ plots ---
+
+def _show_figures() -> None:
+    plt = sys.modules.get("matplotlib.pyplot")
+    if plt is None:
+        return
+    for num in plt.get_fignums():
+        buf = io.BytesIO()
+        plt.figure(num).savefig(buf, format="png", dpi=90, bbox_inches="tight")
+        _emit("image", base64.b64encode(buf.getvalue()).decode())
+    plt.close("all")
+
+
+def _close_figures() -> None:
+    plt = sys.modules.get("matplotlib.pyplot")
+    if plt is not None:
+        plt.close("all")
+
+
+# ----------------------------------------------------------------- models ---
+
+def embeddings(dim: int = 256):
+    """Deterministic "bag of words and trigrams" embeddings: similar text gives similar vectors."""
+    from langchain_core.embeddings import Embeddings
+
+    class HashEmbeddings(Embeddings):
+        def _one(self, text: str) -> list[float]:
+            v = [0.0] * dim
+            words = re.findall(r"[a-z0-9]+", text.lower())
+            grams = [w for w in words] + [w[i:i + 3] for w in words if len(w) > 3 for i in range(len(w) - 2)]
+            for g in grams:
+                h = int.from_bytes(hashlib.blake2b(g.encode(), digest_size=8).digest(), "big")
+                v[h % dim] += 1.0 if (h >> 32) & 1 else -1.0
+            norm = sum(x * x for x in v) ** 0.5 or 1.0
+            return [x / norm for x in v]
+
+        def embed_documents(self, texts):
+            return [self._one(t) for t in texts]
+
+        def embed_query(self, text):
+            return self._one(text)
+
+    return HashEmbeddings()
+
+
+def _tokens(text: str) -> int:
+    return max(1, int(len(str(text).split()) * 1.3))
+
+
+def _build_models():
+    """Define the chat model classes on first use, so labs without LangChain start fast."""
+    from langchain_core.language_models import BaseChatModel
+    from langchain_core.messages import AIMessage, AIMessageChunk, message_to_dict
+    from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
+    from langchain_core.utils.function_calling import convert_to_openai_tool
+
+    class _Base(BaseChatModel):
+        def bind_tools(self, tools, *, tool_choice=None, **kwargs):
+            return self.bind(tools=[convert_to_openai_tool(t) for t in tools], tool_choice=tool_choice, **kwargs)
+
+        def _reply(self, messages, **kwargs) -> AIMessage:
+            raise NotImplementedError
+
+        def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+            return ChatResult(generations=[ChatGeneration(message=self._reply(messages, **kwargs))])
+
+        def _stream(self, messages, stop=None, run_manager=None, **kwargs):
+            msg = self._reply(messages, **kwargs)
+            if msg.tool_calls:
+                chunks = [{"name": c["name"], "args": json.dumps(c["args"]), "id": c["id"], "index": i}
+                          for i, c in enumerate(msg.tool_calls)]
+                yield ChatGenerationChunk(message=AIMessageChunk(
+                    content=msg.content, tool_call_chunks=chunks, usage_metadata=msg.usage_metadata))
+                return
+            parts = re.findall(r"\S+\s*", str(msg.content)) or [""]
+            for i, part in enumerate(parts):
+                chunk = ChatGenerationChunk(message=AIMessageChunk(
+                    content=part, usage_metadata=msg.usage_metadata if i == len(parts) - 1 else None))
+                if run_manager:
+                    run_manager.on_llm_new_token(part, chunk=chunk)
+                yield chunk
+
+    class ScriptedChatModel(_Base):
+        """Replies from a script, so agents behave the same way every run.
+
+        Script items: a string (the answer), {"tool": name, "args": {...}} (a tool call),
+        a list of those dicts (several calls at once), an AIMessage, or a function
+        messages -> item. A function as the whole script is used for every call."""
+
+        script: object
+        calls: int = 0
+
+        @property
+        def _llm_type(self):
+            return "nexus-scripted"
+
+        def _reply(self, messages, **kwargs):
+            script = self.script
+            if callable(script):
+                item = script(messages)
+            else:
+                if self.calls >= len(script):
+                    raise RuntimeError(f"The scripted model has no reply left (it was given {len(script)}). "
+                                       "Your code called the model more often than the lab expects.")
+                item = script[self.calls]
+                if callable(item):
+                    item = item(messages)
+            self.calls += 1
+            if isinstance(item, AIMessage):
+                msg = item.model_copy()
+            elif isinstance(item, str):
+                msg = AIMessage(content=item)
+            else:
+                items = item if isinstance(item, list) else [item]
+                msg = AIMessage(content="", tool_calls=[
+                    {"name": t["tool"], "args": t.get("args", {}), "id": f"call_{self.calls}_{i}", "type": "tool_call"}
+                    for i, t in enumerate(items)])
+            used_in = sum(_tokens(m.content) for m in messages)
+            used_out = _tokens(msg.content or json.dumps([c["args"] for c in msg.tool_calls]))
+            msg.usage_metadata = {"input_tokens": used_in, "output_tokens": used_out,
+                                  "total_tokens": used_in + used_out}
+            msg.response_metadata = {"model_name": "nexus-scripted"}
+            return msg
+
+    class BridgeChatModel(_Base):
+        """Your real model: the request leaves the sandbox on stdout, the reply arrives on stdin.
+        The API holds the key and enforces the call and token limits."""
+
+        @property
+        def _llm_type(self):
+            return "nexus-live"
+
+        def _reply(self, messages, **kwargs):
+            _emit("llm", {"messages": [message_to_dict(m) for m in messages],
+                          "tools": kwargs.get("tools") or [], "tool_choice": kwargs.get("tool_choice")})
+            line = sys.__stdin__.readline()
+            reply = json.loads(line) if line else {"error": "No reply from the model bridge."}
+            if reply.get("error"):
+                raise RuntimeError(reply["error"])
+            return AIMessage(content=reply.get("content", ""), tool_calls=reply.get("tool_calls", []),
+                             usage_metadata=reply.get("usage"),
+                             response_metadata={"model_name": reply.get("model", "live")})
+
+    return ScriptedChatModel, BridgeChatModel
+
+
+def model(script):
+    """The chat model for this run. `script` drives the simulated one; live mode ignores it."""
+    scripted, bridge = _build_models()
+    return bridge() if _mode == "live" else scripted(script=script)
+
+
+# ---------------------------------------------------------------- tracing ---
+
+class Tracing:
+    def __init__(self):
+        from openinference.instrumentation.langchain import LangChainInstrumentor
+        from opentelemetry.sdk.resources import Resource
+        from opentelemetry.sdk.trace import TracerProvider
+        from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+        from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+        self.exporter = InMemorySpanExporter()
+        self.provider = TracerProvider(resource=Resource.create({"service.name": "nexus-lab"}))
+        self.provider.add_span_processor(SimpleSpanProcessor(self.exporter))
+        LangChainInstrumentor().instrument(tracer_provider=self.provider)
+        self.tracer = self.provider.get_tracer("nexus-lab")
+
+    def spans(self) -> list:
+        """Finished spans, oldest first. Each has .name, .attributes, .parent, .start_time, .end_time."""
+        return sorted(self.exporter.get_finished_spans(), key=lambda s: s.start_time)
+
+    def clear(self) -> None:
+        self.exporter.clear()
+
+    def tree(self) -> str:
+        spans = self.spans()
+        ids = {s.context.span_id for s in spans}
+        kids: dict = {}
+        for s in spans:
+            parent = s.parent.span_id if s.parent and s.parent.span_id in ids else None
+            kids.setdefault(parent, []).append(s)
+        out: list[str] = []
+
+        def walk(parent, depth):
+            for s in kids.get(parent, []):
+                kind = s.attributes.get("openinference.span.kind", "")
+                out.append(f"{'  ' * depth}{s.name}{f'  [{kind}]' if kind else ''}")
+                walk(s.context.span_id, depth + 1)
+
+        walk(None, 0)
+        return "\n".join(out)
+
+
+def tracing() -> Tracing:
+    global _tracing
+    if _tracing is None:
+        _tracing = Tracing()
+    return _tracing
+
+
+def _send_spans() -> None:
+    if _tracing is None or not (spans := _tracing.spans()):
+        return
+    from opentelemetry.exporter.otlp.proto.common.trace_encoder import encode_spans
+
+    _emit("spans", base64.b64encode(encode_spans(spans).SerializeToString()).decode())
+
+
+# ----------------------------------------------------------------- runner ---
+
+def _execute(source: str, name: str, ns: dict, loop: asyncio.Runner, show_last: bool) -> None:
+    """Run one cell. Like a notebook: top-level await works and a final expression is printed."""
+    flags = ast.PyCF_ALLOW_TOP_LEVEL_AWAIT
+    tree = ast.parse(source, name)
+    last = tree.body.pop() if show_last and tree.body and isinstance(tree.body[-1], ast.Expr) else None
+
+    def run(code):
+        value = eval(code, ns)
+        if code.co_flags & inspect.CO_COROUTINE:
+            async def wait():
+                return await value
+            value = loop.run(wait())
+        return value
+
+    run(compile(tree, name, "exec", flags=flags))
+    if last is not None and not source.rstrip().endswith(";"):
+        value = run(compile(ast.Expression(last.value), name, "eval", flags=flags))
+        if value is not None:
+            print(repr(value))
+
+
+def _report(error: BaseException) -> None:
+    """A traceback with only the learner's frames (and the error itself)."""
+    if isinstance(error, SyntaxError):
+        print("".join(traceback.format_exception_only(error)), end="", file=sys.stderr)
+        return
+    frames = [f for f in traceback.extract_tb(error.__traceback__)
+              if f.filename.startswith(("cell ", "your code", "check", "earlier task"))]
+    if frames:
+        print("Traceback:", file=sys.stderr)
+        for f in frames:
+            print(f"  {f.filename}, line {f.lineno}, in {f.name}", file=sys.stderr)
+    print("".join(traceback.format_exception_only(error)), end="", file=sys.stderr)
+
+
+def _run(payload: str) -> None:
+    global _mode
+    cfg = json.loads(payload)
+    _mode = cfg.get("mode", "sim")
+    # Cells share one module namespace, registered so dataclasses, pickling and typing can find it.
+    main = types.ModuleType("__main__")
+    sys.modules["__main__"] = main
+    ns = main.__dict__
+    every = [b["src"] for b in cfg["blocks"]] + [cfg.get("check") or ""]
+    if any("matplotlib" in s or ".plot" in s for s in every):
+        import matplotlib.pyplot as plt
+
+        plt.show = lambda *a, **k: _show_figures()
+
+    with asyncio.Runner() as loop:
+        *earlier, target = cfg["blocks"]
+        for block in earlier:
+            quiet = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(quiet), contextlib.redirect_stderr(quiet):
+                    _execute(block["src"], block["name"], ns, loop, show_last=False)
+            except BaseException as e:  # noqa: BLE001 - whatever happened, the learner needs to see it
+                print(f"An earlier part ({block['name']}) failed, so this one did not run.", file=sys.stderr)
+                _report(e)
+                sys.exit(1)
+        _close_figures()
+        if cfg.get("trace"):
+            if any("langchain" in s or "langgraph" in s or "deepagents" in s or "nexus_lab.model" in s for s in every):
+                tracing()
+        if _tracing is not None:
+            _tracing.clear()
+        failed = False
+        try:
+            _execute(target["src"], target["name"], ns, loop, show_last=True)
+            _show_figures()
+        except SystemExit:
+            raise
+        except BaseException as e:  # noqa: BLE001
+            failed = True
+            _report(e)
+        if cfg.get("trace"):
+            _send_spans()
+        if cfg.get("check") is not None:
+            _check(cfg["check"], ns, loop, failed)
+        if failed:
+            sys.exit(1)
+
+
+def _check(source: str, ns: dict, loop: asyncio.Runner, failed: bool) -> None:
+    if failed:
+        _emit("result", {"passed": False, "message": "Your code raised an error before it could be checked."})
+        return
+    ns["OUTPUT"] = None
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            _execute(source, "check", ns, loop, show_last=False)
+    except AssertionError as e:
+        _emit("result", {"passed": False, "message": str(e) or "A check did not pass."})
+    except BaseException as e:  # noqa: BLE001
+        _emit("result", {"passed": False, "message": f"{type(e).__name__}: {e}"[:600]})
+    else:
+        _emit("result", {"passed": True, "message": "All checks passed."})

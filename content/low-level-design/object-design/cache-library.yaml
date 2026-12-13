@@ -1,0 +1,502 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    c:
+      kind: client
+      x: 0.0
+      y: 2.4
+      label: caller
+    api:
+      kind: service
+      x: 3.6
+      y: 2.4
+      label: Cache
+    map:
+      kind: cache
+      x: 8.0
+      y: 2.4
+      label: entries
+    pol:
+      kind: panel
+      x: 8.0
+      y: 0.0
+      label: EvictionPolicy
+      w: 3.4
+      h: 1.9
+      lines:
+      - onGet(k)
+      - onPut(k)
+      - victim()
+    exp:
+      kind: clock
+      x: 8.0
+      y: 4.8
+      label: expiry
+    load:
+      kind: service
+      x: 3.6
+      y: 0.0
+      label: loader
+    src:
+      kind: db
+      x: 0.0
+      y: 0.0
+      label: source
+    st:
+      kind: stream
+      x: 3.6
+      y: 4.8
+      label: stats
+  links:
+    a:
+      from: c
+      to: api
+    b:
+      from: api
+      to: map
+    c:
+      from: api
+      to: pol
+    d:
+      from: map
+      to: exp
+    e:
+      from: api
+      to: load
+    f:
+      from: load
+      to: src
+    g:
+      from: api
+      to: st
+  flows: []
+title: Design a Cache Library
+level: advanced
+minutes: 40
+summary: An in-process cache as a product — the API, pluggable eviction, expiry, loading, and thread safety.
+key_points:
+- The API is get, put, invalidate and get-or-load.
+- Storage and eviction policy are separate objects.
+- Expiry is checked on read and swept in the background.
+- One load per missing key, however many callers.
+- Measure hit rate or you cannot tune anything.
+interview:
+- q: How do you reduce lock contention?
+  a: Shard by key hash, each shard with its own lock and policy. Or record accesses in a buffer and update the policy
+    in batches.
+  level: advanced
+- q: LRU or LFU?
+  a: LRU adapts quickly but a scan flushes it. LFU keeps popular items but needs ageing. TinyLFU admission is a
+    practical middle.
+  level: advanced
+practice:
+- lru-cache
+- lfu-cache
+- single-flight-cache
+goals:
+- text: Design a small API others can build on
+  step: 2
+- text: Make eviction policy pluggable without losing O(1)
+  step: 4
+- text: Prevent stampedes and handle expiry
+  step: 5
+steps:
+- short: API
+  chapter: setup
+  title: What callers see
+  body:
+  - 'get, put, invalidate, and get_or_load. State the capacity unit: entries or bytes.'
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: caller
+      api:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: Cache
+    links:
+      a:
+        from: c
+        to: api
+    flows: []
+- short: Storage
+  chapter: technique
+  title: A map plus an order
+  body:
+  - The map finds entries; a separate structure remembers which to drop. Both are updated together.
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: caller
+      api:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: Cache
+      map:
+        kind: cache
+        x: 8.0
+        y: 2.4
+        label: entries
+        state: new
+    links:
+      a:
+        from: c
+        to: api
+      b:
+        from: api
+        to: map
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+- short: Policy
+  chapter: solution
+  title: Eviction behind an interface
+  body:
+  - LRU, LFU and FIFO implement the same three calls, each in constant time.
+  changes:
+  - + EvictionPolicy
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: caller
+      api:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: Cache
+      map:
+        kind: cache
+        x: 8.0
+        y: 2.4
+        label: entries
+      pol:
+        kind: panel
+        x: 8.0
+        y: 0.0
+        label: EvictionPolicy
+        w: 3.4
+        h: 1.9
+        lines:
+        - onGet(k)
+        - onPut(k)
+        - victim()
+        state: new
+    links:
+      a:
+        from: c
+        to: api
+      b:
+        from: api
+        to: map
+      c:
+        from: api
+        to: pol
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+    - route:
+      - c
+      kind: req
+- short: Expiry
+  chapter: technique
+  title: Two ways to notice
+  body:
+  - Checking on read is exact but leaves dead entries in memory; a periodic sweep reclaims them. Use both.
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: caller
+      api:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: Cache
+      map:
+        kind: cache
+        x: 8.0
+        y: 2.4
+        label: entries
+      pol:
+        kind: panel
+        x: 8.0
+        y: 0.0
+        label: EvictionPolicy
+        w: 3.4
+        h: 1.9
+        lines:
+        - onGet(k)
+        - onPut(k)
+        - victim()
+      exp:
+        kind: clock
+        x: 8.0
+        y: 4.8
+        label: expiry
+        state: new
+    links:
+      a:
+        from: c
+        to: api
+      b:
+        from: api
+        to: map
+      c:
+        from: api
+        to: pol
+      d:
+        from: map
+        to: exp
+    flows:
+    - route:
+      - d
+      kind: req
+- short: Loading
+  chapter: problem
+  title: The stampede
+  body:
+  - A popular key expires and a thousand threads query the source. Keep one in-flight load per key and share its
+    result.
+  callout:
+    kind: warning
+    text: Never hold the cache lock while loading.
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: caller
+      api:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: Cache
+      map:
+        kind: cache
+        x: 8.0
+        y: 2.4
+        label: entries
+      pol:
+        kind: panel
+        x: 8.0
+        y: 0.0
+        label: EvictionPolicy
+        w: 3.4
+        h: 1.9
+        lines:
+        - onGet(k)
+        - onPut(k)
+        - victim()
+      exp:
+        kind: clock
+        x: 8.0
+        y: 4.8
+        label: expiry
+      load:
+        kind: service
+        x: 3.6
+        y: 0.0
+        label: loader
+        state: new
+      src:
+        kind: db
+        x: 0.0
+        y: 0.0
+        label: source
+        state: new
+    links:
+      a:
+        from: c
+        to: api
+      b:
+        from: api
+        to: map
+      c:
+        from: api
+        to: pol
+      d:
+        from: map
+        to: exp
+      e:
+        from: api
+        to: load
+      f:
+        from: load
+        to: src
+    flows:
+    - route:
+      - a
+      - e
+      - f
+      kind: req
+- short: Threads
+  chapter: tradeoff
+  title: Correct first, then fast
+  body:
+  - One lock is fine until it is not. Sharding by hash divides contention, at the cost of per-shard rather than
+    global order.
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: caller
+      api:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: Cache
+      map:
+        kind: cache
+        x: 8.0
+        y: 2.4
+        label: entries
+        state: hot
+      pol:
+        kind: panel
+        x: 8.0
+        y: 0.0
+        label: EvictionPolicy
+        w: 3.4
+        h: 1.9
+        lines:
+        - onGet(k)
+        - onPut(k)
+        - victim()
+      exp:
+        kind: clock
+        x: 8.0
+        y: 4.8
+        label: expiry
+      load:
+        kind: service
+        x: 3.6
+        y: 0.0
+        label: loader
+      src:
+        kind: db
+        x: 0.0
+        y: 0.0
+        label: source
+    links:
+      a:
+        from: c
+        to: api
+      b:
+        from: api
+        to: map
+      c:
+        from: api
+        to: pol
+      d:
+        from: map
+        to: exp
+      e:
+        from: api
+        to: load
+      f:
+        from: load
+        to: src
+    flows: []
+- short: Operate
+  chapter: insight
+  title: Numbers to expose
+  body:
+  - Hits, misses, evictions, load time and errors. A cache with no hit rate is a guess.
+  callout:
+    kind: staff
+    text: 'Say what happens when the source is down: serve stale within a bound, or fail? Make it configurable.'
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: caller
+      api:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: Cache
+      map:
+        kind: cache
+        x: 8.0
+        y: 2.4
+        label: entries
+      pol:
+        kind: panel
+        x: 8.0
+        y: 0.0
+        label: EvictionPolicy
+        w: 3.4
+        h: 1.9
+        lines:
+        - onGet(k)
+        - onPut(k)
+        - victim()
+      exp:
+        kind: clock
+        x: 8.0
+        y: 4.8
+        label: expiry
+      load:
+        kind: service
+        x: 3.6
+        y: 0.0
+        label: loader
+      src:
+        kind: db
+        x: 0.0
+        y: 0.0
+        label: source
+      st:
+        kind: stream
+        x: 3.6
+        y: 4.8
+        label: stats
+        state: new
+    links:
+      a:
+        from: c
+        to: api
+      b:
+        from: api
+        to: map
+      c:
+        from: api
+        to: pol
+      d:
+        from: map
+        to: exp
+      e:
+        from: api
+        to: load
+      f:
+        from: load
+        to: src
+      g:
+        from: api
+        to: st
+    flows:
+    - route:
+      - g
+      kind: req

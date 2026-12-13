@@ -1,0 +1,56 @@
+title: Product of Everything Else
+difficulty: medium
+topics: [arrays, prefix-sums]
+statement: Return an array where element `i` is the product of every element of `nums` except `nums[i]`. Do it in O(n) without using division.
+signature: {function: productExceptSelf, params: [{name: nums, type: "int[]"}], returns: "int[]"}
+examples:
+  - {input: "nums = [1, 2, 3, 4]", output: "[24, 12, 8, 6]"}
+constraints: ["2 ≤ len(nums) ≤ 10⁵", "products fit in a 32-bit integer"]
+hints: ["The answer at i is (product of everything left of i) × (product of everything right of i)."]
+editorial: Fill the output with prefix products in a left-to-right pass, then multiply in suffix products during a right-to-left pass with a running variable.
+complexity: "O(n) time, O(1) extra space besides the output"
+tests:
+  - {args: [[1, 2, 3, 4]], expected: [24, 12, 8, 6]}
+  - {args: [[-1, 1, 0, -3, 3]], expected: [0, 0, 9, 0, 0]}
+hidden:
+  - {args: [[2, 3]], expected: [3, 2]}
+  - {args: [[0, 0]], expected: [0, 0]}
+  - {args: [[5, -2, 4, 1]], expected: [-8, 20, -10, -40]}
+solutions:
+  python: |
+    class Solution:
+        def productExceptSelf(self, nums: List[int]) -> List[int]:
+            out, p = [1] * len(nums), 1
+            for i in range(len(nums)):
+                out[i], p = p, p * nums[i]
+            p = 1
+            for i in range(len(nums) - 1, -1, -1):
+                out[i] *= p
+                p *= nums[i]
+            return out
+  go: |
+    func productExceptSelf(nums []int) []int {
+    	out := make([]int, len(nums))
+    	p := 1
+    	for i := range nums {
+    		out[i] = p
+    		p *= nums[i]
+    	}
+    	p = 1
+    	for i := len(nums) - 1; i >= 0; i-- {
+    		out[i] *= p
+    		p *= nums[i]
+    	}
+    	return out
+    }
+  java: |
+    class Solution {
+        public int[] productExceptSelf(int[] nums) {
+            int[] out = new int[nums.length];
+            int p = 1;
+            for (int i = 0; i < nums.length; i++) { out[i] = p; p *= nums[i]; }
+            p = 1;
+            for (int i = nums.length - 1; i >= 0; i--) { out[i] *= p; p *= nums[i]; }
+            return out;
+        }
+    }

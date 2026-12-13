@@ -1,0 +1,119 @@
+title: Senior Staff — 6 months
+weeks: 26
+level: L7
+summary: Back to basics fast, then depth, staff-level topics, case studies, and a final loop of graded mock interviews.
+phases:
+- title: Refresh the basics
+  weeks: 4
+  focus: How systems fit together, the ML basics, and getting your coding hands back.
+  modules:
+  - system-design/foundations
+  - dsa/foundations
+  - system-design/scaling
+  - dsa/arrays-hashing
+  - system-design/communication
+  - dsa/two-pointers
+  - ai-system-design/ml-foundations
+  - ai-system-design/deep-learning
+  problem_lists:
+  - warm-up
+  - core-75
+  difficulties:
+  - easy
+  - medium
+  problems_per_week: 5
+- title: Core depth
+  weeks: 6
+  focus: Data systems and reliability; LLMs, retrieval and inference serving.
+  modules:
+  - system-design/data
+  - dsa/sliding-window
+  - system-design/reliability
+  - dsa/stacks-queues
+  - system-design/architecture
+  - dsa/binary-search
+  - ai-system-design/llms
+  - dsa/linked-lists
+  - ai-system-design/rag
+  - dsa/trees
+  - ai-system-design/inference
+  - low-level-design/object-design
+  problem_lists:
+  - core-75
+  - lld-exercises
+  difficulties:
+  - medium
+  problems_per_week: 6
+  mocks_per_week: 0
+- title: Advanced and staff topics
+  weeks: 6
+  focus: Distributed-systems depth, security, agents, fine-tuning, evals and classical ML systems.
+  modules:
+  - system-design/security
+  - dsa/heaps
+  - system-design/distributed
+  - dsa/graphs
+  - ai-system-design/agents
+  - dsa/backtracking
+  - ai-system-design/fine-tuning
+  - ai-system-design/evals-safety
+  - ai-system-design/ml-systems
+  - system-design/infrastructure-scale
+  - ai-system-design/llm-platform
+  - low-level-design/concurrency
+  problem_lists:
+  - core-75
+  - design-problems
+  - concurrency-exercises
+  difficulties:
+  - medium
+  - hard
+  problems_per_week: 6
+  mocks_per_week: 1
+- title: Case studies
+  weeks: 6
+  focus: Two or three full designs a week, each closed by a graded mock interview.
+  modules:
+  - system-design/case-studies
+  - dsa/dynamic-programming
+  - ai-system-design/ai-case-studies
+  - dsa/greedy-intervals
+  - system-design/interview-craft
+  - dsa/tries-bits
+  - system-design/product-scale
+  - ai-system-design/ranking-scale
+  difficulties:
+  - medium
+  - hard
+  problems_per_week: 5
+  mocks_per_week: 2
+  problem_lists:
+  - beyond-core
+- title: Mock loop and revision
+  weeks: 4
+  focus: Full interview loops, re-doing weak rubric areas, and spaced review of everything marked shaky.
+  difficulties:
+  - medium
+  - hard
+  problems_per_week: 6
+  mocks_per_week: 3
+optional:
+- ai-system-design/ml-foundations
+- ai-system-design/deep-learning
+- ai-system-design/fine-tuning
+- dsa/tries-bits
+- system-design/security
+- dsa/greedy-intervals
+- dsa/backtracking
+- ai-system-design/ml-systems
+- ai-system-design/ranking-scale
+- ai-system-design/llm-platform
+- system-design/product-scale
+- system-design/infrastructure-scale
+- dsa/dynamic-programming
+- system-design/architecture
+- system-design/communication
+- dsa/heaps
+- dsa/graphs
+- low-level-design/concurrency
+- low-level-design/object-design

@@ -1,0 +1,580 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    c:
+      kind: client
+      x: 0.0
+      y: 2.4
+      label: submit
+    q:
+      kind: queue
+      x: 3.5
+      y: 2.4
+      label: task queue
+    w1:
+      kind: worker
+      x: 7.0
+      y: 0.8
+      label: worker
+    w2:
+      kind: worker
+      x: 7.0
+      y: 2.4
+      label: worker
+    w3:
+      kind: worker
+      x: 7.0
+      y: 4.0
+      label: worker
+    fut:
+      kind: doc
+      x: 3.5
+      y: 0.0
+      label: future
+    ds:
+      kind: db
+      x: 11.0
+      y: 2.4
+      label: downstream
+  links:
+    a:
+      from: c
+      to: q
+    b:
+      from: q
+      to: w1
+    c:
+      from: q
+      to: w2
+    d:
+      from: q
+      to: w3
+    e:
+      from: w2
+      to: ds
+    f:
+      from: c
+      to: fut
+      style: dashed
+    g:
+      from: w1
+      to: fut
+      style: dashed
+      label: result
+  flows: []
+title: Thread Pools, Futures and Cancellation
+level: advanced
+minutes: 30
+summary: Sizing a pool, queueing, results and errors, timeouts, and stopping work nobody is waiting for.
+key_points:
+- CPU-bound pools match the cores; I/O pools are sized by waiting time.
+- Bound both the workers and the queue.
+- Exceptions live in the future until you read it.
+- Cancellation is cooperative.
+interview:
+- q: How can a pool deadlock itself?
+  a: A task submits a subtask to the same full pool and waits for it.
+  level: advanced
+- q: How do you size an I/O pool?
+  a: Roughly arrival rate × time each task takes (Little's law), capped by what the downstream can bear.
+  level: advanced
+code:
+- title: Results and failures from a pool
+  note: One job fails; the rest complete.
+  python: |
+    import time
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    def fetch(i):
+        time.sleep(0.05)                       # I/O wait
+        if i == 7:
+            raise ValueError("bad record 7")
+        return i * 10
+
+    start, total, failures = time.time(), 0, []
+    with ThreadPoolExecutor(max_workers=5) as pool:     # waits for all work on exit
+        futures = {pool.submit(fetch, i): i for i in range(20)}
+        for f in as_completed(futures):
+            try:
+                total += f.result()                     # exceptions surface here, not silently
+            except ValueError as e:
+                failures.append(str(e))
+    print("total", total, "failures", failures)
+    print(f"20 jobs of 50 ms on 5 workers: about {time.time() - start:.2f} s")
+  go: "package main\n\nimport (\n\t\"errors\"\n\t\"fmt\"\n\t\"sync\"\n\t\"time\"\n)\n\nfunc fetch(i int) (int, error)\
+    \ {\n\ttime.Sleep(50 * time.Millisecond)\n\tif i == 7 {\n\t\treturn 0, errors.New(\"bad record 7\")\n\t}\n\t\
+    return i * 10, nil\n}\n\nfunc main() {\n\tstart := time.Now()\n\tjobs := make(chan int)\n\tvar (\n\t\tmu   \
+    \    sync.Mutex\n\t\twg       sync.WaitGroup\n\t\ttotal    int\n\t\tfailures []error\n\t)\n\tfor range 5 { //\
+    \ five workers, however many jobs\n\t\twg.Add(1)\n\t\tgo func() {\n\t\t\tdefer wg.Done()\n\t\t\tfor i := range\
+    \ jobs {\n\t\t\t\tv, err := fetch(i)\n\t\t\t\tmu.Lock()\n\t\t\t\tif err != nil {\n\t\t\t\t\tfailures = append(failures,\
+    \ err)\n\t\t\t\t} else {\n\t\t\t\t\ttotal += v\n\t\t\t\t}\n\t\t\t\tmu.Unlock()\n\t\t\t}\n\t\t}()\n\t}\n\tfor\
+    \ i := range 20 {\n\t\tjobs <- i\n\t}\n\tclose(jobs)\n\twg.Wait()\n\tfmt.Println(\"total\", total, \"failures\"\
+    , failures, \"in\", time.Since(start).Round(10*time.Millisecond))\n}\n"
+  java: |
+    import java.util.*;
+    import java.util.concurrent.*;
+
+    public class Main {
+        public static void main(String[] args) throws Exception {
+            // Bounded pool and bounded queue; when both are full the caller runs the task (backpressure).
+            var pool = new ThreadPoolExecutor(5, 5, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(10),
+                    new ThreadPoolExecutor.CallerRunsPolicy());
+            List<Future<Integer>> futures = new ArrayList<>();
+            for (int i = 0; i < 20; i++) {
+                int id = i;
+                futures.add(pool.submit(() -> {
+                    Thread.sleep(50);
+                    if (id == 7) throw new IllegalStateException("bad record 7");
+                    return id * 10;
+                }));
+            }
+            int total = 0;
+            List<String> failures = new ArrayList<>();
+            for (var f : futures) {
+                try { total += f.get(); }
+                catch (ExecutionException e) { failures.add(e.getCause().getMessage()); }
+            }
+            pool.shutdown();
+            System.out.println("total " + total + " failures " + failures);
+        }
+    }
+goals:
+- text: Size a pool from the workload
+  step: 2
+- text: Collect results and errors
+  step: 4
+- text: Cancel and time out work
+  step: 5
+steps:
+- short: Why pool
+  chapter: problem
+  title: A thread per request
+  body:
+  - Creating threads costs time and memory, and unlimited creation takes the process down under load.
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: submit
+      w1:
+        kind: worker
+        x: 7.0
+        y: 0.8
+        label: worker
+    links: {}
+    flows: []
+- short: Pool
+  chapter: solution
+  title: Reuse a fixed set
+  body:
+  - Tasks wait in a queue; workers take the next one.
+  changes:
+  - + bounded workers and queue
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: submit
+      q:
+        kind: queue
+        x: 3.5
+        y: 2.4
+        label: task queue
+        state: new
+      w1:
+        kind: worker
+        x: 7.0
+        y: 0.8
+        label: worker
+      w2:
+        kind: worker
+        x: 7.0
+        y: 2.4
+        label: worker
+        state: new
+      w3:
+        kind: worker
+        x: 7.0
+        y: 4.0
+        label: worker
+        state: new
+    links:
+      a:
+        from: c
+        to: q
+      b:
+        from: q
+        to: w1
+      c:
+        from: q
+        to: w2
+      d:
+        from: q
+        to: w3
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+    - route:
+      - a
+      - c
+      kind: req
+    - route:
+      - a
+      - d
+      kind: req
+- short: Sizing
+  chapter: technique
+  title: Depends on where time goes
+  body:
+  - 'Computing: about one per core. Waiting on I/O: many more, limited by the downstream.'
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: submit
+      q:
+        kind: queue
+        x: 3.5
+        y: 2.4
+        label: task queue
+      w1:
+        kind: worker
+        x: 7.0
+        y: 0.8
+        label: worker
+      w2:
+        kind: worker
+        x: 7.0
+        y: 2.4
+        label: worker
+      w3:
+        kind: worker
+        x: 7.0
+        y: 4.0
+        label: worker
+      ds:
+        kind: db
+        x: 11.0
+        y: 2.4
+        label: downstream
+        state: new
+    links:
+      a:
+        from: c
+        to: q
+      b:
+        from: q
+        to: w1
+      c:
+        from: q
+        to: w2
+      d:
+        from: q
+        to: w3
+      e:
+        from: w2
+        to: ds
+    flows:
+    - route:
+      - c
+      - e
+      kind: req
+- short: Futures
+  chapter: technique
+  title: A handle to a later result
+  body:
+  - Submit returns at once; reading the future blocks and rethrows any failure.
+  callout:
+    kind: warning
+    text: A future you never read swallows its exception.
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: submit
+      q:
+        kind: queue
+        x: 3.5
+        y: 2.4
+        label: task queue
+      w1:
+        kind: worker
+        x: 7.0
+        y: 0.8
+        label: worker
+      w2:
+        kind: worker
+        x: 7.0
+        y: 2.4
+        label: worker
+      w3:
+        kind: worker
+        x: 7.0
+        y: 4.0
+        label: worker
+      fut:
+        kind: doc
+        x: 3.5
+        y: 0.0
+        label: future
+        state: new
+      ds:
+        kind: db
+        x: 11.0
+        y: 2.4
+        label: downstream
+    links:
+      a:
+        from: c
+        to: q
+      b:
+        from: q
+        to: w1
+      c:
+        from: q
+        to: w2
+      d:
+        from: q
+        to: w3
+      e:
+        from: w2
+        to: ds
+      f:
+        from: c
+        to: fut
+        style: dashed
+      g:
+        from: w1
+        to: fut
+        style: dashed
+        label: result
+    flows:
+    - route:
+      - f
+      kind: req
+    - route:
+      - b
+      - g
+      kind: req
+- short: Rejection
+  chapter: tradeoff
+  title: Queue full
+  body:
+  - Run in the caller, reject, or block. Decide before production decides for you.
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: submit
+      q:
+        kind: queue
+        x: 3.5
+        y: 2.4
+        label: task queue
+        tags:
+        - text: full
+          tone: red
+      w1:
+        kind: worker
+        x: 7.0
+        y: 0.8
+        label: worker
+      w2:
+        kind: worker
+        x: 7.0
+        y: 2.4
+        label: worker
+      w3:
+        kind: worker
+        x: 7.0
+        y: 4.0
+        label: worker
+      fut:
+        kind: doc
+        x: 3.5
+        y: 0.0
+        label: future
+      ds:
+        kind: db
+        x: 11.0
+        y: 2.4
+        label: downstream
+    links:
+      a:
+        from: c
+        to: q
+      b:
+        from: q
+        to: w1
+      c:
+        from: q
+        to: w2
+      d:
+        from: q
+        to: w3
+      e:
+        from: w2
+        to: ds
+      f:
+        from: c
+        to: fut
+        style: dashed
+      g:
+        from: w1
+        to: fut
+        style: dashed
+        label: result
+    flows: []
+- short: Cancel
+  chapter: technique
+  title: Cooperate to stop
+  body:
+  - Signal through a context, an interrupt or a flag that the task checks; give every remote call a deadline.
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: submit
+      q:
+        kind: queue
+        x: 3.5
+        y: 2.4
+        label: task queue
+      w1:
+        kind: worker
+        x: 7.0
+        y: 0.8
+        label: worker
+      w2:
+        kind: worker
+        x: 7.0
+        y: 2.4
+        label: worker
+        state: hot
+      w3:
+        kind: worker
+        x: 7.0
+        y: 4.0
+        label: worker
+      fut:
+        kind: doc
+        x: 3.5
+        y: 0.0
+        label: future
+      ds:
+        kind: db
+        x: 11.0
+        y: 2.4
+        label: downstream
+        state: hot
+    links:
+      a:
+        from: c
+        to: q
+      b:
+        from: q
+        to: w1
+      c:
+        from: q
+        to: w2
+      d:
+        from: q
+        to: w3
+      e:
+        from: w2
+        to: ds
+      f:
+        from: c
+        to: fut
+        style: dashed
+      g:
+        from: w1
+        to: fut
+        style: dashed
+        label: result
+    flows: []
+- short: Isolation
+  chapter: insight
+  title: One pool per dependency
+  body:
+  - A slow dependency then exhausts only its own workers, not the whole service.
+  callout:
+    kind: staff
+    text: This is the bulkhead pattern; pair it with a circuit breaker.
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: submit
+      q:
+        kind: queue
+        x: 3.5
+        y: 2.4
+        label: task queue
+      w1:
+        kind: worker
+        x: 7.0
+        y: 0.8
+        label: worker
+      w2:
+        kind: worker
+        x: 7.0
+        y: 2.4
+        label: worker
+      w3:
+        kind: worker
+        x: 7.0
+        y: 4.0
+        label: worker
+      fut:
+        kind: doc
+        x: 3.5
+        y: 0.0
+        label: future
+      ds:
+        kind: db
+        x: 11.0
+        y: 2.4
+        label: downstream
+    links:
+      a:
+        from: c
+        to: q
+      b:
+        from: q
+        to: w1
+      c:
+        from: q
+        to: w2
+      d:
+        from: q
+        to: w3
+      e:
+        from: w2
+        to: ds
+      f:
+        from: c
+        to: fut
+        style: dashed
+      g:
+        from: w1
+        to: fut
+        style: dashed
+        label: result
+    flows: []

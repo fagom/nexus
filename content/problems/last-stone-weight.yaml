@@ -1,0 +1,65 @@
+title: Smash the Heaviest
+difficulty: easy
+topics:
+- heap
+statement: Repeatedly take the two heaviest stones `x ≤ y` and smash them. If equal, both vanish; otherwise one stone of weight
+  `y − x` remains. Return the last stone's weight, or `0` if none remain.
+signature:
+  function: lastStoneWeight
+  params:
+  - name: stones
+    type: int[]
+  returns: int
+examples:
+- input: stones = [2, 7, 4, 1, 8, 1]
+  output: '1'
+constraints:
+- 1 ≤ len(stones) ≤ 30
+hints:
+- A max-heap gives you the two heaviest each round.
+editorial: Push everything onto a max-heap (in Python, negate values). Pop two, push the difference if non-zero, repeat until
+  at most one is left.
+complexity: O(n log n) time
+tests:
+  - {args: [[2, 7, 4, 1, 8, 1]], expected: 1}
+  - {args: [[1]], expected: 1}
+  - {args: [[3, 3]], expected: 0}
+hidden:
+  - {args: [[10, 4, 2, 10]], expected: 2}
+  - {args: [[9, 3, 2, 10, 1, 7]], expected: 0}
+solutions:
+  python: |
+    class Solution:
+        def lastStoneWeight(self, stones: List[int]) -> int:
+            h = [-s for s in stones]; heapify(h)
+            while len(h) > 1:
+                y, x = -heappop(h), -heappop(h)
+                if y != x: heappush(h, x - y)
+            return -h[0] if h else 0
+  go: |
+    import "sort"
+
+    func lastStoneWeight(stones []int) int {
+    	s := append([]int{}, stones...)
+    	for len(s) > 1 {
+    		sort.Ints(s)
+    		y, x := s[len(s)-1], s[len(s)-2]
+    		s = s[:len(s)-2]
+    		if y != x {
+    			s = append(s, y-x)
+    		}
+    	}
+    	if len(s) == 0 {
+    		return 0
+    	}
+    	return s[0]
+    }
+  java: |
+    class Solution {
+        public int lastStoneWeight(int[] stones) {
+            PriorityQueue<Integer> pq = new PriorityQueue<>(Collections.reverseOrder());
+            for (int s : stones) pq.add(s);
+            while (pq.size() > 1) { int y = pq.poll(), x = pq.poll(); if (y != x) pq.add(y - x); }
+            return pq.isEmpty() ? 0 : pq.peek();
+        }
+    }

@@ -1,0 +1,77 @@
+kind: system-design
+title: Design a social news feed
+level: L5–L7
+lesson: system-design/case-studies/news-feed
+prompt: 'Design the home feed for a social network: users follow others and see a ranked feed of recent posts.'
+scope_notes:
+- 300 million daily active users; average 200 follows; some accounts have 50M+ followers.
+- Users open the feed ~10 times a day; posting is ~1% of reads.
+- Feed should load in under 300 ms at p99.
+- Ranking matters, but chronological with light ranking is acceptable for v1.
+rubric:
+- id: requirements
+  title: Requirements and scope
+  weight: 1.0
+  must_mention:
+  - functional requirements
+  - non-functional requirements (latency, availability, consistency)
+  - read/write ratio
+  - freshness expectations
+- id: estimates
+  title: Estimates
+  weight: 0.75
+  must_mention:
+  - feed reads per second (~35k avg)
+  - posts per second
+  - fan-out volume
+- id: fanout
+  title: Fan-out strategy
+  weight: 1.5
+  must_mention:
+  - fan-out on write vs read
+  - celebrity / hot-account problem
+  - hybrid approach
+  staff_signals:
+  - quantifies write amplification
+  - handles inactive users cheaply
+- id: storage
+  title: Data model and storage
+  weight: 1.0
+  must_mention:
+  - post store
+  - follow graph
+  - per-user feed cache (ids only)
+  - hydration of posts
+- id: ranking
+  title: Ranking and pagination
+  weight: 1.0
+  must_mention:
+  - candidate generation + ranking
+  - cursor pagination
+  staff_signals:
+  - model features and feedback loop
+- id: tradeoffs
+  title: Failure handling and trade-offs
+  weight: 1.0
+  must_mention:
+  - cache misses / rebuilds
+  - consistency of deletes and edits
+  - backfill on follow
+  staff_signals:
+  - cost and capacity numbers
+  - evolution plan
+reference_answer: 'Hybrid fan-out: on post, a fan-out service pushes post ids into followers'' feed caches (Redis lists, capped
+  ~800) for normal accounts; posts by accounts above a follower threshold are not fanned out but merged at read time. Feed
+  read = cached ids + recent celebrity posts → hydrate from a post cache → rank → return with a cursor.
+
+
+  Storage: posts in a sharded KV/wide-column store keyed by post id; follow graph in a sharded store with both directions;
+  feed caches rebuilt on demand for users inactive for weeks (skip fan-out to them).
+
+
+  Estimates: 300M DAU × 10 opens ≈ 3B reads/day ≈ 35k/s avg, ~100k/s peak; ~30M posts/day ≈ 350/s; avg fan-out 200 → 70k feed
+  inserts/s.
+
+
+  Deletes: tombstone the post; hydration filters it. Ranking: lightweight model over candidates with engagement features;
+  log impressions to train. Failure: if feed cache is lost, rebuild from followees'' recent posts (pull path).'

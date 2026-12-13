@@ -1,0 +1,599 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    post:
+      kind: client
+      x: 0
+      y: 2.4
+      label: new post
+    hash:
+      kind: guardrail
+      x: 2.6
+      y: 2.4
+      label: hash match
+    fast:
+      kind: model
+      x: 5.2
+      y: 2.4
+      label: fast classifiers
+      sub: text · image · video
+    llm:
+      kind: llm
+      x: 8
+      y: 2.4
+      label: LLM policy check
+      sub: ambiguous few %
+    human:
+      kind: user
+      x: 10.8
+      y: 2.4
+      label: review queue
+      sub: priority = severity × reach
+    act:
+      kind: service
+      x: 5.2
+      y: 4.8
+      label: actions
+      sub: allow · limit · remove
+    appeal:
+      kind: user
+      x: 8
+      y: 4.8
+      label: appeals
+    train:
+      kind: dataset
+      x: 10.8
+      y: 0
+      label: labels → retrain
+  links:
+    a:
+      from: post
+      to: hash
+    b:
+      from: hash
+      to: fast
+    c:
+      from: fast
+      to: llm
+      label: unsure
+    d:
+      from: llm
+      to: human
+      label: unsure
+    e:
+      from: fast
+      to: act
+    f:
+      from: human
+      to: act
+      via:
+      - - 10.8
+        - 5.8
+      - - 5.2
+        - 5.8
+    g:
+      from: act
+      to: appeal
+      style: dashed
+    h:
+      from: human
+      to: train
+      style: faint
+  flows:
+  - route:
+    - a
+    - b
+    - e
+    kind: req
+    rate: 1.4
+    count: 3
+  - route:
+    - c
+    - d
+    kind: req
+    rate: 0.5
+goals:
+- text: Design a tiered moderation pipeline
+  step: 3
+- text: Balance precision, recall and reviewer capacity
+  step: 5
+steps:
+- short: Scope
+  chapter: setup
+  title: 500 million posts a day
+  body:
+  - People can review only a tiny share, so automation decides most.
+  scene:
+    entities:
+      post:
+        kind: client
+        x: 0
+        y: 2.4
+        label: new post
+    links: {}
+    flows: []
+- short: Cheap
+  chapter: technique
+  title: Hashes first
+  body:
+  - Known bad media is matched instantly.
+  scene:
+    entities:
+      post:
+        kind: client
+        x: 0
+        y: 2.4
+        label: new post
+      hash:
+        kind: guardrail
+        x: 2.6
+        y: 2.4
+        label: hash match
+        state: new
+    links:
+      a:
+        from: post
+        to: hash
+    flows:
+    - route:
+      - a
+      kind: req
+- short: Classify
+  chapter: solution
+  title: Fast models per type
+  body:
+  - Text, images and video, with per-category thresholds.
+  scene:
+    entities:
+      post:
+        kind: client
+        x: 0
+        y: 2.4
+        label: new post
+      hash:
+        kind: guardrail
+        x: 2.6
+        y: 2.4
+        label: hash match
+      fast:
+        kind: model
+        x: 5.2
+        y: 2.4
+        label: fast classifiers
+        sub: text · image · video
+        state: new
+      act:
+        kind: service
+        x: 5.2
+        y: 4.8
+        label: actions
+        sub: allow · limit · remove
+        state: new
+    links:
+      a:
+        from: post
+        to: hash
+      b:
+        from: hash
+        to: fast
+      e:
+        from: fast
+        to: act
+    flows:
+    - route:
+      - a
+      - b
+      - e
+      kind: req
+- short: Escalate
+  chapter: technique
+  title: An LLM reads the policy
+  body:
+  - Only the ambiguous few percent.
+  scene:
+    entities:
+      post:
+        kind: client
+        x: 0
+        y: 2.4
+        label: new post
+      hash:
+        kind: guardrail
+        x: 2.6
+        y: 2.4
+        label: hash match
+      fast:
+        kind: model
+        x: 5.2
+        y: 2.4
+        label: fast classifiers
+        sub: text · image · video
+      llm:
+        kind: llm
+        x: 8
+        y: 2.4
+        label: LLM policy check
+        sub: ambiguous few %
+        state: new
+      act:
+        kind: service
+        x: 5.2
+        y: 4.8
+        label: actions
+        sub: allow · limit · remove
+    links:
+      a:
+        from: post
+        to: hash
+      b:
+        from: hash
+        to: fast
+      c:
+        from: fast
+        to: llm
+        label: unsure
+      e:
+        from: fast
+        to: act
+    flows:
+    - route:
+      - c
+      kind: req
+- short: Humans
+  chapter: technique
+  title: Priority by severity and reach
+  body:
+  - Their decisions are the ground truth.
+  scene:
+    entities:
+      post:
+        kind: client
+        x: 0
+        y: 2.4
+        label: new post
+      hash:
+        kind: guardrail
+        x: 2.6
+        y: 2.4
+        label: hash match
+      fast:
+        kind: model
+        x: 5.2
+        y: 2.4
+        label: fast classifiers
+        sub: text · image · video
+      llm:
+        kind: llm
+        x: 8
+        y: 2.4
+        label: LLM policy check
+        sub: ambiguous few %
+      human:
+        kind: user
+        x: 10.8
+        y: 2.4
+        label: review queue
+        sub: priority = severity × reach
+        state: new
+      act:
+        kind: service
+        x: 5.2
+        y: 4.8
+        label: actions
+        sub: allow · limit · remove
+    links:
+      a:
+        from: post
+        to: hash
+      b:
+        from: hash
+        to: fast
+      c:
+        from: fast
+        to: llm
+        label: unsure
+      d:
+        from: llm
+        to: human
+        label: unsure
+      e:
+        from: fast
+        to: act
+      f:
+        from: human
+        to: act
+        via:
+        - - 10.8
+          - 5.8
+        - - 5.2
+          - 5.8
+    flows:
+    - route:
+      - c
+      - d
+      - f
+      kind: req
+- short: Loop
+  chapter: tradeoff
+  title: Appeals and retraining
+  body:
+  - Wrong removals are restored, and labels improve the models.
+  callout:
+    kind: interview
+    text: 'Report prevalence: how much violating content people actually see.'
+  scene:
+    entities:
+      post:
+        kind: client
+        x: 0
+        y: 2.4
+        label: new post
+      hash:
+        kind: guardrail
+        x: 2.6
+        y: 2.4
+        label: hash match
+      fast:
+        kind: model
+        x: 5.2
+        y: 2.4
+        label: fast classifiers
+        sub: text · image · video
+      llm:
+        kind: llm
+        x: 8
+        y: 2.4
+        label: LLM policy check
+        sub: ambiguous few %
+      human:
+        kind: user
+        x: 10.8
+        y: 2.4
+        label: review queue
+        sub: priority = severity × reach
+      act:
+        kind: service
+        x: 5.2
+        y: 4.8
+        label: actions
+        sub: allow · limit · remove
+      appeal:
+        kind: user
+        x: 8
+        y: 4.8
+        label: appeals
+        state: new
+      train:
+        kind: dataset
+        x: 10.8
+        y: 0
+        label: labels → retrain
+        state: new
+    links:
+      a:
+        from: post
+        to: hash
+      b:
+        from: hash
+        to: fast
+      c:
+        from: fast
+        to: llm
+        label: unsure
+      d:
+        from: llm
+        to: human
+        label: unsure
+      e:
+        from: fast
+        to: act
+      f:
+        from: human
+        to: act
+        via:
+        - - 10.8
+          - 5.8
+        - - 5.2
+          - 5.8
+      g:
+        from: act
+        to: appeal
+        style: dashed
+      h:
+        from: human
+        to: train
+        style: faint
+    flows:
+    - route:
+      - g
+      - h
+      kind: data
+- short: Media
+  chapter: technique
+  title: Images, video and audio
+  body:
+  - Hashes catch known files; frames and transcripts go through the cascade.
+  callout:
+    kind: tip
+    text: Sample live streams and act quickly.
+  scene:
+    entities:
+      post:
+        kind: client
+        x: 0
+        y: 2.4
+        label: new post
+      hash:
+        kind: guardrail
+        x: 2.6
+        y: 2.4
+        label: hash match
+      fast:
+        kind: model
+        x: 5.2
+        y: 2.4
+        label: fast classifiers
+        sub: text · image · video
+      llm:
+        kind: llm
+        x: 8
+        y: 2.4
+        label: LLM policy check
+        sub: ambiguous few %
+      human:
+        kind: user
+        x: 10.8
+        y: 2.4
+        label: review queue
+        sub: priority = severity × reach
+      act:
+        kind: service
+        x: 5.2
+        y: 4.8
+        label: actions
+        sub: allow · limit · remove
+      appeal:
+        kind: user
+        x: 8
+        y: 4.8
+        label: appeals
+      train:
+        kind: dataset
+        x: 10.8
+        y: 0
+        label: labels → retrain
+    links:
+      a:
+        from: post
+        to: hash
+      b:
+        from: hash
+        to: fast
+      c:
+        from: fast
+        to: llm
+        label: unsure
+      d:
+        from: llm
+        to: human
+        label: unsure
+      e:
+        from: fast
+        to: act
+      f:
+        from: human
+        to: act
+        via:
+        - - 10.8
+          - 5.8
+        - - 5.2
+          - 5.8
+      g:
+        from: act
+        to: appeal
+        style: dashed
+      h:
+        from: human
+        to: train
+        style: faint
+    flows:
+    - route:
+      - a
+      - b
+      - e
+      kind: req
+- short: Priority
+  chapter: insight
+  title: Review what people are seeing
+  body:
+  - Sort by severity and predicted views, and protect the reviewers.
+  callout:
+    kind: staff
+    text: Turn thresholds into a headcount.
+  scene:
+    entities:
+      post:
+        kind: client
+        x: 0
+        y: 2.4
+        label: new post
+      hash:
+        kind: guardrail
+        x: 2.6
+        y: 2.4
+        label: hash match
+      fast:
+        kind: model
+        x: 5.2
+        y: 2.4
+        label: fast classifiers
+        sub: text · image · video
+      llm:
+        kind: llm
+        x: 8
+        y: 2.4
+        label: LLM policy check
+        sub: ambiguous few %
+      human:
+        kind: user
+        x: 10.8
+        y: 2.4
+        label: review queue
+        sub: priority = severity × reach
+        state: hot
+      act:
+        kind: service
+        x: 5.2
+        y: 4.8
+        label: actions
+        sub: allow · limit · remove
+      appeal:
+        kind: user
+        x: 8
+        y: 4.8
+        label: appeals
+      train:
+        kind: dataset
+        x: 10.8
+        y: 0
+        label: labels → retrain
+    links:
+      a:
+        from: post
+        to: hash
+      b:
+        from: hash
+        to: fast
+      c:
+        from: fast
+        to: llm
+        label: unsure
+      d:
+        from: llm
+        to: human
+        label: unsure
+      e:
+        from: fast
+        to: act
+      f:
+        from: human
+        to: act
+        via:
+        - - 10.8
+          - 5.8
+        - - 5.2
+          - 5.8
+      g:
+        from: act
+        to: appeal
+        style: dashed
+      h:
+        from: human
+        to: train
+        style: faint
+    flows:
+    - route:
+      - c
+      - d
+      - f
+      kind: req

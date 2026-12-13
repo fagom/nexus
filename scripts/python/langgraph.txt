@@ -1,0 +1,423 @@
+# LangGraph.
+=== state-graphs
+title: State Graphs
+level: intermediate
+minutes: 35
+summary: State, nodes, edges and reducers: the core of LangGraph.
+goal: Build and run a graph
+goal: Explain what a reducer does
+kp: Nodes receive state and return updates.
+kp: A reducer decides how an update combines with the existing value.
+kp: A compiled graph is runnable like a model.
+qa: Why did my list get overwritten? || Without a reducer the last write wins. Annotate the field with one such as operator.add.
+qa: When choose a graph over a plain function? || When you need checkpoints, pauses, streaming of steps or complex routing.
+ref: Graph API | https://docs.langchain.com/oss/python/langgraph/graph-api | LangChain docs
+flow: client:START > service:node A > service:node B > client:END
+> State | setup | A typed dict
+Everything the graph knows.
+> Nodes | technique | Functions
+Each returns only the keys it changes.
+> Reducers | insight | Merging
+`Annotated[list, operator.add]` appends instead of replacing.
+--- md
+## Building
+
+`StateGraph(State)`, `add_node`, `add_edge(START, ...)`, then `compile()`.
+
+## Messages
+
+`MessagesState` has a `messages` key with a reducer that appends and replaces by id.
+--- lab
+# %% [lab] 30 | First graph
+# %%
+import operator
+from typing import Annotated, TypedDict
+from langgraph.graph import StateGraph, START, END
+
+class State(TypedDict):
+    text: str
+    log: Annotated[list[str], operator.add]
+
+def clean(s: State):
+    return {"text": s["text"].strip().lower(), "log": ["clean"]}
+
+def count(s: State):
+    return {"log": [f"words={len(s['text'].split())}"]}
+
+g = StateGraph(State)
+g.add_node("clean", clean)
+g.add_node("count", count)
+g.add_edge(START, "clean")
+g.add_edge("clean", "count")
+g.add_edge("count", END)
+g.compile().invoke({"text": "  Hello Graph World ", "log": []})
+# %% [task] Add a redaction step
+# Build `app`: a graph over `State` with nodes `redact` then `count`, where `redact` replaces any word
+# containing `@` with `[email]` and logs `"redact"`.
+# %% [starter]
+def redact(s: State):
+    return {}
+
+app = None
+# %% [solution]
+def redact(s: State):
+    words = ["[email]" if "@" in w else w for w in s["text"].split()]
+    return {"text": " ".join(words), "log": ["redact"]}
+
+b = StateGraph(State)
+b.add_node("redact", redact)
+b.add_node("count", count)
+b.add_edge(START, "redact")
+b.add_edge("redact", "count")
+b.add_edge("count", END)
+app = b.compile()
+# %% [check]
+out = app.invoke({"text": "mail ada@x.com today", "log": []})
+assert out["text"] == "mail [email] today", out["text"]
+assert out["log"] == ["redact", "words=3"], out["log"]
+=== routing-and-loops
+title: Routing and Loops
+level: intermediate
+minutes: 35
+summary: Conditional edges, cycles with a stopping rule, and parallel branches with Send.
+goal: Route on state
+goal: Loop safely
+kp: A conditional edge is a function returning the next node's name.
+kp: Every cycle needs a stopping condition and the recursion limit as a backstop.
+kp: Send fans out to the same node with different inputs.
+qa: How do you stop a loop? || A counter or quality test in the routing function; the recursion limit catches mistakes.
+qa: What is map-reduce in a graph? || Send one task per item, collect results through a reducer, then a node combines them.
+ref: Graph API | https://docs.langchain.com/oss/python/langgraph/graph-api | LangChain docs
+flow: client:START > service:draft > guardrail:check > client:END
+> Branch | setup | Conditional edges
+`add_conditional_edges("check", route)`
+> Cycle | technique | Back to an earlier node
+Draft, check, revise until good enough.
+> Fan out | insight | Send
+`[Send("work", {"item": i}) for i in items]`
+--- md
+## Limits
+
+`invoke(..., {"recursion_limit": 25})` stops runaway graphs with an error rather than a bill.
+--- lab
+# %% [lab] 35 | Loop until good
+# %%
+from typing import Annotated, TypedDict
+import operator
+from langgraph.graph import StateGraph, START, END
+from langgraph.types import Send
+
+class Work(TypedDict):
+    items: list[str]
+    done: Annotated[list[str], operator.add]
+
+def fan(s: Work):
+    return [Send("shout", {"item": i}) for i in s["items"]]
+
+g = StateGraph(Work)
+g.add_node("shout", lambda s: {"done": [s["item"].upper()]})
+g.add_conditional_edges(START, fan, ["shout"])
+g.add_edge("shout", END)
+g.compile().invoke({"items": ["a", "b"], "done": []})
+# %% [task] Revise until it passes
+# State has `text` and `tries`. Build `app`: node `revise` appends `"!"` to the text and adds 1 to `tries`;
+# loop while the text has fewer than 3 `"!"` **and** `tries < 5`.
+# %% [starter]
+class Draft(TypedDict):
+    text: str
+    tries: int
+
+app = None
+# %% [solution]
+class Draft(TypedDict):
+    text: str
+    tries: int
+
+def revise(s: Draft):
+    return {"text": s["text"] + "!", "tries": s["tries"] + 1}
+
+def route(s: Draft):
+    return "revise" if s["text"].count("!") < 3 and s["tries"] < 5 else END
+
+b = StateGraph(Draft)
+b.add_node("revise", revise)
+b.add_edge(START, "revise")
+b.add_conditional_edges("revise", route, ["revise", END])
+app = b.compile()
+# %% [check]
+assert app.invoke({"text": "go", "tries": 0}) == {"text": "go!!!", "tries": 3}
+assert app.invoke({"text": "go!!!!", "tries": 0})["tries"] == 1, "Already good: one revision only"
+assert app.invoke({"text": "x", "tries": 4})["tries"] == 5, "Stop at 5 tries"
+=== checkpoints-and-memory
+title: Checkpoints and Memory
+level: advanced
+minutes: 35
+summary: Save state per thread, resume conversations, inspect history and keep long-term memory in a store.
+goal: Persist a conversation by thread id
+goal: Read a graph's saved state
+kp: A checkpointer saves state after each step, keyed by thread_id.
+kp: Threads are short-term memory; a store holds facts across threads.
+kp: Use a database-backed checkpointer in production.
+qa: What does a checkpoint enable? || Resuming after failure or a pause, multi-turn memory and replaying from an earlier point.
+qa: Why separate store and checkpointer? || Conversation state is per thread; user preferences must outlive any one thread.
+ref: Persistence | https://docs.langchain.com/oss/python/langgraph/persistence | LangChain docs
+flow: user:turn > agent:graph > db:checkpointer > note:state
+> Thread | setup | An id per conversation
+`{"configurable": {"thread_id": "a"}}`
+> Save | technique | After every step
+`compile(checkpointer=InMemorySaver())`
+> Recall | insight | Inspect and resume
+`graph.get_state(config)`
+--- md
+## Growth
+
+History grows without bound. Trim or summarise before it fills the context window.
+--- lab
+# %% [lab] 30 | Memory per thread
+# %%
+import nexus_lab
+from langgraph.graph import StateGraph, START, MessagesState
+from langgraph.checkpoint.memory import InMemorySaver
+
+model = nexus_lab.model(lambda messages: f"I have seen {sum(m.type == 'human' for m in messages)} of your messages.")
+
+def chat(s: MessagesState):
+    return {"messages": [model.invoke(s["messages"])]}
+
+def build(checkpointer=None):
+    g = StateGraph(MessagesState)
+    g.add_node("chat", chat)
+    g.add_edge(START, "chat")
+    return g.compile(checkpointer=checkpointer)
+
+app = build(InMemorySaver())
+a = {"configurable": {"thread_id": "a"}}
+app.invoke({"messages": [("user", "hi")]}, a)
+app.invoke({"messages": [("user", "again")]}, a)["messages"][-1].content
+# %% [task] Answer per thread
+# Write `say(app, thread, text) -> str` that sends one user message on that thread and returns the reply,
+# and `turns(app, thread) -> int` giving how many human messages the thread has saved.
+# %% [starter]
+def say(app, thread, text):
+    return ""
+
+def turns(app, thread):
+    return 0
+# %% [solution]
+def say(app, thread, text):
+    out = app.invoke({"messages": [("user", text)]}, {"configurable": {"thread_id": thread}})
+    return out["messages"][-1].content
+
+def turns(app, thread):
+    state = app.get_state({"configurable": {"thread_id": thread}})
+    return sum(m.type == "human" for m in state.values.get("messages", []))
+# %% [check]
+fresh = build(InMemorySaver())
+assert say(fresh, "x", "one").startswith("I have seen 1")
+assert say(fresh, "x", "two").startswith("I have seen 2"), "The thread should remember"
+assert say(fresh, "y", "one").startswith("I have seen 1"), "Threads are separate"
+assert (turns(fresh, "x"), turns(fresh, "y"), turns(fresh, "z")) == (2, 1, 0)
+=== human-in-the-loop
+title: Human in the Loop
+level: advanced
+minutes: 35
+summary: Pause a graph with interrupt, show the person what will happen, and resume with their answer.
+goal: Pause before a consequential action
+goal: Resume with a decision
+kp: interrupt() saves state and returns control to the caller.
+kp: Command(resume=...) supplies the value that interrupt returns.
+kp: The node restarts from its beginning on resume, so do side effects after the interrupt.
+qa: What happens to code before interrupt on resume? || It runs again. Keep it free of side effects or make it idempotent.
+qa: What is needed for interrupts to work? || A checkpointer and a thread id.
+ref: Interrupts | https://docs.langchain.com/oss/python/langgraph/interrupts | LangChain docs
+flow: agent:propose > guardrail:interrupt > user:human > tool:act
+> Pause | setup | interrupt
+The graph stops and returns the question.
+> Decide | technique | Out of band
+It can wait days; state is saved.
+> Resume | insight | Command
+The answer becomes the return value of `interrupt`.
+--- md
+## Design
+
+Show exactly what will be done, not a summary. Support approve, edit and reject, and record who decided.
+--- lab
+# %% [lab] 30 | Approve before acting
+# %%
+from typing import TypedDict
+from langgraph.graph import StateGraph, START
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.types import interrupt, Command
+
+class State(TypedDict):
+    amount: int
+    status: str
+
+def pay(s: State):
+    ok = interrupt({"question": "Send payment?", "amount": s["amount"]})
+    return {"status": "sent" if ok else "cancelled"}
+
+g = StateGraph(State)
+g.add_node("pay", pay)
+g.add_edge(START, "pay")
+app = g.compile(checkpointer=InMemorySaver())
+cfg = {"configurable": {"thread_id": "1"}}
+paused = app.invoke({"amount": 500, "status": "new"}, cfg, version="v2")
+paused.interrupts[0].value
+# %%
+app.invoke(Command(resume=True), cfg, version="v2").value
+# %% [task] Only ask when it matters
+# Write node `pay` so amounts up to 100 are sent without asking, and larger amounts interrupt. The answer
+# `True` sends, `False` cancels, and a number sends **that** amount instead.
+# %% [starter]
+def pay(s: State):
+    return {"status": "sent"}
+# %% [solution]
+def pay(s: State):
+    if s["amount"] <= 100:
+        return {"status": "sent"}
+    answer = interrupt({"question": "Send payment?", "amount": s["amount"]})
+    if answer is False:
+        return {"status": "cancelled"}
+    amount = s["amount"] if answer is True else answer
+    return {"status": "sent", "amount": amount}
+# %% [check]
+def make():
+    b = StateGraph(State)
+    b.add_node("pay", pay)
+    b.add_edge(START, "pay")
+    return b.compile(checkpointer=InMemorySaver())
+c = {"configurable": {"thread_id": "t"}}
+small = make().invoke({"amount": 50, "status": "new"}, c, version="v2")
+assert not small.interrupts and small.value["status"] == "sent", "Small amounts need no approval"
+for answer, want in [(True, ("sent", 900)), (False, ("cancelled", 900)), (200, ("sent", 200))]:
+    a = make()
+    assert a.invoke({"amount": 900, "status": "new"}, c, version="v2").interrupts, "Large amounts must pause"
+    out = a.invoke(Command(resume=answer), c, version="v2").value
+    assert (out["status"], out["amount"]) == want, (answer, out)
+=== subgraphs-and-multi-agent
+title: Subgraphs and Multi-Agent Systems
+level: advanced
+minutes: 35
+summary: Compose graphs, hand work to specialists and keep their context apart.
+goal: Use a compiled graph as a node
+goal: Route work with a supervisor
+kp: A subgraph is a node; shared keys pass through.
+kp: A supervisor routes, specialists work, results return.
+kp: Multiple agents earn their cost through separation of context or permissions.
+qa: When is multi-agent the wrong choice? || When one agent with good tools does it: more agents add cost, latency and hand-off errors.
+qa: What should a hand-off contain? || The task, the constraints, what to return and only the context needed.
+ref: Subgraphs | https://docs.langchain.com/oss/python/langgraph/use-subgraphs | LangChain docs
+flow: agent:supervisor > agent:researcher > agent:writer > note:answer
+> Compose | setup | Graphs as nodes
+Each part is built and tested alone.
+> Route | technique | Supervisor
+Decides who works next, or that the job is done.
+> Isolate | insight | Separate context
+A specialist sees only its task.
+--- md
+## Shared and private state
+
+With the same keys a subgraph can be added directly. With different keys, call it inside a node and translate.
+--- lab
+# %% [lab] 30 | A supervisor and two specialists
+# %%
+from typing import Annotated, TypedDict
+import operator
+from langgraph.graph import StateGraph, START, END
+
+class State(TypedDict):
+    task: str
+    notes: Annotated[list[str], operator.add]
+
+def specialist(name):
+    g = StateGraph(State)
+    g.add_node("work", lambda s: {"notes": [f"{name}: {s['task']}"]})
+    g.add_edge(START, "work")
+    return g.compile()
+
+specialist("researcher").invoke({"task": "vector search", "notes": []})
+# %% [task] Route the work
+# Build `app`: from START, a routing function sends the task to node `math` if it contains a digit,
+# otherwise to `writer`. Each node adds `"<name>: <task>"` to the notes, and the graph ends.
+# %% [starter]
+app = None
+# %% [solution]
+def route(s: State):
+    return "math" if any(c.isdigit() for c in s["task"]) else "writer"
+
+def worker(name):
+    return lambda s: {"notes": [f"{name}: {s['task']}"]}
+
+b = StateGraph(State)
+b.add_node("math", worker("math"))
+b.add_node("writer", worker("writer"))
+b.add_conditional_edges(START, route, ["math", "writer"])
+b.add_edge("math", END)
+b.add_edge("writer", END)
+app = b.compile()
+# %% [check]
+assert app.invoke({"task": "add 2 and 3", "notes": []})["notes"] == ["math: add 2 and 3"]
+assert app.invoke({"task": "write a poem", "notes": []})["notes"] == ["writer: write a poem"]
+=== streaming-graphs
+title: Streaming
+level: intermediate
+minutes: 25
+summary: Stream node updates, custom progress events and model tokens.
+goal: Choose a stream mode
+goal: Emit your own progress events
+kp: updates gives each node's changes; values gives full state; messages gives tokens.
+kp: get_stream_writer sends custom events.
+kp: Streaming improves perceived latency, not total time.
+qa: What would you stream to a user? || Progress on long steps and tokens of the final answer, not internal prompts.
+qa: What does version="v2" change? || Every chunk is a dict with a type and data, whatever the mode.
+ref: Streaming | https://docs.langchain.com/oss/python/langgraph/streaming | LangChain docs
+flow: agent:graph > stream:events > client:UI
+> Updates | setup | Per node
+`stream(inputs, stream_mode="updates", version="v2")`
+> Custom | technique | Progress
+`get_stream_writer()({"done": 3})`
+> Tokens | insight | messages mode
+Model output as it is generated.
+--- md
+## Modes
+
+Several modes can be requested at once as a list; the chunk's `type` says which it is.
+--- lab
+# %% [lab] 20 | Watch a graph run
+# %%
+from typing import TypedDict
+from langgraph.graph import StateGraph, START
+from langgraph.config import get_stream_writer
+
+class State(TypedDict):
+    n: int
+
+def work(s: State):
+    write = get_stream_writer()
+    for i in range(s["n"]):
+        write({"progress": i + 1})
+    return {"n": s["n"] * 10}
+
+g = StateGraph(State)
+g.add_node("work", work)
+g.add_edge(START, "work")
+app = g.compile()
+for chunk in app.stream({"n": 3}, stream_mode=["updates", "custom"], version="v2"):
+    print(chunk["type"], chunk["data"])
+# %% [task] Collect the progress
+# Write `run(app, n)` returning `(progress_values, final_n)` from a single stream.
+# %% [starter]
+def run(app, n):
+    return [], 0
+# %% [solution]
+def run(app, n):
+    progress, final = [], None
+    for chunk in app.stream({"n": n}, stream_mode=["updates", "custom"], version="v2"):
+        if chunk["type"] == "custom":
+            progress.append(chunk["data"]["progress"])
+        else:
+            final = chunk["data"]["work"]["n"]
+    return progress, final
+# %% [check]
+assert run(app, 4) == ([1, 2, 3, 4], 40), run(app, 4)

@@ -1,0 +1,51 @@
+kind: ai-system-design
+title: Design a durable agent platform
+level: L5–L7
+lesson: ai-system-design/llm-platform/agent-platform
+prompt: Design a platform where AI agents run long tasks with tools, for many customers.
+scope_notes:
+- Tasks take minutes to days.
+- Some actions cannot be undone.
+- Customer code must not reach other customers.
+rubric:
+- id: execution
+  title: Durable execution
+  weight: 1.5
+  must_mention:
+  - persisted step history
+  - resume after crash
+  - recorded results not recomputed
+- id: tools
+  title: Tools and side effects
+  weight: 1.25
+  must_mention:
+  - idempotency
+  - permissions
+  - human approval
+  staff_signals:
+  - crash between action and record
+- id: isolation
+  title: Isolation and security
+  weight: 1.25
+  must_mention:
+  - sandbox
+  - no credentials inside
+  - network restrictions
+  - prompt injection
+- id: limits
+  title: Cost and control
+  weight: 1.0
+  must_mention:
+  - budgets
+  - loop detection
+  - cancel
+- id: quality
+  title: Observability and evaluation
+  weight: 1.0
+  must_mention:
+  - traces
+  - task evals
+  - versioning of running tasks
+reference_answer: An orchestrator records every model and tool call so runs can be replayed; a tool gateway enforces policy
+  and injects credentials; code runs in disposable sandboxes; risky steps wait for approval; budgets and traces make behaviour
+  bounded and inspectable.

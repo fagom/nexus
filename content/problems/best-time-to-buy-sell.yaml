@@ -1,0 +1,50 @@
+title: Best Day to Buy and Sell
+difficulty: easy
+topics: [arrays, greedy]
+statement: "`prices[i]` is a stock's price on day `i`. Choose one day to buy and a later day to sell. Return the largest profit possible, or `0` if no trade makes money."
+signature: {function: maxProfit, params: [{name: prices, type: "int[]"}], returns: int}
+examples:
+  - {input: "prices = [7, 1, 5, 3, 6, 4]", output: "5", explanation: "buy at 1, sell at 6"}
+  - {input: "prices = [7, 6, 4, 3, 1]", output: "0"}
+constraints: ["1 ≤ len(prices) ≤ 10⁵", "0 ≤ prices[i] ≤ 10⁴"]
+hints: ["For each day as the selling day, what is the best buying day before it?"]
+editorial: Scan once, tracking the lowest price so far; the best profit is the max of `price - lowest` over all days.
+complexity: "O(n) time, O(1) space"
+tests:
+  - {args: [[7, 1, 5, 3, 6, 4]], expected: 5}
+  - {args: [[7, 6, 4, 3, 1]], expected: 0}
+  - {args: [[1]], expected: 0}
+hidden:
+  - {args: [[2, 4, 1]], expected: 2}
+  - {args: [[3, 2, 6, 5, 0, 3]], expected: 4}
+  - {args: [[1, 2]], expected: 1}
+solutions:
+  python: |
+    class Solution:
+        def maxProfit(self, prices: List[int]) -> int:
+            low, best = float("inf"), 0
+            for p in prices:
+                low = min(low, p)
+                best = max(best, p - low)
+            return best
+  go: |
+    func maxProfit(prices []int) int {
+    	low, best := prices[0], 0
+    	for _, p := range prices {
+    		if p < low {
+    			low = p
+    		}
+    		if p-low > best {
+    			best = p - low
+    		}
+    	}
+    	return best
+    }
+  java: |
+    class Solution {
+        public int maxProfit(int[] prices) {
+            int low = Integer.MAX_VALUE, best = 0;
+            for (int p : prices) { low = Math.min(low, p); best = Math.max(best, p - low); }
+            return best;
+        }
+    }

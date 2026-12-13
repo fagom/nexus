@@ -1,0 +1,338 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    t1:
+      kind: user
+      x: 0
+      y: 0.6
+      label: tx A
+      sub: 'doctors on call: 2 → leave'
+    t2:
+      kind: user
+      x: 0
+      y: 3.8
+      label: tx B
+      sub: 'doctors on call: 2 → leave'
+    db:
+      kind: db
+      x: 4.4
+      y: 2.2
+      label: database
+      sub: snapshot isolation
+    result:
+      kind: panel
+      x: 7.4
+      y: 0.6
+      w: 3.8
+      h: 3.2
+      label: write skew
+      lines:
+      - A updates alice
+      - B updates bob
+      - no row conflict →
+      - both commit
+      - on call = 0 ✕
+  links:
+    a:
+      from: t1
+      to: db
+    b:
+      from: t2
+      to: db
+    c:
+      from: db
+      to: result
+      style: dashed
+  flows:
+  - route:
+    - a
+    kind: req
+    rate: 0.9
+  - route:
+    - b
+    kind: req
+    rate: 0.9
+  - route:
+    - c
+    kind: err
+    rate: 0.4
+goals:
+- text: Name the anomalies (dirty read, lost update, write skew, phantom)
+  step: 1
+- text: Map them to isolation levels
+  step: 2
+- text: Pick an approach for cross-service consistency
+  step: 4
+steps:
+- short: ACID
+  chapter: setup
+  title: Two transactions, one database
+  body:
+  - Transactions make several changes succeed or fail together. **Isolation** decides what concurrent ones can see
+    of each other.
+  scene:
+    entities:
+      t1:
+        kind: user
+        x: 0
+        y: 0.6
+        label: tx A
+        sub: 'doctors on call: 2 → leave'
+      t2:
+        kind: user
+        x: 0
+        y: 3.8
+        label: tx B
+        sub: 'doctors on call: 2 → leave'
+      db:
+        kind: db
+        x: 4.4
+        y: 2.2
+        label: database
+        sub: snapshot isolation
+    links:
+      a:
+        from: t1
+        to: db
+      b:
+        from: t2
+        to: db
+    flows:
+    - route:
+      - a
+      kind: req
+      bounce: true
+    - route:
+      - b
+      kind: req
+      bounce: true
+- short: Anomalies
+  chapter: problem
+  title: What weaker levels allow
+  body:
+  - Read committed still lets a value change between two reads. Snapshot isolation gives each transaction a consistent
+    view but can allow two decisions based on it.
+  scene:
+    entities:
+      t1:
+        kind: user
+        x: 0
+        y: 0.6
+        label: tx A
+        sub: 'doctors on call: 2 → leave'
+      t2:
+        kind: user
+        x: 0
+        y: 3.8
+        label: tx B
+        sub: 'doctors on call: 2 → leave'
+      db:
+        kind: db
+        x: 4.4
+        y: 2.2
+        label: database
+        sub: snapshot isolation
+        state: hot
+    links:
+      a:
+        from: t1
+        to: db
+      b:
+        from: t2
+        to: db
+    flows:
+    - route:
+      - a
+      kind: req
+      rate: 0.9
+    - route:
+      - b
+      kind: req
+      rate: 0.9
+- short: Skew
+  chapter: problem
+  title: Write skew
+  body:
+  - Two on-call doctors each see that the other is still on duty, and both go off call. Each write is fine alone;
+    together they break the rule.
+  scene:
+    entities:
+      t1:
+        kind: user
+        x: 0
+        y: 0.6
+        label: tx A
+        sub: 'doctors on call: 2 → leave'
+      t2:
+        kind: user
+        x: 0
+        y: 3.8
+        label: tx B
+        sub: 'doctors on call: 2 → leave'
+      db:
+        kind: db
+        x: 4.4
+        y: 2.2
+        label: database
+        sub: snapshot isolation
+      result:
+        kind: panel
+        x: 7.4
+        y: 0.6
+        w: 3.8
+        h: 3.2
+        label: write skew
+        lines:
+        - A updates alice
+        - B updates bob
+        - no row conflict →
+        - both commit
+        - on call = 0 ✕
+        state: new
+    links:
+      a:
+        from: t1
+        to: db
+      b:
+        from: t2
+        to: db
+      c:
+        from: db
+        to: result
+        style: dashed
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - b
+      kind: req
+    - route:
+      - c
+      kind: err
+- short: Fix
+  chapter: solution
+  title: Make the conflict visible
+  body:
+  - Use **serializable** isolation and retry on abort, or lock the rows you based the decision on with `SELECT …
+    FOR UPDATE`, or add a constraint.
+  callout:
+    kind: tip
+    text: Atomic single statements avoid many read-then-write races.
+  scene:
+    entities:
+      t1:
+        kind: user
+        x: 0
+        y: 0.6
+        label: tx A
+        sub: 'doctors on call: 2 → leave'
+      t2:
+        kind: user
+        x: 0
+        y: 3.8
+        label: tx B
+        sub: 'doctors on call: 2 → leave'
+      db:
+        kind: db
+        x: 4.4
+        y: 2.2
+        label: database
+        sub: snapshot isolation
+      result:
+        kind: panel
+        x: 7.4
+        y: 0.6
+        w: 3.8
+        h: 3.2
+        label: write skew
+        lines:
+        - A updates alice
+        - B updates bob
+        - no row conflict →
+        - both commit
+        - on call = 0 ✕
+    links:
+      a:
+        from: t1
+        to: db
+      b:
+        from: t2
+        to: db
+      c:
+        from: db
+        to: result
+        style: dashed
+    flows:
+    - route:
+      - a
+      kind: req
+      bounce: true
+    - route:
+      - b
+      kind: err
+- short: Cost
+  chapter: tradeoff
+  title: Stronger isolation, more aborts and waits
+  body:
+  - Choose the weakest level that keeps your invariants true, and write down which invariant that is.
+  callout:
+    kind: interview
+    text: Know your database's default; it usually isn't serializable.
+  scene:
+    entities:
+      t1:
+        kind: user
+        x: 0
+        y: 0.6
+        label: tx A
+        sub: 'doctors on call: 2 → leave'
+      t2:
+        kind: user
+        x: 0
+        y: 3.8
+        label: tx B
+        sub: 'doctors on call: 2 → leave'
+      db:
+        kind: db
+        x: 4.4
+        y: 2.2
+        label: database
+        sub: snapshot isolation
+      result:
+        kind: panel
+        x: 7.4
+        y: 0.6
+        w: 3.8
+        h: 3.2
+        label: write skew
+        lines:
+        - A updates alice
+        - B updates bob
+        - no row conflict →
+        - both commit
+        - on call = 0 ✕
+    links:
+      a:
+        from: t1
+        to: db
+      b:
+        from: t2
+        to: db
+      c:
+        from: db
+        to: result
+        style: dashed
+    flows:
+    - route:
+      - a
+      kind: req
+      rate: 0.9
+    - route:
+      - b
+      kind: req
+      rate: 0.9
+    - route:
+      - c
+      kind: err
+      rate: 0.4

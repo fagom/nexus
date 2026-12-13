@@ -1,0 +1,69 @@
+kind: ai-system-design
+title: Design a ChatGPT-style assistant
+level: L6–L7
+lesson: ai-system-design/ai-case-studies/chatgpt-assistant
+prompt: Design the backend of a consumer AI chat assistant used by tens of millions of people.
+scope_notes:
+- 20 million DAU, ~15 messages each per day, average reply 400 tokens.
+- Free and paid tiers with different models and limits.
+- Streaming responses; first token within ~1 second.
+- Supports web search and file uploads as tools.
+rubric:
+- id: requirements
+  title: Requirements and scope
+  weight: 1.0
+  must_mention:
+  - functional requirements
+  - non-functional requirements (latency, availability, consistency)
+  - tiers and limits
+  - latency targets
+  - safety requirements
+- id: request_path
+  title: Request path
+  weight: 1.25
+  must_mention:
+  - gateway/auth/rate limits
+  - orchestrator building context
+  - streaming (SSE)
+- id: serving
+  title: Model serving and capacity
+  weight: 1.5
+  must_mention:
+  - TTFT/TPOT
+  - continuous batching
+  - GPU capacity estimate
+  staff_signals:
+  - cost per token and levers
+- id: context
+  title: Conversation and context management
+  weight: 1.0
+  must_mention:
+  - history storage
+  - summarisation / truncation
+  - prompt caching
+- id: tools
+  title: Tools
+  weight: 1.0
+  must_mention:
+  - tool calling loop
+  - sandboxing
+  - untrusted tool output
+- id: safety_eval
+  title: Safety, evaluation and monitoring
+  weight: 1.25
+  must_mention:
+  - input/output classifiers
+  - abuse limits
+  - offline evals and online feedback
+reference_answer: 'Load: 300M messages/day ≈ 3.5k/s avg, ~10k/s peak; × 400 output tokens ≈ 4M tokens/s at peak. If an 8-GPU
+  replica serves ~10k tokens/s at target TPOT, that''s ~400 replicas plus headroom — so routing and caching matter.
+
+
+  Path: client → gateway (auth, per-tier rate limits) → orchestrator (load conversation, system prompt, tools, safety checks)
+  → model router (tier, difficulty) → inference cluster (continuous batching, paged KV cache, prefix caching for system prompts)
+  → SSE stream back; transcript persisted asynchronously.
+
+
+  Context: conversations stored per user; long histories summarised; uploads chunked and retrieved. Tools run in sandboxes;
+  their outputs are treated as untrusted. Safety classifiers on input and output, abuse detection, and red-teaming. Evals
+  gate model/prompt changes; online thumbs and sampled review monitor quality; dashboards for TTFT, TPOT, errors and cost.'

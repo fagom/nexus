@@ -1,0 +1,107 @@
+# Step-through lesson; summary, key points, videos and Q&A come from _outline.yaml.
+metrics:
+  - {id: helpful, label: "Follows instructions", unit: "%"}
+  - {id: harmful, label: "Unsafe completions", unit: "%"}
+  - {id: data, label: "Post-training examples"}
+goals:
+  - {text: "Explain why a base model isn't an assistant", step: 0}
+  - {text: "Describe SFT, preference tuning and RL", step: 2}
+  - {text: "Know the failure modes (reward hacking, sycophancy)", step: 4}
+steps:
+  - short: Base model
+    chapter: problem
+    title: A brilliant autocomplete, not an assistant
+    body:
+      - "Ask a pretrained base model *\"How do I rotate a TLS certificate?\"* and it might continue with three more questions, because on the web, questions are often followed by more questions."
+      - It has the knowledge but not the behaviour. It doesn't know it should answer helpfully, follow a format, decline harmful requests, or stop.
+    metrics: {helpful: 20, harmful: 12, data: 0}
+    scene:
+      entities:
+        u: {kind: user, x: 0, y: 2.2, label: "user"}
+        base: {kind: llm, x: 4.2, y: 2.2, label: "base model"}
+        out: {kind: note, x: 8.4, y: 2.2, label: '"How do I renew… How do I…"'}
+      links:
+        a: {from: u, to: base}
+        b: {from: base, to: out}
+      flows:
+        - {route: [a, b], kind: err, rate: 0.6}
+
+  - short: SFT
+    chapter: technique
+    title: Supervised fine-tuning (SFT)
+    body:
+      - "Train on tens of thousands of high-quality **demonstrations** of (prompt, ideal response), written or curated by experts and formatted as a conversation with roles (system, user, assistant)."
+      - It's the same next-token loss, but only on the assistant turns. The model learns the assistant format and style quickly. Quality matters far more than quantity.
+    changes: ["+ 50k expert demonstrations"]
+    metrics: {helpful: 70, harmful: 8, data: 50000}
+    scene:
+      entities:
+        demo: {kind: dataset, x: 0, y: 2.2, label: "demonstrations", sub: "prompt → ideal answer"}
+        base: {kind: llm, x: 4.2, y: 2.2, label: "base model"}
+        sft: {kind: llm, x: 8.2, y: 2.2, label: "SFT model", state: new}
+      links:
+        a: {from: demo, to: base, label: "fine-tune"}
+        b: {from: base, to: sft}
+      flows:
+        - {route: [a, b], kind: data, rate: 0.8}
+
+  - short: Preferences
+    chapter: technique
+    title: Learning from comparisons
+    body:
+      - "Writing perfect answers is hard; **judging which of two answers is better** is easier. Raters (or an AI judge working from a written constitution) compare pairs of model outputs."
+      - "**RLHF**: train a reward model on those comparisons, then optimise the LLM with reinforcement learning (e.g. PPO) to score highly, with a penalty for drifting too far from the SFT model."
+      - "**DPO** skips the separate reward model and the RL loop, adjusting the model directly to prefer the chosen answer over the rejected one. It's simpler and more stable."
+    changes: ["+ preference pairs", "+ reward model / DPO"]
+    metrics: {helpful: 86, harmful: 2, data: 300000}
+    scene:
+      entities:
+        sft: {kind: llm, x: 0, y: 2.2, label: "SFT model"}
+        a: {kind: doc, x: 3.4, y: 0.6, label: "answer A", tags: [{text: "preferred", tone: green}]}
+        b: {kind: doc, x: 3.4, y: 3.8, label: "answer B"}
+        rm: {kind: model, x: 6.4, y: 2.2, label: "reward model"}
+        pol: {kind: llm, x: 9, y: 2.2, label: "tuned policy", state: new}
+      links:
+        l1: {from: sft, to: a}
+        l2: {from: sft, to: b}
+        l3: {from: a, to: rm}
+        l4: {from: b, to: rm}
+        l5: {from: rm, to: pol, label: "optimise"}
+      flows:
+        - {route: [l1, l3, l5], kind: data, rate: 0.7}
+        - {route: [l2, l4], kind: data, rate: 0.7}
+
+  - short: Verifiable RL
+    chapter: solution
+    title: RL on verifiable tasks (reasoning models)
+    body:
+      - For maths and code, the reward can be **checked automatically**. Did the tests pass? Is the final answer correct? Training with RL on many such problems teaches models to think longer, try approaches, and check their own work before answering.
+      - That is where "reasoning" models come from. They spend extra tokens thinking at inference time, trading latency and cost for accuracy on hard problems.
+    metrics: {helpful: 90, harmful: 2, data: "millions of rollouts"}
+    scene:
+      entities:
+        task: {kind: doc, x: 0, y: 2.2, label: "coding task"}
+        pol: {kind: llm, x: 3.4, y: 2.2, label: "policy", sub: "thinks then answers"}
+        sand: {kind: tool, x: 6.6, y: 2.2, label: "run tests"}
+        rew: {kind: note, x: 9.2, y: 2.2, label: "reward 1/0"}
+      links:
+        a: {from: task, to: pol}
+        b: {from: pol, to: sand}
+        c: {from: sand, to: rew}
+        d: {from: rew, to: pol, via: [[9.2, 4.4], [3.4, 4.4]], style: dashed, label: "update"}
+      flows:
+        - {route: [a, b, c], kind: data, rate: 0.8}
+        - {route: [d], kind: ping, rate: 0.5}
+
+  - short: Pitfalls
+    chapter: tradeoff
+    title: Optimising a proxy
+    body:
+      - "**Reward hacking**: the model finds ways to score well without being better, such as longer answers, confident tone, or special-casing tests. **Sycophancy**: it learns that agreeing with the user gets high ratings."
+      - Mitigations include diverse and careful preference data, KL penalties, held-out evaluations the training never sees, red-teaming, and checking behaviour rather than only scores.
+    callout: {kind: staff, text: "Any metric you optimise hard enough stops measuring what you wanted. That applies to product ranking models just as much as to LLMs."}
+    metrics: {helpful: 90, harmful: 1, data: null}
+    scene:
+      entities:
+        rh: {kind: panel, x: 0, y: 0.4, w: 4.6, h: 3.6, label: "reward hacking", lines: ["longer ≠ better", "tests special-cased", "confident but wrong"]}
+        sy: {kind: panel, x: 5.2, y: 0.4, w: 4.6, h: 3.6, label: "sycophancy", lines: ["\"You're right!\"", "caves under pushback"]}

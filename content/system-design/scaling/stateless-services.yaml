@@ -1,0 +1,106 @@
+# Step-through lesson; summary, key points, videos and Q&A come from _outline.yaml.
+metrics:
+  - {id: servers, label: "App servers"}
+  - {id: logouts, label: "Surprise logouts", unit: /hour}
+  - {id: deploy, label: "Safe to redeploy"}
+goals:
+  - {text: "Spot state hiding inside a service", step: 1}
+  - {text: "Move session state to a shared store or a signed token", step: 3}
+steps:
+  - short: Sticky trouble
+    chapter: problem
+    title: Users keep getting logged out
+    body:
+      - The app now runs on three servers behind a load balancer. Users complain that their cart empties and they get logged out at random.
+      - Each server keeps sessions **in its own memory**. Alice logs in on app-1, and her next request lands on app-2, which has never heard of her.
+    metrics: {servers: 3, logouts: 1400, deploy: "no"}
+    scene:
+      entities:
+        alice: {kind: user, x: 0, y: 2, label: "Alice"}
+        lb: {kind: lb, x: 2.6, y: 2, label: "LB", sub: "round robin"}
+        a1: {kind: server, x: 6, y: 0.4, label: "app-1", tags: [{text: "session: Alice", tone: blue}]}
+        a2: {kind: server, x: 6, y: 2.2, label: "app-2", tags: [{text: "who is Alice?", tone: red}]}
+        a3: {kind: server, x: 6, y: 4, label: "app-3"}
+      links:
+        a: {from: alice, to: lb}
+        l1: {from: lb, to: a1, style: faint}
+        l2: {from: lb, to: a2}
+        l3: {from: lb, to: a3, style: faint}
+      flows:
+        - {route: [a, l2], kind: err, rate: 0.8}
+
+  - short: Hidden state
+    chapter: technique
+    title: Where state hides
+    body:
+      - "In-memory sessions are the obvious case. Others: files uploaded to local disk, in-process caches that must be consistent, scheduled jobs that assume they're the only instance, and WebSocket connections."
+      - A server is **stateless** when any request can go to any instance and get the same result. All durable state lives in shared systems.
+    metrics: {servers: 3, logouts: 1400, deploy: "no"}
+    scene:
+      entities:
+        app: {kind: panel, x: 2, y: 0.2, w: 6, h: 4.4, label: "inside app-1", lines: ["sessions in a dict  ✗", "uploads in /var/data  ✗", "cron job on every box  ✗", "local cache  ~ (ok if only a cache)"]}
+
+  - short: Sticky sessions
+    chapter: tradeoff
+    title: "Quick fix: sticky sessions"
+    body:
+      - The load balancer can pin each user to one server with a cookie. Logouts stop, but load gets uneven, and when that server restarts or dies its users still lose their sessions.
+      - It's a band-aid that makes deploys and autoscaling harder.
+    metrics: {servers: 3, logouts: 80, deploy: "no"}
+    scene:
+      entities:
+        alice: {kind: user, x: 0, y: 2, label: "Alice"}
+        lb: {kind: lb, x: 2.6, y: 2, label: "LB", sub: "sticky cookie"}
+        a1: {kind: server, x: 6, y: 0.4, label: "app-1", load: 0.8, tags: [{text: "session: Alice", tone: blue}]}
+        a2: {kind: server, x: 6, y: 2.2, label: "app-2", load: 0.3}
+        a3: {kind: server, x: 6, y: 4, label: "app-3", load: 0.3}
+      links:
+        a: {from: alice, to: lb}
+        l1: {from: lb, to: a1, label: "always app-1"}
+      flows:
+        - {route: [a, l1], kind: req, rate: 0.9}
+
+  - short: Shared store
+    chapter: solution
+    title: Move state out of the server
+    body:
+      - "Put sessions in a shared store such as Redis, keyed by a random session id in the cookie. Any server can load the session in a millisecond. Uploads go straight to object storage; scheduled jobs use a queue or a lock."
+      - "Or make the session self-contained: a **signed token** (e.g. a JWT) carries the user id and expiry, and every server verifies the signature without a lookup. That's harder to revoke, so keep tokens short-lived."
+    changes: ["+ Redis session store", "+ object storage for uploads", "- per-server state"]
+    metrics: {servers: 3, logouts: 0, deploy: "yes"}
+    scene:
+      entities:
+        alice: {kind: user, x: 0, y: 2.2, label: "Alice"}
+        lb: {kind: lb, x: 2.4, y: 2.2, label: "LB"}
+        a1: {kind: server, x: 5, y: 0.6, label: "app-1"}
+        a2: {kind: server, x: 5, y: 2.2, label: "app-2"}
+        a3: {kind: server, x: 5, y: 3.8, label: "app-3"}
+        redis: {kind: cache, x: 8.4, y: 1.2, label: "session store", state: new}
+        blob: {kind: blob, x: 8.4, y: 3.6, label: "uploads", state: new}
+      links:
+        a: {from: alice, to: lb}
+        l2: {from: lb, to: a2}
+        r1: {from: a1, to: redis, style: faint}
+        r2: {from: a2, to: redis, label: "load session"}
+        r3: {from: a3, to: redis, style: faint}
+        b2: {from: a2, to: blob, style: faint}
+      flows:
+        - {route: [a, l2, r2], kind: req, rate: 0.9}
+
+  - short: Payoff
+    chapter: insight
+    title: What statelessness buys you
+    body:
+      - Any instance can be killed, replaced, or added at any time. Rolling deploys, autoscaling, spot instances and multi-zone failover all become routine.
+      - The state didn't disappear. It moved into a few systems (database, cache, object store) that are built to be replicated and backed up. That concentration is the point.
+    metrics: {servers: 6, logouts: 0, deploy: "yes"}
+    scene:
+      entities:
+        pool: {kind: server, x: 1, y: 2, label: "app pool", count: 6, sub: "cattle, not pets"}
+        redis: {kind: cache, x: 6, y: 0.4, label: "sessions"}
+        db: {kind: db, x: 6, y: 2.2, label: "database"}
+        blob: {kind: blob, x: 6, y: 4, label: "object store"}
+      links:
+        a: {from: pool, to: redis}
+        b: {from: pool, to: db}
+        c: {from: pool, to: blob}

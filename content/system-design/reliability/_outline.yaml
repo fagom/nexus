@@ -1,0 +1,111 @@
+redundancy-failover:
+  title: Redundancy and Failover
+  level: intermediate
+  minutes: 20
+  summary: Remove single points of failure — replicas, active-active vs active-passive, health checks, and what availability numbers really mean.
+  goals:
+    - text: Translate "nines" into downtime budgets
+    - text: Compare active-active and active-passive designs
+  key_points:
+    - 99.9% is about 43 minutes of downtime a month; 99.99% about 4.3 minutes. Each nine costs much more.
+    - Serial dependencies multiply — three 99.9% services in a chain give ~99.7%.
+    - "**Active-passive**: a standby takes over (minutes, possible data loss). **Active-active**: all sites serve traffic (instant, but needs conflict handling and spare capacity)."
+    - Spread across failure domains — hosts, racks, zones, regions — and keep N+1 or N+2 capacity so one loss doesn't overload the rest.
+    - Test failover regularly (game days, chaos experiments); untested failover usually fails.
+  videos:
+    - {youtube_id: CZ3wIuvmHeM, title: "Mastering Chaos - A Netflix Guide to Microservices", channel: "InfoQ"}
+  further_reading:
+    - {title: "How do we design for high availability?", url: "https://bytebytego.com/guides/how-do-we-design-for-high-availability", source: ByteByteGo}
+  interview:
+    - q: Your service runs in 3 zones at 70% CPU each. Is it resilient to a zone outage?
+      a: No — losing one zone pushes the other two to ~105%. To survive a zone loss you need each zone at ≤ ~60% (N+1), or autoscaling that reacts faster than the overload causes failures.
+      level: intermediate
+
+rate-limiting:
+  title: Rate Limiting
+  level: intermediate
+  minutes: 20
+  summary: Protect services and share capacity fairly — token buckets, sliding windows, distributed counters and how clients should react.
+  goals:
+    - text: Compare token bucket, leaky bucket and window algorithms
+    - text: Build a distributed limiter with a shared store
+  key_points:
+    - "**Token bucket**: refill at rate r, allow bursts up to b — the common default."
+    - "**Fixed window** is simple but allows 2× bursts at window edges; **sliding window** (log or counter) smooths that."
+    - Shared counters in Redis with atomic scripts work across servers; local token caches reduce round trips at the cost of accuracy.
+    - Return 429 with Retry-After; clients back off with jitter.
+    - Decide fail-open vs fail-closed when the limiter itself is down.
+  code:
+    - title: Token bucket
+      python: |
+        import time
+
+        class TokenBucket:
+            def __init__(self, rate, burst):
+                self.rate, self.cap, self.tokens, self.t = rate, burst, burst, time.monotonic()
+            def allow(self):
+                now = time.monotonic()
+                self.tokens = min(self.cap, self.tokens + (now - self.t) * self.rate)
+                self.t = now
+                if self.tokens >= 1:
+                    self.tokens -= 1
+                    return True
+                return False
+
+        b = TokenBucket(rate=5, burst=3)
+        print([b.allow() for _ in range(6)])   # 3 allowed in a burst, then throttled
+        time.sleep(0.4)
+        print(b.allow(), b.allow())             # refilled ~2 tokens
+  videos:
+    - {youtube_id: mhUQe4BKZXs, title: "Rate Limiting system design | TOKEN BUCKET, Leaky Bucket, Sliding Logs", channel: "Tech Dummies"}
+  interview:
+    - q: Where should rate limiting live?
+      a: In layers — at the edge/API gateway for per-client limits and abuse, and inside services for protecting expensive dependencies (concurrency limits, load shedding). Limits should be keyed by API key/user rather than IP where possible.
+      level: intermediate
+
+timeouts-retries:
+  title: Timeouts, Retries and Circuit Breakers
+  level: intermediate
+  minutes: 20
+  summary: Calls to other services fail and hang — set deadlines, retry safely without causing retry storms, and stop calling a dependency that's down.
+  goals:
+    - text: Choose timeouts from latency percentiles and deadlines
+    - text: Retry with backoff, jitter and budgets
+    - text: Explain circuit breakers and bulkheads
+  key_points:
+    - Every remote call needs a timeout; propagate a request deadline so downstream work stops when the caller has given up.
+    - Retry only idempotent operations, with exponential backoff and jitter, and cap retries with a budget (e.g. ≤10% extra load).
+    - Retries at every layer multiply — 3 retries × 3 layers = 27× traffic on the bottom service during an outage.
+    - A circuit breaker fails fast after repeated errors and probes recovery (closed → open → half-open).
+    - Bulkheads (separate pools per dependency) stop one slow dependency from exhausting all threads.
+  videos:
+    - {youtube_id: nH4qjmP2KEE, title: "Top 7 Most-Used Distributed System Patterns", channel: "ByteByteGo"}
+  further_reading:
+    - {title: "How do we retry on failures?", url: "https://bytebytego.com/guides/how-do-we-retry-on-failures", source: ByteByteGo}
+  interview:
+    - q: A downstream service slows from 50 ms to 5 s. What happens to yours without protection, and how do you prevent it?
+      a: Threads/connections fill up waiting, your latency climbs, and your callers time out and retry — the slowdown cascades. Tight timeouts, a circuit breaker, bulkheaded pools, retry budgets and serving a fallback (cached or degraded response) contain it.
+      level: intermediate
+
+observability-slos:
+  title: Observability and SLOs
+  level: intermediate
+  minutes: 20
+  summary: Know when users are hurting and why — metrics, logs and traces, and SLOs with error budgets that decide when to ship and when to fix.
+  goals:
+    - text: Use metrics, logs and traces for different questions
+    - text: Define SLIs and SLOs and use error budgets
+  key_points:
+    - "Metrics answer \"is something wrong?\" cheaply; logs answer \"what happened?\"; traces answer \"where did the time go?\" across services."
+    - Watch the golden signals — latency, traffic, errors, saturation (or RED/USE).
+    - An **SLI** measures user experience (e.g. % of requests under 300 ms); the **SLO** is the target (99.9% over 28 days); the **SLA** is the contract with penalties.
+    - The error budget (0.1%) is spent by incidents and risky launches; when it's gone, reliability work comes first.
+    - Alert on symptoms and fast budget burn, not on every CPU spike.
+  videos:
+    - {youtube_id: tEylFyxbDLE, title: "SLIs, SLOs, SLAs, oh my!", channel: "Google Cloud Tech"}
+  further_reading:
+    - {title: "Logging, tracing and metrics", url: "https://bytebytego.com/guides/logging-tracing-metrics", source: ByteByteGo}
+  interview:
+    - q: Why alert on error-budget burn rate instead of a raw error-rate threshold?
+      a: Burn rate ties alerts to user impact relative to the SLO — a fast burn pages immediately, a slow burn opens a ticket — so you avoid both noisy pages for harmless blips and silence during slow, persistent degradation.
+      level: advanced

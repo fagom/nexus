@@ -1,0 +1,128 @@
+@python/deepagents/deep-agent-basics
+title: What Makes an Agent Deep
+level: advanced
+minutes: 30
+summary: create_deep_agent: a model and tool loop with planning, files, subagents and approval built in.
+goal: Create a deep agent and add your own tools
+goal: Require approval for a consequential tool
+kp: A deep agent is an agent loop with a ready-made harness around it.
+kp: Built-in tools cover files, search and delegating to subagents.
+kp: Approval needs interrupt_on and a checkpointer.
+qa: When is create_agent enough? || Short tasks with a few tools. The harness pays off on long, multi-step work that needs notes and delegation.
+qa: What decisions can a reviewer give? || Approve, edit the arguments, reject, or respond on the tool's behalf.
+ref: Deep Agents overview | https://docs.langchain.com/oss/python/deepagents/overview | LangChain docs
+ref: Quickstart | https://docs.langchain.com/oss/python/deepagents/quickstart | LangChain docs
+e n0 user 0.0 1.0 task
+e n1 agent 4.0 2.6 deep agent
+e n2 tool 8.0 1.0 built-ins
+e n3 note 12.0 2.6 result
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Harness | setup | More than a loop
++ n0
+`create_deep_agent` returns a LangGraph graph with tools for files and delegation already attached.
+> Tools | technique | Add your own
++ n1 n2
+f: l1
+Pass functions or tools alongside the built-in ones.
+> Approval | insight | Stop before acting
++ n3
+f: l2
+`interrupt_on={"send_email": True}` pauses for a person.
+
+@python/deepagents/planning
+title: Planning with a Todo List
+level: advanced
+minutes: 25
+summary: Give an agent an explicit plan it can update, and check that it finishes what it listed.
+goal: Add the todo middleware
+goal: Inspect a plan and its progress
+kp: A written plan keeps long tasks on track.
+kp: The todo tool changes state; it performs no work.
+kp: Verify completion yourself: a model can tick items it did not do.
+qa: Why does writing a plan help a model? || It stays in context, so each step is chosen against the whole task rather than the last message.
+qa: How would you detect an unfinished run? || Check the todo state for items that are not completed before accepting the answer.
+ref: Deep Agents overview | https://docs.langchain.com/oss/python/deepagents/overview | LangChain docs
+e n0 user 0.0 1.0 task
+e n1 doc 4.0 2.6 todos
+e n2 agent 8.0 1.0 work
+e n3 note 12.0 2.6 done
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Plan | setup | Write it down
++ n0
+`TodoListMiddleware` adds `write_todos` and a `todos` state key.
+> Update | technique | Mark progress
++ n1 n2
+f: l1
+Each call replaces the list with new statuses.
+> Verify | insight | Trust the state, check the work
++ n3
+f: l2
+Code can refuse an answer while items are open.
+
+@python/deepagents/virtual-file-system
+title: Files and Backends
+level: advanced
+minutes: 30
+summary: An agent's notes and artefacts live in a file system: in state, on disk or in a store.
+goal: Seed files and read results
+goal: Choose a backend
+kp: Files keep large content out of the conversation.
+kp: StateBackend lasts for the thread; a store lasts across threads; disk and shell backends touch the real machine.
+kp: Restrict paths and never give an agent an unrestricted shell.
+qa: Why give an agent files? || To save long results and load only the part needed, which saves context.
+qa: What is the risk of a filesystem backend? || The agent can read and write real files, including secrets, unless it is confined.
+ref: Backends | https://docs.langchain.com/oss/python/deepagents/backends | LangChain docs
+e n0 agent 0.0 1.0 agent
+e n1 tool 4.0 2.6 file tools
+e n2 db 8.0 1.0 backend
+e n3 doc 12.0 2.6 notes.md
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Tools | setup | A familiar interface
++ n0
+`write_file`, `read_file`, `edit_file`, `ls`, `grep`.
+> Backends | technique | Where files live
++ n1 n2
+f: l1
+State by default; store, disk or a mix by choice.
+> Safety | insight | Confine it
++ n3
+f: l2
+Path rules and permissions before real disks.
+
+@python/deepagents/subagents
+title: Subagents
+level: advanced
+minutes: 35
+summary: Delegate to specialists with their own instructions, tools and context.
+goal: Define subagents
+goal: Explain what the parent sees
+kp: The task tool runs a subagent in a fresh context and returns only its final message.
+kp: Descriptions decide which subagent is chosen.
+kp: Give each the fewest tools it needs.
+qa: What is the main benefit? || Context isolation: a long search stays out of the parent's history.
+qa: What must the delegation contain? || Everything the subagent needs, because it does not see the conversation.
+ref: Subagents | https://docs.langchain.com/oss/python/deepagents/subagents | LangChain docs
+e n0 agent 0.0 1.0 main
+e n1 tool 4.0 2.6 task
+e n2 agent 8.0 1.0 specialist
+e n3 note 12.0 2.6 report
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Define | setup | Name, description, prompt
++ n0
+A dict per specialist.
+> Delegate | technique | The task tool
++ n1 n2
+f: l1
+The parent writes the brief.
+> Isolate | insight | Only the result returns
++ n3
+f: l2
+The parent's context stays small.

@@ -1,0 +1,651 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    app:
+      kind: service
+      x: 0.0
+      y: 2.5
+      label: product service
+    check:
+      kind: gateway
+      x: 3.8
+      y: 2.5
+      label: check servers
+      sub: recursive eval
+    cache:
+      kind: cache
+      x: 3.8
+      y: 0.0
+      label: result cache
+    tuples:
+      kind: db
+      x: 7.6
+      y: 2.5
+      label: tuple store
+      sub: global DB
+    log:
+      kind: stream
+      x: 7.6
+      y: 5.0
+      label: changelog
+    idx:
+      kind: worker
+      x: 3.8
+      y: 5.0
+      label: group index
+    search:
+      kind: search
+      x: 0.0
+      y: 5.0
+      label: search index
+  links:
+    a:
+      from: app
+      to: check
+      both: true
+      label: check
+    b:
+      from: check
+      to: cache
+      both: true
+    c:
+      from: check
+      to: tuples
+      both: true
+      label: read tuples
+    w:
+      from: app
+      to: tuples
+      style: dashed
+      label: write
+    d:
+      from: tuples
+      to: log
+    e:
+      from: log
+      to: idx
+    f:
+      from: idx
+      to: check
+      style: dashed
+    g:
+      from: log
+      to: search
+      style: dashed
+  flows: []
+title: Global Authorization (Zanzibar)
+level: staff
+minutes: 40
+summary: Check billions of sharing permissions in milliseconds — relationship tuples, consistency tokens and fast
+  graph evaluation.
+key_points:
+- Store tuples object#relation@subject; policy lives in per-type rewrite rules.
+- A token saved with content forces checks to be at least that fresh.
+- Evaluate branches in parallel, cache by snapshot, deduplicate and hedge.
+- Precompute flattened membership for deep or huge groups.
+- Search indexes propose candidates; a final check decides.
+interview:
+- q: Why not cache decisions freely?
+  a: Revocation must take effect. Entries are tied to snapshots, and tokens force fresh enough ones.
+  level: advanced
+- q: How do you migrate without breaking access?
+  a: Dual-write tuples, shadow every check, explain every mismatch, then switch endpoint by endpoint.
+  level: advanced
+further_reading:
+- title: 'Zanzibar: Google''s Consistent, Global Authorization System'
+  url: https://www.usenix.org/system/files/atc19-pang.pdf
+  source: USENIX
+goals:
+- text: Model permissions as relationships with inheritance
+  step: 2
+- text: Explain the new-enemy problem and consistency tokens
+  step: 4
+- text: Answer both "can they?" and "what can they see?"
+  step: 6
+steps:
+- short: Question
+  chapter: setup
+  title: Can Bo view this document?
+  body:
+  - 'Sharing is nested: documents sit in folders, folders are shared with groups, groups contain groups. Every request
+    must be checked.'
+  scene:
+    entities:
+      app:
+        kind: service
+        x: 0.0
+        y: 2.5
+        label: product service
+      check:
+        kind: gateway
+        x: 3.8
+        y: 2.5
+        label: check servers
+        sub: recursive eval
+      tuples:
+        kind: db
+        x: 7.6
+        y: 2.5
+        label: tuple store
+        sub: global DB
+    links:
+      a:
+        from: app
+        to: check
+        both: true
+        label: check
+      c:
+        from: check
+        to: tuples
+        both: true
+        label: read tuples
+      w:
+        from: app
+        to: tuples
+        style: dashed
+        label: write
+    flows:
+    - route:
+      - a
+      kind: req
+      bounce: true
+    - route:
+      - c
+      kind: req
+      bounce: true
+- short: Tuples
+  chapter: technique
+  title: Store relationships
+  body:
+  - '`doc:plan#parent@folder:q3` and `folder:q3#viewer@group:eng#member`. Rules say that viewing a document includes
+    viewing its parent.'
+  scene:
+    entities:
+      app:
+        kind: service
+        x: 0.0
+        y: 2.5
+        label: product service
+      check:
+        kind: gateway
+        x: 3.8
+        y: 2.5
+        label: check servers
+        sub: recursive eval
+      tuples:
+        kind: db
+        x: 7.6
+        y: 2.5
+        label: tuple store
+        sub: global DB
+        tags:
+        - text: object#relation@subject
+          tone: blue
+    links:
+      a:
+        from: app
+        to: check
+        both: true
+        label: check
+      c:
+        from: check
+        to: tuples
+        both: true
+        label: read tuples
+      w:
+        from: app
+        to: tuples
+        style: dashed
+        label: write
+    flows:
+    - route:
+      - w
+      kind: data
+    - route:
+      - c
+      kind: req
+      bounce: true
+- short: Evaluate
+  chapter: solution
+  title: Walk the graph in parallel
+  body:
+  - The check expands into lookups. Union branches run concurrently and stop at the first success.
+  changes:
+  - + recursive evaluation and caching
+  scene:
+    entities:
+      app:
+        kind: service
+        x: 0.0
+        y: 2.5
+        label: product service
+      check:
+        kind: gateway
+        x: 3.8
+        y: 2.5
+        label: check servers
+        sub: recursive eval
+      cache:
+        kind: cache
+        x: 3.8
+        y: 0.0
+        label: result cache
+        state: new
+      tuples:
+        kind: db
+        x: 7.6
+        y: 2.5
+        label: tuple store
+        sub: global DB
+    links:
+      a:
+        from: app
+        to: check
+        both: true
+        label: check
+      b:
+        from: check
+        to: cache
+        both: true
+      c:
+        from: check
+        to: tuples
+        both: true
+        label: read tuples
+      w:
+        from: app
+        to: tuples
+        style: dashed
+        label: write
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - b
+      kind: req
+      bounce: true
+    - route:
+      - c
+      kind: req
+      bounce: true
+    - route:
+      - c
+      kind: req
+      bounce: true
+- short: New enemy
+  chapter: problem
+  title: Stale permissions, new content
+  body:
+  - Remove Bo, then add a secret file. A check on an old snapshot would still let Bo in.
+  callout:
+    kind: warning
+    text: '"Eventually consistent permissions" is a security bug unless you bound what stale means.'
+  scene:
+    entities:
+      app:
+        kind: service
+        x: 0.0
+        y: 2.5
+        label: product service
+      check:
+        kind: gateway
+        x: 3.8
+        y: 2.5
+        label: check servers
+        sub: recursive eval
+      cache:
+        kind: cache
+        x: 3.8
+        y: 0.0
+        label: result cache
+        state: hot
+      tuples:
+        kind: db
+        x: 7.6
+        y: 2.5
+        label: tuple store
+        sub: global DB
+    links:
+      a:
+        from: app
+        to: check
+        both: true
+        label: check
+      b:
+        from: check
+        to: cache
+        both: true
+      c:
+        from: check
+        to: tuples
+        both: true
+        label: read tuples
+      w:
+        from: app
+        to: tuples
+        style: dashed
+        label: write
+    flows:
+    - route:
+      - w
+      kind: data
+    - route:
+      - a
+      kind: req
+      bounce: true
+- short: Token
+  chapter: solution
+  title: Freshness travels with the content
+  body:
+  - Saving content returns a token, stored beside it. Later checks require a snapshot at least that new, so local
+    replicas stay usable.
+  changes:
+  - + consistency tokens
+  scene:
+    entities:
+      app:
+        kind: service
+        x: 0.0
+        y: 2.5
+        label: product service
+        tags:
+        - text: token stored
+          tone: green
+      check:
+        kind: gateway
+        x: 3.8
+        y: 2.5
+        label: check servers
+        sub: recursive eval
+      cache:
+        kind: cache
+        x: 3.8
+        y: 0.0
+        label: result cache
+      tuples:
+        kind: db
+        x: 7.6
+        y: 2.5
+        label: tuple store
+        sub: global DB
+    links:
+      a:
+        from: app
+        to: check
+        both: true
+        label: check
+      b:
+        from: check
+        to: cache
+        both: true
+      c:
+        from: check
+        to: tuples
+        both: true
+        label: read tuples
+      w:
+        from: app
+        to: tuples
+        style: dashed
+        label: write
+    flows:
+    - route:
+      - a
+      kind: data
+      bounce: true
+    - route:
+      - c
+      kind: req
+      bounce: true
+- short: Deep groups
+  chapter: technique
+  title: Precompute membership
+  body:
+  - An indexer flattens large or deeply nested groups from the changelog, turning a walk into a set lookup.
+  scene:
+    entities:
+      app:
+        kind: service
+        x: 0.0
+        y: 2.5
+        label: product service
+      check:
+        kind: gateway
+        x: 3.8
+        y: 2.5
+        label: check servers
+        sub: recursive eval
+      cache:
+        kind: cache
+        x: 3.8
+        y: 0.0
+        label: result cache
+      tuples:
+        kind: db
+        x: 7.6
+        y: 2.5
+        label: tuple store
+        sub: global DB
+      log:
+        kind: stream
+        x: 7.6
+        y: 5.0
+        label: changelog
+        state: new
+      idx:
+        kind: worker
+        x: 3.8
+        y: 5.0
+        label: group index
+        state: new
+    links:
+      a:
+        from: app
+        to: check
+        both: true
+        label: check
+      b:
+        from: check
+        to: cache
+        both: true
+      c:
+        from: check
+        to: tuples
+        both: true
+        label: read tuples
+      w:
+        from: app
+        to: tuples
+        style: dashed
+        label: write
+      d:
+        from: tuples
+        to: log
+      e:
+        from: log
+        to: idx
+      f:
+        from: idx
+        to: check
+        style: dashed
+    flows:
+    - route:
+      - d
+      - e
+      - f
+      kind: data
+- short: Listing
+  chapter: tradeoff
+  title: '"What can I see?"'
+  body:
+  - Feed permissions into the search index for candidates, then check each result on the returned page, because
+    the index lags.
+  callout:
+    kind: interview
+    text: Never let an index be the authority on access.
+  scene:
+    entities:
+      app:
+        kind: service
+        x: 0.0
+        y: 2.5
+        label: product service
+      check:
+        kind: gateway
+        x: 3.8
+        y: 2.5
+        label: check servers
+        sub: recursive eval
+      cache:
+        kind: cache
+        x: 3.8
+        y: 0.0
+        label: result cache
+      tuples:
+        kind: db
+        x: 7.6
+        y: 2.5
+        label: tuple store
+        sub: global DB
+      log:
+        kind: stream
+        x: 7.6
+        y: 5.0
+        label: changelog
+      idx:
+        kind: worker
+        x: 3.8
+        y: 5.0
+        label: group index
+      search:
+        kind: search
+        x: 0.0
+        y: 5.0
+        label: search index
+        state: new
+    links:
+      a:
+        from: app
+        to: check
+        both: true
+        label: check
+      b:
+        from: check
+        to: cache
+        both: true
+      c:
+        from: check
+        to: tuples
+        both: true
+        label: read tuples
+      w:
+        from: app
+        to: tuples
+        style: dashed
+        label: write
+      d:
+        from: tuples
+        to: log
+      e:
+        from: log
+        to: idx
+      f:
+        from: idx
+        to: check
+        style: dashed
+      g:
+        from: log
+        to: search
+        style: dashed
+    flows:
+    - route:
+      - d
+      - g
+      kind: data
+    - route:
+      - a
+      kind: req
+      bounce: true
+- short: Availability
+  chapter: insight
+  title: If this is down, everything is down
+  body:
+  - Replicate reads in every region, limit expensive queries and fail closed for sensitive actions.
+  callout:
+    kind: staff
+    text: 'Treat a policy-rule change like a risky deploy: shadow it, compare, roll out gradually.'
+  scene:
+    entities:
+      app:
+        kind: service
+        x: 0.0
+        y: 2.5
+        label: product service
+      check:
+        kind: gateway
+        x: 3.8
+        y: 2.5
+        label: check servers
+        sub: recursive eval
+      cache:
+        kind: cache
+        x: 3.8
+        y: 0.0
+        label: result cache
+      tuples:
+        kind: db
+        x: 7.6
+        y: 2.5
+        label: tuple store
+        sub: global DB
+      log:
+        kind: stream
+        x: 7.6
+        y: 5.0
+        label: changelog
+      idx:
+        kind: worker
+        x: 3.8
+        y: 5.0
+        label: group index
+      search:
+        kind: search
+        x: 0.0
+        y: 5.0
+        label: search index
+    links:
+      a:
+        from: app
+        to: check
+        both: true
+        label: check
+      b:
+        from: check
+        to: cache
+        both: true
+      c:
+        from: check
+        to: tuples
+        both: true
+        label: read tuples
+      w:
+        from: app
+        to: tuples
+        style: dashed
+        label: write
+      d:
+        from: tuples
+        to: log
+      e:
+        from: log
+        to: idx
+      f:
+        from: idx
+        to: check
+        style: dashed
+      g:
+        from: log
+        to: search
+        style: dashed
+    flows: []

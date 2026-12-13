@@ -1,0 +1,309 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    p:
+      kind: client
+      x: 0
+      y: 0.4
+      label: phone
+      sub: clock 10:00:05 · [1,0]
+    l:
+      kind: client
+      x: 0
+      y: 4
+      label: laptop
+      sub: clock 10:00:03 (4 s slow) · [0,1]
+    s:
+      kind: db
+      x: 4.4
+      y: 2.2
+      label: sync server
+    cmp:
+      kind: panel
+      x: 7.2
+      y: 0.6
+      w: 4
+      h: 3.2
+      label: compare
+      lines:
+      - 'wall clock: phone wins ✕'
+      - vectors [1,0] vs [0,1]
+      - → concurrent
+      - keep both / merge ✓
+  links:
+    a:
+      from: p
+      to: s
+      label: '"Buy milk"'
+    b:
+      from: l
+      to: s
+      label: '"Buy oat milk"'
+    c:
+      from: s
+      to: cmp
+      style: dashed
+  flows:
+  - route:
+    - a
+    kind: data
+    rate: 0.7
+  - route:
+    - b
+    kind: data
+    rate: 0.7
+goals:
+- text: Explain why wall-clock timestamps are unsafe for ordering
+  step: 2
+- text: Compare Lamport clocks, vector clocks and HLCs
+  step: 3
+steps:
+- short: Edits
+  chapter: setup
+  title: Two devices edit offline
+  body:
+  - A phone and a laptop change the same note, then both sync.
+  scene:
+    entities:
+      p:
+        kind: client
+        x: 0
+        y: 0.4
+        label: phone
+        sub: clock 10:00:05 · [1,0]
+      l:
+        kind: client
+        x: 0
+        y: 4
+        label: laptop
+        sub: clock 10:00:03 (4 s slow) · [0,1]
+      s:
+        kind: db
+        x: 4.4
+        y: 2.2
+        label: sync server
+    links:
+      a:
+        from: p
+        to: s
+        label: '"Buy milk"'
+      b:
+        from: l
+        to: s
+        label: '"Buy oat milk"'
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - b
+      kind: req
+- short: Clocks
+  chapter: problem
+  title: Wall clocks lie
+  body:
+  - Device clocks drift by seconds or more. "Latest timestamp wins" can silently discard the newer edit.
+  callout:
+    kind: warning
+    text: Never order events across machines by wall clock when correctness depends on it.
+  scene:
+    entities:
+      p:
+        kind: client
+        x: 0
+        y: 0.4
+        label: phone
+        sub: clock 10:00:05 · [1,0]
+        state: hot
+      l:
+        kind: client
+        x: 0
+        y: 4
+        label: laptop
+        sub: clock 10:00:03 (4 s slow) · [0,1]
+      s:
+        kind: db
+        x: 4.4
+        y: 2.2
+        label: sync server
+    links:
+      a:
+        from: p
+        to: s
+        label: '"Buy milk"'
+      b:
+        from: l
+        to: s
+        label: '"Buy oat milk"'
+    flows:
+    - route:
+      - a
+      kind: data
+      rate: 0.7
+    - route:
+      - b
+      kind: data
+      rate: 0.7
+- short: Lamport
+  chapter: technique
+  title: Count causality
+  body:
+  - Each node keeps a counter, sends it with messages and takes the maximum. If A caused B, A's number is smaller.
+    The reverse isn't guaranteed.
+  scene:
+    entities:
+      p:
+        kind: client
+        x: 0
+        y: 0.4
+        label: phone
+        sub: clock 10:00:05 · [1,0]
+      l:
+        kind: client
+        x: 0
+        y: 4
+        label: laptop
+        sub: clock 10:00:03 (4 s slow) · [0,1]
+      s:
+        kind: db
+        x: 4.4
+        y: 2.2
+        label: sync server
+    links:
+      a:
+        from: p
+        to: s
+        label: '"Buy milk"'
+      b:
+        from: l
+        to: s
+        label: '"Buy oat milk"'
+    flows:
+    - route:
+      - a
+      kind: data
+    - route:
+      - b
+      kind: data
+- short: Vectors
+  chapter: solution
+  title: Detect concurrent edits
+  body:
+  - A version vector keeps one counter per device. If neither vector dominates, the edits were **concurrent** and
+    must be merged, not overwritten.
+  scene:
+    entities:
+      p:
+        kind: client
+        x: 0
+        y: 0.4
+        label: phone
+        sub: clock 10:00:05 · [1,0]
+      l:
+        kind: client
+        x: 0
+        y: 4
+        label: laptop
+        sub: clock 10:00:03 (4 s slow) · [0,1]
+      s:
+        kind: db
+        x: 4.4
+        y: 2.2
+        label: sync server
+      cmp:
+        kind: panel
+        x: 7.2
+        y: 0.6
+        w: 4
+        h: 3.2
+        label: compare
+        lines:
+        - 'wall clock: phone wins ✕'
+        - vectors [1,0] vs [0,1]
+        - → concurrent
+        - keep both / merge ✓
+        state: new
+    links:
+      a:
+        from: p
+        to: s
+        label: '"Buy milk"'
+      b:
+        from: l
+        to: s
+        label: '"Buy oat milk"'
+      c:
+        from: s
+        to: cmp
+        style: dashed
+    flows:
+    - route:
+      - a
+      - c
+      kind: data
+    - route:
+      - b
+      - c
+      kind: data
+- short: Server
+  chapter: tradeoff
+  title: Or let one place decide
+  body:
+  - A server that assigns sequence numbers gives a total order simply, at the price of needing to reach it. Hybrid
+    logical clocks combine wall time with counters.
+  callout:
+    kind: interview
+    text: Ask whether you need total order, causal order or just conflict detection.
+  scene:
+    entities:
+      p:
+        kind: client
+        x: 0
+        y: 0.4
+        label: phone
+        sub: clock 10:00:05 · [1,0]
+      l:
+        kind: client
+        x: 0
+        y: 4
+        label: laptop
+        sub: clock 10:00:03 (4 s slow) · [0,1]
+      s:
+        kind: db
+        x: 4.4
+        y: 2.2
+        label: sync server
+      cmp:
+        kind: panel
+        x: 7.2
+        y: 0.6
+        w: 4
+        h: 3.2
+        label: compare
+        lines:
+        - 'wall clock: phone wins ✕'
+        - vectors [1,0] vs [0,1]
+        - → concurrent
+        - keep both / merge ✓
+    links:
+      a:
+        from: p
+        to: s
+        label: '"Buy milk"'
+      b:
+        from: l
+        to: s
+        label: '"Buy oat milk"'
+      c:
+        from: s
+        to: cmp
+        style: dashed
+    flows:
+    - route:
+      - a
+      kind: data
+      rate: 0.7
+    - route:
+      - b
+      kind: data
+      rate: 0.7

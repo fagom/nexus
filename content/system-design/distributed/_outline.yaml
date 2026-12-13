@@ -1,0 +1,149 @@
+multi-region:
+  title: Multi-region and Active-Active
+  level: staff
+  minutes: 25
+  summary: Running in several regions for latency, availability and data residency — routing users, replicating data, handling conflicts, and failing over a region.
+  goals:
+    - text: Compare active-passive and active-active multi-region designs
+    - text: Choose data strategies per dataset (home region, global, replicated)
+  key_points:
+    - Cross-region round trips are 60–200 ms, so synchronous cross-region writes are expensive; most systems pin each user or tenant to a home region.
+    - Active-active needs a conflict strategy — single writer per key (home region), CRDTs or last-writer-wins, or a globally consistent database (Spanner-style) with higher write latency.
+    - Route with GeoDNS or anycast; evacuate a region by shifting traffic, which requires spare capacity elsewhere.
+    - Data residency laws (GDPR and others) can force data to stay in a region — design partitioning around it.
+    - Rehearse region evacuation; dependencies on a "global" control plane often turn regional outages into global ones.
+  videos:
+    - {youtube_id: swQbA4zub20, title: "How AWS Minimizes the Blast Radius of Failures", channel: "Amazon Web Services"}
+  further_reading:
+    - {title: "How do we design for high availability?", url: "https://bytebytego.com/guides/how-do-we-design-for-high-availability", source: ByteByteGo}
+  interview:
+    - q: How would you make a user-profile service active-active across the US and EU?
+      a: Give each user a home region (by signup location or residency rules) where their writes go; replicate asynchronously to the other region for fast local reads. Writes arriving at the wrong region are forwarded. On a region loss, promote the replica with a known, bounded data-loss window, and reconcile afterwards.
+      level: staff
+
+clocks-ordering:
+  title: Clocks and Ordering
+  level: staff
+  minutes: 20
+  summary: Physical clocks drift and jump, so distributed systems order events with logical clocks — Lamport, vector clocks, hybrid logical clocks, and TrueTime.
+  goals:
+    - text: Explain why wall-clock timestamps are unsafe for ordering
+    - text: Compare Lamport clocks, vector clocks and HLCs
+  key_points:
+    - Clocks drift and NTP steps them backwards — last-writer-wins by wall time silently drops writes.
+    - Lamport clocks give a total order consistent with causality but can't detect concurrency.
+    - Vector clocks detect concurrent updates (siblings to merge) at the cost of size per writer.
+    - Hybrid logical clocks combine physical time with a logical counter — close to wall time, causally safe (used in CockroachDB, MongoDB).
+    - Spanner's TrueTime exposes clock uncertainty and waits it out to give external consistency.
+  videos:
+    - {youtube_id: x-D8iFU1d-o, title: "Distributed Systems 4.1: Logical time", channel: "Martin Kleppmann"}
+    - {youtube_id: A8oamrHf_cQ, title: "Distributed Systems 4.2: Broadcast ordering", channel: "Martin Kleppmann"}
+  interview:
+    - q: Two replicas accept writes to the same key at nearly the same time. How do you detect the conflict?
+      a: Attach version vectors. If neither write's vector dominates the other, they are concurrent — keep both as siblings and resolve (merge function, CRDT, or ask the user). Wall-clock timestamps would just pick one and lose the other.
+      level: staff
+
+crdts:
+  title: CRDTs and Collaborative Editing
+  level: staff
+  minutes: 20
+  summary: Data types that merge concurrent edits automatically without coordination — counters, sets, sequences — and how they power offline-first and real-time collaboration.
+  goals:
+    - text: Explain state-based and operation-based CRDTs
+    - text: Compare CRDTs with operational transformation
+  key_points:
+    - A CRDT's merge is commutative, associative and idempotent, so replicas converge regardless of delivery order or duplicates.
+    - Examples — G-counter/PN-counter, OR-set (add wins), LWW-register, sequence CRDTs for text (RGA, Yjs, Automerge).
+    - Operational transformation (Google Docs) needs a central server to transform operations; CRDTs allow peer-to-peer and offline edits.
+    - Costs are metadata growth (tombstones) and semantics that may surprise users (deleted items reappearing in some designs).
+  videos:
+    - {youtube_id: x7drE24geUw, title: "CRDTs: The Hard Parts", channel: "Martin Kleppmann"}
+  interview:
+    - q: How would a "likes" counter work across regions without coordination?
+      a: A PN-counter — each region keeps its own increment and decrement counts; the value is the sum across regions, and merging takes the per-region maximum. Every region accepts writes locally and all converge.
+      level: staff
+
+tail-latency:
+  title: Tail Latency at Scale
+  level: staff
+  minutes: 20
+  summary: Why the slowest 1% dominates large fan-out systems, and the techniques — hedging, timeouts, partial results — that keep p99 low.
+  goals:
+    - text: Compute how fan-out amplifies tail latency
+    - text: Apply hedged requests and other tail-tolerant techniques
+  key_points:
+    - If one server is slow 1% of the time, a request fanning out to 100 servers is slow 63% of the time (1 − 0.99¹⁰⁰).
+    - Sources include GC pauses, queueing, background compaction, noisy neighbours and cold caches.
+    - Hedged requests send a duplicate after the p95 delay and take the first reply — a few % more load for a big p99 cut.
+    - Return partial results within a deadline for best-effort fan-outs (search, feeds).
+    - Reduce variance at the source — bounded queues, separate pools for slow work, request priorities.
+  further_reading:
+    - {title: "Latency numbers you should know", url: "https://bytebytego.com/guides/which-latency-numbers-should-you-know", source: ByteByteGo}
+  interview:
+    - q: A search query fans out to 200 shards and p99 is 2 s though each shard's p99 is 100 ms. What do you do?
+      a: The page waits for the slowest of 200, so it sees the shards' far tail. Hedge requests to replicas after the p95, cap the wait with a deadline and return partial results, fix the shards' variance (GC, compaction), and reduce fan-out with better partitioning or tiered indexes.
+      level: staff
+
+backpressure-load-shedding:
+  title: Backpressure and Load Shedding
+  level: staff
+  minutes: 20
+  summary: When demand exceeds capacity, decide what to drop and push back early — so the system stays up for most users instead of failing for all.
+  goals:
+    - text: Explain backpressure and bounded queues
+    - text: Design load shedding and graceful degradation
+  key_points:
+    - Unbounded queues turn overload into huge latency and memory blowups; bound them and reject early.
+    - Backpressure signals upstream to slow down (TCP windows, reactive streams, 429s with Retry-After).
+    - Shed by priority — keep checkout, drop recommendations; prefer rejecting new work over timing out work already accepted.
+    - Adaptive concurrency limits (e.g. gradient/AIMD on latency) find capacity automatically.
+    - Graceful degradation — serve cached or simplified responses, switch off expensive features.
+  further_reading:
+    - {title: "Top 7 most-used distributed system patterns", url: "https://bytebytego.com/guides/top-7-most-used-distributed-system-patterns", source: ByteByteGo}
+  interview:
+    - q: Black Friday traffic is 3× capacity. How do you keep the store up?
+      a: Admission control at the edge (queue or waiting room), priority-based shedding (protect browse → cart → checkout path, drop personalisation and recommendations), cache aggressively, scale what can scale ahead of time, and make clients back off with jitter.
+      level: staff
+
+cell-architecture:
+  title: Cell-based Architecture
+  level: staff
+  minutes: 15
+  summary: Split a service into many independent, identical cells so any failure or bad deploy hits only a fraction of customers.
+  goals:
+    - text: Explain cells, the cell router and blast radius
+    - text: Know the trade-offs of cell-based designs
+  key_points:
+    - A cell is a complete, isolated copy of the stack serving a subset of customers; a thin routing layer maps customers to cells.
+    - Failures, poison requests and bad deploys stay inside one cell; deploys roll out cell by cell.
+    - Cells have a fixed maximum size, so you scale by adding cells — capacity is predictable and tested.
+    - Costs are the router (must be very simple and reliable), cross-cell features, and migrating customers between cells.
+    - Shuffle sharding assigns each customer to a random subset of workers so one bad customer affects few others.
+  videos:
+    - {youtube_id: swQbA4zub20, title: "How AWS Minimizes the Blast Radius of Failures", channel: "Amazon Web Services"}
+  interview:
+    - q: Why must the cell router be "thin"?
+      a: Every request passes through it and it can't be isolated in a cell, so it's the shared failure point. It should do as little as possible — a cached customer → cell lookup — with static stability so it keeps routing even if its control plane is down.
+      level: staff
+
+capacity-cost:
+  title: Capacity Planning and Cost
+  level: staff
+  minutes: 20
+  summary: Forecast demand, size the fleet with headroom, and design for cost — the trade-offs staff engineers are expected to reason about out loud.
+  goals:
+    - text: Build a capacity model from load tests and growth
+    - text: Identify the main cost drivers and levers in a design
+  key_points:
+    - Capacity = peak demand × safety headroom ÷ per-instance throughput measured in load tests at target latency.
+    - Plan for failure-domain loss (N+1 zones), growth over the procurement or quota lead time, and seasonal peaks.
+    - Main cost drivers are compute, storage (and its replicas), and network egress; for AI systems, GPUs and tokens.
+    - Levers include autoscaling, spot/preemptible capacity for batch, storage tiering, caching, compression and right-sizing.
+    - Express design choices in cost per unit (per 1,000 requests, per active user) — it makes trade-offs concrete.
+  further_reading:
+    - {title: "Cloud cost reduction techniques", url: "https://bytebytego.com/guides/cloud-cost-reduction-techniques", source: ByteByteGo}
+    - {title: "Hidden costs of the cloud", url: "https://bytebytego.com/guides/hidden-costs-of-the-cloud", source: ByteByteGo}
+  interview:
+    - q: Your design keeps three replicas of 2 PB in hot storage. A director asks you to halve storage cost. Options?
+      a: Tier by access pattern (hot SSD → warm HDD → cold object storage), erasure coding instead of 3× replication for cold data (~1.4× overhead), compression, TTLs on data nobody reads, and deduplication. Quantify each with the access-latency impact.
+      level: staff

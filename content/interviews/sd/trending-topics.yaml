@@ -1,0 +1,52 @@
+kind: system-design
+title: Design trending topics
+level: L5–L7
+lesson: system-design/product-scale/trending-top-k
+prompt: Design a service showing the top trending hashtags per region over the last hour.
+scope_notes:
+- Millions of events per second.
+- Approximate counts are acceptable.
+- Spam campaigns try to trend.
+rubric:
+- id: requirements
+  title: Definition and requirements
+  weight: 1.0
+  must_mention:
+  - what trending means
+  - window
+  - freshness
+  staff_signals:
+  - rate of change versus volume
+- id: ingest
+  title: Ingestion and aggregation
+  weight: 1.25
+  must_mention:
+  - partitioned stream
+  - windowed counts
+  - combine partial results
+- id: memory
+  title: Approximation
+  weight: 1.25
+  must_mention:
+  - heavy hitters or count-min sketch
+  - heap of top-k
+  - error trade-off
+- id: serving
+  title: Serving
+  weight: 0.75
+  must_mention:
+  - precomputed lists
+  - caching
+- id: abuse
+  title: Abuse and quality
+  weight: 1.25
+  must_mention:
+  - unique users
+  - spam filtering
+  - baseline comparison
+  - hot keys
+  staff_signals:
+  - editorial controls
+reference_answer: Events flow into a partitioned log; stream workers keep sketches and candidate heavy hitters per region
+  in tiled windows; a merger produces top-k against a historical baseline; results are cached. Counting distinct users and
+  filtering spam matter more than exactness.

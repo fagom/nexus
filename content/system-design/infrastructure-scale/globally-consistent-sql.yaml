@@ -1,0 +1,728 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    app:
+      kind: client
+      x: 0.0
+      y: 2.5
+      label: application
+    coord:
+      kind: service
+      x: 3.5
+      y: 2.5
+      label: coordinator leader
+      sub: range A
+    part:
+      kind: service
+      x: 7.0
+      y: 2.5
+      label: participant leader
+      sub: range B
+    ra:
+      kind: db
+      x: 3.5
+      y: 0.0
+      label: replicas A
+    rb:
+      kind: db
+      x: 7.0
+      y: 0.0
+      label: replicas B
+    tt:
+      kind: clock
+      x: 3.5
+      y: 5.0
+      label: TrueTime
+      sub: '[earliest, latest]'
+    near:
+      kind: db
+      x: 0.0
+      y: 5.0
+      label: nearby replica
+  links:
+    a:
+      from: app
+      to: coord
+      both: true
+    b:
+      from: app
+      to: part
+      both: true
+    p:
+      from: coord
+      to: part
+      both: true
+      label: prepare · commit
+    qa:
+      from: coord
+      to: ra
+      both: true
+      label: consensus
+    qb:
+      from: part
+      to: rb
+      both: true
+      label: consensus
+    t:
+      from: coord
+      to: tt
+      style: dashed
+      both: true
+    r:
+      from: app
+      to: near
+      style: dashed
+      both: true
+      label: snapshot read
+  flows: []
+title: Globally Consistent SQL (Spanner)
+level: staff
+minutes: 45
+summary: Sharded, replicated across regions and still strongly consistent — consensus groups, two-phase commit,
+  TrueTime and lock-free reads.
+key_points:
+- Each range is its own consensus group with a leader.
+- Two-phase commit across consensus groups does not block on one machine's crash.
+- TrueTime bounds clock error; commit wait makes timestamps match real order.
+- Read-only transactions read a snapshot with no locks.
+- Latency is decided by leader placement and how many groups a write touches.
+interview:
+- q: What does commit wait buy?
+  a: Any transaction starting after the commit is visible gets a larger timestamp, giving external consistency.
+  level: advanced
+- q: What if clock uncertainty grows?
+  a: Commits wait longer. Correctness holds while the bound is honest.
+  level: advanced
+further_reading:
+- title: 'Spanner: Google''s Globally-Distributed Database (OSDI 2012)'
+  url: https://research.google.com/archive/spanner-osdi2012.pdf
+  source: Google Research
+goals:
+- text: Explain how timestamps respect real-time order
+  step: 2
+- text: Trace a cross-shard transaction and count its round trips
+  step: 4
+- text: Model data so most transactions touch one group
+  step: 6
+steps:
+- short: Goal
+  chapter: setup
+  title: One database across the world
+  body:
+  - Rows are split into ranges. Each range is replicated across zones or regions, and transactions may span several.
+  scene:
+    entities:
+      app:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: application
+      coord:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: coordinator leader
+        sub: range A
+      part:
+        kind: service
+        x: 7.0
+        y: 2.5
+        label: participant leader
+        sub: range B
+    links:
+      a:
+        from: app
+        to: coord
+        both: true
+      b:
+        from: app
+        to: part
+        both: true
+      p:
+        from: coord
+        to: part
+        both: true
+        label: prepare · commit
+    flows:
+    - route:
+      - a
+      kind: req
+      bounce: true
+    - route:
+      - b
+      kind: req
+      bounce: true
+- short: Consensus
+  chapter: technique
+  title: Each range is its own group
+  body:
+  - A leader replicates its log to a majority. Losing a minority of replicas changes nothing for clients.
+  scene:
+    entities:
+      app:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: application
+      coord:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: coordinator leader
+        sub: range A
+      part:
+        kind: service
+        x: 7.0
+        y: 2.5
+        label: participant leader
+        sub: range B
+      ra:
+        kind: db
+        x: 3.5
+        y: 0.0
+        label: replicas A
+        state: new
+      rb:
+        kind: db
+        x: 7.0
+        y: 0.0
+        label: replicas B
+        state: new
+    links:
+      a:
+        from: app
+        to: coord
+        both: true
+      b:
+        from: app
+        to: part
+        both: true
+      p:
+        from: coord
+        to: part
+        both: true
+        label: prepare · commit
+      qa:
+        from: coord
+        to: ra
+        both: true
+        label: consensus
+      qb:
+        from: part
+        to: rb
+        both: true
+        label: consensus
+    flows:
+    - route:
+      - qa
+      kind: data
+      bounce: true
+    - route:
+      - qb
+      kind: data
+      bounce: true
+- short: Ordering
+  chapter: problem
+  title: Which write happened first?
+  body:
+  - Machines' clocks disagree. Without a bound, a later transaction can receive an earlier timestamp.
+  scene:
+    entities:
+      app:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: application
+      coord:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: coordinator leader
+        sub: range A
+        state: hot
+      part:
+        kind: service
+        x: 7.0
+        y: 2.5
+        label: participant leader
+        sub: range B
+        state: hot
+      ra:
+        kind: db
+        x: 3.5
+        y: 0.0
+        label: replicas A
+      rb:
+        kind: db
+        x: 7.0
+        y: 0.0
+        label: replicas B
+    links:
+      a:
+        from: app
+        to: coord
+        both: true
+      b:
+        from: app
+        to: part
+        both: true
+      p:
+        from: coord
+        to: part
+        both: true
+        label: prepare · commit
+      qa:
+        from: coord
+        to: ra
+        both: true
+        label: consensus
+      qb:
+        from: part
+        to: rb
+        both: true
+        label: consensus
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - b
+      kind: req
+- short: TrueTime
+  chapter: solution
+  title: Ask for an interval, then wait
+  body:
+  - The clock API returns bounds. The coordinator picks a commit time and waits until it is certainly past before
+    anyone can see the data.
+  changes:
+  - + bounded clock uncertainty
+  scene:
+    entities:
+      app:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: application
+      coord:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: coordinator leader
+        sub: range A
+        tags:
+        - text: commit wait
+          tone: amber
+      part:
+        kind: service
+        x: 7.0
+        y: 2.5
+        label: participant leader
+        sub: range B
+      ra:
+        kind: db
+        x: 3.5
+        y: 0.0
+        label: replicas A
+      rb:
+        kind: db
+        x: 7.0
+        y: 0.0
+        label: replicas B
+      tt:
+        kind: clock
+        x: 3.5
+        y: 5.0
+        label: TrueTime
+        sub: '[earliest, latest]'
+        state: new
+    links:
+      a:
+        from: app
+        to: coord
+        both: true
+      b:
+        from: app
+        to: part
+        both: true
+      p:
+        from: coord
+        to: part
+        both: true
+        label: prepare · commit
+      qa:
+        from: coord
+        to: ra
+        both: true
+        label: consensus
+      qb:
+        from: part
+        to: rb
+        both: true
+        label: consensus
+      t:
+        from: coord
+        to: tt
+        style: dashed
+        both: true
+    flows:
+    - route:
+      - t
+      kind: ping
+      bounce: true
+- short: 2PC
+  chapter: technique
+  title: Commit across two ranges
+  body:
+  - Both leaders prepare and log it through consensus, then the coordinator commits. No single crashed machine can
+    block the outcome.
+  callout:
+    kind: interview
+    text: Count the round trips aloud. It shows you know where latency comes from.
+  scene:
+    entities:
+      app:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: application
+      coord:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: coordinator leader
+        sub: range A
+      part:
+        kind: service
+        x: 7.0
+        y: 2.5
+        label: participant leader
+        sub: range B
+      ra:
+        kind: db
+        x: 3.5
+        y: 0.0
+        label: replicas A
+      rb:
+        kind: db
+        x: 7.0
+        y: 0.0
+        label: replicas B
+      tt:
+        kind: clock
+        x: 3.5
+        y: 5.0
+        label: TrueTime
+        sub: '[earliest, latest]'
+    links:
+      a:
+        from: app
+        to: coord
+        both: true
+      b:
+        from: app
+        to: part
+        both: true
+      p:
+        from: coord
+        to: part
+        both: true
+        label: prepare · commit
+      qa:
+        from: coord
+        to: ra
+        both: true
+        label: consensus
+      qb:
+        from: part
+        to: rb
+        both: true
+        label: consensus
+      t:
+        from: coord
+        to: tt
+        style: dashed
+        both: true
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - b
+      kind: req
+    - route:
+      - p
+      kind: data
+      bounce: true
+    - route:
+      - qa
+      kind: req
+      bounce: true
+    - route:
+      - qb
+      kind: req
+      bounce: true
+- short: Reads
+  chapter: solution
+  title: Snapshots need no locks
+  body:
+  - A read-only transaction picks a timestamp and reads any replica that has caught up to it, often one next door.
+  scene:
+    entities:
+      app:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: application
+      coord:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: coordinator leader
+        sub: range A
+      part:
+        kind: service
+        x: 7.0
+        y: 2.5
+        label: participant leader
+        sub: range B
+      ra:
+        kind: db
+        x: 3.5
+        y: 0.0
+        label: replicas A
+      rb:
+        kind: db
+        x: 7.0
+        y: 0.0
+        label: replicas B
+      tt:
+        kind: clock
+        x: 3.5
+        y: 5.0
+        label: TrueTime
+        sub: '[earliest, latest]'
+      near:
+        kind: db
+        x: 0.0
+        y: 5.0
+        label: nearby replica
+        state: new
+    links:
+      a:
+        from: app
+        to: coord
+        both: true
+      b:
+        from: app
+        to: part
+        both: true
+      p:
+        from: coord
+        to: part
+        both: true
+        label: prepare · commit
+      qa:
+        from: coord
+        to: ra
+        both: true
+        label: consensus
+      qb:
+        from: part
+        to: rb
+        both: true
+        label: consensus
+      t:
+        from: coord
+        to: tt
+        style: dashed
+        both: true
+      r:
+        from: app
+        to: near
+        style: dashed
+        both: true
+        label: snapshot read
+    flows:
+    - route:
+      - r
+      kind: res
+      bounce: true
+- short: Locality
+  chapter: tradeoff
+  title: Keep related rows together
+  body:
+  - Interleave children with parents and place leaders near their users. Every extra group touched adds a consensus
+    round.
+  callout:
+    kind: warning
+    text: A sequential primary key sends every insert to the last range.
+  scene:
+    entities:
+      app:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: application
+      coord:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: coordinator leader
+        sub: range A
+      part:
+        kind: service
+        x: 7.0
+        y: 2.5
+        label: participant leader
+        sub: range B
+      ra:
+        kind: db
+        x: 3.5
+        y: 0.0
+        label: replicas A
+      rb:
+        kind: db
+        x: 7.0
+        y: 0.0
+        label: replicas B
+      tt:
+        kind: clock
+        x: 3.5
+        y: 5.0
+        label: TrueTime
+        sub: '[earliest, latest]'
+      near:
+        kind: db
+        x: 0.0
+        y: 5.0
+        label: nearby replica
+    links:
+      a:
+        from: app
+        to: coord
+        both: true
+      b:
+        from: app
+        to: part
+        both: true
+      p:
+        from: coord
+        to: part
+        both: true
+        label: prepare · commit
+      qa:
+        from: coord
+        to: ra
+        both: true
+        label: consensus
+      qb:
+        from: part
+        to: rb
+        both: true
+        label: consensus
+      t:
+        from: coord
+        to: tt
+        style: dashed
+        both: true
+      r:
+        from: app
+        to: near
+        style: dashed
+        both: true
+        label: snapshot read
+    flows: []
+- short: Partition
+  chapter: tradeoff
+  title: The minority stops writing
+  body:
+  - During a partition only the side with a majority commits. Choose replica placement by which failures you must
+    survive.
+  callout:
+    kind: staff
+    text: Offer consistency per table. Not everything needs a cross-continent quorum.
+  scene:
+    entities:
+      app:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: application
+      coord:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: coordinator leader
+        sub: range A
+      part:
+        kind: service
+        x: 7.0
+        y: 2.5
+        label: participant leader
+        sub: range B
+      ra:
+        kind: db
+        x: 3.5
+        y: 0.0
+        label: replicas A
+        state: dead
+      rb:
+        kind: db
+        x: 7.0
+        y: 0.0
+        label: replicas B
+      tt:
+        kind: clock
+        x: 3.5
+        y: 5.0
+        label: TrueTime
+        sub: '[earliest, latest]'
+      near:
+        kind: db
+        x: 0.0
+        y: 5.0
+        label: nearby replica
+    links:
+      a:
+        from: app
+        to: coord
+        both: true
+      b:
+        from: app
+        to: part
+        both: true
+      p:
+        from: coord
+        to: part
+        both: true
+        label: prepare · commit
+      qa:
+        from: coord
+        to: ra
+        both: true
+        label: consensus
+      qb:
+        from: part
+        to: rb
+        both: true
+        label: consensus
+      t:
+        from: coord
+        to: tt
+        style: dashed
+        both: true
+      r:
+        from: app
+        to: near
+        style: dashed
+        both: true
+        label: snapshot read
+    flows:
+    - route:
+      - qa
+      kind: req
+      bounce: true
+    - route:
+      - qb
+      kind: req
+      bounce: true

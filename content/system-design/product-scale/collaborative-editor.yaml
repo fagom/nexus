@@ -1,0 +1,615 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    ana:
+      kind: client
+      x: 0.0
+      y: 0.8
+      label: Ana
+    bo:
+      kind: client
+      x: 0.0
+      y: 4.2
+      label: Bo
+    gw:
+      kind: gateway
+      x: 3.5
+      y: 2.5
+      label: gateway
+      sub: route by doc
+    sess:
+      kind: service
+      x: 7.0
+      y: 2.5
+      label: session server
+      sub: owns doc
+    log:
+      kind: stream
+      x: 10.5
+      y: 1.0
+      label: operation log
+    snap:
+      kind: blob
+      x: 10.5
+      y: 4.2
+      label: snapshots
+    lease:
+      kind: lock
+      x: 7.0
+      y: 0.0
+      label: ownership lease
+    s2:
+      kind: service
+      x: 7.0
+      y: 5.4
+      label: standby server
+  links:
+    a:
+      from: ana
+      to: gw
+      both: true
+    b:
+      from: bo
+      to: gw
+      both: true
+    c:
+      from: gw
+      to: sess
+      both: true
+    d:
+      from: sess
+      to: log
+      label: append
+    e:
+      from: sess
+      to: snap
+      style: dashed
+    f:
+      from: lease
+      to: sess
+      style: dashed
+    g:
+      from: gw
+      to: s2
+      style: dashed
+      label: failover
+    h:
+      from: log
+      to: s2
+      style: dashed
+      label: replay
+  flows: []
+title: Collaborative Editor
+level: staff
+minutes: 45
+summary: Concurrent editing that converges — operational transformation, CRDTs, server-authoritative merging, sessions
+  and recovery.
+key_points:
+- One session server orders a document's operations and logs before acknowledging.
+- OT transforms positions; CRDTs use permanent identifiers.
+- With a server, per-property last-writer-wins can be enough for objects.
+- Snapshots plus an operation log.
+- Presence is ephemeral and never logged.
+interview:
+- q: When would you pick CRDTs?
+  a: Offline-first or peer-to-peer editing, accepting metadata and compaction costs.
+  level: advanced
+- q: Two session servers think they own a document.
+  a: Fence log appends with a lease epoch so only one can write.
+  level: advanced
+further_reading:
+- title: How Figma's multiplayer technology works
+  url: https://www.figma.com/blog/how-figmas-multiplayer-technology-works/
+  source: Figma
+goals:
+- text: Show why position-based edits conflict
+  step: 2
+- text: Compare OT, CRDTs and server-authoritative designs
+  step: 4
+- text: Keep one owner per document and recover safely
+  step: 6
+steps:
+- short: Together
+  chapter: setup
+  title: Two people, one document
+  body:
+  - Typing must feel instant and both screens must end up the same.
+  scene:
+    entities:
+      ana:
+        kind: client
+        x: 0.0
+        y: 0.8
+        label: Ana
+      bo:
+        kind: client
+        x: 0.0
+        y: 4.2
+        label: Bo
+      gw:
+        kind: gateway
+        x: 3.5
+        y: 2.5
+        label: gateway
+        sub: route by doc
+    links:
+      a:
+        from: ana
+        to: gw
+        both: true
+      b:
+        from: bo
+        to: gw
+        both: true
+    flows: []
+- short: Conflict
+  chapter: problem
+  title: Positions move
+  body:
+  - Ana inserts near the start; Bo's "delete position 2" now hits the wrong letter.
+  scene:
+    entities:
+      ana:
+        kind: client
+        x: 0.0
+        y: 0.8
+        label: Ana
+        tags:
+        - text: insert @1
+          tone: amber
+      bo:
+        kind: client
+        x: 0.0
+        y: 4.2
+        label: Bo
+        tags:
+        - text: delete @2
+          tone: amber
+      gw:
+        kind: gateway
+        x: 3.5
+        y: 2.5
+        label: gateway
+        sub: route by doc
+    links:
+      a:
+        from: ana
+        to: gw
+        both: true
+      b:
+        from: bo
+        to: gw
+        both: true
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - b
+      kind: req
+- short: Owner
+  chapter: solution
+  title: One server per document
+  body:
+  - All editors of a document connect to one process that orders operations.
+  changes:
+  - + session server per document
+  scene:
+    entities:
+      ana:
+        kind: client
+        x: 0.0
+        y: 0.8
+        label: Ana
+      bo:
+        kind: client
+        x: 0.0
+        y: 4.2
+        label: Bo
+      gw:
+        kind: gateway
+        x: 3.5
+        y: 2.5
+        label: gateway
+        sub: route by doc
+      sess:
+        kind: service
+        x: 7.0
+        y: 2.5
+        label: session server
+        sub: owns doc
+        state: new
+    links:
+      a:
+        from: ana
+        to: gw
+        both: true
+      b:
+        from: bo
+        to: gw
+        both: true
+      c:
+        from: gw
+        to: sess
+        both: true
+    flows:
+    - route:
+      - a
+      - c
+      kind: req
+      bounce: true
+    - route:
+      - b
+      - c
+      kind: req
+      bounce: true
+- short: Durable
+  chapter: technique
+  title: Log before acknowledging
+  body:
+  - Each operation gets a version in the log; snapshots keep loading fast.
+  scene:
+    entities:
+      ana:
+        kind: client
+        x: 0.0
+        y: 0.8
+        label: Ana
+      bo:
+        kind: client
+        x: 0.0
+        y: 4.2
+        label: Bo
+      gw:
+        kind: gateway
+        x: 3.5
+        y: 2.5
+        label: gateway
+        sub: route by doc
+      sess:
+        kind: service
+        x: 7.0
+        y: 2.5
+        label: session server
+        sub: owns doc
+      log:
+        kind: stream
+        x: 10.5
+        y: 1.0
+        label: operation log
+        state: new
+      snap:
+        kind: blob
+        x: 10.5
+        y: 4.2
+        label: snapshots
+        state: new
+    links:
+      a:
+        from: ana
+        to: gw
+        both: true
+      b:
+        from: bo
+        to: gw
+        both: true
+      c:
+        from: gw
+        to: sess
+        both: true
+      d:
+        from: sess
+        to: log
+        label: append
+      e:
+        from: sess
+        to: snap
+        style: dashed
+    flows:
+    - route:
+      - a
+      - c
+      - d
+      kind: data
+    - route:
+      - e
+      kind: data
+- short: Merge
+  chapter: technique
+  title: Transform or identify
+  body:
+  - OT shifts positions against concurrent edits; CRDTs name every element so edits commute; object editors can
+    let the server pick the last value per property.
+  callout:
+    kind: interview
+    text: Ask what the document is made of before choosing.
+  scene:
+    entities:
+      ana:
+        kind: client
+        x: 0.0
+        y: 0.8
+        label: Ana
+      bo:
+        kind: client
+        x: 0.0
+        y: 4.2
+        label: Bo
+      gw:
+        kind: gateway
+        x: 3.5
+        y: 2.5
+        label: gateway
+        sub: route by doc
+      sess:
+        kind: service
+        x: 7.0
+        y: 2.5
+        label: session server
+        sub: owns doc
+      log:
+        kind: stream
+        x: 10.5
+        y: 1.0
+        label: operation log
+      snap:
+        kind: blob
+        x: 10.5
+        y: 4.2
+        label: snapshots
+    links:
+      a:
+        from: ana
+        to: gw
+        both: true
+      b:
+        from: bo
+        to: gw
+        both: true
+      c:
+        from: gw
+        to: sess
+        both: true
+      d:
+        from: sess
+        to: log
+        label: append
+      e:
+        from: sess
+        to: snap
+        style: dashed
+    flows:
+    - route:
+      - a
+      - c
+      kind: req
+      bounce: true
+    - route:
+      - b
+      - c
+      kind: req
+      bounce: true
+- short: Ownership
+  chapter: technique
+  title: Exactly one writer
+  body:
+  - A lease with an epoch fences the log.
+  scene:
+    entities:
+      ana:
+        kind: client
+        x: 0.0
+        y: 0.8
+        label: Ana
+      bo:
+        kind: client
+        x: 0.0
+        y: 4.2
+        label: Bo
+      gw:
+        kind: gateway
+        x: 3.5
+        y: 2.5
+        label: gateway
+        sub: route by doc
+      sess:
+        kind: service
+        x: 7.0
+        y: 2.5
+        label: session server
+        sub: owns doc
+      log:
+        kind: stream
+        x: 10.5
+        y: 1.0
+        label: operation log
+      snap:
+        kind: blob
+        x: 10.5
+        y: 4.2
+        label: snapshots
+      lease:
+        kind: lock
+        x: 7.0
+        y: 0.0
+        label: ownership lease
+        state: new
+    links:
+      a:
+        from: ana
+        to: gw
+        both: true
+      b:
+        from: bo
+        to: gw
+        both: true
+      c:
+        from: gw
+        to: sess
+        both: true
+      d:
+        from: sess
+        to: log
+        label: append
+      e:
+        from: sess
+        to: snap
+        style: dashed
+      f:
+        from: lease
+        to: sess
+        style: dashed
+    flows:
+    - route:
+      - f
+      kind: ping
+    - route:
+      - d
+      kind: req
+- short: Crash
+  chapter: tradeoff
+  title: The session server dies
+  body:
+  - A new owner loads the snapshot, replays the tail and clients resend what was unacknowledged.
+  scene:
+    entities:
+      ana:
+        kind: client
+        x: 0.0
+        y: 0.8
+        label: Ana
+      bo:
+        kind: client
+        x: 0.0
+        y: 4.2
+        label: Bo
+      gw:
+        kind: gateway
+        x: 3.5
+        y: 2.5
+        label: gateway
+        sub: route by doc
+      sess:
+        kind: service
+        x: 7.0
+        y: 2.5
+        label: session server
+        sub: owns doc
+        state: dead
+      log:
+        kind: stream
+        x: 10.5
+        y: 1.0
+        label: operation log
+      snap:
+        kind: blob
+        x: 10.5
+        y: 4.2
+        label: snapshots
+      lease:
+        kind: lock
+        x: 7.0
+        y: 0.0
+        label: ownership lease
+      s2:
+        kind: service
+        x: 7.0
+        y: 5.4
+        label: standby server
+        state: new
+    links:
+      a:
+        from: ana
+        to: gw
+        both: true
+      b:
+        from: bo
+        to: gw
+        both: true
+      c:
+        from: gw
+        to: sess
+        both: true
+      d:
+        from: sess
+        to: log
+        label: append
+      e:
+        from: sess
+        to: snap
+        style: dashed
+      f:
+        from: lease
+        to: sess
+        style: dashed
+      g:
+        from: gw
+        to: s2
+        style: dashed
+        label: failover
+      h:
+        from: log
+        to: s2
+        style: dashed
+        label: replay
+    flows:
+    - route:
+      - h
+      kind: data
+    - route:
+      - g
+      kind: req
+- short: Presence
+  chapter: insight
+  title: Cursors are throwaway
+  body:
+  - Broadcast them, rate limit them, never store them.
+  callout:
+    kind: warning
+    text: Test merge changes by replaying recorded sessions and comparing results.
+  scene:
+    entities:
+      ana:
+        kind: client
+        x: 0.0
+        y: 0.8
+        label: Ana
+      bo:
+        kind: client
+        x: 0.0
+        y: 4.2
+        label: Bo
+      gw:
+        kind: gateway
+        x: 3.5
+        y: 2.5
+        label: gateway
+        sub: route by doc
+      sess:
+        kind: service
+        x: 7.0
+        y: 2.5
+        label: session server
+        sub: owns doc
+    links:
+      a:
+        from: ana
+        to: gw
+        both: true
+      b:
+        from: bo
+        to: gw
+        both: true
+      c:
+        from: gw
+        to: sess
+        both: true
+    flows:
+    - route:
+      - a
+      - c
+      kind: ping
+    - route:
+      - b
+      - c
+      kind: ping

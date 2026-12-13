@@ -1,0 +1,100 @@
+title: Broadcast Delay
+difficulty: medium
+topics:
+- graphs
+- shortest-path
+- heap
+statement: '`times[i] = [u, v, w]` means a message from node `u` reaches node `v` after `w` ms. Nodes are labelled 1..n. A
+  broadcast starts at node `k`. Return how long until every node has it, or `-1` if some never do.'
+signature:
+  function: networkDelayTime
+  params:
+  - name: times
+    type: int[][]
+  - name: n
+    type: int
+  - name: k
+    type: int
+  returns: int
+examples:
+- input: times = [[2,1,1],[2,3,1],[3,4,1]], n = 4, k = 2
+  output: '2'
+constraints:
+- 1 ≤ n ≤ 100
+- 0 ≤ w ≤ 100
+hints:
+- Non-negative weights, single source → Dijkstra.
+- The answer is the largest shortest-path distance.
+editorial: Build an adjacency list. Run Dijkstra with a min-heap from `k`, skipping stale heap entries. If fewer than n nodes
+  were reached, return −1; otherwise the max distance.
+complexity: O(E log V) time
+tests:
+  - {args: [[[2, 1, 1], [2, 3, 1], [3, 4, 1]], 4, 2], expected: 2}
+  - {args: [[[1, 2, 1]], 2, 1], expected: 1}
+  - {args: [[[1, 2, 1]], 2, 2], expected: -1}
+hidden:
+  - {args: [[[1, 2, 1], [2, 3, 2], [1, 3, 4]], 3, 1], expected: 3}
+  - {args: [[[1, 2, 5], [1, 3, 2], [3, 2, 1], [2, 4, 1], [3, 4, 6], [4, 5, 3]], 5, 1], expected: 7}
+  - {args: [[], 1, 1], expected: 0}
+solutions:
+  python: |
+    class Solution:
+        def networkDelayTime(self, times: List[List[int]], n: int, k: int) -> int:
+            g = defaultdict(list)
+            for u, v, w in times: g[u].append((v, w))
+            dist, h = {}, [(0, k)]
+            while h:
+                d, u = heappop(h)
+                if u in dist: continue
+                dist[u] = d
+                for v, w in g[u]:
+                    if v not in dist: heappush(h, (d + w, v))
+            return max(dist.values()) if len(dist) == n else -1
+  go: |
+    func networkDelayTime(times [][]int, n int, k int) int {
+    	const inf = 1 << 60
+    	dist := make([]int, n+1)
+    	for i := range dist {
+    		dist[i] = inf
+    	}
+    	dist[k] = 0
+    	// Bellman-Ford is plenty for n ≤ 100.
+    	for i := 0; i < n; i++ {
+    		changed := false
+    		for _, t := range times {
+    			if dist[t[0]] < inf && dist[t[0]]+t[2] < dist[t[1]] {
+    				dist[t[1]] = dist[t[0]] + t[2]
+    				changed = true
+    			}
+    		}
+    		if !changed {
+    			break
+    		}
+    	}
+    	best := 0
+    	for i := 1; i <= n; i++ {
+    		if dist[i] == inf {
+    			return -1
+    		}
+    		best = max(best, dist[i])
+    	}
+    	return best
+    }
+  java: |
+    class Solution {
+        public int networkDelayTime(int[][] times, int n, int k) {
+            List<List<int[]>> g = new ArrayList<>();
+            for (int i = 0; i <= n; i++) g.add(new ArrayList<>());
+            for (int[] t : times) g.get(t[0]).add(new int[]{t[1], t[2]});
+            int[] dist = new int[n + 1]; Arrays.fill(dist, -1);
+            PriorityQueue<int[]> pq = new PriorityQueue<>((a, b) -> a[0] - b[0]);
+            pq.add(new int[]{0, k}); int seen = 0, best = 0;
+            while (!pq.isEmpty()) {
+                int[] cur = pq.poll();
+                if (dist[cur[1]] >= 0) continue;
+                dist[cur[1]] = cur[0]; seen++; best = cur[0];
+                for (int[] e : g.get(cur[1])) if (dist[e[0]] < 0) pq.add(new int[]{cur[0] + e[1], e[0]});
+            }
+            return seen == n ? best : -1;
+        }
+    }

@@ -1,0 +1,181 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    a:
+      kind: panel
+      x: 0
+      y: 0
+      w: 3.4
+      h: 2.6
+      label: assume
+      lines:
+      - 100M DAU
+      - 10% post 1 photo
+      - 50 views each
+      - 2.3 MB per photo
+    b:
+      kind: panel
+      x: 4.2
+      y: 0
+      w: 3.4
+      h: 2.6
+      label: compute
+      lines:
+      - 10M/day ÷ 10⁵ ≈ 120/s
+      - 5B views ≈ 60k/s
+      - ×2.5 peak ≈ 150k/s
+      - 23 TB/day
+    c:
+      kind: panel
+      x: 8.4
+      y: 0
+      w: 3.4
+      h: 2.6
+      label: so…
+      lines:
+      - CDN for reads
+      - object storage + tiers
+      - metadata 4 TB/yr
+      - → sharded store ok
+  links:
+    x:
+      from: a
+      to: b
+    y:
+      from: b
+      to: c
+  flows:
+  - route:
+    - x
+    - y
+    kind: data
+    rate: 0.6
+goals:
+- text: Estimate QPS, storage and bandwidth fluently
+  step: 1
+- text: Connect each number to a design decision
+  step: 2
+steps:
+- short: Assume
+  chapter: setup
+  title: State assumptions out loud
+  body:
+  - 10 million daily users, 20 reads and 2 writes each, 1 KB per item. Round generously and let the interviewer
+    correct you.
+  scene:
+    entities:
+      a:
+        kind: panel
+        x: 0
+        y: 0
+        w: 3.4
+        h: 2.6
+        label: assume
+        lines:
+        - 100M DAU
+        - 10% post 1 photo
+        - 50 views each
+        - 2.3 MB per photo
+    links: {}
+    flows: []
+- short: Compute
+  chapter: technique
+  title: A day is about 100,000 seconds
+  body:
+  - 200 million reads a day is about 2,000 a second, peak perhaps 6,000. 20 million writes is 20 GB a day, about
+    7 TB a year before replication.
+  scene:
+    entities:
+      a:
+        kind: panel
+        x: 0
+        y: 0
+        w: 3.4
+        h: 2.6
+        label: assume
+        lines:
+        - 100M DAU
+        - 10% post 1 photo
+        - 50 views each
+        - 2.3 MB per photo
+      b:
+        kind: panel
+        x: 4.2
+        y: 0
+        w: 3.4
+        h: 2.6
+        label: compute
+        lines:
+        - 10M/day ÷ 10⁵ ≈ 120/s
+        - 5B views ≈ 60k/s
+        - ×2.5 peak ≈ 150k/s
+        - 23 TB/day
+        state: new
+    links:
+      x:
+        from: a
+        to: b
+    flows:
+    - route:
+      - x
+      kind: data
+- short: Decide
+  chapter: solution
+  title: Always finish with "so…"
+  body:
+  - So one primary database handles the writes, reads want a cache and replicas, and storage needs no sharding for
+    a while.
+  callout:
+    kind: tip
+    text: A number that changes no decision was not worth computing.
+  scene:
+    entities:
+      a:
+        kind: panel
+        x: 0
+        y: 0
+        w: 3.4
+        h: 2.6
+        label: assume
+        lines:
+        - 100M DAU
+        - 10% post 1 photo
+        - 50 views each
+        - 2.3 MB per photo
+      b:
+        kind: panel
+        x: 4.2
+        y: 0
+        w: 3.4
+        h: 2.6
+        label: compute
+        lines:
+        - 10M/day ÷ 10⁵ ≈ 120/s
+        - 5B views ≈ 60k/s
+        - ×2.5 peak ≈ 150k/s
+        - 23 TB/day
+      c:
+        kind: panel
+        x: 8.4
+        y: 0
+        w: 3.4
+        h: 2.6
+        label: so…
+        lines:
+        - CDN for reads
+        - object storage + tiers
+        - metadata 4 TB/yr
+        - → sharded store ok
+        state: new
+    links:
+      x:
+        from: a
+        to: b
+      y:
+        from: b
+        to: c
+    flows:
+    - route:
+      - x
+      - y
+      kind: data

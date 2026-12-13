@@ -1,0 +1,354 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    change:
+      kind: user
+      x: 0
+      y: 2.2
+      label: change
+      sub: prompt · model · retrieval
+    suite:
+      kind: dataset
+      x: 3
+      y: 2.2
+      label: eval suite
+      sub: golden + regression + red-team
+    code:
+      kind: guardrail
+      x: 6.4
+      y: 0.4
+      label: code graders
+      sub: schema · facts · tests
+    judge:
+      kind: llm
+      x: 6.4
+      y: 2.2
+      label: LLM judge
+      sub: calibrated rubric
+    human:
+      kind: user
+      x: 6.4
+      y: 4
+      label: human sample
+    report:
+      kind: panel
+      x: 9.4
+      y: 0.8
+      w: 3.4
+      h: 2.8
+      label: report
+      lines:
+      - tone 3.1 → 3.5 ↑
+      - facts 96% → 88% ↓
+      - by category
+      - 'gate: FAIL'
+  links:
+    a:
+      from: change
+      to: suite
+    b:
+      from: suite
+      to: code
+    c:
+      from: suite
+      to: judge
+    d:
+      from: suite
+      to: human
+      style: dashed
+    e:
+      from: code
+      to: report
+    f:
+      from: judge
+      to: report
+  flows:
+  - route:
+    - a
+    - b
+    - e
+    kind: data
+    rate: 0.8
+  - route:
+    - c
+    - f
+    kind: data
+    rate: 0.8
+goals:
+- text: Design an evaluation suite for an LLM feature
+  step: 2
+- text: Use evals to gate prompt and model changes
+  step: 3
+steps:
+- short: Change
+  chapter: problem
+  title: Did the new prompt make things better?
+  body:
+  - Trying three examples tells you almost nothing.
+  scene:
+    entities:
+      change:
+        kind: user
+        x: 0
+        y: 2.2
+        label: change
+        sub: prompt · model · retrieval
+    links: {}
+    flows: []
+- short: Suite
+  chapter: technique
+  title: A fixed set of cases
+  body:
+  - Drawn from real use, including edge cases and failures seen before.
+  scene:
+    entities:
+      change:
+        kind: user
+        x: 0
+        y: 2.2
+        label: change
+        sub: prompt · model · retrieval
+      suite:
+        kind: dataset
+        x: 3
+        y: 2.2
+        label: eval suite
+        sub: golden + regression + red-team
+        state: new
+    links:
+      a:
+        from: change
+        to: suite
+    flows:
+    - route:
+      - a
+      kind: req
+- short: Graders
+  chapter: solution
+  title: Code first, then judges, then people
+  body:
+  - Exact checks are cheap and reliable; a model judges open-ended quality; people audit a sample.
+  scene:
+    entities:
+      change:
+        kind: user
+        x: 0
+        y: 2.2
+        label: change
+        sub: prompt · model · retrieval
+      suite:
+        kind: dataset
+        x: 3
+        y: 2.2
+        label: eval suite
+        sub: golden + regression + red-team
+      code:
+        kind: guardrail
+        x: 6.4
+        y: 0.4
+        label: code graders
+        sub: schema · facts · tests
+        state: new
+      judge:
+        kind: llm
+        x: 6.4
+        y: 2.2
+        label: LLM judge
+        sub: calibrated rubric
+        state: new
+      human:
+        kind: user
+        x: 6.4
+        y: 4
+        label: human sample
+        state: new
+    links:
+      a:
+        from: change
+        to: suite
+      b:
+        from: suite
+        to: code
+      c:
+        from: suite
+        to: judge
+      d:
+        from: suite
+        to: human
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+    - route:
+      - a
+      - c
+      kind: req
+    - route:
+      - a
+      - d
+      kind: req
+- short: Report
+  chapter: technique
+  title: Compare with the last version
+  body:
+  - Look at per-category results and read the failures, not just the average.
+  scene:
+    entities:
+      change:
+        kind: user
+        x: 0
+        y: 2.2
+        label: change
+        sub: prompt · model · retrieval
+      suite:
+        kind: dataset
+        x: 3
+        y: 2.2
+        label: eval suite
+        sub: golden + regression + red-team
+      code:
+        kind: guardrail
+        x: 6.4
+        y: 0.4
+        label: code graders
+        sub: schema · facts · tests
+      judge:
+        kind: llm
+        x: 6.4
+        y: 2.2
+        label: LLM judge
+        sub: calibrated rubric
+      human:
+        kind: user
+        x: 6.4
+        y: 4
+        label: human sample
+      report:
+        kind: panel
+        x: 9.4
+        y: 0.8
+        w: 3.4
+        h: 2.8
+        label: report
+        lines:
+        - tone 3.1 → 3.5 ↑
+        - facts 96% → 88% ↓
+        - by category
+        - 'gate: FAIL'
+        state: new
+    links:
+      a:
+        from: change
+        to: suite
+      b:
+        from: suite
+        to: code
+      c:
+        from: suite
+        to: judge
+      d:
+        from: suite
+        to: human
+        style: dashed
+      e:
+        from: code
+        to: report
+      f:
+        from: judge
+        to: report
+    flows:
+    - route:
+      - a
+      - b
+      - e
+      kind: data
+    - route:
+      - a
+      - c
+      - f
+      kind: data
+- short: Gate
+  chapter: tradeoff
+  title: Block what regresses
+  body:
+  - 'Small sets are noisy: repeat runs and know the margin before deciding.'
+  callout:
+    kind: interview
+    text: Every production incident should become an eval case.
+  scene:
+    entities:
+      change:
+        kind: user
+        x: 0
+        y: 2.2
+        label: change
+        sub: prompt · model · retrieval
+      suite:
+        kind: dataset
+        x: 3
+        y: 2.2
+        label: eval suite
+        sub: golden + regression + red-team
+      code:
+        kind: guardrail
+        x: 6.4
+        y: 0.4
+        label: code graders
+        sub: schema · facts · tests
+      judge:
+        kind: llm
+        x: 6.4
+        y: 2.2
+        label: LLM judge
+        sub: calibrated rubric
+      human:
+        kind: user
+        x: 6.4
+        y: 4
+        label: human sample
+      report:
+        kind: panel
+        x: 9.4
+        y: 0.8
+        w: 3.4
+        h: 2.8
+        label: report
+        lines:
+        - tone 3.1 → 3.5 ↑
+        - facts 96% → 88% ↓
+        - by category
+        - 'gate: FAIL'
+    links:
+      a:
+        from: change
+        to: suite
+      b:
+        from: suite
+        to: code
+      c:
+        from: suite
+        to: judge
+      d:
+        from: suite
+        to: human
+        style: dashed
+      e:
+        from: code
+        to: report
+      f:
+        from: judge
+        to: report
+    flows:
+    - route:
+      - a
+      - b
+      - e
+      kind: data
+      rate: 0.8
+    - route:
+      - c
+      - f
+      kind: data
+      rate: 0.8

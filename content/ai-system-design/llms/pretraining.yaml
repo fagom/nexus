@@ -1,0 +1,110 @@
+# Step-through lesson; summary, key points, videos and Q&A come from _outline.yaml.
+metrics:
+  - {id: tokens, label: "Training tokens"}
+  - {id: params, label: "Parameters"}
+  - {id: gpus, label: "GPUs"}
+  - {id: days, label: "Wall-clock", unit: days}
+goals:
+  - {text: "Explain next-token prediction as the pretraining objective", step: 0}
+  - {text: "Describe the data pipeline that feeds pretraining", step: 1}
+  - {text: "Estimate the compute a training run needs", step: 3}
+steps:
+  - short: Objective
+    chapter: setup
+    title: One task, at enormous scale
+    body:
+      - "Pretraining teaches a model one thing: given some text, **predict the next token**. The loss is cross-entropy against the token that actually came next. Nobody labels anything; the text labels itself."
+      - To predict well across trillions of tokens of code, papers and conversations, the model must pick up grammar, facts, reasoning patterns and programming idioms along the way.
+    metrics: {tokens: null, params: null, gpus: null, days: null}
+    scene:
+      entities:
+        ctx: {kind: doc, x: 0, y: 2.2, label: '"The cache hit rate was"'}
+        llm: {kind: llm, x: 4.2, y: 2.2, label: "model"}
+        p: {kind: panel, x: 7, y: 0.8, w: 2.8, h: 2.8, label: "next token", lines: ["' high' 0.41", "' 95' 0.22", "' low' 0.11", "…"]}
+      links:
+        a: {from: ctx, to: llm}
+        b: {from: llm, to: p}
+      flows:
+        - {route: [a, b], kind: data, rate: 0.9}
+
+  - short: Data
+    chapter: technique
+    title: The data pipeline is the product
+    body:
+      - "Raw web crawls are mostly junk. The pipeline extracts text, filters by language and quality (classifier scores, heuristics), removes near-duplicates (MinHash), strips personal data and toxic content, and mixes in curated sources: code, books, papers, maths."
+      - "The mix (how much code, how many epochs of high-quality data) shapes what the model is good at as much as the architecture does."
+    changes: ["+ crawl → extract → filter → dedupe → mix"]
+    metrics: {tokens: 15T, params: null, gpus: null, days: null}
+    scene:
+      entities:
+        crawl: {kind: blob, x: 0, y: 2.2, label: "web crawl", sub: "petabytes"}
+        filt: {kind: guardrail, x: 2.6, y: 2.2, label: "quality filters"}
+        dd: {kind: worker, x: 5, y: 2.2, label: "dedupe + PII"}
+        mix: {kind: dataset, x: 7.6, y: 2.2, label: "training mix", sub: "15T tokens"}
+        code: {kind: dataset, x: 5, y: 4.4, label: "code, books, papers"}
+      links:
+        a: {from: crawl, to: filt}
+        b: {from: filt, to: dd}
+        c: {from: dd, to: mix}
+        d: {from: code, to: mix}
+      flows:
+        - {route: [a, b, c], kind: data, rate: 1.2, count: 2}
+        - {route: [d], kind: data, rate: 0.5}
+
+  - short: Parallelism
+    chapter: technique
+    title: Spreading one model over thousands of GPUs
+    body:
+      - "A 70B-parameter model doesn't fit, with its optimizer state, on one GPU, and one GPU would take centuries. Training combines **data parallelism** (each group sees different batches and gradients are averaged), **tensor parallelism** (split each layer's matrices across GPUs in a node) and **pipeline parallelism** (different layers on different nodes)."
+      - Sharded optimizers (ZeRO / FSDP) split the weights, gradients and optimizer state so no GPU holds a full copy.
+    callout: {kind: insight, text: "The network between GPUs (NVLink inside a node, InfiniBand between nodes) is as important as the GPUs. Gradient all-reduce happens every step."}
+    metrics: {tokens: 15T, params: 70B, gpus: 4096, days: null}
+    scene:
+      entities:
+        dp1: {kind: zone, x: 0, y: 0, w: 4.6, h: 4.8, label: "data-parallel replica 1"}
+        dp2: {kind: zone, x: 5.2, y: 0, w: 4.6, h: 4.8, label: "data-parallel replica 2"}
+        g1: {kind: gpu, x: 1, y: 1.2, label: "layers 1–40", sub: "tensor ×8"}
+        g2: {kind: gpu, x: 1, y: 3.4, label: "layers 41–80", sub: "tensor ×8"}
+        g3: {kind: gpu, x: 6.2, y: 1.2, label: "layers 1–40"}
+        g4: {kind: gpu, x: 6.2, y: 3.4, label: "layers 41–80"}
+      links:
+        p1: {from: g1, to: g2, label: "pipeline"}
+        p2: {from: g3, to: g4}
+        ar: {from: g2, to: g4, label: "gradient all-reduce", both: true, style: dashed}
+      flows:
+        - {route: [p1], kind: data, rate: 0.9}
+        - {route: [p2], kind: data, rate: 0.9}
+        - {route: [ar], kind: ping, bounce: true, rate: 0.6}
+
+  - short: Compute
+    chapter: technique
+    title: "Napkin math: 6 × N × D"
+    body:
+      - "Training compute is about **6 × parameters × tokens** FLOPs (forward plus backward). For 70B parameters and 15T tokens: 6 × 7·10¹⁰ × 1.5·10¹³ ≈ **6.3·10²⁴ FLOPs**."
+      - "A modern GPU sustains maybe 4·10¹⁴ FLOP/s in practice (~40% utilisation). 6.3·10²⁴ ÷ 4·10¹⁴ ≈ 1.6·10¹⁰ GPU-seconds, which is about **180,000 GPU-days**. On 4,096 GPUs that's ~45 days, if nothing breaks."
+    callout: {kind: interview, text: "Being able to do the 6ND estimate live, and then turn it into GPU count, days and cost, is a strong AI-infra signal."}
+    metrics: {tokens: 15T, params: 70B, gpus: 4096, days: 45}
+    scene:
+      entities:
+        calc: {kind: panel, x: 1, y: 0.2, w: 8, h: 4.4, label: "estimate", lines: ["FLOPs ≈ 6 × 7e10 × 1.5e13 ≈ 6.3e24", "per GPU ≈ 4e14 FLOP/s (40% MFU)", "≈ 1.6e10 GPU-seconds ≈ 180k GPU-days", "÷ 4,096 GPUs ≈ 45 days"]}
+
+  - short: Failures
+    chapter: tradeoff
+    title: Things break, constantly
+    body:
+      - With thousands of GPUs, some hardware fails every few hours. Runs **checkpoint** weights and optimizer state regularly, detect bad nodes automatically, and restart from the last checkpoint on spare capacity.
+      - "Loss spikes and divergence also happen. Teams watch the curves, roll back to an earlier checkpoint, and skip the offending data or lower the learning rate."
+    metrics: {tokens: 15T, params: 70B, gpus: 4096, days: 52}
+    scene:
+      entities:
+        job: {kind: gpu, x: 0.5, y: 2.2, label: "training job", count: 9}
+        bad: {kind: gpu, x: 4.2, y: 0.4, label: "node 1187", state: dead}
+        ck: {kind: blob, x: 4.2, y: 4, label: "checkpoints", sub: "every 30 min"}
+        sched: {kind: service, x: 8, y: 2.2, label: "orchestrator", sub: "swap node · resume"}
+      links:
+        a: {from: job, to: ck, label: "save"}
+        b: {from: sched, to: bad, style: dashed, label: "drain"}
+        c: {from: ck, to: sched, label: "resume from"}
+      flows:
+        - {route: [a], kind: data, rate: 0.5}
+        - {route: [c], kind: data, rate: 0.3}

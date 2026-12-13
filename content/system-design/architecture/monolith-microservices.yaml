@@ -1,0 +1,455 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    gw:
+      kind: gateway
+      x: 0
+      y: 2.2
+      label: routing layer
+      sub: strangler fig
+    mono:
+      kind: panel
+      x: 2.6
+      y: 0
+      w: 3.2
+      h: 4.4
+      label: monolith
+      lines:
+      - orders module
+      - payments module
+      - catalog module
+      - (still shrinking)
+    db:
+      kind: db
+      x: 4.2
+      y: 5.4
+      label: shared DB
+    search:
+      kind: service
+      x: 8
+      y: 0.6
+      label: search service
+      sub: owns its index
+    pdf:
+      kind: worker
+      x: 8
+      y: 3.8
+      label: PDF workers
+      sub: async
+    idx:
+      kind: search
+      x: 10.4
+      y: 0.6
+      label: search index
+    q:
+      kind: queue
+      x: 10.4
+      y: 3.8
+      label: jobs
+  links:
+    a:
+      from: gw
+      to: mono
+    b:
+      from: gw
+      to: search
+      via:
+      - - 1.4
+        - 0.6
+    c:
+      from: mono
+      to: db
+    d:
+      from: search
+      to: idx
+    e:
+      from: mono
+      to: q
+      label: OrderPlaced event
+      style: dashed
+      via:
+      - - 7
+        - 4.8
+      - - 10.4
+        - 4.8
+    f:
+      from: q
+      to: pdf
+      both: true
+  flows:
+  - route:
+    - a
+    - c
+    kind: req
+    rate: 1
+  - route:
+    - b
+    - d
+    kind: req
+    rate: 0.8
+  - route:
+    - e
+    kind: data
+    rate: 0.5
+goals:
+- text: Weigh the benefits and costs of microservices honestly
+  step: 2
+- text: Draw service boundaries around business capabilities and data ownership
+  step: 3
+steps:
+- short: Monolith
+  chapter: setup
+  title: One deployable, one database
+  body:
+  - 'Simple to build, test and run: a function call instead of a network call, and one transaction instead of a
+    distributed one.'
+  scene:
+    entities:
+      gw:
+        kind: gateway
+        x: 0
+        y: 2.2
+        label: routing layer
+      mono:
+        kind: panel
+        x: 2.6
+        y: 0
+        w: 3.2
+        h: 4.4
+        label: monolith
+        lines:
+        - orders module
+        - payments module
+        - catalog module
+      db:
+        kind: db
+        x: 4.2
+        y: 5.4
+        label: shared DB
+    links:
+      a:
+        from: gw
+        to: mono
+      c:
+        from: mono
+        to: db
+    flows:
+    - route:
+      - a
+      - c
+      kind: req
+      bounce: true
+- short: Pain
+  chapter: problem
+  title: What actually hurts as it grows
+  body:
+  - PDF generation starves web requests of CPU, search needs different scaling, and every team waits for the same
+    release.
+  scene:
+    entities:
+      gw:
+        kind: gateway
+        x: 0
+        y: 2.2
+        label: routing layer
+      mono:
+        kind: panel
+        x: 2.6
+        y: 0
+        w: 3.2
+        h: 4.4
+        label: monolith
+        lines:
+        - orders module
+        - payments module
+        - catalog module
+        state: hot
+        tags:
+        - text: slow deploys
+          tone: red
+      db:
+        kind: db
+        x: 4.2
+        y: 5.4
+        label: shared DB
+    links:
+      a:
+        from: gw
+        to: mono
+      c:
+        from: mono
+        to: db
+    flows:
+    - route:
+      - a
+      - c
+      kind: req
+      rate: 1
+- short: Extract
+  chapter: technique
+  title: Take out the part with a different shape
+  body:
+  - 'Route search requests to a new service with its own index. The rest stays put. This is the **strangler fig**:
+    move traffic piece by piece.'
+  changes:
+  - + search service with its own data
+  scene:
+    entities:
+      gw:
+        kind: gateway
+        x: 0
+        y: 2.2
+        label: routing layer
+        sub: strangler fig
+      mono:
+        kind: panel
+        x: 2.6
+        y: 0
+        w: 3.2
+        h: 4.4
+        label: monolith
+        lines:
+        - orders module
+        - payments module
+        - catalog module
+        - (still shrinking)
+      db:
+        kind: db
+        x: 4.2
+        y: 5.4
+        label: shared DB
+      search:
+        kind: service
+        x: 8
+        y: 0.6
+        label: search service
+        sub: owns its index
+        state: new
+      idx:
+        kind: search
+        x: 10.4
+        y: 0.6
+        label: search index
+        state: new
+    links:
+      a:
+        from: gw
+        to: mono
+      b:
+        from: gw
+        to: search
+        via:
+        - - 1.4
+          - 0.6
+      c:
+        from: mono
+        to: db
+      d:
+        from: search
+        to: idx
+    flows:
+    - route:
+      - a
+      - c
+      kind: req
+      bounce: true
+    - route:
+      - b
+      - d
+      kind: req
+      bounce: true
+- short: Workers
+  chapter: technique
+  title: Move heavy work off the request path
+  body:
+  - PDF jobs go to a queue and separate workers. No new synchronous dependency is introduced.
+  scene:
+    entities:
+      gw:
+        kind: gateway
+        x: 0
+        y: 2.2
+        label: routing layer
+        sub: strangler fig
+      mono:
+        kind: panel
+        x: 2.6
+        y: 0
+        w: 3.2
+        h: 4.4
+        label: monolith
+        lines:
+        - orders module
+        - payments module
+        - catalog module
+        - (still shrinking)
+      db:
+        kind: db
+        x: 4.2
+        y: 5.4
+        label: shared DB
+      search:
+        kind: service
+        x: 8
+        y: 0.6
+        label: search service
+        sub: owns its index
+      pdf:
+        kind: worker
+        x: 8
+        y: 3.8
+        label: PDF workers
+        sub: async
+        state: new
+      idx:
+        kind: search
+        x: 10.4
+        y: 0.6
+        label: search index
+      q:
+        kind: queue
+        x: 10.4
+        y: 3.8
+        label: jobs
+        state: new
+    links:
+      a:
+        from: gw
+        to: mono
+      b:
+        from: gw
+        to: search
+        via:
+        - - 1.4
+          - 0.6
+      c:
+        from: mono
+        to: db
+      d:
+        from: search
+        to: idx
+      e:
+        from: mono
+        to: q
+        label: OrderPlaced event
+        style: dashed
+        via:
+        - - 7
+          - 4.8
+        - - 10.4
+          - 4.8
+      f:
+        from: q
+        to: pdf
+        both: true
+    flows:
+    - route:
+      - a
+      - c
+      kind: req
+      bounce: true
+    - route:
+      - e
+      - f
+      kind: data
+- short: Cost
+  chapter: tradeoff
+  title: What you now own
+  body:
+  - Network failures, versioned contracts, separate deploys, tracing and data that can't be joined. Split for team
+    independence or scaling needs, not for fashion.
+  callout:
+    kind: warning
+    text: Services sharing one database are still coupled, with extra network hops.
+  scene:
+    entities:
+      gw:
+        kind: gateway
+        x: 0
+        y: 2.2
+        label: routing layer
+        sub: strangler fig
+      mono:
+        kind: panel
+        x: 2.6
+        y: 0
+        w: 3.2
+        h: 4.4
+        label: monolith
+        lines:
+        - orders module
+        - payments module
+        - catalog module
+        - (still shrinking)
+      db:
+        kind: db
+        x: 4.2
+        y: 5.4
+        label: shared DB
+      search:
+        kind: service
+        x: 8
+        y: 0.6
+        label: search service
+        sub: owns its index
+      pdf:
+        kind: worker
+        x: 8
+        y: 3.8
+        label: PDF workers
+        sub: async
+      idx:
+        kind: search
+        x: 10.4
+        y: 0.6
+        label: search index
+      q:
+        kind: queue
+        x: 10.4
+        y: 3.8
+        label: jobs
+    links:
+      a:
+        from: gw
+        to: mono
+      b:
+        from: gw
+        to: search
+        via:
+        - - 1.4
+          - 0.6
+      c:
+        from: mono
+        to: db
+      d:
+        from: search
+        to: idx
+      e:
+        from: mono
+        to: q
+        label: OrderPlaced event
+        style: dashed
+        via:
+        - - 7
+          - 4.8
+        - - 10.4
+          - 4.8
+      f:
+        from: q
+        to: pdf
+        both: true
+    flows:
+    - route:
+      - a
+      - c
+      kind: req
+      rate: 1
+    - route:
+      - b
+      - d
+      kind: req
+      rate: 0.8
+    - route:
+      - e
+      kind: data
+      rate: 0.5

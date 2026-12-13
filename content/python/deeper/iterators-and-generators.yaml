@@ -1,0 +1,150 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: dataset
+      x: 0.0
+      y: 1.0
+      label: source
+    n1:
+      kind: service
+      x: 4.0
+      y: 2.6
+      label: generator
+    n2:
+      kind: service
+      x: 8.0
+      y: 1.0
+      label: generator
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: consumer
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Iterators and Generators
+level: intermediate
+minutes: 30
+summary: The iteration protocol, yield, lazy pipelines and itertools.
+key_points:
+- An iterator yields values once; an iterable can give you a new iterator.
+- yield pauses a function and keeps its local state.
+- Lazy pipelines process large inputs in constant memory.
+interview:
+- q: Why did my generator give nothing the second time?
+  a: It was already exhausted. Create a new one, or keep a list if you need to reread.
+  level: advanced
+- q: When is a generator the right tool?
+  a: When data is large or endless, or the consumer may stop early.
+  level: advanced
+further_reading:
+- title: itertools
+  url: https://docs.python.org/3/library/itertools.html
+  source: python.org
+goals:
+- text: Write generators that stream data
+  step: 1
+- text: Compose lazy pipelines
+  step: 2
+steps:
+- short: Protocol
+  chapter: setup
+  title: next until StopIteration
+  body:
+  - A `for` loop calls `iter` once and `next` until the iterator is exhausted.
+  scene:
+    entities:
+      n0:
+        kind: dataset
+        x: 0.0
+        y: 1.0
+        label: source
+    links: {}
+    flows: []
+- short: Yield
+  chapter: technique
+  title: Pause and resume
+  body:
+  - A function with `yield` returns a generator that runs only as values are pulled.
+  scene:
+    entities:
+      n0:
+        kind: dataset
+        x: 0.0
+        y: 1.0
+        label: source
+      n1:
+        kind: service
+        x: 4.0
+        y: 2.6
+        label: generator
+        state: new
+      n2:
+        kind: service
+        x: 8.0
+        y: 1.0
+        label: generator
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Pipeline
+  chapter: insight
+  title: Nothing runs until asked
+  body:
+  - Chain generators and each item flows through all stages before the next is read.
+  scene:
+    entities:
+      n0:
+        kind: dataset
+        x: 0.0
+        y: 1.0
+        label: source
+      n1:
+        kind: service
+        x: 4.0
+        y: 2.6
+        label: generator
+      n2:
+        kind: service
+        x: 8.0
+        y: 1.0
+        label: generator
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: consumer
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

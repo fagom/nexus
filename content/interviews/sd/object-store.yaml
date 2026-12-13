@@ -1,0 +1,51 @@
+kind: system-design
+title: Design an object storage service
+level: L5–L7
+lesson: system-design/infrastructure-scale/object-store
+prompt: Design an S3-like store for trillions of objects with very high durability.
+scope_notes:
+- Objects from 1 KB to terabytes.
+- Durability far above availability.
+- Disks and whole racks fail routinely.
+rubric:
+- id: api
+  title: API
+  weight: 0.75
+  must_mention:
+  - put, get, list, delete
+  - multipart upload
+- id: metadata
+  title: Metadata vs data
+  weight: 1.25
+  must_mention:
+  - separate metadata store
+  - partitioned key index
+  - read-after-write consistency
+- id: durability
+  title: Durability
+  weight: 1.5
+  must_mention:
+  - erasure coding
+  - placement across failure domains
+  - repair speed
+  - checksums and scrubbing
+  staff_signals:
+  - storage overhead numbers
+- id: small
+  title: Small and large objects
+  weight: 1.0
+  must_mention:
+  - packing small objects
+  - chunking large ones
+  - garbage collection
+- id: ops
+  title: Cost and operations
+  weight: 1.0
+  must_mention:
+  - tiering
+  - rebalancing
+  staff_signals:
+  - correlated failures
+reference_answer: A metadata service maps bucket and key to chunk locations; data nodes store packed extents protected by
+  erasure coding across racks or zones. Writes are acknowledged once enough fragments are durable, then metadata commits.
+  Background processes verify checksums, repair lost fragments and compact deleted space.

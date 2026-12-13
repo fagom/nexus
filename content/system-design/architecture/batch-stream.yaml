@@ -1,0 +1,372 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    apps:
+      kind: client
+      x: 0
+      y: 2.2
+      label: rider + driver apps
+    log:
+      kind: stream
+      x: 2.8
+      y: 2.2
+      label: event log
+      sub: Kafka
+    flink:
+      kind: worker
+      x: 5.8
+      y: 0.4
+      label: stream job
+      sub: 30 s windows · watermark
+    kv:
+      kind: cache
+      x: 8.8
+      y: 0.4
+      label: surge by zone
+    lake:
+      kind: blob
+      x: 5.8
+      y: 4
+      label: data lake
+      sub: Parquet
+    spark:
+      kind: worker
+      x: 8.8
+      y: 4
+      label: nightly batch
+      sub: earnings
+    wh:
+      kind: db
+      x: 11.4
+      y: 4
+      label: warehouse
+  links:
+    a:
+      from: apps
+      to: log
+    b:
+      from: log
+      to: flink
+    c:
+      from: flink
+      to: kv
+    d:
+      from: log
+      to: lake
+    e:
+      from: lake
+      to: spark
+    f:
+      from: spark
+      to: wh
+  flows:
+  - route:
+    - a
+    - b
+    - c
+    kind: data
+    rate: 1.4
+    count: 2
+  - route:
+    - d
+    kind: data
+    rate: 0.8
+  - route:
+    - e
+    - f
+    kind: data
+    rate: 0.3
+goals:
+- text: Choose batch, micro-batch or streaming for a use case
+  step: 2
+- text: Explain windows, watermarks and late events
+  step: 3
+steps:
+- short: Events
+  chapter: setup
+  title: A stream of rides and locations
+  body:
+  - Apps emit events continuously. Append them to a durable log that every consumer can read.
+  scene:
+    entities:
+      apps:
+        kind: client
+        x: 0
+        y: 2.2
+        label: rider + driver apps
+      log:
+        kind: stream
+        x: 2.8
+        y: 2.2
+        label: event log
+        sub: Kafka
+    links:
+      a:
+        from: apps
+        to: log
+    flows:
+    - route:
+      - a
+      kind: data
+- short: Stream
+  chapter: technique
+  title: Surge pricing needs seconds
+  body:
+  - A stream job computes demand per zone over sliding windows and writes the result to a fast key-value store.
+  scene:
+    entities:
+      apps:
+        kind: client
+        x: 0
+        y: 2.2
+        label: rider + driver apps
+      log:
+        kind: stream
+        x: 2.8
+        y: 2.2
+        label: event log
+        sub: Kafka
+      flink:
+        kind: worker
+        x: 5.8
+        y: 0.4
+        label: stream job
+        sub: 30 s windows · watermark
+        state: new
+      kv:
+        kind: cache
+        x: 8.8
+        y: 0.4
+        label: surge by zone
+        state: new
+    links:
+      a:
+        from: apps
+        to: log
+      b:
+        from: log
+        to: flink
+      c:
+        from: flink
+        to: kv
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: data
+- short: Late
+  chapter: problem
+  title: Events arrive out of order
+  body:
+  - A phone in a tunnel reports a minute late. Window on **event time** and use watermarks to decide when a window
+    is complete.
+  callout:
+    kind: tip
+    text: Checkpoint operator state so a restart resumes without double counting.
+  scene:
+    entities:
+      apps:
+        kind: client
+        x: 0
+        y: 2.2
+        label: rider + driver apps
+      log:
+        kind: stream
+        x: 2.8
+        y: 2.2
+        label: event log
+        sub: Kafka
+      flink:
+        kind: worker
+        x: 5.8
+        y: 0.4
+        label: stream job
+        sub: 30 s windows · watermark
+        state: hot
+      kv:
+        kind: cache
+        x: 8.8
+        y: 0.4
+        label: surge by zone
+    links:
+      a:
+        from: apps
+        to: log
+      b:
+        from: log
+        to: flink
+      c:
+        from: flink
+        to: kv
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: data
+      rate: 1.4
+      count: 2
+- short: Batch
+  chapter: technique
+  title: The warehouse needs completeness
+  body:
+  - The same events land in a data lake. A nightly job reads everything and produces exact, reprocessable tables.
+  scene:
+    entities:
+      apps:
+        kind: client
+        x: 0
+        y: 2.2
+        label: rider + driver apps
+      log:
+        kind: stream
+        x: 2.8
+        y: 2.2
+        label: event log
+        sub: Kafka
+      flink:
+        kind: worker
+        x: 5.8
+        y: 0.4
+        label: stream job
+        sub: 30 s windows · watermark
+      kv:
+        kind: cache
+        x: 8.8
+        y: 0.4
+        label: surge by zone
+      lake:
+        kind: blob
+        x: 5.8
+        y: 4
+        label: data lake
+        sub: Parquet
+        state: new
+      spark:
+        kind: worker
+        x: 8.8
+        y: 4
+        label: nightly batch
+        sub: earnings
+        state: new
+      wh:
+        kind: db
+        x: 11.4
+        y: 4
+        label: warehouse
+        state: new
+    links:
+      a:
+        from: apps
+        to: log
+      b:
+        from: log
+        to: flink
+      c:
+        from: flink
+        to: kv
+      d:
+        from: log
+        to: lake
+      e:
+        from: lake
+        to: spark
+      f:
+        from: spark
+        to: wh
+    flows:
+    - route:
+      - a
+      - d
+      kind: data
+    - route:
+      - e
+      - f
+      kind: data
+- short: Choose
+  chapter: tradeoff
+  title: Fresh or simple?
+  body:
+  - Batch is simpler and easy to rerun; streaming is fresher and harder to operate. Running both (lambda) doubles
+    the logic; replaying the log through one streaming code path (kappa) avoids that.
+  callout:
+    kind: interview
+    text: Ask how stale the answer may be before choosing streaming.
+  scene:
+    entities:
+      apps:
+        kind: client
+        x: 0
+        y: 2.2
+        label: rider + driver apps
+      log:
+        kind: stream
+        x: 2.8
+        y: 2.2
+        label: event log
+        sub: Kafka
+      flink:
+        kind: worker
+        x: 5.8
+        y: 0.4
+        label: stream job
+        sub: 30 s windows · watermark
+      kv:
+        kind: cache
+        x: 8.8
+        y: 0.4
+        label: surge by zone
+      lake:
+        kind: blob
+        x: 5.8
+        y: 4
+        label: data lake
+        sub: Parquet
+      spark:
+        kind: worker
+        x: 8.8
+        y: 4
+        label: nightly batch
+        sub: earnings
+      wh:
+        kind: db
+        x: 11.4
+        y: 4
+        label: warehouse
+    links:
+      a:
+        from: apps
+        to: log
+      b:
+        from: log
+        to: flink
+      c:
+        from: flink
+        to: kv
+      d:
+        from: log
+        to: lake
+      e:
+        from: lake
+        to: spark
+      f:
+        from: spark
+        to: wh
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: data
+      rate: 1.4
+      count: 2
+    - route:
+      - d
+      kind: data
+      rate: 0.8
+    - route:
+      - e
+      - f
+      kind: data
+      rate: 0.3

@@ -1,0 +1,732 @@
+@system-design/infrastructure-scale/distributed-cache-at-scale
+title: Distributed Cache at Meta Scale
+level: staff
+minutes: 45
+summary: A cache serving a billion reads a second — stale sets, thundering herds, lost invalidations, server loss and multiple regions.
+goal: Explain leases and why deletes come from the commit log
+goal: Survive server, cluster and region failures without flooding the database
+goal: State which consistency each user gets
+kp: Look-aside cache; delete on write, never update.
+kp: Leases fix both stale sets and thundering herds.
+kp: Tail the database commit log to deliver invalidations reliably.
+kp: A small spare pool absorbs failed servers without re-hashing hot keys onto survivors.
+kp: Remote markers give read-your-writes across regions.
+qa: The hit rate drops from 99% to 98%. What happens? || Database read load doubles. Protect the hit rate first: leases, warm-up and spare capacity.
+qa: Why not re-hash a dead server's keys onto the rest? || A hot key can overload its new home and cascade. A dedicated spare pool isolates the damage.
+ref: Scaling Memcache at Facebook (NSDI 2013) | https://www.usenix.org/system/files/conference/nsdi13/nsdi13-final170_update.pdf | USENIX
+e web client 0 2 web servers
+e router gateway 3 2 cache router | batch · hash
+e mc cache 6.4 2 cache pool | consistent hashing
+e db db 10 2 primary database
+e tail worker 10 4.6 log tailer | invalidations
+e gutter cache 6.4 4.6 spare pool | short TTL
+e marker cache 6.4 0 remote marker
+e replica db 10 0 replica region
+l a web router <> batched gets
+l b router mc <>
+l c web db ~faint miss → read, write
+l d db tail commit log
+l e tail router ~dashed delete keys
+l f router gutter <> ~dashed on timeout
+l g router marker <> ~dashed
+l h db replica ~dashed replication
+> Load | setup | The cache is what keeps the database alive
+At a billion reads a second and a 99% hit rate, the database still sees ten million. One point of hit rate is a doubling of load.
++ web router mc db
+f: a b <>; c
+> Look-aside | technique | Read cache, fill on miss, delete on write
+The router hashes each key to a server and batches the hundreds of gets one page needs. Writes go to the database and then delete the key.
+f: a b <>; c ~data
+> Races | problem | Stale sets and thundering herds
+A slow filler can store a value that a newer write already deleted. Separately, deleting a popular key sends thousands of servers to the database at once.
+hot: db
+f: c; c; c
+> Leases | solution | A token decides who may fill
+On a miss the cache hands out a lease. A delete cancels it, so late sets are refused, and only one client per key is told to query the database.
+tag: mc green lease per key
+f: a b <>; c <> ~data
+ch: + leases
+> Invalidate | solution | Deletes come from the commit log
+A daemon tails the database log and broadcasts deletes. Nothing is lost if a web server crashes, and missed deletes can be replayed.
++ tail
+f: d ~data; e b ~data
+ch: + log-driven invalidation
+> Server dies | technique | A spare pool takes the misses
+Clients that time out retry against a small pool with short expiry. Survivors are not handed the dead server's hot keys.
++ gutter
+dead: mc
+f: a f <>; c
+> Regions | problem | The replica is behind
+A delete arrives, a reader misses and refills from a replica that has not applied the write yet.
++ replica marker
+hot: replica
+f: h ~data; a g <> ~ping
+> Markers | solution | Read the primary for data just written
+The writer leaves a marker in its region. A miss that sees it reads the primary instead, paying a long round trip only for fresh data.
+f: a g <> ~ping; c; h ~data
+int: Say what each user is promised: their own writes immediately, other people's shortly.
+> Recovery | tradeoff | A cold cache needs admission control
+Warm a new cluster from a sibling, and if the whole tier is lost, shed load while it refills. A restart alone would crush the database.
+*
+staff: Capacity is sized by request rate and network, not memory. Say which limit you hit first.
+
+@system-design/infrastructure-scale/social-graph-store
+title: Social Graph Store (TAO)
+level: staff
+minutes: 40
+summary: Objects and associations at a billion reads a second — the data model, leader and follower caches, and consistency across regions.
+goal: Model a social graph as objects and association lists
+goal: Explain the leader and follower cache tiers
+goal: Handle hot nodes and huge edge lists
+kp: Two tables, objects and associations, cover most product queries.
+kp: Association lists ordered by time, with materialised counts.
+kp: One leader cache per shard serialises writes; follower tiers scale reads.
+kp: Writers read their own writes; other followers are eventually consistent.
+kp: Choose query direction by degree for high-degree nodes.
+qa: Why a leader tier instead of plain look-aside? || It orders writes, updates cached lists in place and stops herds reaching the database.
+qa: Is writing an edge and its inverse atomic? || Not across shards here. A repair job fixes half-written pairs; strict atomicity costs a cross-shard transaction on every write.
+ref: TAO: Facebook's Distributed Data Store for the Social Graph | https://www.usenix.org/system/files/conference/atc13/atc13-bronson.pdf | USENIX
+e c client 0 2 web servers
+e f1 cache 3.5 0.6 follower tier A
+e f2 cache 3.5 3.6 follower tier B
+e leader cache 7 2 leader tier | one per shard
+e db db 10.5 2 sharded MySQL
+e rl cache 7 5.4 replica region leader
+e rdb db 10.5 5.4 replica database
+e inv worker 10.5 0 inverse repair
+l a c f1 <>
+l b c f2 <>
+l d f1 leader <>
+l e f2 leader <>
+l f leader db <>
+l g leader rl ~dashed refill · invalidate
+l h db rdb ~dashed replication
+l i rl leader ~dashed forward writes
+l j inv db ~dashed
+> Shape | setup | Pages are many tiny graph queries
+Friends, likes, comments: each page needs hundreds of one-hop lookups, and reads outnumber writes enormously.
+= c db
+f:
+> Model | technique | Objects and association lists
+All edges of one type from one node form a list, newest first, with a stored count. An object's shard holds its outgoing edges, so common queries stay on one shard.
+tag: db blue id → shard
+f:
+> Followers | solution | Reads hit cache tiers
+Follower tiers answer almost every read. Add another tier to add read capacity.
++ f1 f2
+f: a <>; b <>
+ch: + follower cache tiers
+> Leader | solution | All writes pass one place
+The leader for a shard writes the database, updates its cached list and tells followers to refill.
++ leader
+f: a <> ~data; d <> ~data; f <> ~data; e ~res
+warn: Invalidating a whole list for one new edge wastes it. Send a refill.
+> Own writes | insight | The writer sees it, others soon
+The follower that forwarded the write applies the result before replying. Other tiers catch up asynchronously.
+f: a d f <>; e ~ping
+int: State the consistency model out loud: read-after-write for the writer, eventual for everyone else.
+> Regions | technique | One primary region per shard
+Reads stay local everywhere. A write in a replica region is forwarded to the primary leader.
++ rl rdb
+f: h ~data; i ~data; g ~ping
+> Hot | problem | A celebrity node
+Millions read one object, and its follower list cannot be cached. Clone hot shards, cache small objects at the client, and query from the low-degree side.
+hot: leader
+f: a <>; b <>; d; e
+> Failure | tradeoff | A leader dies
+Followers read the database directly and a substitute leader takes writes. Half-written inverse edges are repaired later.
++ inv
+dead: leader
+f: j ~data
+staff: This store does one hop. Multi-hop analytics belongs offline or in a special index.
+
+@system-design/infrastructure-scale/globally-consistent-sql
+title: Globally Consistent SQL (Spanner)
+level: staff
+minutes: 45
+summary: Sharded, replicated across regions and still strongly consistent — consensus groups, two-phase commit, TrueTime and lock-free reads.
+goal: Explain how timestamps respect real-time order
+goal: Trace a cross-shard transaction and count its round trips
+goal: Model data so most transactions touch one group
+kp: Each range is its own consensus group with a leader.
+kp: Two-phase commit across consensus groups does not block on one machine's crash.
+kp: TrueTime bounds clock error; commit wait makes timestamps match real order.
+kp: Read-only transactions read a snapshot with no locks.
+kp: Latency is decided by leader placement and how many groups a write touches.
+qa: What does commit wait buy? || Any transaction starting after the commit is visible gets a larger timestamp, giving external consistency.
+qa: What if clock uncertainty grows? || Commits wait longer. Correctness holds while the bound is honest.
+ref: Spanner: Google's Globally-Distributed Database (OSDI 2012) | https://research.google.com/archive/spanner-osdi2012.pdf | Google Research
+e app client 0 2.5 application
+e coord service 3.5 2.5 coordinator leader | range A
+e part service 7 2.5 participant leader | range B
+e ra db 3.5 0 replicas A
+e rb db 7 0 replicas B
+e tt clock 3.5 5 TrueTime | [earliest, latest]
+e near db 0 5 nearby replica
+l a app coord <>
+l b app part <>
+l p coord part <> prepare · commit
+l qa coord ra <> consensus
+l qb part rb <> consensus
+l t coord tt <> ~dashed
+l r app near <> ~dashed snapshot read
+> Goal | setup | One database across the world
+Rows are split into ranges. Each range is replicated across zones or regions, and transactions may span several.
+= app coord part
+f: a <>; b <>
+> Consensus | technique | Each range is its own group
+A leader replicates its log to a majority. Losing a minority of replicas changes nothing for clients.
++ ra rb
+f: qa <> ~data; qb <> ~data
+> Ordering | problem | Which write happened first?
+Machines' clocks disagree. Without a bound, a later transaction can receive an earlier timestamp.
+hot: coord part
+f: a; b
+> TrueTime | solution | Ask for an interval, then wait
+The clock API returns bounds. The coordinator picks a commit time and waits until it is certainly past before anyone can see the data.
++ tt
+tag: coord amber commit wait
+f: t <> ~ping
+ch: + bounded clock uncertainty
+> 2PC | technique | Commit across two ranges
+Both leaders prepare and log it through consensus, then the coordinator commits. No single crashed machine can block the outcome.
+f: a; b; p <> ~data; qa <>; qb <>
+int: Count the round trips aloud. It shows you know where latency comes from.
+> Reads | solution | Snapshots need no locks
+A read-only transaction picks a timestamp and reads any replica that has caught up to it, often one next door.
++ near
+f: r <> ~res
+> Locality | tradeoff | Keep related rows together
+Interleave children with parents and place leaders near their users. Every extra group touched adds a consensus round.
+*
+warn: A sequential primary key sends every insert to the last range.
+> Partition | tradeoff | The minority stops writing
+During a partition only the side with a majority commits. Choose replica placement by which failures you must survive.
+*
+dead: ra
+f: qa <>; qb <>
+staff: Offer consistency per table. Not everything needs a cross-continent quorum.
+
+@system-design/infrastructure-scale/authorization-service
+title: Global Authorization (Zanzibar)
+level: staff
+minutes: 40
+summary: Check billions of sharing permissions in milliseconds — relationship tuples, consistency tokens and fast graph evaluation.
+goal: Model permissions as relationships with inheritance
+goal: Explain the new-enemy problem and consistency tokens
+goal: Answer both "can they?" and "what can they see?"
+kp: Store tuples object#relation@subject; policy lives in per-type rewrite rules.
+kp: A token saved with content forces checks to be at least that fresh.
+kp: Evaluate branches in parallel, cache by snapshot, deduplicate and hedge.
+kp: Precompute flattened membership for deep or huge groups.
+kp: Search indexes propose candidates; a final check decides.
+qa: Why not cache decisions freely? || Revocation must take effect. Entries are tied to snapshots, and tokens force fresh enough ones.
+qa: How do you migrate without breaking access? || Dual-write tuples, shadow every check, explain every mismatch, then switch endpoint by endpoint.
+ref: Zanzibar: Google's Consistent, Global Authorization System | https://www.usenix.org/system/files/atc19-pang.pdf | USENIX
+e app service 0 2.5 product service
+e check gateway 3.8 2.5 check servers | recursive eval
+e cache cache 3.8 0 result cache
+e tuples db 7.6 2.5 tuple store | global DB
+e log stream 7.6 5 changelog
+e idx worker 3.8 5 group index
+e search search 0 5 search index
+l a app check <> check
+l b check cache <>
+l c check tuples <> read tuples
+l w app tuples ~dashed write
+l d tuples log
+l e log idx
+l f idx check ~dashed
+l g log search ~dashed
+> Question | setup | Can Bo view this document?
+Sharing is nested: documents sit in folders, folders are shared with groups, groups contain groups. Every request must be checked.
+= app check tuples
+f: a <>; c <>
+> Tuples | technique | Store relationships
+`doc:plan#parent@folder:q3` and `folder:q3#viewer@group:eng#member`. Rules say that viewing a document includes viewing its parent.
+tag: tuples blue object#relation@subject
+f: w ~data; c <>
+> Evaluate | solution | Walk the graph in parallel
+The check expands into lookups. Union branches run concurrently and stop at the first success.
++ cache
+f: a; b <>; c <>; c <>
+ch: + recursive evaluation and caching
+> New enemy | problem | Stale permissions, new content
+Remove Bo, then add a secret file. A check on an old snapshot would still let Bo in.
+hot: cache
+f: w ~data; a <>
+warn: "Eventually consistent permissions" is a security bug unless you bound what stale means.
+> Token | solution | Freshness travels with the content
+Saving content returns a token, stored beside it. Later checks require a snapshot at least that new, so local replicas stay usable.
+tag: app green token stored
+f: a <> ~data; c <>
+ch: + consistency tokens
+> Deep groups | technique | Precompute membership
+An indexer flattens large or deeply nested groups from the changelog, turning a walk into a set lookup.
++ log idx
+f: d e f ~data
+> Listing | tradeoff | "What can I see?"
+Feed permissions into the search index for candidates, then check each result on the returned page, because the index lags.
++ search
+f: d g ~data; a <>
+int: Never let an index be the authority on access.
+> Availability | insight | If this is down, everything is down
+Replicate reads in every region, limit expensive queries and fail closed for sensitive actions.
+*
+staff: Treat a policy-rule change like a risky deploy: shadow it, compare, roll out gradually.
+
+@system-design/infrastructure-scale/config-rollout
+title: Global Config and Feature Flags
+level: staff
+minutes: 40
+summary: Push configuration to hundreds of thousands of hosts in seconds without letting one edit take everything down.
+goal: Design a distribution tree with local evaluation
+goal: Stop a bad change before it reaches the fleet
+goal: Keep services running when the config system is down
+kp: Config is code: typed, reviewed, versioned and validated.
+kp: A distribution tree and an on-host proxy; flags are evaluated locally.
+kp: Canary and stage config changes like binary releases.
+kp: Cache the last good value on disk; the system is a soft dependency.
+kp: Hash flag and user for stable percentage rollouts.
+qa: How is a config change more dangerous than a deploy? || It can reach everything in seconds without build or test stages unless you force it through them.
+qa: What if the config service is down at process start? || Use the last value on disk, else compiled defaults. Never block start-up on it.
+ref: Holistic Configuration Management at Facebook (SOSP 2015) | https://sigops.org/s/conferences/sosp/2015/current/2015-Monterey/printable/008-tang.pdf | ACM SIGOPS
+e author client 0 2 engineer
+e repo db 3 2 config repo | code + review
+e canary gateway 6 2 canary service
+e store db 9 2 versioned store
+e obs service 12 2 regional observers
+e proxy worker 12 4.8 host proxy | disk cache
+e app server 9 4.8 application | in-memory read
+e health search 6 4.8 health metrics
+l a author repo change
+l b repo canary validate
+l c canary store promote
+l d store obs
+l e obs proxy <> watch
+l f proxy app
+l g canary health ~dashed compare
+> Stakes | problem | One edit, every server
+A configuration change can reach the whole fleet in seconds. That speed is the feature and the hazard.
+= author app
+f:
+> Code | technique | Config lives in version control
+Typed definitions compile to the values servers read. Validators encode invariants and a second person reviews.
++ repo
+f: a
+> Tree | solution | Fan out in layers
+The store replicates to observers in each cluster; a proxy on each host holds one watch and receives deltas.
++ store obs proxy
+f: d e ~data
+ch: + distribution tree
+> Local | insight | Reading a flag costs nothing
+The application reads from memory, fed by the proxy. There is never a network call per check.
+f: f ~res
+int: Say the flag-check rate and why remote evaluation is impossible.
+> Canary | solution | Prove it on a few machines
+Apply to a small set, compare health with the rest, then widen in stages with soak time and automatic revert.
++ canary health
+f: a b ~data; g <> ~ping; c d ~data
+ch: + staged rollout with health gates
+> Outage | tradeoff | The config system fails
+Hosts keep the last good values on disk. Authoring stops; serving does not.
+*
+dead: store
+f: f
+warn: The config system must not need its own config to recover.
+> Flags | technique | Percentage rollouts
+Bucket with a hash of flag name and user id: stable for each user, independent across flags. Give every flag an owner and an end date.
+*
+tag: proxy blue hash(flag+user)
+f: e f
+staff: Track incidents caused by config. That number decides how much friction is worth it.
+
+@system-design/infrastructure-scale/job-scheduler
+title: Distributed Job Scheduler
+level: staff
+minutes: 40
+summary: Run millions of delayed and recurring jobs without losing or blindly duplicating them.
+goal: Identify runs so retries are safe
+goal: Find due work efficiently and survive failures
+goal: Keep one tenant from starving the rest
+kp: A run is (job, scheduled time) with a unique constraint.
+kp: Exactly-once side effects need idempotency in the handler.
+kp: Database index for truth, in-memory timing wheel for the near future.
+kp: Leases with heartbeats; fencing tokens for scheduler leadership.
+kp: Plan for the on-the-hour spike and for catch-up after outages.
+qa: A worker dies after charging a card but before reporting. What now? || The run is retried; the handler passes the run id as an idempotency key so the charge is not repeated.
+qa: The scheduler was down an hour. Run everything missed? || Per-job policy: all, only the latest, or skip.
+ref: Distributed Periodic Scheduling with Cron | https://sre.google/sre-book/distributed-periodic-scheduling/ | Google SRE
+e api gateway 0 2 job API
+e db db 3 2 jobs + runs | next_run_at
+e sched service 6 2 schedulers | own shards
+e q queue 9 2 priority queues
+e work worker 12 2 workers | leases
+e coord lock 6 0 leader election
+e reap worker 9 4.8 reaper
+e dlq queue 12 4.8 dead letters
+l a api db store job
+l b sched db <> claim due
+l c sched q enqueue
+l d work q <> pull · ack
+l e coord sched ~dashed lease
+l f reap q ~dashed requeue
+l g work db ~faint report
+l h work dlq ~dashed give up
+> Scope | setup | Run this later, or every night
+Millions of jobs, fired on time, never silently lost.
+= api db work
+f: a
+> Schedulers | technique | Claim what is due
+Each scheduler owns shards and queries the index on next run time, then enqueues runs.
++ sched q
+f: a; b <> ~data; c d ~data
+ch: + sharded schedulers and queues
+> Identity | solution | A unique run key
+Insert the run keyed by job and scheduled time. Creating it twice fails harmlessly.
+tag: db green unique(job, time)
+f: b <>; c
+> Leases | technique | Workers hold a run for a while
+A worker heartbeats while running. If the lease expires, the reaper requeues it, so **the job can run twice**.
++ reap
+f: d <>; f ~err
+warn: Make handlers idempotent, or choose to skip uncertain runs.
+> Failover | technique | One scheduler per shard
+A lease picks the leader; its term is checked on writes so a paused old leader is refused.
++ coord
+dead: sched
+f: e ~ping
+> Spike | problem | Everyone runs at midnight
+A hundred thousand jobs become due in one second. Smear flexible jobs across a window and pre-scale workers.
+hot: q work
+f: c; c; d; d
+> Fairness | tradeoff | Tenants and poison jobs
+Weighted queues and per-tenant limits stop starvation; repeated failures go to a dead-letter queue.
+*
+f: d <>; h ~err
+int: Your main SLI is start delay at p99, per priority class.
+
+@system-design/infrastructure-scale/cluster-manager
+title: Cluster Manager (Borg)
+level: staff
+minutes: 40
+summary: Place containers on thousands of machines — desired state, scheduling, preemption and failure handling.
+goal: Explain declarative reconciliation
+goal: Describe how a scheduler chooses a machine
+goal: Raise utilisation without harming critical services
+kp: Controllers reconcile desired and observed state.
+kp: Scheduling is filter then score; cache and sample to scale.
+kp: Priority, quota, preemption and reclamation drive utilisation.
+kp: Running tasks must not depend on the control plane.
+kp: Rate-limit automated rescheduling; run many cells.
+qa: A node stops reporting. Reschedule immediately? || Wait a grace period and limit the rate; it may be partitioned, and a wide failure must not trigger mass churn.
+qa: Why batch and services on the same machines? || Batch uses the slack that services reserve but rarely use, and can be evicted.
+ref: Large-scale cluster management at Google with Borg | https://research.google.com/pubs/archive/43438.pdf | Google Research
+e user client 0 2 user | job spec
+e api gateway 3 2 API server
+e store db 6.2 0 state store | consensus
+e ctrl service 3 4.8 controllers
+e sched service 6.2 2 scheduler | filter · score
+e n1 server 10 0 node agent 1
+e n2 server 10 2 node agent 2
+e n3 server 10 4.8 node agent 3
+l a user api
+l b api store <>
+l c ctrl api <> reconcile
+l d sched api <> watch pending
+l e api n1 <>
+l f api n2 <>
+l g api n3 <>
+> Declare | setup | Say what you want
+100 replicas with 2 CPU and 4 GB, spread over three zones. The system makes it so.
+= user api store
+f: a; b
+> Reconcile | technique | Loops compare and act
+Controllers see 97 running against 100 wanted and create three. A missed event is fixed on the next pass.
++ ctrl
+f: c <> ~ping; b
+> Schedule | solution | Filter, then score
+Drop machines that don't fit, rank the rest, bind the task. Cache scores and sample feasible machines to stay fast.
++ sched n1 n2 n3
+f: d <>; e; f; g
+ch: + scheduler and node agents
+> Priority | technique | Production beats batch
+Higher priority work may evict lower. Unused reservations are lent to batch and taken back when needed.
+tag: n2 amber batch preempted
+f: f
+int: Utilisation is the business case. Quantify it.
+> Node loss | problem | Dead or just unreachable?
+Wait, then replace, at a limited rate and within disruption budgets.
+dead: n3
+f: c <>; e
+warn: If half the fleet looks dead, suspect your own control plane and stop.
+> Control down | insight | Tasks keep running
+Node agents don't need the control plane to keep serving. You lose changes, not service.
+*
+dead: api
+f:
+> Scale | tradeoff | Cells, not one giant cluster
+Limit cell size to bound blast radius and control-plane load.
+*
+staff: A global control plane is a global outage waiting to happen.
+
+@system-design/infrastructure-scale/locks-and-leases
+title: Locks, Leases and Fencing
+level: staff
+minutes: 35
+summary: Why expiring locks fail, how fencing tokens fix them, and what a lock service built on consensus provides.
+goal: Show how a paused holder breaks a naive lock
+goal: Use fencing tokens correctly
+goal: Know when you don't need a lock
+kp: Decide whether the lock is for efficiency or correctness.
+kp: Expiry alone cannot stop a paused client from writing.
+kp: The protected resource must reject old fencing tokens.
+kp: Consensus-backed sessions, grace periods and one-ahead watches.
+kp: Prefer idempotency or compare-and-set when possible.
+qa: Why not just use a longer timeout? || Any pause can exceed it, and long timeouts slow recovery.
+qa: The resource can't check tokens. Now what? || The lock only reduces duplicates; rely on idempotency.
+ref: The Chubby lock service for loosely-coupled distributed systems | https://research.google.com/archive/chubby-osdi06.pdf | Google Research
+e a client 0 0.5 client A
+e b client 0 4 client B
+e svc lock 4.5 2 lock service | 5 replicas
+e res db 10 2 protected store
+e tok lock 4.5 5.4 token counter
+e f1 server 7.5 0 replica
+e f2 server 7.5 5.4 replica
+l a a svc <> acquire · renew
+l b b svc <> acquire
+l c a res write
+l d b res write
+l e svc f1 <> ~dashed
+l f svc f2 <> ~dashed
+l g svc tok ~faint
+> Lock | setup | Only one should write
+Two clients want to update the same record.
+= a b svc res
+f: a <>; c
+> Pause | problem | A holder that doesn't know it lost
+A pauses past its expiry, B takes the lock and writes, then A wakes and writes over it.
+tag: a red paused 40 s
+f: b <>; d; c ~err
+warn: Garbage collection, swapping and VM migration all cause such pauses.
+> Fencing | solution | A number that only goes up
+Each grant carries a token. The store remembers the highest and refuses anything older.
++ tok
+f: a <>; b <>; d; c ~err
+tag: res green rejects 33 < 34
+ch: + fencing tokens
+> Consensus | technique | The service itself must not split
+Grants are entries in a replicated log, so a failover can't hand the lock out twice.
++ f1 f2
+f: e <> ~data; f <> ~data; a <>
+> Sessions | technique | Liveness in one heartbeat
+Locks belong to a session kept alive by the client. A grace period rides out leader elections.
+*
+f: a <> ~ping; b <> ~ping
+> Herd | tradeoff | Wake one waiter, not all
+Each waiter watches only the one ahead of it.
+*
+hot: svc
+f: a <>; b <>
+> Alternatives | insight | Do you need a lock at all?
+A conditional update, an idempotent write or one consumer per key often removes the problem.
+*
+int: Ask what breaks if two clients hold it. That answer sets the design.
+
+@system-design/infrastructure-scale/distributed-log
+title: Build a Distributed Log (Kafka)
+level: staff
+minutes: 45
+summary: Design the log itself — storage layout, replication and in-sync replicas, delivery semantics and tiered storage.
+goal: Explain why an append-only log is fast
+goal: Reason about durability with in-sync replicas
+goal: Describe delivery semantics end to end
+kp: Partitioned append-only segments; page cache and zero copy.
+kp: Committed means every in-sync replica has it.
+kp: Idempotent producers and transactions; external effects still need care.
+kp: The partition is the unit of order and parallelism.
+kp: Tiered storage separates retention from broker count.
+qa: All in-sync replicas are down. What do you do? || Choose between waiting (no loss) and electing a stale replica (availability with loss). Set it per topic.
+qa: Why can adding partitions break consumers? || Keys map to different partitions, so ordering across the change is lost.
+ref: Apache Kafka design documentation | https://kafka.apache.org/documentation/#design | Apache Kafka
+e prod service 0 2 producers | batch + compress
+e lead stream 4 2 partition leader
+e f1 stream 4 0 follower
+e f2 stream 4 5 follower
+e ctrl lock 0 5 controller | consensus
+e cons worker 8.5 1 consumer group A
+e cons2 worker 8.5 3.6 consumer group B
+e obj blob 8.5 5.6 object storage
+l a prod lead
+l b lead f1 replicate
+l c lead f2 replicate
+l d lead cons fetch
+l e lead cons2 fetch
+l f ctrl lead ~dashed elect
+l g lead obj ~dashed old segments
+> Log | setup | Append at the end, read in order
+A partition is a file that only grows. Sequential disk work is orders of magnitude faster than random.
+= prod lead cons
+f: a d ~data
+> Cheap reads | technique | Many readers, one copy
+Each group keeps just an offset. Data comes from the page cache straight to the socket.
++ cons2
+f: a ~data; d ~data; e ~data
+> Replicate | solution | Followers copy the leader
+A record is committed once all in-sync replicas have it; only then can consumers see it.
++ f1 f2
+f: a; b ~data; c ~data
+ch: + three replicas
+> Leader dies | technique | Elect from the in-sync set
+The controller promotes a replica that has every committed record.
++ ctrl
+dead: lead
+f:
+warn: An unclean election trades data for availability.
+> Duplicates | problem | A retried send
+Producer id plus sequence number lets the broker drop repeats. Consumers committing after processing may see a record again.
+f: a; a; d
+> Scale | tradeoff | Partitions cap parallelism
+A hot key overloads one partition. Salting spreads it and gives up ordering.
+*
+hot: lead
+f: a; a; d; e
+> Tiering | solution | Old data moves to object storage
+Brokers hold hours, the object store holds weeks. Replacing a broker gets quick.
++ obj
+f: g ~data
+int: Do the retention arithmetic. It usually sizes the cluster.
+
+@system-design/infrastructure-scale/object-store
+title: Object Store (S3)
+level: staff
+minutes: 45
+summary: Exabytes with very high durability — metadata partitioning, erasure coding, repair and garbage collection.
+goal: Separate the metadata and data planes
+goal: Compare replication with erasure coding
+goal: Explain what actually causes data loss
+kp: Commit metadata after data, so failures leave orphans not dangling names.
+kp: Erasure coding cuts overhead; local codes cut repair traffic.
+kp: Durability depends on repair speed and checksums, not only copies.
+kp: Range-partition metadata for ordered listing.
+kp: Guard destructive operations; most loss is human or software.
+qa: Why is fast repair so important? || Loss needs more failures than the redundancy tolerates within the repair window; shorten the window.
+qa: Why pack small objects? || To avoid per-file seeks and metadata overhead.
+ref: Erasure Coding in Windows Azure Storage | https://www.usenix.org/system/files/conference/atc12/atc12-final181_0.pdf | USENIX
+e c client 0 2 client
+e fe gateway 3 2 front end
+e meta db 6.5 0 metadata | range-partitioned
+e place service 3 4.8 placement
+e d1 blob 9.5 0.5 node · rack 1
+e d2 blob 9.5 2.5 node · rack 2
+e d3 blob 9.5 4.5 node · rack 3
+e fix worker 6.5 5.4 repair + scrub
+l a c fe <>
+l b fe meta <>
+l c fe d1
+l d fe d2
+l e fe d3
+l f place fe ~dashed where
+l g fix d1 <> ~dashed
+l h fix d3 <> ~dashed
+> Planes | setup | Names in one place, bytes in another
+Metadata is billions of tiny records. Data is exabytes. They scale differently.
+= c fe meta
+f: a b <>
+> Write | technique | Bytes first, name last
+Stream to nodes in different racks, then commit the metadata. A crash leaves unreferenced bytes, never a broken name.
++ place d1 d2 d3
+f: a; f ~ping; c d e ~data; b <>
+ch: + replicated extents
+> Erasure | solution | Parity instead of copies
+Sealed extents are recoded into data and parity fragments: similar safety at a fraction of the space.
+tag: d3 blue parity
+f: c d e ~data
+> Repair | technique | Rebuild in parallel
+When a disk dies, many others each rebuild a piece. Scrubbing finds silent corruption before you need the copy.
++ fix
+dead: d3
+f: g h <> ~data
+> Listing | tradeoff | Ordered keys, hot ranges
+Range partitioning lists by prefix efficiently but timestamp keys pile onto one range. Split it.
+*
+hot: meta
+f: a b <>
+> Small | problem | Billions of tiny objects
+One record and one disk seek per small object is wasteful. Pack many into a large extent and keep each one's offset and length.
+*
+hot: meta
+f: c ~data; d ~data; b <>
+tip: Deletes leave holes, so compaction rewrites extents in the background.
+> Loss | insight | The real threats
+A buggy cleanup job or wrong lifecycle rule destroys all copies faithfully. Version, delay deletes and rate limit.
+*
+warn: Replication protects against hardware, not against your own delete.
+int: Show the overhead arithmetic: 3× against about 1.33× at exabyte scale.
+
+@system-design/infrastructure-scale/progressive-delivery
+title: Safe Global Deploys and Incidents
+level: staff
+minutes: 35
+summary: Canaries, staged waves, reversible migrations and how to run the incident when something slips through.
+goal: Bound blast radius with staged rollout
+goal: Judge a canary against a control
+goal: Keep every change reversible
+kp: Blast radius is exposure times time to revert.
+kp: Compare canary with a concurrent control and with SLOs.
+kp: Expand, migrate, contract for schema changes.
+kp: Separate deploy from release with flags.
+kp: Mitigate first, then diagnose; review without blame.
+qa: Why not compare with last week? || Traffic and dependencies change with time; a concurrent control removes that.
+qa: How do you roll back a schema change? || You design it as expand/contract so the old code still works at every step.
+ref: Canarying Releases | https://sre.google/workbook/canarying-releases/ | Google SRE
+e dev client 0 2 release
+e pipe gateway 3 2 pipeline
+e can server 6.5 0 canary 5%
+e ctl server 6.5 2.4 control | old version
+e rest server 6.5 4.8 rest of fleet
+e judge search 10 1.2 analysis
+e flag service 3 4.8 flag service
+e oncall client 10 4.8 on-call
+l a dev pipe
+l b pipe can
+l c pipe ctl ~faint
+l d pipe rest
+l e can judge metrics
+l f ctl judge metrics
+l g flag rest ~dashed
+l h judge oncall ~dashed page
+l i judge pipe ~dashed promote / revert
+> Risk | setup | Most outages start with a change
+Every release and config push is a chance to break production.
+= dev pipe rest
+f: a d
+> Canary | solution | Expose a few first
+Five percent gets the new version. A 20% failure there is only 1% overall.
++ can ctl
+f: a b
+ch: + canary stage
+> Judge | technique | Compare with a control
+Error rate, latency and crashes, canary against old version, at the same time, plus absolute SLOs.
++ judge
+f: e ~data; f ~data
+warn: Missing metrics must count as failure.
+> Waves | technique | Grow, bake, repeat
+Zone, region, then the world, with soak time so slow leaks can show.
+f: i b; d
+> Reversible | tradeoff | Old code must survive new data
+Add, dual-write, backfill, switch, and only then remove.
+tag: rest blue expand → contract
+f: d
+int: Ask of any change: how do we undo it at step three?
+> Release | insight | Deploy dark, turn on later
+A flag exposes the feature by percentage and turns it off in seconds.
++ flag
+f: g ~ping
+> Incident | solution | Mitigate first
+Revert or drain, name a commander, keep a timeline, then fix what made the mistake possible.
++ oncall
+dead: can
+hot: judge
+f: e ~err; h ~err; i
+staff: A blameless review ends in a system change with an owner, not "be more careful".

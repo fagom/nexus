@@ -1,0 +1,387 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    core:
+      kind: panel
+      x: 3.6
+      y: 1.6
+      w: 3.6
+      h: 1.8
+      label: senior baseline
+      lines:
+      - correct, scalable design
+      - sound trade-offs
+    f:
+      kind: note
+      x: 0
+      y: 0
+      label: frames the problem
+    d:
+      kind: note
+      x: 4.6
+      y: -0.6
+      label: drives the agenda
+    r:
+      kind: note
+      x: 9.4
+      y: 0
+      label: deep on the riskiest part
+    o:
+      kind: note
+      x: 0
+      y: 4.6
+      label: operability · SLOs
+    c:
+      kind: note
+      x: 4.6
+      y: 5.2
+      label: cost · unit economics
+    e:
+      kind: note
+      x: 9.4
+      y: 4.6
+      label: evolution · migration · teams
+  links:
+    a:
+      from: core
+      to: f
+      style: faint
+    b:
+      from: core
+      to: d
+      style: faint
+    g:
+      from: core
+      to: r
+      style: faint
+    h:
+      from: core
+      to: o
+      style: faint
+    i:
+      from: core
+      to: c
+      style: faint
+    j:
+      from: core
+      to: e
+      style: faint
+  flows: []
+goals:
+- text: Know what interviewers look for at L6–L7
+  step: 2
+- text: Practise showing breadth and judgment, not just depth
+  step: 4
+steps:
+- short: Baseline
+  chapter: setup
+  title: What senior already does
+  body:
+  - A sound design, sensible estimates and reasonable trade-offs.
+  scene:
+    entities:
+      core:
+        kind: panel
+        x: 3.6
+        y: 1.6
+        w: 3.6
+        h: 1.8
+        label: senior baseline
+        lines:
+        - correct, scalable design
+        - sound trade-offs
+    links: {}
+    flows: []
+- short: Frame
+  chapter: technique
+  title: Shape the problem
+  body:
+  - Question the premise, find the real constraint and cut scope with a reason.
+  scene:
+    entities:
+      core:
+        kind: panel
+        x: 3.6
+        y: 1.6
+        w: 3.6
+        h: 1.8
+        label: senior baseline
+        lines:
+        - correct, scalable design
+        - sound trade-offs
+      f:
+        kind: note
+        x: 0
+        y: 0
+        label: frames the problem
+        state: new
+    links:
+      a:
+        from: core
+        to: f
+        style: faint
+    flows:
+    - route:
+      - a
+      kind: req
+- short: Drive
+  chapter: technique
+  title: Run the conversation
+  body:
+  - Set the agenda, watch the clock and pick what deserves depth.
+  scene:
+    entities:
+      core:
+        kind: panel
+        x: 3.6
+        y: 1.6
+        w: 3.6
+        h: 1.8
+        label: senior baseline
+        lines:
+        - correct, scalable design
+        - sound trade-offs
+      f:
+        kind: note
+        x: 0
+        y: 0
+        label: frames the problem
+      d:
+        kind: note
+        x: 4.6
+        y: -0.6
+        label: drives the agenda
+        state: new
+      r:
+        kind: note
+        x: 9.4
+        y: 0
+        label: deep on the riskiest part
+        state: new
+    links:
+      a:
+        from: core
+        to: f
+        style: faint
+      b:
+        from: core
+        to: d
+        style: faint
+      g:
+        from: core
+        to: r
+        style: faint
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - b
+      kind: req
+    - route:
+      - g
+      kind: req
+- short: Operate
+  chapter: solution
+  title: Design for the people running it
+  body:
+  - SLOs, rollout, failure drills and on-call load.
+  scene:
+    entities:
+      core:
+        kind: panel
+        x: 3.6
+        y: 1.6
+        w: 3.6
+        h: 1.8
+        label: senior baseline
+        lines:
+        - correct, scalable design
+        - sound trade-offs
+      f:
+        kind: note
+        x: 0
+        y: 0
+        label: frames the problem
+      d:
+        kind: note
+        x: 4.6
+        y: -0.6
+        label: drives the agenda
+      r:
+        kind: note
+        x: 9.4
+        y: 0
+        label: deep on the riskiest part
+      o:
+        kind: note
+        x: 0
+        y: 4.6
+        label: operability · SLOs
+        state: new
+    links:
+      a:
+        from: core
+        to: f
+        style: faint
+      b:
+        from: core
+        to: d
+        style: faint
+      g:
+        from: core
+        to: r
+        style: faint
+      h:
+        from: core
+        to: o
+        style: faint
+    flows:
+    - route:
+      - h
+      kind: req
+- short: Money
+  chapter: technique
+  title: Cost as a design input
+  body:
+  - Say what it costs per request and which lever halves it.
+  scene:
+    entities:
+      core:
+        kind: panel
+        x: 3.6
+        y: 1.6
+        w: 3.6
+        h: 1.8
+        label: senior baseline
+        lines:
+        - correct, scalable design
+        - sound trade-offs
+      f:
+        kind: note
+        x: 0
+        y: 0
+        label: frames the problem
+      d:
+        kind: note
+        x: 4.6
+        y: -0.6
+        label: drives the agenda
+      r:
+        kind: note
+        x: 9.4
+        y: 0
+        label: deep on the riskiest part
+      o:
+        kind: note
+        x: 0
+        y: 4.6
+        label: operability · SLOs
+      c:
+        kind: note
+        x: 4.6
+        y: 5.2
+        label: cost · unit economics
+        state: new
+    links:
+      a:
+        from: core
+        to: f
+        style: faint
+      b:
+        from: core
+        to: d
+        style: faint
+      g:
+        from: core
+        to: r
+        style: faint
+      h:
+        from: core
+        to: o
+        style: faint
+      i:
+        from: core
+        to: c
+        style: faint
+    flows:
+    - route:
+      - i
+      kind: req
+- short: Evolve
+  chapter: insight
+  title: The second year
+  body:
+  - How you migrate without downtime, and what you deliberately leave for later.
+  callout:
+    kind: staff
+    text: 'Simpler is a staff signal: show what you chose not to build.'
+  scene:
+    entities:
+      core:
+        kind: panel
+        x: 3.6
+        y: 1.6
+        w: 3.6
+        h: 1.8
+        label: senior baseline
+        lines:
+        - correct, scalable design
+        - sound trade-offs
+      f:
+        kind: note
+        x: 0
+        y: 0
+        label: frames the problem
+      d:
+        kind: note
+        x: 4.6
+        y: -0.6
+        label: drives the agenda
+      r:
+        kind: note
+        x: 9.4
+        y: 0
+        label: deep on the riskiest part
+      o:
+        kind: note
+        x: 0
+        y: 4.6
+        label: operability · SLOs
+      c:
+        kind: note
+        x: 4.6
+        y: 5.2
+        label: cost · unit economics
+      e:
+        kind: note
+        x: 9.4
+        y: 4.6
+        label: evolution · migration · teams
+        state: new
+    links:
+      a:
+        from: core
+        to: f
+        style: faint
+      b:
+        from: core
+        to: d
+        style: faint
+      g:
+        from: core
+        to: r
+        style: faint
+      h:
+        from: core
+        to: o
+        style: faint
+      i:
+        from: core
+        to: c
+        style: faint
+      j:
+        from: core
+        to: e
+        style: faint
+    flows: []

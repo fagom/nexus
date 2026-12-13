@@ -1,0 +1,387 @@
+@low-level-design/object-design/elevator-system
+title: Design an Elevator System
+level: advanced
+minutes: 40
+summary: Cars, calls, a dispatcher and a state machine — and why the scheduling policy must be replaceable.
+goal: Separate the dispatcher from each car's controller
+goal: Schedule stops with the SCAN rule
+goal: Model doors, faults and priority modes as states
+kp: A hall call has a direction; a car call has only a floor.
+kp: Each car serves its own stops; the dispatcher only assigns.
+kp: Continue in the current direction before reversing.
+kp: Safety rules live in the car's state machine, not in the dispatcher.
+qa: How does the dispatcher choose a car? || Estimate the added time for each car, preferring one moving towards the floor in the same direction, and keep the policy behind an interface.
+qa: What stops one floor being starved? || SCAN bounds the wait to about two sweeps; an age term in the dispatch cost handles the rest.
+practice: elevator-controller
+e hall client 0 2.4 hall button | floor, up/down
+e disp service 3.6 2.4 Dispatcher
+e pol panel 3.6 0 Policy
+size pol 3.4 1.3
+line pol choose(cars, call)
+e a1 service 8 1.2 Car A | controller
+e a2 service 8 3.8 Car B | controller
+e door panel 11.6 1.2 Car state
+size door 3 2
+line door idle
+line door moving
+line door doors open
+line door out of service
+e panel client 11.6 4.4 car buttons
+l a hall disp
+l b disp pol
+l c disp a1
+l d disp a2
+l e a1 door
+l f panel a2
+> Scope | setup | A building, several cars
+Agree on the number of floors and cars, the two kinds of request, and what may be ignored: weight limits and fire mode can be extensions.
+= hall disp a1 a2
+> Calls | technique | Two different requests
+A hall call says "floor 7, going down". A car call says "take me to 2". Only the hall call needs choosing among cars.
++ panel
+f: a; f
+> One car | solution | Finish the direction first
+A car keeps a set of stops. It serves those ahead in its direction, then turns. This is the SCAN rule from disk scheduling.
++ door
+f: e
+ch: + per-car stop set and direction
+tip: First come, first served sends the car bouncing up and down and lengthens every wait.
+> Dispatch | solution | Who takes the call
+A dispatcher scores each car for a hall call: distance, direction, and stops already queued. The policy is pluggable.
++ pol
+f: a b c
+> State | technique | Make illegal moves impossible
+Moving with doors open must not be expressible. The car's states allow only safe transitions, whatever the dispatcher asks.
+hot: door
+f: e
+warn: A faulty car must hand its hall calls back to the dispatcher.
+> Concurrency | tradeoff | Buttons arrive while cars move
+Requests go into a queue per car and one control loop owns the car's state, so no locks are needed inside it.
+*
+f: a c; a d; f
+> Extend | recap | Peak hours and priority
+Morning traffic parks idle cars at the lobby; fire mode overrides the policy. Both change the policy or add a state.
+*
+staff: Say how you would compare policies: replay recorded traffic in a simulator and measure the 95th percentile wait.
+
+@low-level-design/object-design/vending-machine-design
+title: Design a Vending Machine
+level: intermediate
+minutes: 30
+summary: The clearest case for a state machine — money, stock, hardware that fails, and no lost coins.
+goal: Model the machine as states and transitions
+goal: Validate before changing anything
+goal: Handle dispense failure without losing money
+kp: States: idle, has money, dispensing, out of service.
+kp: Money is an integer number of the smallest unit.
+kp: Do not take payment as final until the item has dropped.
+kp: Making change can fail; check it before selling.
+qa: The motor jams after payment. What happens? || The dispense sensor does not confirm, so the machine refunds, marks the slot faulty and logs the event.
+qa: How do you add card payments? || Behind a payment interface with authorise, capture and cancel; capture only after the drop is confirmed.
+practice: vending-machine
+e user client 0 2.4 customer
+e m service 3.6 2.4 Machine
+e st panel 3.6 0 State
+size st 3.4 2
+line st idle
+line st hasMoney
+line st dispensing
+line st outOfService
+e inv db 8 1.2 inventory
+e cash db 8 3.8 cash box
+e motor service 11.4 1.2 dispenser
+e pay panel 3.6 4.4 Payment
+size pay 3.4 1.6
+line pay authorise()
+line pay capture()
+l a user m
+l b m st
+l c m inv
+l d m cash
+l e inv motor
+l f m pay
+> Scope | setup | Coins in, snack out
+Select an item, pay, receive the item and change, or cancel and get a refund. An operator restocks.
+= user m
+> States | solution | What is allowed now
+Selecting with no money, or inserting coins while dispensing, are answered by the current state instead of scattered checks.
++ st
+f: a b
+ch: + state machine
+> Money | technique | Integers, and change
+Count in cents. Before selling, confirm the cash box can actually produce the change; otherwise ask for exact money.
++ cash inv
+f: a d
+warn: Floating point turns 0.10 + 0.20 into something that is not 0.30.
+> Dispense | problem | Hardware lies
+The command to the motor is not proof. Wait for the drop sensor, then commit stock and money.
++ motor
+f: a c e
+> Failure | tradeoff | Refund on doubt
+No confirmation within the timeout means refund, mark the slot, and keep a record an operator can reconcile.
+hot: motor
+tag: motor red jammed
+> Cards | technique | Two-step payment
+Hold the amount first and capture it after the drop. A cancelled hold costs the customer nothing.
++ pay
+f: f
+> Recap | recap | Extending it
+New payment types, promotions and remote stock reports plug into interfaces; the state machine stays small.
+*
+staff: Power can fail mid-sale. Persist the state transition before actuating, and recover by refunding.
+
+@low-level-design/object-design/splitwise-design
+title: Design an Expense Splitter
+level: advanced
+minutes: 35
+summary: Splitwise — expenses, split strategies, balances that always sum to zero, and simplifying debts.
+goal: Model splits as strategies
+goal: Keep a ledger you can rebuild balances from
+goal: Simplify debts and know its limits
+kp: Store expenses as facts; derive balances.
+kp: Shares must add up to the total, to the cent.
+kp: Net balances across a group sum to zero.
+kp: Debt simplification changes who pays whom, not anyone's net.
+qa: How do you edit an old expense? || Record a reversal and a new entry, or version the expense, then recompute. Never patch balances by hand.
+qa: Is the greedy settlement optimal? || It needs at most n−1 payments. Finding the true minimum is NP-hard, since it means finding subsets that sum to zero.
+practice: expense-splitter
+e u client 0 2.4 member
+e exp panel 3.6 0 Expense
+size exp 3.4 1.6
+line exp payer, amount
+line exp shares[]
+e split panel 3.6 2.4 SplitStrategy
+size split 3.4 1.9
+line split equal
+line split exact
+line split percent
+e led db 8 1.2 ledger | append only
+e bal cache 8 3.8 balances
+e simp worker 11.4 3.8 settle-up
+e group doc 3.6 4.8 group
+l a u exp
+l b exp split
+l c exp led
+l d led bal
+l e bal simp
+l f u group
+> Scope | setup | Groups, expenses, balances
+Add an expense with a split, see who owes whom, settle up. Currencies and receipts can wait.
+= u group
+> Expense | technique | A fact that happened
+Who paid, how much, and each participant's share. Shares are computed once and stored, so later rule changes do not rewrite history.
++ exp
+f: a
+> Splits | solution | One strategy per method
+Equal, exact amounts and percentages each produce a list of shares and validate that they total the expense.
++ split
+f: a b
+ch: + SplitStrategy
+warn: 100 split three ways leaves a cent. Decide who gets it and always the same way.
+> Ledger | solution | Append, never edit
+Entries are only added. A correction is a new entry, so the history explains every balance.
++ led
+f: c
+> Balances | tradeoff | Cache of the ledger
+Keep a net figure per member for fast reads, updated in the same transaction and rebuildable from scratch.
++ bal
+f: d
+> Settle | technique | Fewer payments
+Match the largest creditor with the largest debtor until everyone is zero. A heap on each side does it.
++ simp
+f: e
+> Recap | recap | Follow-ups
+Multiple currencies need a rate captured at the time of the expense. Concurrent edits need a version number on the expense.
+*
+staff: Money systems need idempotency keys: a retried "add expense" must not double-charge the group.
+
+@low-level-design/object-design/chess-game
+title: Design a Chess Game
+level: advanced
+minutes: 35
+summary: Board, pieces, move validation and history — where polymorphism helps and where it gets in the way.
+goal: Put movement rules with the piece and game rules with the game
+goal: Validate legality including check
+goal: Support undo and replay from a move list
+kp: A piece knows how it moves; the game knows whether a move is legal.
+kp: A legal move must not leave your own king attacked.
+kp: The move history is the source of truth for replay and undo.
+kp: Castling and en passant need game state, not just the board.
+qa: Where does check detection live? || In the board or rules object: try the move, ask whether any opposing piece attacks the king, undo it.
+qa: How would you support another variant? || Make the rules object injectable; the board and move list stay.
+e p1 client 0 2.4 players
+e game service 3.6 2.4 Game | turn, result
+e board panel 8 0.4 Board
+size board 3.4 1.6
+line board grid[8][8]
+line board attacked(sq)
+e piece panel 8 3 Piece
+size piece 3.4 1.3
+line piece moves(board)
+e hist queue 3.6 4.8 move history
+e rules panel 3.6 0 Rules
+size rules 3.4 1.6
+line rules isLegal(move)
+line rules outcome()
+l a p1 game
+l b game board
+l c board piece
+l d game hist
+l e game rules
+l f rules board
+> Scope | setup | Two players, standard rules
+Make moves, reject illegal ones, detect check, mate and draw, and undo. No engine and no network.
+= p1 game
+> Board | technique | State in one place
+The board holds what stands where. Pieces do not remember their square, so there is nothing to keep in sync.
++ board
+f: a b
+> Pieces | solution | Polymorphism earns its place
+Each kind generates candidate squares its own way. Sliding pieces share one loop over directions.
++ piece
+f: b c
+ch: + Piece subclasses
+> Legality | problem | Candidate is not legal
+A pinned piece may move by its own rule and still expose the king. Apply the move, test the king, take it back.
++ rules
+f: e f c
+warn: Pieces that check for check themselves end up calling each other in circles.
+> History | technique | Moves as commands
+Store from, to, the captured piece and the changed flags. Undo replays that backwards; a game file is the list.
++ hist
+f: d
+> Special cases | tradeoff | State beyond the board
+Castling rights, the en passant square, the fifty-move counter and repeated positions belong to the game state.
+*
+hot: game
+> Recap | recap | Keep the core small
+Timers, spectators and an AI opponent subscribe to moves or choose them. None of them edits the rules.
+*
+staff: Offer a test strategy: compare move counts from known positions against published perft numbers.
+
+@low-level-design/object-design/cache-library
+title: Design a Cache Library
+level: advanced
+minutes: 40
+summary: An in-process cache as a product — the API, pluggable eviction, expiry, loading, and thread safety.
+goal: Design a small API others can build on
+goal: Make eviction policy pluggable without losing O(1)
+goal: Prevent stampedes and handle expiry
+kp: The API is get, put, invalidate and get-or-load.
+kp: Storage and eviction policy are separate objects.
+kp: Expiry is checked on read and swept in the background.
+kp: One load per missing key, however many callers.
+kp: Measure hit rate or you cannot tune anything.
+qa: How do you reduce lock contention? || Shard by key hash, each shard with its own lock and policy. Or record accesses in a buffer and update the policy in batches.
+qa: LRU or LFU? || LRU adapts quickly but a scan flushes it. LFU keeps popular items but needs ageing. TinyLFU admission is a practical middle.
+practice: lru-cache lfu-cache single-flight-cache
+e c client 0 2.4 caller
+e api service 3.6 2.4 Cache
+e map cache 8 2.4 entries
+e pol panel 8 0 EvictionPolicy
+size pol 3.4 1.9
+line pol onGet(k)
+line pol onPut(k)
+line pol victim()
+e exp clock 8 4.8 expiry
+e load service 3.6 0 loader
+e src db 0 0 source
+e st stream 3.6 4.8 stats
+l a c api
+l b api map
+l c api pol
+l d map exp
+l e api load
+l f load src
+l g api st
+> API | setup | What callers see
+get, put, invalidate, and get_or_load. State the capacity unit: entries or bytes.
+= c api
+> Storage | technique | A map plus an order
+The map finds entries; a separate structure remembers which to drop. Both are updated together.
++ map
+f: a b
+> Policy | solution | Eviction behind an interface
+LRU, LFU and FIFO implement the same three calls, each in constant time.
++ pol
+f: a b; c
+ch: + EvictionPolicy
+> Expiry | technique | Two ways to notice
+Checking on read is exact but leaves dead entries in memory; a periodic sweep reclaims them. Use both.
++ exp
+f: d
+> Loading | problem | The stampede
+A popular key expires and a thousand threads query the source. Keep one in-flight load per key and share its result.
++ load src
+f: a e f
+warn: Never hold the cache lock while loading.
+> Threads | tradeoff | Correct first, then fast
+One lock is fine until it is not. Sharding by hash divides contention, at the cost of per-shard rather than global order.
+hot: map
+> Operate | insight | Numbers to expose
+Hits, misses, evictions, load time and errors. A cache with no hit rate is a guess.
++ st
+f: g
+*
+staff: Say what happens when the source is down: serve stale within a bound, or fail? Make it configurable.
+
+@low-level-design/object-design/logging-library
+title: Design a Logging Library
+level: advanced
+minutes: 30
+summary: Loggers, levels, formatters and sinks — and keeping logging from slowing or crashing the program it observes.
+goal: Separate creating a record from writing it
+goal: Add destinations without touching callers
+goal: Choose what to do when logs arrive faster than they drain
+kp: A record is data; formatting and writing come later.
+kp: Level checks must be nearly free when disabled.
+kp: Writing happens off the calling thread through a bounded queue.
+kp: A full queue forces a choice between blocking and dropping.
+qa: Should a logging failure fail the request? || No. Count and report it out of band. Audit logs are the exception and belong in a durable path.
+qa: How do you add a request id to every line? || Carry it in context (contextvars, context.Context, a mapped diagnostic context) and let the logger attach it.
+e app client 0 2.4 code
+e lg service 3.2 2.4 Logger | level filter
+e q queue 6.4 2.4 bounded queue
+e w worker 9.4 2.4 writer
+e fmt panel 9.4 0 Formatter
+size fmt 3.2 1.3
+line fmt format(record)
+e file db 13 1.2 file sink
+e net service 13 3.8 network sink
+e drop note 6.4 4.8 dropped count
+l a app lg
+l b lg q
+l c q w
+l d w fmt
+l e w file
+l f w net
+l g q drop ~dashed
+> Scope | setup | What a logger does
+Levels, named loggers, several destinations, structured fields, and no surprises under load.
+= app lg
+> Records | technique | Capture, then format
+The call creates a record of level, time, message and fields. A disabled level returns before any string is built.
+f: a
+> Sinks | solution | Destinations as objects
+File, console and network implement write(). Adding one is a configuration change.
++ w file net
+f: e; f
+ch: + Sink interface
+> Format | technique | One record, many shapes
+Text for people, JSON for machines. Each sink chooses its formatter.
++ fmt
+f: d e
+> Async | solution | Get off the request path
+The caller enqueues and returns; one writer drains in batches.
++ q
+f: a b c e
+tip: One writer also keeps lines from interleaving.
+> Overload | tradeoff | Full queue
+Block and slow the service, or drop and lose lines. Drop low levels first and count what was dropped.
++ drop
+f: a b; g
+hot: q
+> Shutdown | insight | Flush on the way out
+Drain the queue with a deadline at exit, or the last, most useful lines vanish.
+*
+staff: Secrets and personal data need redaction before the record leaves the process, not in the log store.

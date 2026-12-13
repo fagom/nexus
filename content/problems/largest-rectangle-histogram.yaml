@@ -1,0 +1,82 @@
+title: Largest Rectangle in a Bar Chart
+difficulty: hard
+topics:
+- stack
+- monotonic-stack
+statement: Bars of width 1 have heights `heights`. Return the area of the largest rectangle that fits entirely under the bars.
+signature:
+  function: largestRectangleArea
+  params:
+  - name: heights
+    type: int[]
+  returns: int
+examples:
+- input: heights = [2, 1, 5, 6, 2, 3]
+  output: '10'
+  explanation: height 5 across the bars 5 and 6
+constraints:
+- 1 ≤ len(heights) ≤ 10⁵
+- 0 ≤ heights[i] ≤ 10⁴
+hints:
+- For each bar, how far can a rectangle of exactly its height extend left and right?
+- An increasing stack tells you, the moment a shorter bar arrives, where each popped bar's rectangle ends.
+editorial: Keep a stack of indices with increasing heights. When bar `i` is shorter than the top, pop the top `j`; its rectangle
+  spans from the new top + 1 to `i − 1`, area `h[j] × width`. Append a 0-height sentinel to flush the stack at the end.
+complexity: O(n) time, O(n) space
+tests:
+  - {args: [[2, 1, 5, 6, 2, 3]], expected: 10}
+  - {args: [[2, 4]], expected: 4}
+  - {args: [[1]], expected: 1}
+hidden:
+  - {args: [[0, 0]], expected: 0}
+  - {args: [[6, 2, 5, 4, 5, 1, 6]], expected: 12}
+  - {args: [[3, 3, 3, 3]], expected: 12}
+  - {args: [[1, 2, 3, 4, 5]], expected: 9}
+solutions:
+  python: |
+    class Solution:
+        def largestRectangleArea(self, heights: List[int]) -> int:
+            st, best = [], 0
+            for i, h in enumerate(heights + [0]):
+                while st and heights[st[-1]] >= h:
+                    j = st.pop()
+                    left = st[-1] + 1 if st else 0
+                    best = max(best, heights[j] * (i - left))
+                st.append(i)
+            return best
+  go: |
+    func largestRectangleArea(heights []int) int {
+    	st, best, n := []int{}, 0, len(heights)
+    	for i := 0; i <= n; i++ {
+    		h := 0
+    		if i < n {
+    			h = heights[i]
+    		}
+    		for len(st) > 0 && heights[st[len(st)-1]] >= h {
+    			j := st[len(st)-1]
+    			st = st[:len(st)-1]
+    			left := 0
+    			if len(st) > 0 {
+    				left = st[len(st)-1] + 1
+    			}
+    			best = max(best, heights[j]*(i-left))
+    		}
+    		st = append(st, i)
+    	}
+    	return best
+    }
+  java: |
+    class Solution {
+        public int largestRectangleArea(int[] heights) {
+            Deque<Integer> st = new ArrayDeque<>(); int best = 0, n = heights.length;
+            for (int i = 0; i <= n; i++) {
+                int h = i < n ? heights[i] : 0;
+                while (!st.isEmpty() && heights[st.peek()] >= h) {
+                    int j = st.pop(); int left = st.isEmpty() ? 0 : st.peek() + 1;
+                    best = Math.max(best, heights[j] * (i - left));
+                }
+                st.push(i);
+            }
+            return best;
+        }
+    }

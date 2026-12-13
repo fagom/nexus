@@ -1,0 +1,113 @@
+# Step-through lesson; summary, key points, videos and Q&A come from _outline.yaml.
+metrics:
+  - {id: rps, label: "Peak traffic", unit: req/s}
+  - {id: machines, label: "Machines"}
+  - {id: cost, label: "Cost", unit: $/month}
+  - {id: blast, label: "Lost if one dies", unit: "%"}
+goals:
+  - {text: "Know when a bigger machine is the right answer", step: 1}
+  - {text: "Explain what horizontal scaling requires of the app", step: 3}
+steps:
+  - short: Growth
+    chapter: problem
+    title: The app outgrows its server
+    body:
+      - A booking app runs on one 4-core server. Traffic has doubled every six months, and at peak the CPU is pinned.
+      - There are two ways to get more capacity, and real systems use both.
+    metrics: {rps: 3000, machines: 1, cost: 150, blast: 100}
+    scene:
+      entities:
+        users: {kind: crowd, x: 0, y: 2, label: "users", count: 9}
+        s: {kind: server, x: 5, y: 2, label: "app + DB", sub: "4 cores · 16 GB", state: hot, load: 1}
+      links:
+        a: {from: users, to: s, label: "3k req/s"}
+      flows:
+        - {route: [a], kind: req, rate: 2, count: 4}
+
+  - short: Scale up
+    chapter: technique
+    title: "Vertical: buy a bigger box"
+    body:
+      - "Move to 32 cores and 256 GB. Nothing in the code changes, there are no new failure modes, and you can do it this afternoon."
+      - Modern single machines are enormous (hundreds of cores, terabytes of RAM). For many databases, scaling up is the right first move for years.
+    callout: {kind: tip, text: "Interviewers respect \"one big Postgres box with a replica gets us to N; here's what we do after that\" more than premature sharding."}
+    changes: ["~ 4 → 32 cores"]
+    metrics: {rps: 3000, machines: 1, cost: 1400, blast: 100}
+    scene:
+      entities:
+        users: {kind: crowd, x: 0, y: 2, label: "users", count: 9}
+        s: {kind: server, x: 5, y: 2, label: "app + DB", sub: "32 cores · 256 GB", load: 0.25, state: new}
+      links:
+        a: {from: users, to: s}
+      flows:
+        - {route: [a], kind: req, rate: 2, count: 4}
+
+  - short: Limits
+    chapter: tradeoff
+    title: Where scaling up stops
+    body:
+      - "Price rises faster than capacity at the high end. There's a hard ceiling on the biggest machine you can buy. Upgrades often need downtime."
+      - Most importantly, one machine is one failure. When it dies, **100%** of users are down.
+    metrics: {rps: 3000, machines: 1, cost: 1400, blast: 100}
+    scene:
+      entities:
+        users: {kind: crowd, x: 0, y: 2, label: "users", count: 9}
+        s: {kind: server, x: 5, y: 2, label: "app + DB", state: dead, tags: [{text: "hardware fault", tone: red}]}
+      links:
+        a: {from: users, to: s, style: dashed}
+      flows:
+        - {route: [a], kind: err, rate: 1.2}
+
+  - short: Scale out
+    chapter: solution
+    title: "Horizontal: add more boxes"
+    body:
+      - Split the app tier from the database, then run several app servers behind a load balancer. Need more capacity? Add a server. Lose one? Users barely notice.
+      - "The app has to cooperate: servers must be interchangeable, so no user state can live only in one server's memory or disk. That's the next lesson."
+    changes: ["+ load balancer", "+ app × 4", "~ database on its own machine"]
+    metrics: {rps: 12000, machines: 5, cost: 1100, blast: 25}
+    scene:
+      entities:
+        users: {kind: crowd, x: 0, y: 2.4, label: "users", count: 9}
+        lb: {kind: lb, x: 2.6, y: 2.4, label: "LB"}
+        a1: {kind: server, x: 5.2, y: 0, label: "app-1", load: 0.4}
+        a2: {kind: server, x: 5.2, y: 1.6, label: "app-2", load: 0.4}
+        a3: {kind: server, x: 5.2, y: 3.2, label: "app-3", load: 0.4}
+        a4: {kind: server, x: 5.2, y: 4.8, label: "app-4", load: 0.4, state: new}
+        db: {kind: db, x: 8.6, y: 2.4, label: "database", sub: "scaled up"}
+      links:
+        a: {from: users, to: lb}
+        l1: {from: lb, to: a1}
+        l2: {from: lb, to: a2}
+        l3: {from: lb, to: a3}
+        l4: {from: lb, to: a4}
+        d1: {from: a1, to: db, style: faint}
+        d2: {from: a2, to: db, style: faint}
+        d3: {from: a3, to: db, style: faint}
+        d4: {from: a4, to: db, style: faint}
+      flows:
+        - {route: [a, l1], kind: req, rate: 0.9}
+        - {route: [a, l2], kind: req, rate: 0.9}
+        - {route: [a, l3], kind: req, rate: 0.9}
+        - {route: [a, l4], kind: req, rate: 0.9}
+
+  - short: Autoscale
+    chapter: insight
+    title: Elastic capacity
+    body:
+      - With interchangeable servers, an autoscaler can add instances when CPU or request queue depth rises and remove them at night. You pay for the curve, not the peak.
+      - "The usual shape: **scale out stateless tiers freely; scale up stateful ones** (databases) until you must partition them."
+    callout: {kind: staff, text: "Autoscaling reacts in minutes, but spikes arrive in seconds. Keep a warm buffer, scale on leading signals (queue depth), and load-test the scale-out path itself."}
+    metrics: {rps: 12000, machines: 9, cost: 1300, blast: 12}
+    scene:
+      entities:
+        lb: {kind: lb, x: 0.5, y: 2.2, label: "LB"}
+        pool: {kind: server, x: 4, y: 2.2, label: "app pool", count: 8, sub: "2–20 instances"}
+        as: {kind: panel, x: 6.8, y: 0.2, w: 3, h: 2, label: "autoscaler", lines: ["CPU > 60% → +2", "CPU < 30% → −1"]}
+        db: {kind: db, x: 7.6, y: 3.6, label: "database"}
+      links:
+        a: {from: lb, to: pool}
+        b: {from: pool, to: db}
+        c: {from: as, to: pool, style: dashed, label: "scale"}
+      flows:
+        - {route: [a, b], kind: req, rate: 1.6, count: 3}

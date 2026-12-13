@@ -1,0 +1,518 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    log:
+      kind: stream
+      x: 0.0
+      y: 2.5
+      label: example stream
+    proc:
+      kind: worker
+      x: 3.5
+      y: 2.5
+      label: feature processing
+    gpu:
+      kind: gpu
+      x: 7.0
+      y: 2.5
+      label: trainers
+      sub: dense layers
+    t1:
+      kind: db
+      x: 10.5
+      y: 0.5
+      label: table shard 1
+    t2:
+      kind: db
+      x: 10.5
+      y: 4.5
+      label: table shard 2
+    ckpt:
+      kind: blob
+      x: 7.0
+      y: 5.6
+      label: checkpoints
+    serve:
+      kind: server
+      x: 14.0
+      y: 2.5
+      label: serving
+      sub: parameter cache
+  links:
+    a:
+      from: log
+      to: proc
+    b:
+      from: proc
+      to: gpu
+    c:
+      from: gpu
+      to: t1
+      both: true
+    d:
+      from: gpu
+      to: t2
+      both: true
+    e:
+      from: gpu
+      to: ckpt
+    f:
+      from: t1
+      to: serve
+      style: dashed
+      label: deltas
+    g:
+      from: t2
+      to: serve
+      style: dashed
+      label: deltas
+  flows: []
+title: Training Huge Embedding Models
+level: staff
+minutes: 35
+summary: Billions of ids, small networks — sharding tables, hot-row caching, continuous training and incremental
+  serving updates.
+key_points:
+- Tables dwarf the dense network.
+- Shard tables; cache hot rows; dense layers data-parallel.
+- Frequency filtering and expiry bound growth.
+- Train in time order and evaluate on the future.
+- Push row deltas to serving.
+interview:
+- q: Why not hash ids into fewer rows?
+  a: It bounds memory but collides unrelated ids.
+  level: advanced
+- q: What is checkpointed?
+  a: Dense weights, table shards, optimiser state and stream offset.
+  level: advanced
+further_reading:
+- title: Deep Learning Recommendation Model (DLRM)
+  url: https://arxiv.org/abs/1906.00091
+  source: arXiv
+- title: 'Monolith: collisionless embedding tables and online training'
+  url: https://arxiv.org/abs/2209.07663
+  source: arXiv
+goals:
+- text: Estimate embedding memory
+  step: 2
+- text: Place tables and keep accelerators busy
+  step: 4
+- text: Keep training and serving in step
+  step: 5
+steps:
+- short: Size
+  chapter: setup
+  title: Half a terabyte of embeddings
+  body:
+  - Two billion ids at 64 numbers each, before optimiser state.
+  scene:
+    entities:
+      gpu:
+        kind: gpu
+        x: 7.0
+        y: 2.5
+        label: trainers
+        sub: dense layers
+      t1:
+        kind: db
+        x: 10.5
+        y: 0.5
+        label: table shard 1
+        tags:
+        - text: 512 GB
+          tone: red
+    links:
+      c:
+        from: gpu
+        to: t1
+        both: true
+    flows: []
+- short: Shard
+  chapter: solution
+  title: Split the tables
+  body:
+  - Lookups fetch rows across shards while dense layers run data-parallel.
+  changes:
+  - + sharded embedding tables
+  scene:
+    entities:
+      gpu:
+        kind: gpu
+        x: 7.0
+        y: 2.5
+        label: trainers
+        sub: dense layers
+      t1:
+        kind: db
+        x: 10.5
+        y: 0.5
+        label: table shard 1
+      t2:
+        kind: db
+        x: 10.5
+        y: 4.5
+        label: table shard 2
+        state: new
+    links:
+      c:
+        from: gpu
+        to: t1
+        both: true
+      d:
+        from: gpu
+        to: t2
+        both: true
+    flows:
+    - route:
+      - c
+      kind: data
+      bounce: true
+    - route:
+      - d
+      kind: data
+      bounce: true
+- short: Skew
+  chapter: insight
+  title: A few ids dominate
+  body:
+  - Keeping hot rows close removes most traffic.
+  scene:
+    entities:
+      gpu:
+        kind: gpu
+        x: 7.0
+        y: 2.5
+        label: trainers
+        sub: dense layers
+        tags:
+        - text: hot-row cache
+          tone: green
+      t1:
+        kind: db
+        x: 10.5
+        y: 0.5
+        label: table shard 1
+      t2:
+        kind: db
+        x: 10.5
+        y: 4.5
+        label: table shard 2
+    links:
+      c:
+        from: gpu
+        to: t1
+        both: true
+      d:
+        from: gpu
+        to: t2
+        both: true
+    flows:
+    - route:
+      - c
+      kind: req
+      bounce: true
+    - route:
+      - d
+      kind: req
+      bounce: true
+- short: Feed
+  chapter: technique
+  title: Time-ordered examples
+  body:
+  - Train on the stream and test on the next window.
+  scene:
+    entities:
+      log:
+        kind: stream
+        x: 0.0
+        y: 2.5
+        label: example stream
+        state: new
+      proc:
+        kind: worker
+        x: 3.5
+        y: 2.5
+        label: feature processing
+        state: new
+      gpu:
+        kind: gpu
+        x: 7.0
+        y: 2.5
+        label: trainers
+        sub: dense layers
+      t1:
+        kind: db
+        x: 10.5
+        y: 0.5
+        label: table shard 1
+      t2:
+        kind: db
+        x: 10.5
+        y: 4.5
+        label: table shard 2
+    links:
+      a:
+        from: log
+        to: proc
+      b:
+        from: proc
+        to: gpu
+      c:
+        from: gpu
+        to: t1
+        both: true
+      d:
+        from: gpu
+        to: t2
+        both: true
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: data
+    - route:
+      - a
+      - b
+      - d
+      kind: data
+- short: Growth
+  chapter: technique
+  title: Not every id deserves a row
+  body:
+  - Require a minimum frequency and expire stale ones.
+  scene:
+    entities:
+      log:
+        kind: stream
+        x: 0.0
+        y: 2.5
+        label: example stream
+      proc:
+        kind: worker
+        x: 3.5
+        y: 2.5
+        label: feature processing
+      gpu:
+        kind: gpu
+        x: 7.0
+        y: 2.5
+        label: trainers
+        sub: dense layers
+      t1:
+        kind: db
+        x: 10.5
+        y: 0.5
+        label: table shard 1
+      t2:
+        kind: db
+        x: 10.5
+        y: 4.5
+        label: table shard 2
+        state: hot
+      ckpt:
+        kind: blob
+        x: 7.0
+        y: 5.6
+        label: checkpoints
+        state: new
+      serve:
+        kind: server
+        x: 14.0
+        y: 2.5
+        label: serving
+        sub: parameter cache
+        state: new
+    links:
+      a:
+        from: log
+        to: proc
+      b:
+        from: proc
+        to: gpu
+      c:
+        from: gpu
+        to: t1
+        both: true
+      d:
+        from: gpu
+        to: t2
+        both: true
+      e:
+        from: gpu
+        to: ckpt
+      f:
+        from: t1
+        to: serve
+        style: dashed
+        label: deltas
+      g:
+        from: t2
+        to: serve
+        style: dashed
+        label: deltas
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      kind: req
+- short: Serve
+  chapter: solution
+  title: Send only what changed
+  body:
+  - Deltas every few minutes keep serving current.
+  scene:
+    entities:
+      log:
+        kind: stream
+        x: 0.0
+        y: 2.5
+        label: example stream
+      proc:
+        kind: worker
+        x: 3.5
+        y: 2.5
+        label: feature processing
+      gpu:
+        kind: gpu
+        x: 7.0
+        y: 2.5
+        label: trainers
+        sub: dense layers
+      t1:
+        kind: db
+        x: 10.5
+        y: 0.5
+        label: table shard 1
+      t2:
+        kind: db
+        x: 10.5
+        y: 4.5
+        label: table shard 2
+      ckpt:
+        kind: blob
+        x: 7.0
+        y: 5.6
+        label: checkpoints
+      serve:
+        kind: server
+        x: 14.0
+        y: 2.5
+        label: serving
+        sub: parameter cache
+    links:
+      a:
+        from: log
+        to: proc
+      b:
+        from: proc
+        to: gpu
+      c:
+        from: gpu
+        to: t1
+        both: true
+      d:
+        from: gpu
+        to: t2
+        both: true
+      e:
+        from: gpu
+        to: ckpt
+      f:
+        from: t1
+        to: serve
+        style: dashed
+        label: deltas
+      g:
+        from: t2
+        to: serve
+        style: dashed
+        label: deltas
+    flows:
+    - route:
+      - f
+      kind: data
+    - route:
+      - g
+      kind: data
+- short: Bad data
+  chapter: tradeoff
+  title: Online learning learns mistakes fast
+  body:
+  - Guard the stream, validate checkpoints and keep rollbacks.
+  callout:
+    kind: warning
+    text: Check calibration as well as accuracy before every push.
+  scene:
+    entities:
+      log:
+        kind: stream
+        x: 0.0
+        y: 2.5
+        label: example stream
+      proc:
+        kind: worker
+        x: 3.5
+        y: 2.5
+        label: feature processing
+        state: dead
+      gpu:
+        kind: gpu
+        x: 7.0
+        y: 2.5
+        label: trainers
+        sub: dense layers
+      t1:
+        kind: db
+        x: 10.5
+        y: 0.5
+        label: table shard 1
+      t2:
+        kind: db
+        x: 10.5
+        y: 4.5
+        label: table shard 2
+      ckpt:
+        kind: blob
+        x: 7.0
+        y: 5.6
+        label: checkpoints
+      serve:
+        kind: server
+        x: 14.0
+        y: 2.5
+        label: serving
+        sub: parameter cache
+    links:
+      a:
+        from: log
+        to: proc
+      b:
+        from: proc
+        to: gpu
+      c:
+        from: gpu
+        to: t1
+        both: true
+      d:
+        from: gpu
+        to: t2
+        both: true
+      e:
+        from: gpu
+        to: ckpt
+      f:
+        from: t1
+        to: serve
+        style: dashed
+        label: deltas
+      g:
+        from: t2
+        to: serve
+        style: dashed
+        label: deltas
+    flows:
+    - route:
+      - e
+      kind: data

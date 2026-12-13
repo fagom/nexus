@@ -1,0 +1,150 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: agent
+      x: 0.0
+      y: 1.0
+      label: supervisor
+    n1:
+      kind: agent
+      x: 4.0
+      y: 2.6
+      label: researcher
+    n2:
+      kind: agent
+      x: 8.0
+      y: 1.0
+      label: writer
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: answer
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Subgraphs and Multi-Agent Systems
+level: advanced
+minutes: 35
+summary: Compose graphs, hand work to specialists and keep their context apart.
+key_points:
+- A subgraph is a node; shared keys pass through.
+- A supervisor routes, specialists work, results return.
+- Multiple agents earn their cost through separation of context or permissions.
+interview:
+- q: When is multi-agent the wrong choice?
+  a: 'When one agent with good tools does it: more agents add cost, latency and hand-off errors.'
+  level: advanced
+- q: What should a hand-off contain?
+  a: The task, the constraints, what to return and only the context needed.
+  level: advanced
+further_reading:
+- title: Subgraphs
+  url: https://docs.langchain.com/oss/python/langgraph/use-subgraphs
+  source: LangChain docs
+goals:
+- text: Use a compiled graph as a node
+  step: 1
+- text: Route work with a supervisor
+  step: 2
+steps:
+- short: Compose
+  chapter: setup
+  title: Graphs as nodes
+  body:
+  - Each part is built and tested alone.
+  scene:
+    entities:
+      n0:
+        kind: agent
+        x: 0.0
+        y: 1.0
+        label: supervisor
+    links: {}
+    flows: []
+- short: Route
+  chapter: technique
+  title: Supervisor
+  body:
+  - Decides who works next, or that the job is done.
+  scene:
+    entities:
+      n0:
+        kind: agent
+        x: 0.0
+        y: 1.0
+        label: supervisor
+      n1:
+        kind: agent
+        x: 4.0
+        y: 2.6
+        label: researcher
+        state: new
+      n2:
+        kind: agent
+        x: 8.0
+        y: 1.0
+        label: writer
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Isolate
+  chapter: insight
+  title: Separate context
+  body:
+  - A specialist sees only its task.
+  scene:
+    entities:
+      n0:
+        kind: agent
+        x: 0.0
+        y: 1.0
+        label: supervisor
+      n1:
+        kind: agent
+        x: 4.0
+        y: 2.6
+        label: researcher
+      n2:
+        kind: agent
+        x: 8.0
+        y: 1.0
+        label: writer
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: answer
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

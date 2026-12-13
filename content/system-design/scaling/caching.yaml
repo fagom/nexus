@@ -1,0 +1,134 @@
+# Step-through lesson; summary, key points, code, videos and Q&A come from _outline.yaml.
+metrics:
+  - {id: reads, label: "Reads", unit: req/s}
+  - {id: hit, label: "Cache hit rate", unit: "%"}
+  - {id: dbq, label: "DB queries", unit: /s}
+  - {id: p50, label: "p50 latency", unit: ms}
+goals:
+  - {text: "Compare cache-aside, read-through, write-through and write-back", step: 2}
+  - {text: "Choose eviction policies and TTLs", step: 3}
+  - {text: "Prevent stampedes, penetration and hot keys", step: 5}
+steps:
+  - short: DB overload
+    chapter: problem
+    title: The database is doing the same work over and over
+    body:
+      - Product pages are read 20,000 times a second. Each read runs the same few queries for the same popular products, and the database is pinned at 90% CPU.
+      - 80% of traffic goes to 5% of the products. We keep computing answers we computed a moment ago.
+    metrics: {reads: 20000, hit: null, dbq: 20000, p50: 45}
+    scene:
+      entities:
+        app: {kind: server, x: 1, y: 2, label: "app servers", count: 4}
+        db: {kind: db, x: 7, y: 2, label: "database", state: hot, load: 0.9, tags: [{text: "CPU 90%", tone: red}]}
+      links:
+        q: {from: app, to: db, label: "20k queries/s", both: true}
+      flows:
+        - {route: [q], kind: req, bounce: true, rate: 2, count: 3}
+
+  - short: Cache-aside
+    chapter: solution
+    title: Put a cache in front (cache-aside)
+    body:
+      - "Add an in-memory cache such as Redis. On each read, the app checks the cache first:"
+      - "**Hit:** return it in under a millisecond. **Miss:** query the database, store the result in the cache with a TTL, and return it."
+      - With a 95% hit rate, the database now sees only 1,000 queries a second.
+    callout: {kind: tip, text: "Cache-aside is the default pattern. The app controls exactly what is cached, and if the cache dies, reads fall back to the database."}
+    changes: ["+ cache (Redis)", "~ DB queries 20k/s → 1k/s"]
+    metrics: {reads: 20000, hit: 95, dbq: 1000, p50: 3}
+    scene:
+      entities:
+        app: {kind: server, x: 1, y: 2, label: "app servers", count: 4}
+        cache: {kind: cache, x: 4.5, y: 0.6, label: "cache", state: new, tags: [{text: "95% hits", tone: green}]}
+        db: {kind: db, x: 8, y: 2.6, label: "database", load: 0.25}
+      links:
+        c: {from: app, to: cache, label: "GET product:42", both: true}
+        m: {from: app, to: db, label: "miss → query", both: true, style: dashed}
+      flows:
+        - {route: [c], kind: req, bounce: true, rate: 2, count: 3}
+        - {route: [m], kind: req, bounce: true, rate: 0.3}
+
+  - short: Writes
+    chapter: technique
+    title: What happens on writes?
+    body:
+      - "When a price changes, the cached copy is stale. The common choices are:"
+      - "**Delete on write:** update the database, then delete the cache key so the next read refills it. This is simple and the usual default."
+      - "**Write-through:** update the cache and the database together. Reads are always warm, but every write pays twice."
+      - "**Write-back:** write to the cache and flush to the database later. It's very fast, but crashing before the flush loses data, so use it only for data you can afford to lose (counters, metrics)."
+    callout: {kind: warning, text: "A slow reader can put an old value back into the cache right after a delete. Short TTLs limit the damage; versioned writes prevent it."}
+    changes: ["+ delete-on-write"]
+    metrics: {reads: 20000, hit: 94, dbq: 1200, p50: 3}
+    scene:
+      entities:
+        admin: {kind: user, x: 1, y: 4.2, label: "price update"}
+        app: {kind: server, x: 1, y: 1.2, label: "app servers", count: 4}
+        cache: {kind: cache, x: 5, y: 0.4, label: "cache", tags: [{text: "DEL product:42", tone: amber}]}
+        db: {kind: db, x: 8, y: 2.6, label: "database"}
+      links:
+        w: {from: admin, to: db, label: "1. UPDATE price"}
+        d: {from: admin, to: cache, label: "2. delete key", style: dashed}
+        c: {from: app, to: cache, both: true}
+      flows:
+        - {route: [w], kind: data, rate: 0.6}
+        - {route: [d], kind: ping, rate: 0.6}
+
+  - short: Eviction
+    chapter: technique
+    title: Memory runs out — what to evict?
+    body:
+      - The cache holds maybe 2% of all data. When it's full, an eviction policy decides what goes.
+      - "**LRU** (least recently used) is the common default. **LFU** keeps the frequently used items even if they weren't touched just now. **TTL** expiry bounds staleness no matter what."
+      - Size the cache from the working set. Doubling memory often moves the hit rate from 90% to 97%, which removes 70% of the remaining database load.
+    metrics: {reads: 20000, hit: 97, dbq: 600, p50: 2}
+    scene:
+      entities:
+        app: {kind: server, x: 1, y: 2, label: "app servers", count: 4}
+        cache: {kind: cache, x: 4.5, y: 0.6, label: "cache", sub: "LRU · 32 GB", tags: [{text: "evict oldest", tone: slate}]}
+        db: {kind: db, x: 8, y: 2.6, label: "database", load: 0.15}
+      links:
+        c: {from: app, to: cache, both: true}
+        m: {from: app, to: db, both: true, style: dashed}
+      flows:
+        - {route: [c], kind: req, bounce: true, rate: 2, count: 3}
+        - {route: [m], kind: req, bounce: true, rate: 0.2}
+
+  - short: Stampede
+    chapter: problem
+    title: A hot key expires
+    body:
+      - The home page's product list is read 5,000 times a second. Its TTL expires, and in the next 50 ms all 250 requests miss at once and hit the database with the same expensive query. The database stalls and everything gets slower.
+      - This is a <span class="term">cache stampede</span> (or thundering herd).
+    metrics: {reads: 20000, hit: 82, dbq: 3600, p50: 60}
+    scene:
+      entities:
+        app: {kind: server, x: 1, y: 2, label: "app servers", count: 4}
+        cache: {kind: cache, x: 4.5, y: 0.6, label: "cache", tags: [{text: "home:list expired", tone: red}]}
+        db: {kind: db, x: 8, y: 2.6, label: "database", state: hot, load: 1}
+      links:
+        c: {from: app, to: cache, both: true}
+        m: {from: app, to: db, both: true, label: "250 identical queries"}
+      flows:
+        - {route: [m], kind: err, rate: 2.5, count: 4}
+
+  - short: Fixes
+    chapter: solution
+    title: Coalesce, refresh early, protect hot keys
+    body:
+      - "**Request coalescing (single-flight):** the first miss fetches, and the others wait for its result. 250 queries become 1."
+      - "**Refresh early:** shortly before the TTL ends, a request refreshes the value in the background. Adding random jitter to TTLs stops many keys expiring together."
+      - "**Hot keys:** keep a tiny in-process cache on each app server for a second or two, or replicate the key across cache nodes."
+      - "**Penetration:** if bots request ids that don't exist, cache the \"not found\" too, or check a Bloom filter first."
+    callout: {kind: staff, text: "Once a cache hides most of your load, it is critical infrastructure. Plan for a cold start: can the database survive while the cache warms up after a restart?"}
+    changes: ["+ single-flight", "+ TTL jitter", "+ local hot-key cache"]
+    metrics: {reads: 20000, hit: 97, dbq: 600, p50: 2}
+    scene:
+      entities:
+        app: {kind: server, x: 1, y: 2, label: "app servers", count: 4, tags: [{text: "local cache 2 s", tone: blue}]}
+        cache: {kind: cache, x: 4.5, y: 0.6, label: "cache", tags: [{text: "refreshed early", tone: green}]}
+        db: {kind: db, x: 8, y: 2.6, label: "database", load: 0.15}
+      links:
+        c: {from: app, to: cache, both: true}
+        m: {from: app, to: db, both: true, style: dashed, label: "1 query"}
+      flows:
+        - {route: [c], kind: req, bounce: true, rate: 2, count: 3}
+        - {route: [m], kind: req, bounce: true, rate: 0.2}

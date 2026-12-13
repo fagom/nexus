@@ -1,0 +1,63 @@
+title: Smallest in a Rotated Array
+difficulty: medium
+topics:
+- binary-search
+- arrays
+statement: A sorted array of distinct integers was rotated at an unknown point (e.g. `[1,2,3,4,5]` → `[4,5,1,2,3]`). Return
+  its minimum in O(log n).
+signature:
+  function: findMin
+  params:
+  - name: nums
+    type: int[]
+  returns: int
+examples:
+- input: nums = [4, 5, 6, 7, 0, 1, 2]
+  output: '0'
+constraints:
+- 1 ≤ len(nums) ≤ 5000
+- values distinct
+hints:
+- 'Compare the middle with the right end: which half must contain the drop?'
+editorial: If `nums[mid] > nums[hi]`, the minimum is right of `mid` (`lo = mid + 1`); otherwise it's at `mid` or to its left
+  (`hi = mid`). Stop when `lo == hi`.
+complexity: O(log n) time, O(1) space
+tests:
+  - {args: [[3, 4, 5, 1, 2]], expected: 1}
+  - {args: [[4, 5, 6, 7, 0, 1, 2]], expected: 0}
+  - {args: [[11, 13, 15, 17]], expected: 11}
+hidden:
+  - {args: [[1]], expected: 1}
+  - {args: [[2, 1]], expected: 1}
+  - {args: [[5, 6, 7, 8, 9, 10, -3, -1, 0, 2]], expected: -3}
+solutions:
+  python: |
+    class Solution:
+        def findMin(self, nums: List[int]) -> int:
+            lo, hi = 0, len(nums) - 1
+            while lo < hi:
+                mid = (lo + hi) // 2
+                if nums[mid] > nums[hi]: lo = mid + 1
+                else: hi = mid
+            return nums[lo]
+  go: |
+    func findMin(nums []int) int {
+    	lo, hi := 0, len(nums)-1
+    	for lo < hi {
+    		mid := (lo + hi) / 2
+    		if nums[mid] > nums[hi] {
+    			lo = mid + 1
+    		} else {
+    			hi = mid
+    		}
+    	}
+    	return nums[lo]
+    }
+  java: |
+    class Solution {
+        public int findMin(int[] nums) {
+            int lo = 0, hi = nums.length - 1;
+            while (lo < hi) { int mid = (lo + hi) >>> 1; if (nums[mid] > nums[hi]) lo = mid + 1; else hi = mid; }
+            return nums[lo];
+        }
+    }

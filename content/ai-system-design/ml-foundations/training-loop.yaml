@@ -1,0 +1,107 @@
+# Step-through lesson; summary, key points, code, videos and Q&A come from _outline.yaml.
+metrics:
+  - {id: epoch, label: "Epoch"}
+  - {id: loss, label: "Loss"}
+  - {id: lr, label: "Learning rate"}
+  - {id: acc, label: "Val accuracy", unit: "%"}
+goals:
+  - {text: "Explain loss functions and gradient descent", step: 2}
+  - {text: "Know what batch size, learning rate and epochs control", step: 4}
+steps:
+  - short: The task
+    chapter: setup
+    title: Teach a model to spot spam
+    body:
+      - We have 100,000 emails labelled *spam* or *not spam*. A model is a function with adjustable numbers called <span class="term">weights</span>. It reads an email's features and outputs a probability of spam.
+      - At the start the weights are random, so its guesses are coin flips.
+    metrics: {epoch: 0, loss: 0.69, lr: null, acc: 50}
+    scene:
+      entities:
+        data: {kind: dataset, x: 0, y: 2, label: "labelled emails", sub: "100k"}
+        model: {kind: model, x: 4.5, y: 2, label: "model", sub: "random weights"}
+        out: {kind: note, x: 8.5, y: 2, label: "P(spam) = 0.52?"}
+      links:
+        a: {from: data, to: model, label: "features"}
+        b: {from: model, to: out, label: "prediction"}
+      flows:
+        - {route: [a, b], kind: data, rate: 0.8}
+
+  - short: Loss
+    chapter: technique
+    title: Measure how wrong it is
+    body:
+      - For each email we compare the prediction with the true label using a <span class="term">loss function</span>. For yes/no labels that is cross-entropy, which is small when the model is confident and right, and large when it is confident and wrong.
+      - The average loss over a batch is one number that says how badly the model is doing. Training means making that number go down.
+    changes: ["+ loss function (cross-entropy)"]
+    metrics: {epoch: 0, loss: 0.69, lr: null, acc: 50}
+    scene:
+      entities:
+        data: {kind: dataset, x: 0, y: 2, label: "batch of 64"}
+        model: {kind: model, x: 3.6, y: 2, label: "model"}
+        loss: {kind: panel, x: 6.6, y: 0.9, w: 3, h: 2.2, label: "loss", lines: ["predicted 0.52, label spam", "→ loss 0.65", "batch average 0.69"]}
+      links:
+        a: {from: data, to: model}
+        b: {from: model, to: loss, label: "predictions"}
+        c: {from: data, to: loss, label: "true labels", via: [[3.6, 4.4]], style: dashed}
+      flows:
+        - {route: [a, b], kind: data, rate: 0.9}
+
+  - short: Gradients
+    chapter: technique
+    title: Nudge every weight downhill
+    body:
+      - <span class="term">Backpropagation</span> computes, for every weight, how the loss would change if that weight moved slightly. That is the gradient.
+      - <span class="term">Gradient descent</span> moves each weight a small step in the direction that lowers the loss, `w ← w − learning_rate × gradient`. Repeat for the next batch.
+    callout: {kind: insight, text: "Every model you've heard of, from logistic regression to GPT, learns with this same loop: predict, measure the loss, compute gradients, update."}
+    changes: ["+ backward pass", "+ optimizer step"]
+    metrics: {epoch: 1, loss: 0.41, lr: 0.001, acc: 84}
+    scene:
+      entities:
+        data: {kind: dataset, x: 0, y: 2, label: "batch"}
+        model: {kind: model, x: 3.6, y: 2, label: "model", state: new, sub: "weights updated"}
+        loss: {kind: panel, x: 6.6, y: 0.9, w: 3, h: 2.2, label: "loss", lines: ["0.69 → 0.41"]}
+      links:
+        a: {from: data, to: model}
+        b: {from: model, to: loss}
+        g: {from: loss, to: model, label: "gradients", via: [[6.2, 4.4], [4.2, 4.4]], style: dashed}
+      flows:
+        - {route: [a, b], kind: data, rate: 0.9}
+        - {route: [g], kind: ping, rate: 0.9}
+
+  - short: Learning rate
+    chapter: tradeoff
+    title: Step size matters
+    body:
+      - With too big a learning rate, the weights jump past the minimum and the loss bounces or explodes (NaN). With too small a rate, training crawls.
+      - Common practice is a short warm-up, then a decaying schedule. Optimisers like Adam also scale the step for each weight automatically.
+    callout: {kind: tip, text: "If the loss suddenly becomes NaN, try a lower learning rate or gradient clipping before anything else."}
+    metrics: {epoch: 3, loss: 0.22, lr: 0.0005, acc: 93}
+    scene:
+      entities:
+        hi: {kind: panel, x: 0, y: 0.3, w: 3, h: 2.4, label: "too high", lines: ["loss: 0.7 → 2.3 → NaN"]}
+        ok: {kind: panel, x: 3.4, y: 0.3, w: 3, h: 2.4, label: "about right", lines: ["loss: 0.7 → 0.4 → 0.22"]}
+        lo: {kind: panel, x: 6.8, y: 0.3, w: 3, h: 2.4, label: "too low", lines: ["loss: 0.70 → 0.69 → 0.68"]}
+        m1: {kind: model, x: 1, y: 3.8, label: "diverges", state: dead}
+        m2: {kind: model, x: 4.4, y: 3.8, label: "converges", state: new}
+        m3: {kind: model, x: 7.8, y: 3.8, label: "crawls", state: faded}
+
+  - short: Batches & epochs
+    chapter: technique
+    title: Batches, epochs and validation
+    body:
+      - We don't compute gradients over all 100k emails at once. We use <span class="term">mini-batches</span> of, say, 64. One pass over the whole dataset is an <span class="term">epoch</span>.
+      - After each epoch we measure accuracy on a held-out <span class="term">validation set</span> the model never trains on. If training loss keeps falling but validation stops improving, the model is starting to memorise. That's the time to stop.
+    metrics: {epoch: 5, loss: 0.15, lr: 0.0003, acc: 95}
+    scene:
+      entities:
+        train: {kind: dataset, x: 0, y: 1, label: "training set", sub: "80k"}
+        val: {kind: dataset, x: 0, y: 4, label: "validation set", sub: "10k"}
+        model: {kind: model, x: 4.5, y: 1, label: "model"}
+        chk: {kind: panel, x: 7, y: 2.4, w: 3, h: 2.2, label: "after each epoch", lines: ["train loss 0.15", "val accuracy 95%", "stop when val stalls"]}
+      links:
+        a: {from: train, to: model, label: "batches of 64"}
+        v: {from: val, to: chk, label: "evaluate only"}
+        m: {from: model, to: chk, style: dashed}
+      flows:
+        - {route: [a], kind: data, rate: 1.4, count: 3}
+        - {route: [v], kind: ping, rate: 0.5}

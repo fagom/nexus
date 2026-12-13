@@ -1,0 +1,677 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    laptop:
+      kind: client
+      x: 0
+      y: 0.6
+      label: laptop
+      sub: chunk + hash
+    phone:
+      kind: client
+      x: 0
+      y: 4.2
+      label: phone
+    block:
+      kind: service
+      x: 3.4
+      y: 0.6
+      label: block service
+      sub: has_blocks? upload missing
+    blobs:
+      kind: blob
+      x: 6.6
+      y: 0.6
+      label: block store
+      sub: content-addressed
+    meta:
+      kind: service
+      x: 3.4
+      y: 2.6
+      label: metadata service
+      sub: commit(parent_version)
+    mdb:
+      kind: db
+      x: 6.6
+      y: 2.6
+      label: namespaces + journal
+      sub: sharded by namespace
+    notify:
+      kind: service
+      x: 3.4
+      y: 4.6
+      label: notifications
+      sub: long poll
+  links:
+    a:
+      from: laptop
+      to: block
+    b:
+      from: block
+      to: blobs
+    c:
+      from: laptop
+      to: meta
+      via:
+      - - 1.4
+        - 2.6
+    d:
+      from: meta
+      to: mdb
+    e:
+      from: meta
+      to: notify
+      style: dashed
+    f:
+      from: notify
+      to: phone
+    g:
+      from: phone
+      to: meta
+      style: faint
+      label: list_changes(cursor)
+  flows:
+  - route:
+    - a
+    - b
+    kind: data
+    rate: 0.8
+  - route:
+    - c
+    - d
+    kind: req
+    rate: 0.6
+  - route:
+    - e
+    - f
+    kind: ping
+    rate: 0.6
+goals:
+- text: Split files into content-addressed chunks
+  step: 3
+- text: Sync changes and resolve conflicts
+  step: 5
+steps:
+- short: Scope
+  chapter: setup
+  title: Keep folders identical across devices
+  body:
+  - Edits sync quickly, work offline and never lose data.
+  scene:
+    entities:
+      laptop:
+        kind: client
+        x: 0
+        y: 0.6
+        label: laptop
+        sub: chunk + hash
+      phone:
+        kind: client
+        x: 0
+        y: 4.2
+        label: phone
+    links: {}
+    flows: []
+- short: Chunks
+  chapter: technique
+  title: Split files and hash each piece
+  body:
+  - Only changed chunks upload, and identical chunks are stored once.
+  scene:
+    entities:
+      laptop:
+        kind: client
+        x: 0
+        y: 0.6
+        label: laptop
+        sub: chunk + hash
+      phone:
+        kind: client
+        x: 0
+        y: 4.2
+        label: phone
+      block:
+        kind: service
+        x: 3.4
+        y: 0.6
+        label: block service
+        sub: has_blocks? upload missing
+        state: new
+      blobs:
+        kind: blob
+        x: 6.6
+        y: 0.6
+        label: block store
+        sub: content-addressed
+        state: new
+    links:
+      a:
+        from: laptop
+        to: block
+      b:
+        from: block
+        to: blobs
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+- short: Metadata
+  chapter: solution
+  title: A journal of changes
+  body:
+  - A metadata service records which chunks make up each file version, in an ordered journal per namespace.
+  changes:
+  - + versioned journal
+  scene:
+    entities:
+      laptop:
+        kind: client
+        x: 0
+        y: 0.6
+        label: laptop
+        sub: chunk + hash
+      phone:
+        kind: client
+        x: 0
+        y: 4.2
+        label: phone
+      block:
+        kind: service
+        x: 3.4
+        y: 0.6
+        label: block service
+        sub: has_blocks? upload missing
+      blobs:
+        kind: blob
+        x: 6.6
+        y: 0.6
+        label: block store
+        sub: content-addressed
+      meta:
+        kind: service
+        x: 3.4
+        y: 2.6
+        label: metadata service
+        sub: commit(parent_version)
+        state: new
+      mdb:
+        kind: db
+        x: 6.6
+        y: 2.6
+        label: namespaces + journal
+        sub: sharded by namespace
+        state: new
+    links:
+      a:
+        from: laptop
+        to: block
+      b:
+        from: block
+        to: blobs
+      c:
+        from: laptop
+        to: meta
+        via:
+        - - 1.4
+          - 2.6
+      d:
+        from: meta
+        to: mdb
+      g:
+        from: phone
+        to: meta
+        style: faint
+        label: list_changes(cursor)
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+    - route:
+      - c
+      - d
+      kind: data
+- short: Notify
+  chapter: technique
+  title: Tell the other devices
+  body:
+  - They are pinged, then ask for changes since their cursor and fetch missing chunks.
+  scene:
+    entities:
+      laptop:
+        kind: client
+        x: 0
+        y: 0.6
+        label: laptop
+        sub: chunk + hash
+      phone:
+        kind: client
+        x: 0
+        y: 4.2
+        label: phone
+      block:
+        kind: service
+        x: 3.4
+        y: 0.6
+        label: block service
+        sub: has_blocks? upload missing
+      blobs:
+        kind: blob
+        x: 6.6
+        y: 0.6
+        label: block store
+        sub: content-addressed
+      meta:
+        kind: service
+        x: 3.4
+        y: 2.6
+        label: metadata service
+        sub: commit(parent_version)
+      mdb:
+        kind: db
+        x: 6.6
+        y: 2.6
+        label: namespaces + journal
+        sub: sharded by namespace
+      notify:
+        kind: service
+        x: 3.4
+        y: 4.6
+        label: notifications
+        sub: long poll
+        state: new
+    links:
+      a:
+        from: laptop
+        to: block
+      b:
+        from: block
+        to: blobs
+      c:
+        from: laptop
+        to: meta
+        via:
+        - - 1.4
+          - 2.6
+      d:
+        from: meta
+        to: mdb
+      e:
+        from: meta
+        to: notify
+        style: dashed
+      f:
+        from: notify
+        to: phone
+      g:
+        from: phone
+        to: meta
+        style: faint
+        label: list_changes(cursor)
+    flows:
+    - route:
+      - c
+      - d
+      kind: req
+    - route:
+      - e
+      - f
+      kind: ping
+    - route:
+      - g
+      kind: req
+- short: Conflict
+  chapter: tradeoff
+  title: Two offline edits
+  body:
+  - If the base version is stale, keep both as a conflicted copy instead of silently overwriting.
+  callout:
+    kind: interview
+    text: Commit metadata only after the chunks are safely stored.
+  scene:
+    entities:
+      laptop:
+        kind: client
+        x: 0
+        y: 0.6
+        label: laptop
+        sub: chunk + hash
+      phone:
+        kind: client
+        x: 0
+        y: 4.2
+        label: phone
+      block:
+        kind: service
+        x: 3.4
+        y: 0.6
+        label: block service
+        sub: has_blocks? upload missing
+      blobs:
+        kind: blob
+        x: 6.6
+        y: 0.6
+        label: block store
+        sub: content-addressed
+      meta:
+        kind: service
+        x: 3.4
+        y: 2.6
+        label: metadata service
+        sub: commit(parent_version)
+        state: hot
+      mdb:
+        kind: db
+        x: 6.6
+        y: 2.6
+        label: namespaces + journal
+        sub: sharded by namespace
+      notify:
+        kind: service
+        x: 3.4
+        y: 4.6
+        label: notifications
+        sub: long poll
+    links:
+      a:
+        from: laptop
+        to: block
+      b:
+        from: block
+        to: blobs
+      c:
+        from: laptop
+        to: meta
+        via:
+        - - 1.4
+          - 2.6
+      d:
+        from: meta
+        to: mdb
+      e:
+        from: meta
+        to: notify
+        style: dashed
+      f:
+        from: notify
+        to: phone
+      g:
+        from: phone
+        to: meta
+        style: faint
+        label: list_changes(cursor)
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+      rate: 0.8
+    - route:
+      - c
+      - d
+      kind: req
+      rate: 0.6
+    - route:
+      - e
+      - f
+      kind: ping
+      rate: 0.6
+- short: Commit
+  chapter: technique
+  title: Blocks first, then the file
+  body:
+  - The new version names the one it was based on; a stale base means a conflict copy, never silent loss.
+  callout:
+    kind: tip
+    text: Nothing is visible until the commit succeeds.
+  scene:
+    entities:
+      laptop:
+        kind: client
+        x: 0
+        y: 0.6
+        label: laptop
+        sub: chunk + hash
+      phone:
+        kind: client
+        x: 0
+        y: 4.2
+        label: phone
+      block:
+        kind: service
+        x: 3.4
+        y: 0.6
+        label: block service
+        sub: has_blocks? upload missing
+      blobs:
+        kind: blob
+        x: 6.6
+        y: 0.6
+        label: block store
+        sub: content-addressed
+      meta:
+        kind: service
+        x: 3.4
+        y: 2.6
+        label: metadata service
+        sub: commit(parent_version)
+      mdb:
+        kind: db
+        x: 6.6
+        y: 2.6
+        label: namespaces + journal
+        sub: sharded by namespace
+      notify:
+        kind: service
+        x: 3.4
+        y: 4.6
+        label: notifications
+        sub: long poll
+    links:
+      a:
+        from: laptop
+        to: block
+      b:
+        from: block
+        to: blobs
+      c:
+        from: laptop
+        to: meta
+        via:
+        - - 1.4
+          - 2.6
+      d:
+        from: meta
+        to: mdb
+      e:
+        from: meta
+        to: notify
+        style: dashed
+      f:
+        from: notify
+        to: phone
+      g:
+        from: phone
+        to: meta
+        style: faint
+        label: list_changes(cursor)
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+    - route:
+      - c
+      - d
+      kind: data
+- short: Cursor
+  chapter: insight
+  title: One log repairs everything
+  body:
+  - A device asks for changes after its cursor, whether it was offline for a second or a month.
+  scene:
+    entities:
+      laptop:
+        kind: client
+        x: 0
+        y: 0.6
+        label: laptop
+        sub: chunk + hash
+      phone:
+        kind: client
+        x: 0
+        y: 4.2
+        label: phone
+      block:
+        kind: service
+        x: 3.4
+        y: 0.6
+        label: block service
+        sub: has_blocks? upload missing
+      blobs:
+        kind: blob
+        x: 6.6
+        y: 0.6
+        label: block store
+        sub: content-addressed
+      meta:
+        kind: service
+        x: 3.4
+        y: 2.6
+        label: metadata service
+        sub: commit(parent_version)
+      mdb:
+        kind: db
+        x: 6.6
+        y: 2.6
+        label: namespaces + journal
+        sub: sharded by namespace
+      notify:
+        kind: service
+        x: 3.4
+        y: 4.6
+        label: notifications
+        sub: long poll
+    links:
+      a:
+        from: laptop
+        to: block
+      b:
+        from: block
+        to: blobs
+      c:
+        from: laptop
+        to: meta
+        via:
+        - - 1.4
+          - 2.6
+      d:
+        from: meta
+        to: mdb
+      e:
+        from: meta
+        to: notify
+        style: dashed
+      f:
+        from: notify
+        to: phone
+      g:
+        from: phone
+        to: meta
+        style: faint
+        label: list_changes(cursor)
+    flows:
+    - route:
+      - c
+      - d
+      kind: req
+    - route:
+      - e
+      - f
+      kind: ping
+- short: Danger
+  chapter: problem
+  title: A bug deletes files everywhere
+  body:
+  - Version history, limits on mass deletion and slow client rollout are the safety net.
+  callout:
+    kind: staff
+    text: Treat client releases with the same care as a database migration.
+  scene:
+    entities:
+      laptop:
+        kind: client
+        x: 0
+        y: 0.6
+        label: laptop
+        sub: chunk + hash
+      phone:
+        kind: client
+        x: 0
+        y: 4.2
+        label: phone
+      block:
+        kind: service
+        x: 3.4
+        y: 0.6
+        label: block service
+        sub: has_blocks? upload missing
+      blobs:
+        kind: blob
+        x: 6.6
+        y: 0.6
+        label: block store
+        sub: content-addressed
+      meta:
+        kind: service
+        x: 3.4
+        y: 2.6
+        label: metadata service
+        sub: commit(parent_version)
+      mdb:
+        kind: db
+        x: 6.6
+        y: 2.6
+        label: namespaces + journal
+        sub: sharded by namespace
+      notify:
+        kind: service
+        x: 3.4
+        y: 4.6
+        label: notifications
+        sub: long poll
+        state: dead
+    links:
+      a:
+        from: laptop
+        to: block
+      b:
+        from: block
+        to: blobs
+      c:
+        from: laptop
+        to: meta
+        via:
+        - - 1.4
+          - 2.6
+      d:
+        from: meta
+        to: mdb
+      e:
+        from: meta
+        to: notify
+        style: dashed
+      f:
+        from: notify
+        to: phone
+      g:
+        from: phone
+        to: meta
+        style: faint
+        label: list_changes(cursor)
+    flows:
+    - route:
+      - a
+      - b
+      kind: data

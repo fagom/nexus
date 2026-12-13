@@ -1,0 +1,66 @@
+# Step-through lesson; summary, key points, code, videos and Q&A come from _outline.yaml.
+metrics:
+  - {id: vocab, label: "Vocabulary"}
+  - {id: tokens, label: "Tokens for the sentence"}
+  - {id: ratio, label: "Chars per token"}
+goals:
+  - {text: "Explain why models use subword tokens", step: 1}
+  - {text: "Walk through byte-pair encoding", step: 2}
+  - {text: "Know how tokens affect cost and quirks", step: 3}
+steps:
+  - short: Units
+    chapter: problem
+    title: What should the model read?
+    body:
+      - "**Whole words** need a huge vocabulary and still can't handle new words (\"Kubernetesify\") or typos. **Characters** handle anything, but sequences become very long, and attention cost grows with the square of the length."
+      - "Subword tokens sit in between: common words are a single token, and rare words are split into pieces."
+    metrics: {vocab: null, tokens: null, ratio: null}
+    scene:
+      entities:
+        w: {kind: panel, x: 0, y: 0.4, w: 3, h: 3.6, label: "words", lines: ["1M+ vocabulary", "unknown words ✗"]}
+        s: {kind: panel, x: 3.4, y: 0.4, w: 3, h: 3.6, label: "subwords", lines: ["~100k vocabulary", "anything encodable ✓"]}
+        c: {kind: panel, x: 6.8, y: 0.4, w: 3, h: 3.6, label: "characters", lines: ["tiny vocabulary", "4× longer sequences ✗"]}
+
+  - short: Pieces
+    chapter: technique
+    title: Common words whole, rare words in pieces
+    body:
+      - "With a 100k-token vocabulary, `the server restarted` is 3 tokens, while `unshardable` might be `un` + `shard` + `able`. Spaces usually attach to the following word."
+      - English averages roughly **4 characters (about ¾ of a word) per token**. Code, numbers and many non-English languages use more tokens for the same content.
+    metrics: {vocab: "100k", tokens: 3, ratio: 6.7}
+    scene:
+      entities:
+        t1: {kind: note, x: 0, y: 1, label: '"the"'}
+        t2: {kind: note, x: 2.4, y: 1, label: '" server"'}
+        t3: {kind: note, x: 5.2, y: 1, label: '" restarted"'}
+        u1: {kind: note, x: 0, y: 3.4, label: '"un"'}
+        u2: {kind: note, x: 2.4, y: 3.4, label: '"shard"'}
+        u3: {kind: note, x: 5.2, y: 3.4, label: '"able"'}
+
+  - short: BPE
+    chapter: technique
+    title: How the vocabulary is built (BPE)
+    body:
+      - "**Byte-pair encoding** starts from single bytes. It counts the most frequent adjacent pair in a large corpus (say `t` + `h`), merges it into a new token `th`, and repeats (`th` + `e` → `the`) until the vocabulary reaches the target size."
+      - Because it starts from bytes, any text (emoji, any language, binary garbage) can be encoded. Nothing is ever unknown.
+    metrics: {vocab: "256 → 100k", tokens: null, ratio: null}
+    scene:
+      entities:
+        s0: {kind: panel, x: 0, y: 0.2, w: 3, h: 4.4, label: "start", lines: ["t h e _ s e r v e r", "bytes only"]}
+        s1: {kind: panel, x: 3.4, y: 0.2, w: 3, h: 4.4, label: "merge 1", lines: ["th e _ s e r v e r", "t+h most common"]}
+        s2: {kind: panel, x: 6.8, y: 0.2, w: 3, h: 4.4, label: "merge 50k", lines: ["the _server", "whole words emerge"]}
+
+  - short: Effects
+    chapter: tradeoff
+    title: Why tokens matter in practice
+    body:
+      - "**Cost and limits**: APIs bill per token, and context windows are counted in tokens. The same document can cost 1.5–3× more in some languages."
+      - "**Quirks**: models see tokens, not letters, so counting characters, spelling backwards or comparing digits can trip them up (`9.11` vs `9.9`)."
+      - "**Compatibility**: a model's tokenizer is fixed at training time. Estimate tokens with the same tokenizer the model uses."
+    callout: {kind: tip, text: "For capacity planning, estimate tokens = characters ÷ 4 for English prose, then measure with the real tokenizer on a sample."}
+    metrics: {vocab: "100k", tokens: 3, ratio: 4}
+    scene:
+      entities:
+        en: {kind: panel, x: 0, y: 0.4, w: 3, h: 3.6, label: "English", lines: ["~4 chars / token"]}
+        code: {kind: panel, x: 3.4, y: 0.4, w: 3, h: 3.6, label: "code / JSON", lines: ["~3 chars / token", "whitespace adds up"]}
+        other: {kind: panel, x: 6.8, y: 0.4, w: 3, h: 3.6, label: "some languages", lines: ["1.5–3× more tokens", "same meaning"]}

@@ -1,0 +1,68 @@
+kind: ai-system-design
+title: Design a short-video recommendation feed
+level: L5–L7
+lesson: ai-system-design/ai-case-studies/recommendation-feed
+prompt: Design the recommendation system for an endless short-video feed.
+scope_notes:
+- 100 million DAU; 50 million videos, 1 million new per day.
+- Each request needs ~10 videos within 200 ms.
+- 'Goal: long-term user satisfaction, not just clicks.'
+- New creators must get a fair chance.
+rubric:
+- id: requirements
+  title: Requirements and scope
+  weight: 1.0
+  must_mention:
+  - functional requirements
+  - non-functional requirements (latency, availability, consistency)
+  - objective definition
+  - latency budget
+- id: candidates
+  title: Candidate generation
+  weight: 1.25
+  must_mention:
+  - two-tower embeddings + ANN
+  - multiple sources
+  - hundreds of candidates
+- id: ranking
+  title: Ranking
+  weight: 1.5
+  must_mention:
+  - multi-task model (watch time, likes, skips)
+  - value function
+  - features incl. real-time
+- id: rerank
+  title: Re-ranking and exploration
+  weight: 1.0
+  must_mention:
+  - diversity
+  - freshness
+  - exploration for new content
+  staff_signals:
+  - feedback-loop awareness
+- id: data
+  title: Data and training
+  weight: 1.0
+  must_mention:
+  - logging impressions and outcomes
+  - training pipeline
+  - feature store
+- id: evaluation
+  title: Evaluation
+  weight: 1.0
+  must_mention:
+  - offline metrics
+  - A/B tests on long-term metrics
+  - guardrails
+reference_answer: 'Objective: maximise long-term satisfaction (watch time with quality signals, retention) with guardrails
+  (reports, hides).
+
+
+  Retrieval: several sources (two-tower user/video embeddings with ANN, followed creators, trending, similar to recently watched,
+  new-content pool) → ~1,000 candidates. Ranking: a multi-task deep model predicts completion, like, share, skip; a value
+  function combines them. Real-time features (last N actions) come from a streaming feature store.
+
+
+  Re-ranking: diversity across creators/topics, freshness, policy filters, and an exploration budget for new videos with fast
+  feedback. Logged impressions and outcomes feed daily (or continuous) training. Offline NDCG/AUC, then A/B tests measured
+  on long-term engagement and retention.'

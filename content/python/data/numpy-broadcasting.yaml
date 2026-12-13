@@ -1,0 +1,150 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: doc
+      x: 0.0
+      y: 1.0
+      label: (3, 1)
+    n1:
+      kind: service
+      x: 4.0
+      y: 2.6
+      label: broadcast
+    n2:
+      kind: doc
+      x: 8.0
+      y: 1.0
+      label: (3, 4)
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: dot product
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Broadcasting and Linear Algebra
+level: intermediate
+minutes: 30
+summary: How shapes combine, matrix multiplication, norms and pairwise similarity.
+key_points:
+- Dimensions are compared from the right; each must match or be 1.
+- '@ is matrix multiplication; * is element-wise.'
+- Normalise then multiply to get cosine similarity for every pair.
+interview:
+- q: Can shapes (3, 4) and (3,) broadcast?
+  a: 'No: the trailing dimensions are 4 and 3. Reshape to (3, 1).'
+  level: advanced
+- q: How do you compute all pairwise cosine similarities?
+  a: Normalise each row, then X @ Y.T.
+  level: advanced
+further_reading:
+- title: Broadcasting
+  url: https://numpy.org/doc/stable/user/basics.broadcasting.html
+  source: numpy.org
+goals:
+- text: Predict the shape of a broadcast
+  step: 1
+- text: Compute similarities with matrix multiplication
+  step: 2
+steps:
+- short: Rules
+  chapter: setup
+  title: Align from the right
+  body:
+  - A dimension of size 1 stretches to match.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: (3, 1)
+    links: {}
+    flows: []
+- short: Multiply
+  chapter: technique
+  title: Matrices
+  body:
+  - '`(m, k) @ (k, n)` gives `(m, n)`.'
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: (3, 1)
+      n1:
+        kind: service
+        x: 4.0
+        y: 2.6
+        label: broadcast
+        state: new
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: (3, 4)
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Similarity
+  chapter: insight
+  title: One line
+  body:
+  - This is the core of vector search.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: (3, 1)
+      n1:
+        kind: service
+        x: 4.0
+        y: 2.6
+        label: broadcast
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: (3, 4)
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: dot product
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

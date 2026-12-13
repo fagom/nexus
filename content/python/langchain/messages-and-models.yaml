@@ -1,0 +1,150 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: your code
+    n1:
+      kind: doc
+      x: 4.0
+      y: 2.6
+      label: messages
+    n2:
+      kind: llm
+      x: 8.0
+      y: 1.0
+      label: chat model
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: AI message
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Models and Messages
+level: intermediate
+minutes: 30
+summary: Chat models, message roles, invoke, batch and stream, and reading token usage.
+key_points:
+- A chat model maps a list of messages to one AI message.
+- System, human, AI and tool messages have different roles.
+- init_chat_model selects a provider by name.
+interview:
+- q: Why pass the whole history on each call?
+  a: 'The model is stateless: it only knows what is in the request.'
+  level: advanced
+- q: What is in usage_metadata?
+  a: Input, output and total token counts, which drive cost.
+  level: advanced
+further_reading:
+- title: Models
+  url: https://docs.langchain.com/oss/python/langchain/models
+  source: LangChain docs
+goals:
+- text: Call a chat model with a list of messages
+  step: 1
+- text: Read what comes back, including usage
+  step: 2
+steps:
+- short: Messages
+  chapter: setup
+  title: Roles
+  body:
+  - 'A conversation is a list: system instructions, human turns, AI replies and tool results.'
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: your code
+    links: {}
+    flows: []
+- short: Invoke
+  chapter: technique
+  title: One interface
+  body:
+  - '`invoke`, `batch` and `stream` work the same across providers.'
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: your code
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: messages
+        state: new
+      n2:
+        kind: llm
+        x: 8.0
+        y: 1.0
+        label: chat model
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Usage
+  chapter: insight
+  title: Tokens cost money
+  body:
+  - Every reply reports tokens; log them.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: your code
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: messages
+      n2:
+        kind: llm
+        x: 8.0
+        y: 1.0
+        label: chat model
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: AI message
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

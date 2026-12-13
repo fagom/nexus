@@ -1,0 +1,251 @@
+@python/basics/values-and-types
+title: Values, Names and Types
+level: beginner
+minutes: 25
+summary: Names point at objects; objects have types; some can change and some cannot.
+goal: Predict what assignment and mutation do
+goal: Use numbers, strings, booleans and None correctly
+kp: A name is a reference to an object, not a box holding a value.
+kp: Lists, dicts and sets are mutable; numbers, strings and tuples are not.
+kp: == compares values, is compares identity.
+qa: Why is a mutable default argument a bug? || The default is created once when the function is defined, so every call shares it. Use None and create inside.
+qa: When should you use `is`? || For singletons such as None. Equality of values is ==.
+ref: Data model | https://docs.python.org/3/reference/datamodel.html | python.org
+e n0 note 0.0 1.0 name|x
+e n1 doc 6.0 2.6 object|[1, 2]
+e n2 note 12.0 1.0 type|list
+l l0 n0 n1
+l l1 n1 n2
+> Names | setup | Assignment binds a name
++ n0
+`x = [1, 2]` creates a list object and points the name `x` at it.
+> Sharing | technique | Two names, one object
++ n1
+f: l0
+`y = x` copies nothing. Changing the list through `y` is visible through `x`.
+> Mutability | insight | What can change
++ n2
+f: l1
+Strings and numbers never change in place: operations build new objects. Lists, dicts and sets do change.
+
+@python/basics/control-flow
+title: Control Flow and Loops
+level: beginner
+minutes: 25
+summary: Conditions, for and while loops, enumerate, zip, break, else and structural matching.
+goal: Loop over sequences without index bookkeeping
+goal: Use match for shaped data
+kp: for iterates over items, not indexes; use enumerate when you need both.
+kp: zip walks sequences in step; strict=True catches unequal lengths.
+kp: A loop's else runs only if the loop did not break.
+qa: How do you loop with an index? || for i, item in enumerate(items).
+qa: What does match add over if/elif? || It destructures: it checks a value's shape and binds its parts in one step.
+ref: More control flow tools | https://docs.python.org/3/tutorial/controlflow.html | python.org
+e n0 dataset 0.0 1.0 items
+e n1 service 6.0 2.6 loop
+e n2 note 12.0 1.0 result
+l l0 n0 n1
+l l1 n1 n2
+> Branch | setup | Conditions
++ n0
+`if`, `elif`, `else`, and the expression form `a if cond else b`.
+> Loop | technique | Iterate the thing itself
++ n1
+f: l0
+`for name in names` reads better and breaks less than indexing with `range(len(names))`.
+> Match | insight | Match on shape
++ n2
+f: l1
+`match event: case {"type": "click", "x": x}:` tests structure and binds `x`.
+
+@python/basics/functions
+title: Functions
+level: beginner
+minutes: 30
+summary: Parameters and arguments, keyword-only, *args and **kwargs, closures and first-class functions.
+goal: Design a clear function signature
+goal: Pass functions around and close over state
+kp: Arguments can be positional or by keyword; a * in the signature forces keywords after it.
+kp: Functions are objects; a closure remembers variables from where it was defined.
+kp: Return early and keep one job per function.
+qa: What do *args and **kwargs collect? || Extra positional arguments as a tuple and extra keyword arguments as a dict.
+qa: What is a closure's late binding trap? || Lambdas created in a loop see the loop variable's final value; bind it with a default argument.
+ref: Defining functions | https://docs.python.org/3/tutorial/controlflow.html#defining-functions | python.org
+e n0 user 0.0 1.0 caller
+e n1 service 6.0 2.6 function
+e n2 note 12.0 1.0 return value
+l l0 n0 n1
+l l1 n1 n2
+> Define | setup | Signature first
++ n0
+Names, defaults and type hints are the contract a caller reads.
+> Pass | technique | Functions are values
++ n1
+f: l0
+Give `sorted` a `key` function, store functions in a dict, return one from another.
+> Closure | insight | Remembered variables
++ n2
+f: l1
+An inner function keeps access to the variables of the function that made it.
+
+@python/basics/collections
+title: Lists, Dicts, Sets and Tuples
+level: beginner
+minutes: 30
+summary: The four built-in containers, what each is fast at, and the collections module.
+goal: Pick a container by the operations you need
+goal: Use Counter, defaultdict and deque
+kp: Dict and set lookups are constant time on average; list membership is linear.
+kp: Dicts keep insertion order.
+kp: deque appends and pops at both ends in constant time.
+qa: Why is `x in my_list` a problem in a loop? || It scans the list each time, turning linear work into quadratic. Use a set.
+qa: What can be a dict key? || Any hashable object: immutable values such as strings, numbers and tuples of those.
+ref: Data structures | https://docs.python.org/3/tutorial/datastructures.html | python.org
+e n0 dataset 0.0 1.0 list|ordered
+e n1 db 4.0 2.6 dict|key to value
+e n2 cache 8.0 1.0 set|unique
+e n3 queue 12.0 2.6 deque|both ends
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> List | setup | Ordered and indexed
++ n0
+Append and index are fast; inserting at the front and searching are not.
+> Dict | technique | Lookup by key
++ n1
+f: l0
+The workhorse for counting, grouping and caching.
+> Set | technique | Membership and algebra
++ n2
+f: l1
+Union, intersection and difference express intent directly.
+> Toolbox | insight | collections
++ n3
+f: l2
+`Counter`, `defaultdict`, `deque` and `namedtuple` remove most hand-written bookkeeping.
+
+@python/basics/comprehensions
+title: Comprehensions
+level: beginner
+minutes: 20
+summary: Build lists, dicts and sets in one readable expression, and know when not to.
+goal: Write comprehensions with filters
+goal: Flatten nested data
+kp: A comprehension is for building a value, not for side effects.
+kp: Generator expressions compute lazily.
+kp: If it needs two conditions and two loops, a plain loop is clearer.
+qa: List comprehension or generator expression? || A list when you need to reuse or index the result; a generator to stream it once, for example inside sum.
+qa: Where does the filter go? || After the for clause; a conditional expression before it chooses between values.
+ref: List comprehensions | https://docs.python.org/3/tutorial/datastructures.html#list-comprehensions | python.org
+e n0 dataset 0.0 1.0 input
+e n1 service 6.0 2.6 transform + filter
+e n2 dataset 12.0 1.0 output
+l l0 n0 n1
+l l1 n1 n2
+> Map | setup | One output per input
++ n0
+`[price * 1.2 for price in prices]`
+> Filter | technique | Keep some
++ n1
+f: l0
+`[p for p in prices if p > 10]`
+> Shapes | insight | Dicts, sets, generators
++ n2
+f: l1
+The same syntax builds `{k: v for …}`, `{x for …}` and lazy `(x for …)`.
+
+@python/basics/classes
+title: Classes and Dataclasses
+level: beginner
+minutes: 35
+summary: Objects with state and behaviour, dataclasses, special methods, composition and protocols.
+goal: Model data with dataclasses
+goal: Implement the methods that make objects behave like built-ins
+kp: Use a dataclass for records; write a class when behaviour and invariants matter.
+kp: Special methods such as __len__ and __eq__ plug objects into the language.
+kp: Prefer composition and protocols to deep inheritance.
+qa: What does @dataclass generate? || __init__, __repr__ and __eq__ from the annotated fields, with options for ordering and freezing.
+qa: What is a Protocol? || A structural type: any object with the right methods satisfies it, without inheriting.
+ref: Dataclasses | https://docs.python.org/3/library/dataclasses.html | python.org
+e n0 doc 0.0 1.0 class
+e n1 service 6.0 2.6 instance
+e n2 note 12.0 1.0 behaviour
+l l0 n0 n1
+l l1 n1 n2
+> Record | setup | Dataclasses
++ n0
+Annotate fields and the boilerplate is written for you.
+> Behaviour | technique | Methods and properties
++ n1
+f: l0
+Keep the rules that protect the state next to the state.
+> Protocols | insight | Duck typing with types
++ n2
+f: l1
+Code against what an object can do rather than what it inherits.
+
+@python/basics/errors-and-files
+title: Errors, Context Managers and Files
+level: beginner
+minutes: 30
+summary: Exceptions, try/except/finally, raising your own, with blocks, and reading and writing files.
+goal: Handle only the errors you can do something about
+goal: Read and write text, JSON and CSV
+kp: Catch specific exceptions; a bare except hides bugs.
+kp: with closes resources even when something raises.
+kp: Raise from the original error to keep the cause.
+qa: What belongs in finally? || Cleanup that must happen either way, though a context manager is usually clearer.
+qa: Why is `except Exception: pass` harmful? || It silences programming errors and leaves no trace of what failed.
+ref: Errors and exceptions | https://docs.python.org/3/tutorial/errors.html | python.org
+e n0 doc 0.0 1.0 file
+e n1 service 4.0 2.6 parse
+e n2 note 8.0 1.0 error path
+e n3 db 12.0 2.6 clean data
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Raise | setup | Signal what went wrong
++ n0
+An exception travels up until something handles it.
+> Handle | technique | Narrow and purposeful
++ n1
+f: l0
+Catch the specific type where you can recover or add context.
+> Close | insight | with
++ n2
+f: l1
+A context manager pairs acquiring with releasing.
+> Files | technique | Text, JSON, CSV
++ n3
+f: l2
+`open`, `json` and `csv` from the standard library cover most needs.
+
+@python/basics/modules-typing-testing
+title: Modules, Type Hints and Testing
+level: intermediate
+minutes: 30
+summary: How code is organised into modules, what type hints buy you, and tests that pin behaviour.
+goal: Annotate a function usefully
+goal: Write tests that cover edges
+kp: Type hints document and are checked by tools, not at run time.
+kp: if __name__ == "__main__" separates running from importing.
+kp: Test behaviour at the boundaries: empty, one, many, invalid.
+qa: Do type hints change execution? || No, unless a library such as pydantic reads them to validate.
+qa: What makes a test useful? || It fails when behaviour changes and says why, and does not depend on implementation details.
+ref: typing | https://docs.python.org/3/library/typing.html | python.org
+e n0 doc 0.0 1.0 module
+e n1 service 6.0 2.6 function|typed
+e n2 note 12.0 1.0 tests
+l l0 n0 n1
+l l1 n1 n2
+> Modules | setup | Files are namespaces
++ n0
+Import names explicitly and keep import time side-effect free.
+> Types | technique | Say what goes in and out
++ n1
+f: l0
+`def pick(xs: list[str], k: int = 1) -> list[str]:`
+> Tests | insight | Examples that run
++ n2
+f: l1
+`assert` statements in test functions; in projects, a runner such as pytest collects them.

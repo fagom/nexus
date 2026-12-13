@@ -1,0 +1,591 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    t1:
+      kind: worker
+      x: 0.0
+      y: 1.0
+      label: thread 1
+    t2:
+      kind: worker
+      x: 0.0
+      y: 3.0
+      label: thread 2
+    t3:
+      kind: worker
+      x: 0.0
+      y: 5.0
+      label: thread 3
+    lk:
+      kind: lock
+      x: 4.0
+      y: 3.0
+      label: mutex
+    data:
+      kind: db
+      x: 8.0
+      y: 3.0
+      label: guarded state
+    s1:
+      kind: lock
+      x: 4.0
+      y: 0.0
+      label: shard 0
+    s2:
+      kind: lock
+      x: 8.0
+      y: 0.0
+      label: shard 1
+    slow:
+      kind: service
+      x: 11.4
+      y: 3.0
+      label: network call
+  links:
+    a:
+      from: t1
+      to: lk
+    b:
+      from: t2
+      to: lk
+    c:
+      from: t3
+      to: lk
+    d:
+      from: lk
+      to: data
+    e:
+      from: t1
+      to: s1
+      style: dashed
+    f:
+      from: t3
+      to: s2
+      style: dashed
+    g:
+      from: data
+      to: slow
+      style: dashed
+  flows: []
+title: Locks
+level: intermediate
+minutes: 35
+summary: Mutexes, reentrant and read–write locks, granularity, and contention.
+key_points:
+- Document which fields each lock guards.
+- Release in finally, defer or a with block.
+- Never call unknown code while holding a lock.
+- Read-write locks pay off only with long, frequent reads.
+- Shard the data to shard the lock.
+interview:
+- q: Spin lock or blocking lock?
+  a: Spinning wins only when the wait is shorter than a context switch; in application code use the blocking lock,
+    which usually spins briefly itself.
+  level: advanced
+- q: What is wrong with a lock per field?
+  a: An invariant over two fields is no longer protected, and taking several locks invites deadlock.
+  level: advanced
+code:
+- title: One lock guarding one balance
+  note: Reentrancy differs between the three languages.
+  python: |
+    import threading
+
+    class Account:
+        def __init__(self, balance):
+            self.balance = balance
+            self._lock = threading.RLock()      # reentrant: the same thread may take it again
+
+        def withdraw(self, amount):
+            with self._lock:                    # released even if an exception is raised
+                if amount > self.balance:
+                    return False
+                self.balance -= amount
+                return True
+
+        def withdraw_twice(self, amount):
+            with self._lock:                    # a plain Lock would deadlock here
+                return self.withdraw(amount), self.withdraw(amount)
+
+    account = Account(100)
+    threads = [threading.Thread(target=account.withdraw, args=(30,)) for _ in range(10)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    print("balance after ten withdrawals of 30:", account.balance)
+    print(Account(50).withdraw_twice(30))
+  go: "package main\n\nimport (\n\t\"fmt\"\n\t\"sync\"\n)\n\ntype Account struct {\n\tmu      sync.Mutex // guards\
+    \ balance\n\tbalance int\n}\n\nfunc (a *Account) Withdraw(amount int) bool {\n\ta.mu.Lock()\n\tdefer a.mu.Unlock()\n\
+    \treturn a.withdrawLocked(amount)\n}\n\n// Go's mutex is not reentrant, so shared logic goes in a helper that\
+    \ assumes the lock is held.\nfunc (a *Account) withdrawLocked(amount int) bool {\n\tif amount > a.balance {\n\
+    \t\treturn false\n\t}\n\ta.balance -= amount\n\treturn true\n}\n\nfunc main() {\n\ta := &Account{balance: 100}\n\
+    \tvar wg sync.WaitGroup\n\tfor range 10 {\n\t\twg.Add(1)\n\t\tgo func() { defer wg.Done(); a.Withdraw(30) }()\n\
+    \t}\n\twg.Wait()\n\tfmt.Println(\"balance after ten withdrawals of 30:\", a.balance)\n}\n"
+  java: |
+    import java.util.concurrent.locks.ReentrantReadWriteLock;
+
+    public class Main {
+        static class Account {
+            private int balance;
+            private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock();
+
+            Account(int balance) { this.balance = balance; }
+
+            boolean withdraw(int amount) {
+                lock.writeLock().lock();
+                try {
+                    if (amount > balance) return false;
+                    balance -= amount;
+                    return true;
+                } finally {
+                    lock.writeLock().unlock();   // always in finally
+                }
+            }
+
+            int balance() {
+                lock.readLock().lock();          // many readers may hold this together
+                try { return balance; } finally { lock.readLock().unlock(); }
+            }
+        }
+
+        public static void main(String[] args) throws Exception {
+            Account a = new Account(100);
+            Thread[] ts = new Thread[10];
+            for (int i = 0; i < ts.length; i++) { ts[i] = new Thread(() -> a.withdraw(30)); ts[i].start(); }
+            for (Thread t : ts) t.join();
+            System.out.println("balance after ten withdrawals of 30: " + a.balance());
+        }
+    }
+practice:
+- readers-writer-lock
+goals:
+- text: Scope a lock to exactly the invariant it protects
+  step: 2
+- text: Choose reentrant and read-write locks knowingly
+  step: 4
+- text: Reduce contention without breaking correctness
+  step: 5
+steps:
+- short: Exclusion
+  chapter: setup
+  title: One at a time
+  body:
+  - The critical section is the code that must not overlap. A mutex admits one thread into it.
+  scene:
+    entities:
+      t1:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: thread 1
+      t2:
+        kind: worker
+        x: 0.0
+        y: 3.0
+        label: thread 2
+      lk:
+        kind: lock
+        x: 4.0
+        y: 3.0
+        label: mutex
+      data:
+        kind: db
+        x: 8.0
+        y: 3.0
+        label: guarded state
+    links:
+      a:
+        from: t1
+        to: lk
+      b:
+        from: t2
+        to: lk
+      d:
+        from: lk
+        to: data
+    flows:
+    - route:
+      - a
+      - d
+      kind: req
+- short: Waiting
+  chapter: technique
+  title: Others queue
+  body:
+  - A thread finding the lock held sleeps until release. It costs a context switch, not correctness.
+  scene:
+    entities:
+      t1:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: thread 1
+      t2:
+        kind: worker
+        x: 0.0
+        y: 3.0
+        label: thread 2
+      t3:
+        kind: worker
+        x: 0.0
+        y: 5.0
+        label: thread 3
+        state: new
+      lk:
+        kind: lock
+        x: 4.0
+        y: 3.0
+        label: mutex
+        state: hot
+      data:
+        kind: db
+        x: 8.0
+        y: 3.0
+        label: guarded state
+    links:
+      a:
+        from: t1
+        to: lk
+      b:
+        from: t2
+        to: lk
+      c:
+        from: t3
+        to: lk
+      d:
+        from: lk
+        to: data
+    flows:
+    - route:
+      - a
+      - d
+      kind: req
+    - route:
+      - b
+      kind: ping
+    - route:
+      - c
+      kind: ping
+- short: Reentrancy
+  chapter: tradeoff
+  title: Taking it twice
+  body:
+  - A reentrant lock lets its owner acquire again. Java and Python's RLock can; Go's mutex cannot.
+  callout:
+    kind: warning
+    text: Needing reentrancy often means a method's locking contract is unclear.
+  scene:
+    entities:
+      t1:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: thread 1
+      t2:
+        kind: worker
+        x: 0.0
+        y: 3.0
+        label: thread 2
+      t3:
+        kind: worker
+        x: 0.0
+        y: 5.0
+        label: thread 3
+      lk:
+        kind: lock
+        x: 4.0
+        y: 3.0
+        label: mutex
+      data:
+        kind: db
+        x: 8.0
+        y: 3.0
+        label: guarded state
+    links:
+      a:
+        from: t1
+        to: lk
+      b:
+        from: t2
+        to: lk
+      c:
+        from: t3
+        to: lk
+      d:
+        from: lk
+        to: data
+    flows:
+    - route:
+      - a
+      - a
+      kind: req
+- short: Slow inside
+  chapter: problem
+  title: Holding across I/O
+  body:
+  - A network call under the lock makes every thread wait for the network.
+  scene:
+    entities:
+      t1:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: thread 1
+      t2:
+        kind: worker
+        x: 0.0
+        y: 3.0
+        label: thread 2
+      t3:
+        kind: worker
+        x: 0.0
+        y: 5.0
+        label: thread 3
+      lk:
+        kind: lock
+        x: 4.0
+        y: 3.0
+        label: mutex
+        tags:
+        - text: everyone waits
+          tone: red
+      data:
+        kind: db
+        x: 8.0
+        y: 3.0
+        label: guarded state
+      slow:
+        kind: service
+        x: 11.4
+        y: 3.0
+        label: network call
+        state: new
+    links:
+      a:
+        from: t1
+        to: lk
+      b:
+        from: t2
+        to: lk
+      c:
+        from: t3
+        to: lk
+      d:
+        from: lk
+        to: data
+      g:
+        from: data
+        to: slow
+        style: dashed
+    flows:
+    - route:
+      - a
+      - d
+      - g
+      kind: req
+- short: Read-write
+  chapter: technique
+  title: Many readers or one writer
+  body:
+  - Useful when reads dominate and are not trivially short; otherwise its bookkeeping costs more than it saves.
+  scene:
+    entities:
+      t1:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: thread 1
+      t2:
+        kind: worker
+        x: 0.0
+        y: 3.0
+        label: thread 2
+      t3:
+        kind: worker
+        x: 0.0
+        y: 5.0
+        label: thread 3
+      lk:
+        kind: lock
+        x: 4.0
+        y: 3.0
+        label: mutex
+      data:
+        kind: db
+        x: 8.0
+        y: 3.0
+        label: guarded state
+    links:
+      a:
+        from: t1
+        to: lk
+      b:
+        from: t2
+        to: lk
+      c:
+        from: t3
+        to: lk
+      d:
+        from: lk
+        to: data
+    flows:
+    - route:
+      - a
+      - d
+      kind: req
+    - route:
+      - b
+      - d
+      kind: req
+- short: Sharding
+  chapter: solution
+  title: More locks, less contention
+  body:
+  - Hash keys into shards, each with its own lock. Unrelated keys no longer wait for each other.
+  changes:
+  - + per-shard locks
+  scene:
+    entities:
+      t1:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: thread 1
+      t2:
+        kind: worker
+        x: 0.0
+        y: 3.0
+        label: thread 2
+      t3:
+        kind: worker
+        x: 0.0
+        y: 5.0
+        label: thread 3
+      lk:
+        kind: lock
+        x: 4.0
+        y: 3.0
+        label: mutex
+      data:
+        kind: db
+        x: 8.0
+        y: 3.0
+        label: guarded state
+      s1:
+        kind: lock
+        x: 4.0
+        y: 0.0
+        label: shard 0
+        state: new
+      s2:
+        kind: lock
+        x: 8.0
+        y: 0.0
+        label: shard 1
+        state: new
+    links:
+      a:
+        from: t1
+        to: lk
+      b:
+        from: t2
+        to: lk
+      c:
+        from: t3
+        to: lk
+      d:
+        from: lk
+        to: data
+      e:
+        from: t1
+        to: s1
+        style: dashed
+      f:
+        from: t3
+        to: s2
+        style: dashed
+    flows:
+    - route:
+      - e
+      kind: req
+    - route:
+      - f
+      kind: req
+- short: Guidance
+  chapter: recap
+  title: Small, named, ordered
+  body:
+  - Keep critical sections short, say what each lock guards, and fix an order if you ever take two.
+  callout:
+    kind: staff
+    text: Measure contention before optimising; a single uncontended lock costs tens of nanoseconds.
+  scene:
+    entities:
+      t1:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: thread 1
+      t2:
+        kind: worker
+        x: 0.0
+        y: 3.0
+        label: thread 2
+      t3:
+        kind: worker
+        x: 0.0
+        y: 5.0
+        label: thread 3
+      lk:
+        kind: lock
+        x: 4.0
+        y: 3.0
+        label: mutex
+      data:
+        kind: db
+        x: 8.0
+        y: 3.0
+        label: guarded state
+      s1:
+        kind: lock
+        x: 4.0
+        y: 0.0
+        label: shard 0
+      s2:
+        kind: lock
+        x: 8.0
+        y: 0.0
+        label: shard 1
+      slow:
+        kind: service
+        x: 11.4
+        y: 3.0
+        label: network call
+        state: new
+    links:
+      a:
+        from: t1
+        to: lk
+      b:
+        from: t2
+        to: lk
+      c:
+        from: t3
+        to: lk
+      d:
+        from: lk
+        to: data
+      e:
+        from: t1
+        to: s1
+        style: dashed
+      f:
+        from: t3
+        to: s2
+        style: dashed
+      g:
+        from: data
+        to: slow
+        style: dashed
+    flows: []

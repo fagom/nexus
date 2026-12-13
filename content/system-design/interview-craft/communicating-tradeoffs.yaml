@@ -1,0 +1,250 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    o:
+      kind: panel
+      x: 0
+      y: 0
+      w: 2.8
+      h: 2.4
+      label: options
+      lines:
+      - fan-out on write
+      - fan-out on read
+      - hybrid
+    c:
+      kind: panel
+      x: 3.4
+      y: 0
+      w: 2.8
+      h: 2.4
+      label: criteria
+      lines:
+      - p99 < 200 ms
+      - 100:1 reads
+      - celebrities
+    d:
+      kind: panel
+      x: 6.8
+      y: 0
+      w: 2.8
+      h: 2.4
+      label: decision
+      lines:
+      - hybrid
+      - 'cost: write'
+      - amplification
+    r:
+      kind: panel
+      x: 10.2
+      y: 0
+      w: 2.8
+      h: 2.4
+      label: revisit if…
+      lines:
+      - flatter follower
+      - distribution
+  links:
+    a:
+      from: o
+      to: c
+    b:
+      from: c
+      to: d
+    e:
+      from: d
+      to: r
+  flows:
+  - route:
+    - a
+    - b
+    - e
+    kind: data
+    rate: 0.6
+goals:
+- text: Present alternatives with explicit criteria
+  step: 1
+- text: Handle pushback without losing the thread
+  step: 3
+steps:
+- short: Options
+  chapter: setup
+  title: Offer at least two
+  body:
+  - '"We could fan out on write or on read."'
+  scene:
+    entities:
+      o:
+        kind: panel
+        x: 0
+        y: 0
+        w: 2.8
+        h: 2.4
+        label: options
+        lines:
+        - fan-out on write
+        - fan-out on read
+        - hybrid
+    links: {}
+    flows: []
+- short: Criteria
+  chapter: technique
+  title: Say what you are judging by
+  body:
+  - Read latency, write cost, freshness, operational effort. Tie them to the requirements you agreed.
+  scene:
+    entities:
+      o:
+        kind: panel
+        x: 0
+        y: 0
+        w: 2.8
+        h: 2.4
+        label: options
+        lines:
+        - fan-out on write
+        - fan-out on read
+        - hybrid
+      c:
+        kind: panel
+        x: 3.4
+        y: 0
+        w: 2.8
+        h: 2.4
+        label: criteria
+        lines:
+        - p99 < 200 ms
+        - 100:1 reads
+        - celebrities
+        state: new
+    links:
+      a:
+        from: o
+        to: c
+    flows:
+    - route:
+      - a
+      kind: req
+- short: Decide
+  chapter: solution
+  title: Pick one and own it
+  body:
+  - '"I''ll fan out on write, because reads dominate a hundred to one."'
+  callout:
+    kind: warning
+    text: Listing options without choosing reads as indecision.
+  scene:
+    entities:
+      o:
+        kind: panel
+        x: 0
+        y: 0
+        w: 2.8
+        h: 2.4
+        label: options
+        lines:
+        - fan-out on write
+        - fan-out on read
+        - hybrid
+      c:
+        kind: panel
+        x: 3.4
+        y: 0
+        w: 2.8
+        h: 2.4
+        label: criteria
+        lines:
+        - p99 < 200 ms
+        - 100:1 reads
+        - celebrities
+      d:
+        kind: panel
+        x: 6.8
+        y: 0
+        w: 2.8
+        h: 2.4
+        label: decision
+        lines:
+        - hybrid
+        - 'cost: write'
+        - amplification
+        state: new
+    links:
+      a:
+        from: o
+        to: c
+      b:
+        from: c
+        to: d
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+- short: Revisit
+  chapter: insight
+  title: Say what would change your mind
+  body:
+  - '"If many accounts had millions of followers, I''d switch to a hybrid."'
+  scene:
+    entities:
+      o:
+        kind: panel
+        x: 0
+        y: 0
+        w: 2.8
+        h: 2.4
+        label: options
+        lines:
+        - fan-out on write
+        - fan-out on read
+        - hybrid
+      c:
+        kind: panel
+        x: 3.4
+        y: 0
+        w: 2.8
+        h: 2.4
+        label: criteria
+        lines:
+        - p99 < 200 ms
+        - 100:1 reads
+        - celebrities
+      d:
+        kind: panel
+        x: 6.8
+        y: 0
+        w: 2.8
+        h: 2.4
+        label: decision
+        lines:
+        - hybrid
+        - 'cost: write'
+        - amplification
+      r:
+        kind: panel
+        x: 10.2
+        y: 0
+        w: 2.8
+        h: 2.4
+        label: revisit if…
+        lines:
+        - flatter follower
+        - distribution
+        state: new
+    links:
+      a:
+        from: o
+        to: c
+      b:
+        from: c
+        to: d
+      e:
+        from: d
+        to: r
+    flows:
+    - route:
+      - a
+      - b
+      - e
+      kind: req

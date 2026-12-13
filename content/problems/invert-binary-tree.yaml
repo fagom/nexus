@@ -1,0 +1,52 @@
+title: Mirror a Tree
+difficulty: easy
+topics:
+- trees
+- dfs
+statement: Swap every node's left and right children and return the root. Trees are given in level order with `null` for missing
+  children.
+signature:
+  function: invertTree
+  params:
+  - name: root
+    type: TreeNode
+  returns: TreeNode
+examples:
+- input: root = [4, 2, 7, 1, 3, 6, 9]
+  output: '[4, 7, 2, 9, 6, 3, 1]'
+constraints:
+- 0 ≤ nodes ≤ 100
+hints:
+- Mirror the subtrees, then swap them.
+editorial: Recursively invert both children and swap them. An iterative BFS that swaps children as it visits each node works
+  equally well.
+complexity: O(n) time, O(h) stack
+tests:
+  - {args: [[4, 2, 7, 1, 3, 6, 9]], expected: [4, 7, 2, 9, 6, 3, 1]}
+  - {args: [[2, 1, 3]], expected: [2, 3, 1]}
+  - {args: [[]], expected: []}
+hidden:
+  - {args: [[1]], expected: [1]}
+  - {args: [[1, 2]], expected: [1, null, 2]}
+  - {args: [[5, 3, 8, null, 4, 7]], expected: [5, 8, 3, null, 7, 4]}
+solutions:
+  python: |
+    class Solution:
+        def invertTree(self, root: Optional[TreeNode]) -> Optional[TreeNode]:
+            if root:
+                root.left, root.right = self.invertTree(root.right), self.invertTree(root.left)
+            return root
+  go: |
+    func invertTree(root *TreeNode) *TreeNode {
+    	if root != nil {
+    		root.Left, root.Right = invertTree(root.Right), invertTree(root.Left)
+    	}
+    	return root
+    }
+  java: |
+    class Solution {
+        public TreeNode invertTree(TreeNode root) {
+            if (root != null) { TreeNode l = invertTree(root.right); root.right = invertTree(root.left); root.left = l; }
+            return root;
+        }
+    }

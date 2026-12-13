@@ -1,0 +1,66 @@
+title: Biggest Tank
+difficulty: medium
+topics:
+- two-pointers
+- greedy
+statement: '`heights[i]` is the height of a vertical wall at position `i`. Choose two walls; the water they hold is `min(h1,
+  h2) × distance`. Return the most water possible.'
+signature:
+  function: maxArea
+  params:
+  - name: heights
+    type: int[]
+  returns: int
+examples:
+- input: heights = [1, 8, 6, 2, 5, 4, 8, 3, 7]
+  output: '49'
+constraints:
+- 2 ≤ len(heights) ≤ 10⁵
+- 0 ≤ heights[i] ≤ 10⁴
+hints:
+- Start with the widest pair. Which wall can never be part of a better answer?
+editorial: Put pointers at both ends. The shorter wall limits the area, and moving the taller one inward can only shrink the
+  width without raising the limit — so always move the shorter wall. Track the best area.
+complexity: O(n) time, O(1) space
+tests:
+  - {args: [[1, 8, 6, 2, 5, 4, 8, 3, 7]], expected: 49}
+  - {args: [[1, 1]], expected: 1}
+  - {args: [[4, 3, 2, 1, 4]], expected: 16}
+hidden:
+  - {args: [[1, 2, 1]], expected: 2}
+  - {args: [[0, 0, 0, 5]], expected: 0}
+  - {args: [[2, 3, 10, 5, 7, 8, 9]], expected: 36}
+solutions:
+  python: |
+    class Solution:
+        def maxArea(self, heights: List[int]) -> int:
+            i, j, best = 0, len(heights) - 1, 0
+            while i < j:
+                best = max(best, min(heights[i], heights[j]) * (j - i))
+                if heights[i] < heights[j]: i += 1
+                else: j -= 1
+            return best
+  go: |
+    func maxArea(heights []int) int {
+    	i, j, best := 0, len(heights)-1, 0
+    	for i < j {
+    		best = max(best, min(heights[i], heights[j])*(j-i))
+    		if heights[i] < heights[j] {
+    			i++
+    		} else {
+    			j--
+    		}
+    	}
+    	return best
+    }
+  java: |
+    class Solution {
+        public int maxArea(int[] h) {
+            int i = 0, j = h.length - 1, best = 0;
+            while (i < j) {
+                best = Math.max(best, Math.min(h[i], h[j]) * (j - i));
+                if (h[i] < h[j]) i++; else j--;
+            }
+            return best;
+        }
+    }

@@ -1,0 +1,52 @@
+kind: ai-system-design
+title: Design search ranking
+level: L5–L7
+lesson: ai-system-design/ranking-scale/search-ranking
+prompt: Design the ranking system for search in a large marketplace.
+scope_notes:
+- Queries range from very common to never seen.
+- Clicks are the main signal.
+- 200 ms budget.
+rubric:
+- id: understanding
+  title: Query understanding
+  weight: 1.0
+  must_mention:
+  - spelling
+  - intent and category
+  - synonyms
+- id: funnel
+  title: Retrieval and ranking
+  weight: 1.25
+  must_mention:
+  - lexical and vector retrieval
+  - multi-stage ranking
+  - learning to rank
+- id: labels
+  title: Labels and bias
+  weight: 1.5
+  must_mention:
+  - judgements
+  - click position bias
+  - negatives
+  staff_signals:
+  - debiasing method
+- id: metrics
+  title: Evaluation
+  weight: 1.25
+  must_mention:
+  - NDCG
+  - interleaving or A/B
+  - zero-result rate
+  staff_signals:
+  - guardrails
+- id: ops
+  title: Serving and operations
+  weight: 1.0
+  must_mention:
+  - caching head queries
+  - index freshness
+  - fallbacks
+reference_answer: Understand the query, retrieve from inverted and vector indexes, rank cheaply then with a learned model
+  on the top set, apply business re-ranking; train on debiased clicks and human judgements; evaluate with NDCG offline and
+  interleaving online.

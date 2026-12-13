@@ -1,0 +1,73 @@
+title: All Balanced Brackets
+difficulty: medium
+topics:
+- backtracking
+- recursion
+compare: unordered
+statement: Return every string of `n` pairs of balanced parentheses, in any order.
+signature:
+  function: generateParenthesis
+  params:
+  - name: n
+    type: int
+  returns: list<string>
+examples:
+- input: n = 3
+  output: '["((()))", "(()())", "(())()", "()(())", "()()()"]'
+constraints:
+- 1 ≤ n ≤ 8
+hints:
+- You may add '(' while fewer than n are open; add ')' only when it closes something.
+editorial: Backtrack with counts of opened and closed brackets. The two rules above guarantee every completed string is balanced,
+  and every balanced string is reached exactly once. The count is the n-th Catalan number.
+complexity: O(4ⁿ/√n) results
+tests:
+  - {args: [1], expected: [()]}
+  - {args: [2], expected: [(()), ()()]}
+  - {args: [3], expected: [((())), (()()), (())(), ()(()), ()()()]}
+hidden:
+  - {args: [4], expected: [(((()))), ((()())), ((())()), ((()))(), (()(())), (()()()), (()())(), (())(()), (())()(), ()((())), ()(()()), ()(())(), ()()(()), ()()()()]}
+  - {args: [6], expected: [(((((()))))), ((((()())))), ((((())()))), ((((()))())), ((((())))()), ((((()))))(), (((()(())))), (((()()()))), (((()())())), (((()()))()), (((()())))(), (((())(()))), (((())()())), (((())())()), (((())()))(), (((()))(())), (((()))()()), (((()))())(), (((())))(()), (((())))()(), ((()((())))), ((()(()()))), ((()(())())), ((()(()))()), ((()(())))(), ((()()(()))), ((()()()())), ((()()())()), ((()()()))(), ((()())(())), ((()())()()), ((()())())(), ((()()))(()), ((()()))()(), ((())((()))), ((())(()())), ((())(())()), ((())(()))(), ((())()(())), ((())()()()), ((())()())(), ((())())(()), ((())())()(), ((()))((())), ((()))(()()), ((()))(())(), ((()))()(()), ((()))()()(), (()(((())))), (()((()()))), (()((())())), (()((()))()), (()((())))(), (()(()(()))), (()(()()())), (()(()())()), (()(()()))(), (()(())(())), (()(())()()), (()(())())(), (()(()))(()), (()(()))()(), (()()((()))), (()()(()())), (()()(())()), (()()(()))(), (()()()(())), (()()()()()), (()()()())(), (()()())(()), (()()())()(), (()())((())), (()())(()()), (()())(())(), (()())()(()), (()())()()(), (())(((()))), (())((()())), (())((())()), (())((()))(), (())(()(())), (())(()()()), (())(()())(), (())(())(()), (())(())()(), (())()((())), (())()(()()), (())()(())(), (())()()(()), (())()()()(), ()((((())))), ()(((()()))), ()(((())())), ()(((()))()), ()(((())))(), ()((()(()))), ()((()()())), ()((()())()), ()((()()))(), ()((())(())), ()((())()()), ()((())())(), ()((()))(()), ()((()))()(), ()(()((()))), ()(()(()())), ()(()(())()), ()(()(()))(), ()(()()(())), ()(()()()()), ()(()()())(), ()(()())(()), ()(()())()(), ()(())((())), ()(())(()()), ()(())(())(), ()(())()(()), ()(())()()(), ()()(((()))), ()()((()())), ()()((())()), ()()((()))(), ()()(()(())), ()()(()()()), ()()(()())(), ()()(())(()), ()()(())()(), ()()()((())), ()()()(()()), ()()()(())(), ()()()()(()), ()()()()()()]}
+solutions:
+  python: |
+    class Solution:
+        def generateParenthesis(self, n: int) -> List[str]:
+            out = []
+            def go(s, o, c):
+                if len(s) == 2 * n: out.append(s); return
+                if o < n: go(s + "(", o + 1, c)
+                if c < o: go(s + ")", o, c + 1)
+            go("", 0, 0)
+            return out
+  go: |
+    func generateParenthesis(n int) []string {
+    	out := []string{}
+    	var gen func(s string, o, c int)
+    	gen = func(s string, o, c int) {
+    		if len(s) == 2*n {
+    			out = append(out, s)
+    			return
+    		}
+    		if o < n {
+    			gen(s+"(", o+1, c)
+    		}
+    		if c < o {
+    			gen(s+")", o, c+1)
+    		}
+    	}
+    	gen("", 0, 0)
+    	return out
+    }
+  java: |
+    class Solution {
+        public List<String> generateParenthesis(int n) {
+            List<String> out = new ArrayList<>();
+            gen(out, "", 0, 0, n);
+            return out;
+        }
+        private void gen(List<String> out, String s, int o, int c, int n) {
+            if (s.length() == 2 * n) { out.add(s); return; }
+            if (o < n) gen(out, s + "(", o + 1, c, n);
+            if (c < o) gen(out, s + ")", o, c + 1, n);
+        }
+    }

@@ -1,0 +1,886 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    author:
+      kind: client
+      x: 0
+      y: 0.4
+      label: author
+    post:
+      kind: service
+      x: 2.6
+      y: 0.4
+      label: post service
+    pdb:
+      kind: db
+      x: 2.6
+      y: 2.6
+      label: posts
+    kafka:
+      kind: stream
+      x: 5.2
+      y: 0.4
+      label: PostCreated
+    fan:
+      kind: worker
+      x: 7.8
+      y: 0.4
+      label: fan-out workers
+      count: 4
+      sub: skip celebrities
+    graph:
+      kind: db
+      x: 10.4
+      y: 0.4
+      label: follower graph
+    feeds:
+      kind: cache
+      x: 7.8
+      y: 2.8
+      label: feed cache
+      sub: 500 ids per user
+    reader:
+      kind: client
+      x: 0
+      y: 5
+      label: reader
+    fsvc:
+      kind: service
+      x: 3.6
+      y: 5
+      label: feed service
+      sub: merge + hydrate
+    celeb:
+      kind: cache
+      x: 6.4
+      y: 5
+      label: celebrity posts
+      sub: pulled at read
+    rank:
+      kind: model
+      x: 9.2
+      y: 5
+      label: ranker
+  links:
+    a:
+      from: author
+      to: post
+    b:
+      from: post
+      to: pdb
+    c:
+      from: post
+      to: kafka
+    d:
+      from: kafka
+      to: fan
+    e:
+      from: fan
+      to: graph
+      both: true
+    f:
+      from: fan
+      to: feeds
+    g:
+      from: reader
+      to: fsvc
+    h:
+      from: fsvc
+      to: feeds
+      both: true
+      via:
+      - - 3.6
+        - 2.8
+    i:
+      from: fsvc
+      to: celeb
+      both: true
+    j:
+      from: celeb
+      to: rank
+      style: faint
+  flows:
+  - route:
+    - a
+    - c
+    - d
+    - f
+    kind: data
+    rate: 0.8
+  - route:
+    - g
+    - h
+    kind: req
+    bounce: true
+    rate: 1
+goals:
+- text: Compare fan-out on write and fan-out on read
+  step: 2
+- text: Handle celebrities with a hybrid approach
+  step: 4
+- text: Add ranking and pagination
+  step: 6
+steps:
+- short: Scope
+  chapter: setup
+  title: Post, follow, read a feed
+  body:
+  - Reading the feed is far more frequent than posting, and it must feel instant.
+  scene:
+    entities:
+      author:
+        kind: client
+        x: 0
+        y: 0.4
+        label: author
+      post:
+        kind: service
+        x: 2.6
+        y: 0.4
+        label: post service
+      pdb:
+        kind: db
+        x: 2.6
+        y: 2.6
+        label: posts
+      reader:
+        kind: client
+        x: 0
+        y: 5
+        label: reader
+    links:
+      a:
+        from: author
+        to: post
+      b:
+        from: post
+        to: pdb
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+- short: Pull
+  chapter: problem
+  title: Build the feed at read time
+  body:
+  - Querying every followed account and merging on each request is too slow at scale.
+  scene:
+    entities:
+      author:
+        kind: client
+        x: 0
+        y: 0.4
+        label: author
+      post:
+        kind: service
+        x: 2.6
+        y: 0.4
+        label: post service
+      pdb:
+        kind: db
+        x: 2.6
+        y: 2.6
+        label: posts
+      reader:
+        kind: client
+        x: 0
+        y: 5
+        label: reader
+      fsvc:
+        kind: service
+        x: 3.6
+        y: 5
+        label: feed service
+        sub: merge + hydrate
+        state: hot
+    links:
+      a:
+        from: author
+        to: post
+      b:
+        from: post
+        to: pdb
+      g:
+        from: reader
+        to: fsvc
+    flows:
+    - route:
+      - g
+      kind: req
+- short: Push
+  chapter: solution
+  title: Fan out when a post is written
+  body:
+  - Workers look up followers and add the post id to each follower's cached feed. Reads become one lookup.
+  changes:
+  - + fan-out on write
+  scene:
+    entities:
+      author:
+        kind: client
+        x: 0
+        y: 0.4
+        label: author
+      post:
+        kind: service
+        x: 2.6
+        y: 0.4
+        label: post service
+      pdb:
+        kind: db
+        x: 2.6
+        y: 2.6
+        label: posts
+      kafka:
+        kind: stream
+        x: 5.2
+        y: 0.4
+        label: PostCreated
+        state: new
+      fan:
+        kind: worker
+        x: 7.8
+        y: 0.4
+        label: fan-out workers
+        count: 4
+        sub: skip celebrities
+        state: new
+      graph:
+        kind: db
+        x: 10.4
+        y: 0.4
+        label: follower graph
+        state: new
+      feeds:
+        kind: cache
+        x: 7.8
+        y: 2.8
+        label: feed cache
+        sub: 500 ids per user
+        state: new
+      reader:
+        kind: client
+        x: 0
+        y: 5
+        label: reader
+      fsvc:
+        kind: service
+        x: 3.6
+        y: 5
+        label: feed service
+        sub: merge + hydrate
+    links:
+      a:
+        from: author
+        to: post
+      b:
+        from: post
+        to: pdb
+      c:
+        from: post
+        to: kafka
+      d:
+        from: kafka
+        to: fan
+      e:
+        from: fan
+        to: graph
+        both: true
+      f:
+        from: fan
+        to: feeds
+      g:
+        from: reader
+        to: fsvc
+      h:
+        from: fsvc
+        to: feeds
+        both: true
+        via:
+        - - 3.6
+          - 2.8
+    flows:
+    - route:
+      - c
+      - d
+      kind: data
+    - route:
+      - e
+      kind: req
+      bounce: true
+    - route:
+      - f
+      kind: data
+    - route:
+      - g
+      - h
+      kind: req
+      bounce: true
+- short: Celebrity
+  chapter: problem
+  title: 50 million followers
+  body:
+  - One post would cause 50 million writes. Don't fan these out.
+  scene:
+    entities:
+      author:
+        kind: client
+        x: 0
+        y: 0.4
+        label: author
+      post:
+        kind: service
+        x: 2.6
+        y: 0.4
+        label: post service
+      pdb:
+        kind: db
+        x: 2.6
+        y: 2.6
+        label: posts
+      kafka:
+        kind: stream
+        x: 5.2
+        y: 0.4
+        label: PostCreated
+      fan:
+        kind: worker
+        x: 7.8
+        y: 0.4
+        label: fan-out workers
+        count: 4
+        sub: skip celebrities
+        state: hot
+      graph:
+        kind: db
+        x: 10.4
+        y: 0.4
+        label: follower graph
+      feeds:
+        kind: cache
+        x: 7.8
+        y: 2.8
+        label: feed cache
+        sub: 500 ids per user
+      reader:
+        kind: client
+        x: 0
+        y: 5
+        label: reader
+      fsvc:
+        kind: service
+        x: 3.6
+        y: 5
+        label: feed service
+        sub: merge + hydrate
+      celeb:
+        kind: cache
+        x: 6.4
+        y: 5
+        label: celebrity posts
+        sub: pulled at read
+        state: new
+    links:
+      a:
+        from: author
+        to: post
+      b:
+        from: post
+        to: pdb
+      c:
+        from: post
+        to: kafka
+      d:
+        from: kafka
+        to: fan
+      e:
+        from: fan
+        to: graph
+        both: true
+      f:
+        from: fan
+        to: feeds
+      g:
+        from: reader
+        to: fsvc
+      h:
+        from: fsvc
+        to: feeds
+        both: true
+        via:
+        - - 3.6
+          - 2.8
+      i:
+        from: fsvc
+        to: celeb
+        both: true
+    flows:
+    - route:
+      - a
+      - c
+      - d
+      - f
+      kind: data
+      rate: 0.8
+    - route:
+      - g
+      - h
+      kind: req
+      bounce: true
+      rate: 1
+- short: Hybrid
+  chapter: solution
+  title: Push for most, pull for the few
+  body:
+  - At read time, merge the precomputed feed with recent posts from followed celebrities.
+  scene:
+    entities:
+      author:
+        kind: client
+        x: 0
+        y: 0.4
+        label: author
+      post:
+        kind: service
+        x: 2.6
+        y: 0.4
+        label: post service
+      pdb:
+        kind: db
+        x: 2.6
+        y: 2.6
+        label: posts
+      kafka:
+        kind: stream
+        x: 5.2
+        y: 0.4
+        label: PostCreated
+      fan:
+        kind: worker
+        x: 7.8
+        y: 0.4
+        label: fan-out workers
+        count: 4
+        sub: skip celebrities
+      graph:
+        kind: db
+        x: 10.4
+        y: 0.4
+        label: follower graph
+      feeds:
+        kind: cache
+        x: 7.8
+        y: 2.8
+        label: feed cache
+        sub: 500 ids per user
+      reader:
+        kind: client
+        x: 0
+        y: 5
+        label: reader
+      fsvc:
+        kind: service
+        x: 3.6
+        y: 5
+        label: feed service
+        sub: merge + hydrate
+      celeb:
+        kind: cache
+        x: 6.4
+        y: 5
+        label: celebrity posts
+        sub: pulled at read
+    links:
+      a:
+        from: author
+        to: post
+      b:
+        from: post
+        to: pdb
+      c:
+        from: post
+        to: kafka
+      d:
+        from: kafka
+        to: fan
+      e:
+        from: fan
+        to: graph
+        both: true
+      f:
+        from: fan
+        to: feeds
+      g:
+        from: reader
+        to: fsvc
+      h:
+        from: fsvc
+        to: feeds
+        both: true
+        via:
+        - - 3.6
+          - 2.8
+      i:
+        from: fsvc
+        to: celeb
+        both: true
+    flows:
+    - route:
+      - g
+      - h
+      kind: req
+      bounce: true
+    - route:
+      - i
+      kind: req
+      bounce: true
+- short: Rank
+  chapter: technique
+  title: Order by more than time
+  body:
+  - A ranker scores the candidates. Paginate with a cursor so new posts don't shift the pages.
+  callout:
+    kind: interview
+    text: State the threshold for "celebrity" and why fan-out cost decides it.
+  scene:
+    entities:
+      author:
+        kind: client
+        x: 0
+        y: 0.4
+        label: author
+      post:
+        kind: service
+        x: 2.6
+        y: 0.4
+        label: post service
+      pdb:
+        kind: db
+        x: 2.6
+        y: 2.6
+        label: posts
+      kafka:
+        kind: stream
+        x: 5.2
+        y: 0.4
+        label: PostCreated
+      fan:
+        kind: worker
+        x: 7.8
+        y: 0.4
+        label: fan-out workers
+        count: 4
+        sub: skip celebrities
+      graph:
+        kind: db
+        x: 10.4
+        y: 0.4
+        label: follower graph
+      feeds:
+        kind: cache
+        x: 7.8
+        y: 2.8
+        label: feed cache
+        sub: 500 ids per user
+      reader:
+        kind: client
+        x: 0
+        y: 5
+        label: reader
+      fsvc:
+        kind: service
+        x: 3.6
+        y: 5
+        label: feed service
+        sub: merge + hydrate
+      celeb:
+        kind: cache
+        x: 6.4
+        y: 5
+        label: celebrity posts
+        sub: pulled at read
+      rank:
+        kind: model
+        x: 9.2
+        y: 5
+        label: ranker
+        state: new
+    links:
+      a:
+        from: author
+        to: post
+      b:
+        from: post
+        to: pdb
+      c:
+        from: post
+        to: kafka
+      d:
+        from: kafka
+        to: fan
+      e:
+        from: fan
+        to: graph
+        both: true
+      f:
+        from: fan
+        to: feeds
+      g:
+        from: reader
+        to: fsvc
+      h:
+        from: fsvc
+        to: feeds
+        both: true
+        via:
+        - - 3.6
+          - 2.8
+      i:
+        from: fsvc
+        to: celeb
+        both: true
+      j:
+        from: celeb
+        to: rank
+        style: faint
+    flows:
+    - route:
+      - g
+      - h
+      kind: req
+      bounce: true
+    - route:
+      - i
+      - j
+      kind: req
+      bounce: true
+- short: Delete
+  chapter: technique
+  title: Copies of ids, not of posts
+  body:
+  - Hydration drops deleted, blocked or restricted posts, so no timeline has to be rewritten.
+  callout:
+    kind: tip
+    text: Check privacy at read time, every time.
+  scene:
+    entities:
+      author:
+        kind: client
+        x: 0
+        y: 0.4
+        label: author
+      post:
+        kind: service
+        x: 2.6
+        y: 0.4
+        label: post service
+      pdb:
+        kind: db
+        x: 2.6
+        y: 2.6
+        label: posts
+      kafka:
+        kind: stream
+        x: 5.2
+        y: 0.4
+        label: PostCreated
+      fan:
+        kind: worker
+        x: 7.8
+        y: 0.4
+        label: fan-out workers
+        count: 4
+        sub: skip celebrities
+      graph:
+        kind: db
+        x: 10.4
+        y: 0.4
+        label: follower graph
+      feeds:
+        kind: cache
+        x: 7.8
+        y: 2.8
+        label: feed cache
+        sub: 500 ids per user
+      reader:
+        kind: client
+        x: 0
+        y: 5
+        label: reader
+      fsvc:
+        kind: service
+        x: 3.6
+        y: 5
+        label: feed service
+        sub: merge + hydrate
+      celeb:
+        kind: cache
+        x: 6.4
+        y: 5
+        label: celebrity posts
+        sub: pulled at read
+      rank:
+        kind: model
+        x: 9.2
+        y: 5
+        label: ranker
+    links:
+      a:
+        from: author
+        to: post
+      b:
+        from: post
+        to: pdb
+      c:
+        from: post
+        to: kafka
+      d:
+        from: kafka
+        to: fan
+      e:
+        from: fan
+        to: graph
+        both: true
+      f:
+        from: fan
+        to: feeds
+      g:
+        from: reader
+        to: fsvc
+      h:
+        from: fsvc
+        to: feeds
+        both: true
+        via:
+        - - 3.6
+          - 2.8
+      i:
+        from: fsvc
+        to: celeb
+        both: true
+      j:
+        from: celeb
+        to: rank
+        style: faint
+    flows:
+    - route:
+      - g
+      - h
+      kind: req
+      bounce: true
+- short: Degrade
+  chapter: insight
+  title: A feed without the ranker
+  body:
+  - If ranking or fan-out falls behind, serve recent posts in time order.
+  callout:
+    kind: staff
+    text: Name the fallback for each box before you are asked.
+  scene:
+    entities:
+      author:
+        kind: client
+        x: 0
+        y: 0.4
+        label: author
+      post:
+        kind: service
+        x: 2.6
+        y: 0.4
+        label: post service
+      pdb:
+        kind: db
+        x: 2.6
+        y: 2.6
+        label: posts
+      kafka:
+        kind: stream
+        x: 5.2
+        y: 0.4
+        label: PostCreated
+      fan:
+        kind: worker
+        x: 7.8
+        y: 0.4
+        label: fan-out workers
+        count: 4
+        sub: skip celebrities
+      graph:
+        kind: db
+        x: 10.4
+        y: 0.4
+        label: follower graph
+      feeds:
+        kind: cache
+        x: 7.8
+        y: 2.8
+        label: feed cache
+        sub: 500 ids per user
+      reader:
+        kind: client
+        x: 0
+        y: 5
+        label: reader
+      fsvc:
+        kind: service
+        x: 3.6
+        y: 5
+        label: feed service
+        sub: merge + hydrate
+      celeb:
+        kind: cache
+        x: 6.4
+        y: 5
+        label: celebrity posts
+        sub: pulled at read
+      rank:
+        kind: model
+        x: 9.2
+        y: 5
+        label: ranker
+        state: dead
+    links:
+      a:
+        from: author
+        to: post
+      b:
+        from: post
+        to: pdb
+      c:
+        from: post
+        to: kafka
+      d:
+        from: kafka
+        to: fan
+      e:
+        from: fan
+        to: graph
+        both: true
+      f:
+        from: fan
+        to: feeds
+      g:
+        from: reader
+        to: fsvc
+      h:
+        from: fsvc
+        to: feeds
+        both: true
+        via:
+        - - 3.6
+          - 2.8
+      i:
+        from: fsvc
+        to: celeb
+        both: true
+      j:
+        from: celeb
+        to: rank
+        style: faint
+    flows:
+    - route:
+      - g
+      - h
+      kind: req
+      bounce: true

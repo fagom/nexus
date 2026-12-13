@@ -1,0 +1,54 @@
+kind: ai-system-design
+title: Design a question-answering assistant over company documents
+level: L5–L7
+lesson: ai-system-design/ai-case-studies/enterprise-rag
+prompt: Design an assistant that answers employees' questions using the company's internal documents (wikis, tickets, PDFs, chat).
+scope_notes:
+  - 50,000 employees, about 20 million documents, a few thousand updated each hour.
+  - Answers must respect each user's existing document permissions.
+  - Answers should cite sources; making things up is the biggest risk.
+  - "Target: first token in under 2 seconds; cost matters."
+rubric:
+  - id: requirements
+    title: Requirements and success metrics
+    must_mention: ["permissions", "freshness", "citations", "latency and cost targets", "how quality is measured"]
+  - id: ingestion
+    title: Ingestion and indexing
+    weight: 1.25
+    must_mention: ["connectors", "parsing", "chunking strategy", "embeddings", "vector index", "incremental updates"]
+  - id: retrieval
+    title: Retrieval and ranking
+    weight: 1.5
+    must_mention: ["hybrid search (BM25 + vectors)", "reranking", "permission filtering at query time", "query rewriting"]
+    staff_signals: ["ACL filter inside the index rather than after", "multi-hop / agentic retrieval only when needed"]
+  - id: generation
+    title: Generation and grounding
+    weight: 1.25
+    must_mention: ["prompt with retrieved chunks", "citations", "refusing when context lacks the answer", "context-window budget"]
+  - id: evaluation
+    title: Evaluation and safety
+    weight: 1.25
+    must_mention: ["offline eval set", "retrieval recall", "groundedness / faithfulness checks", "feedback loop", "prompt injection from documents"]
+    staff_signals: ["LLM-as-judge calibrated against humans", "regression gates on model changes"]
+  - id: cost_ops
+    title: Cost, latency and operations
+    must_mention: ["caching", "model choice / routing", "streaming", "monitoring"]
+reference_answer: |
+  **Ingest:** connectors per source → parse (layout-aware for PDFs) → chunk by structure (~300–800 tokens,
+  with headings as context) → embed → write to a vector + keyword index with the document's ACL groups as
+  metadata. Change feeds/webhooks drive incremental re-indexing; tombstone deleted docs quickly.
+
+  **Query:** rewrite the question (resolve chat context), run hybrid retrieval (BM25 + ANN) *with an ACL
+  pre-filter on the user's groups*, merge with reciprocal-rank fusion, rerank the top ~50 with a cross-encoder,
+  and keep the best ~8 chunks within a token budget.
+
+  **Generate:** a system prompt that requires citing chunk IDs and saying "I don't know" when unsupported;
+  stream tokens. Treat document text as untrusted data (prompt-injection defence: no tool access from
+  retrieved text, output filtering).
+
+  **Evaluate:** a golden set of questions with known source docs; track retrieval recall@k, answer
+  faithfulness (LLM judge spot-checked by humans), citation accuracy, and thumbs up/down. Gate prompt and model
+  changes on these.
+
+  **Cost/latency:** a small model for rewriting, a larger one for answers, semantic caching of frequent
+  questions, and dashboards for latency, cost per answer and refusal rate.

@@ -1,0 +1,270 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    q:
+      kind: user
+      x: 0
+      y: 2.2
+      label: question
+    ret:
+      kind: search
+      x: 2.8
+      y: 2.2
+      label: hybrid retrieval
+      sub: top 100 · ~20 ms
+    ce:
+      kind: reranker
+      x: 6
+      y: 2.2
+      label: cross-encoder
+      sub: query + chunk together · ~60 ms
+    keep:
+      kind: panel
+      x: 8.6
+      y: 0.4
+      w: 2.6
+      h: 2.2
+      label: top 6
+      lines:
+      - 0.94 refund policy
+      - 0.91 refund FAQ
+      - 0.88 …
+    llm:
+      kind: llm
+      x: 12
+      y: 2.2
+      label: LLM
+      sub: 3.6k tokens
+  links:
+    a:
+      from: q
+      to: ret
+    b:
+      from: ret
+      to: ce
+      label: 100 candidates
+    c:
+      from: ce
+      to: keep
+    d:
+      from: keep
+      to: llm
+  flows:
+  - route:
+    - a
+    - b
+    kind: req
+    rate: 1.2
+    count: 2
+  - route:
+    - c
+    - d
+    kind: data
+    rate: 0.7
+goals:
+- text: Explain bi-encoders versus cross-encoders
+  step: 1
+- text: Design a two-stage retrieve-then-rerank pipeline
+  step: 3
+steps:
+- short: Recall
+  chapter: setup
+  title: First get the candidates
+  body:
+  - Fast retrieval returns about a hundred passages, ordered roughly.
+  scene:
+    entities:
+      q:
+        kind: user
+        x: 0
+        y: 2.2
+        label: question
+      ret:
+        kind: search
+        x: 2.8
+        y: 2.2
+        label: hybrid retrieval
+        sub: top 100 · ~20 ms
+    links:
+      a:
+        from: q
+        to: ret
+    flows:
+    - route:
+      - a
+      kind: req
+- short: Cross
+  chapter: technique
+  title: Read query and passage together
+  body:
+  - A cross-encoder scores each pair. It is far more accurate than comparing two separate vectors, and far slower.
+  scene:
+    entities:
+      q:
+        kind: user
+        x: 0
+        y: 2.2
+        label: question
+      ret:
+        kind: search
+        x: 2.8
+        y: 2.2
+        label: hybrid retrieval
+        sub: top 100 · ~20 ms
+      ce:
+        kind: reranker
+        x: 6
+        y: 2.2
+        label: cross-encoder
+        sub: query + chunk together · ~60 ms
+        state: hot
+    links:
+      a:
+        from: q
+        to: ret
+      b:
+        from: ret
+        to: ce
+        label: 100 candidates
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+- short: Keep
+  chapter: solution
+  title: Keep the best few
+  body:
+  - Send the top handful to the model, and drop everything below a score threshold.
+  callout:
+    kind: tip
+    text: If nothing clears the threshold, say you don't know.
+  scene:
+    entities:
+      q:
+        kind: user
+        x: 0
+        y: 2.2
+        label: question
+      ret:
+        kind: search
+        x: 2.8
+        y: 2.2
+        label: hybrid retrieval
+        sub: top 100 · ~20 ms
+      ce:
+        kind: reranker
+        x: 6
+        y: 2.2
+        label: cross-encoder
+        sub: query + chunk together · ~60 ms
+      keep:
+        kind: panel
+        x: 8.6
+        y: 0.4
+        w: 2.6
+        h: 2.2
+        label: top 6
+        lines:
+        - 0.94 refund policy
+        - 0.91 refund FAQ
+        - 0.88 …
+        state: new
+      llm:
+        kind: llm
+        x: 12
+        y: 2.2
+        label: LLM
+        sub: 3.6k tokens
+        state: new
+    links:
+      a:
+        from: q
+        to: ret
+      b:
+        from: ret
+        to: ce
+        label: 100 candidates
+      c:
+        from: ce
+        to: keep
+      d:
+        from: keep
+        to: llm
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      - d
+      kind: req
+- short: Budget
+  chapter: tradeoff
+  title: Latency is per candidate
+  body:
+  - Rerank 50 rather than 500, batch the pairs, or use a smaller model.
+  callout:
+    kind: interview
+    text: Show the gain on recall@k or answer quality before adding the stage.
+  scene:
+    entities:
+      q:
+        kind: user
+        x: 0
+        y: 2.2
+        label: question
+      ret:
+        kind: search
+        x: 2.8
+        y: 2.2
+        label: hybrid retrieval
+        sub: top 100 · ~20 ms
+      ce:
+        kind: reranker
+        x: 6
+        y: 2.2
+        label: cross-encoder
+        sub: query + chunk together · ~60 ms
+      keep:
+        kind: panel
+        x: 8.6
+        y: 0.4
+        w: 2.6
+        h: 2.2
+        label: top 6
+        lines:
+        - 0.94 refund policy
+        - 0.91 refund FAQ
+        - 0.88 …
+      llm:
+        kind: llm
+        x: 12
+        y: 2.2
+        label: LLM
+        sub: 3.6k tokens
+    links:
+      a:
+        from: q
+        to: ret
+      b:
+        from: ret
+        to: ce
+        label: 100 candidates
+      c:
+        from: ce
+        to: keep
+      d:
+        from: keep
+        to: llm
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+      rate: 1.2
+      count: 2
+    - route:
+      - c
+      - d
+      kind: data
+      rate: 0.7

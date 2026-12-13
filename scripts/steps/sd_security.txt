@@ -1,0 +1,70 @@
+@system-design/security/authentication
+> Who | setup | Prove who you are once
+Every request needs an identity, but you don't want to send a password with each one or build password storage yourself.
+= user app idp
+f:
+> Login | solution | Let an identity provider do it
+The user signs in at the provider (OIDC), which checks the password and a second factor or passkey, then sends the app a short-lived code to exchange for tokens.
+f: a <>; b ~res
+tip: Use the authorisation code flow with PKCE.
+> Session | technique | A server-side session for browsers
+The app sets an `HttpOnly`, `Secure`, `SameSite` cookie holding a random id. Logout deletes the session, effective immediately.
++ sess
+f: c <>; d <> ~data
+> Tokens | technique | Signed tokens between services
+Services verify a short-lived JWT with the public key, with no central lookup on each call.
++ api kms
+f: c e; f ~data
+warn: Check signature, issuer, audience and expiry. Never accept `alg: none`.
+> Revoke | tradeoff | Stateless tokens are hard to cancel
+Keep access tokens short (minutes) and revoke at the refresh step, or keep a denylist for emergencies.
+*
+int: Separate authentication (who) from authorisation (what you may do).
+
+@system-design/security/authorization
+> Question | setup | May Alice edit document 42?
+Alice is authenticated. That says nothing yet about this document.
+= alice gw docs db
+f: a b <>
+> Scattered | problem | Checks buried in every service
+Copies of the rules drift apart, and one forgotten check exposes other people's data.
+hot: docs
+warn: Checking the role but not the object is the most common serious API bug.
+> Central | solution | Ask one authorisation service
+The service sends (user, action, object) and enforces the answer.
++ authz
+f: a b; c <> ~ping; d <>
+ch: + policy decision service
+> Models | technique | Roles, attributes, relationships
+**RBAC** grants by role. **ABAC** evaluates attributes such as region or time. **ReBAC** follows relationships: Alice is in a team that owns the folder that holds the document.
+hot: authz
+> Fresh | tradeoff | Caching decisions
+Caching keeps latency low, but a removed permission must not linger. Keep TTLs short or invalidate on change, and fail closed.
+*
+int: List queries are the hard part: "show all documents Alice can see" needs the filter inside the query.
+
+@system-design/security/encryption-secrets
+> Transit | setup | Encrypt on the wire
+TLS from the client, and between services too: the internal network is not automatically safe.
+= client svc db
+f: a <>; d <> ~data
+> Rest | problem | A stolen backup
+Disk encryption protects lost hardware, not someone who can read the database. Sensitive columns need their own encryption.
++ backup
+hot: backup
+f: d ~data; e ~data
+sub: backup plain copy
+> Envelope | solution | Data keys wrapped by a master key
+Encrypt data with a data key, and store that key encrypted by a key held in a KMS. Rotating the master key doesn't require re-encrypting everything.
++ kms
+f: b <> ~ping; d ~data
+ch: + envelope encryption
+> Secrets | technique | No credentials in code
+Services fetch short-lived credentials from a secrets manager using their own identity.
++ vault
+f: c <> ~ping; d <> ~data
+warn: A secret that reached git history is compromised: rotate it.
+> Delete | insight | Crypto-shredding
+Give each customer a key; deleting the key makes their data unreadable everywhere, including backups.
+*
+int: Say who can decrypt, and how that access is audited.

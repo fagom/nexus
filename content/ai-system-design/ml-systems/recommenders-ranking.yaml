@@ -1,0 +1,349 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    user:
+      kind: user
+      x: 0
+      y: 2.4
+      label: user request
+    ret:
+      kind: panel
+      x: 2.4
+      y: 0
+      w: 3.2
+      h: 4.8
+      label: retrieval ~25 ms
+      lines:
+      - two-tower ANN  800
+      - co-watch       400
+      - followed       200
+      - fresh/trending 300
+      - → 1,500
+    pre:
+      kind: model
+      x: 7
+      y: 2.4
+      label: pre-rank
+      sub: → 400
+    rank:
+      kind: gpu
+      x: 9.4
+      y: 2.4
+      label: ranker
+      sub: multi-task · ~40 ms
+    fs:
+      kind: featurestore
+      x: 9.4
+      y: 4.8
+      label: features
+    rer:
+      kind: guardrail
+      x: 11.8
+      y: 2.4
+      label: re-rank
+      sub: diversity · explore · policy
+    feed:
+      kind: client
+      x: 11.8
+      y: 0
+      label: feed of 20
+  links:
+    a:
+      from: user
+      to: ret
+    b:
+      from: ret
+      to: pre
+    c:
+      from: pre
+      to: rank
+    d:
+      from: fs
+      to: rank
+      style: dashed
+    e:
+      from: rank
+      to: rer
+    f:
+      from: rer
+      to: feed
+  flows:
+  - route:
+    - a
+    - b
+    - c
+    - e
+    - f
+    kind: req
+    rate: 0.9
+goals:
+- text: Design a multi-stage recommendation pipeline
+  step: 2
+- text: Handle cold start and feedback loops
+  step: 3
+steps:
+- short: Catalogue
+  chapter: problem
+  title: Millions of items, 100 ms
+  body:
+  - A heavy model can't score everything.
+  scene:
+    entities:
+      user:
+        kind: user
+        x: 0
+        y: 2.4
+        label: user request
+      rank:
+        kind: gpu
+        x: 9.4
+        y: 2.4
+        label: ranker
+        sub: multi-task · ~40 ms
+    links: {}
+    flows: []
+- short: Retrieve
+  chapter: solution
+  title: A thousand candidates
+  body:
+  - Embedding search and simple sources, tuned for recall.
+  scene:
+    entities:
+      user:
+        kind: user
+        x: 0
+        y: 2.4
+        label: user request
+      ret:
+        kind: panel
+        x: 2.4
+        y: 0
+        w: 3.2
+        h: 4.8
+        label: retrieval ~25 ms
+        lines:
+        - two-tower ANN  800
+        - co-watch       400
+        - followed       200
+        - fresh/trending 300
+        - → 1,500
+        state: new
+      rank:
+        kind: gpu
+        x: 9.4
+        y: 2.4
+        label: ranker
+        sub: multi-task · ~40 ms
+    links:
+      a:
+        from: user
+        to: ret
+    flows:
+    - route:
+      - a
+      kind: req
+- short: Narrow
+  chapter: technique
+  title: A light model cuts the list
+  body:
+  - A few hundred survive.
+  scene:
+    entities:
+      user:
+        kind: user
+        x: 0
+        y: 2.4
+        label: user request
+      ret:
+        kind: panel
+        x: 2.4
+        y: 0
+        w: 3.2
+        h: 4.8
+        label: retrieval ~25 ms
+        lines:
+        - two-tower ANN  800
+        - co-watch       400
+        - followed       200
+        - fresh/trending 300
+        - → 1,500
+      pre:
+        kind: model
+        x: 7
+        y: 2.4
+        label: pre-rank
+        sub: → 400
+        state: new
+      rank:
+        kind: gpu
+        x: 9.4
+        y: 2.4
+        label: ranker
+        sub: multi-task · ~40 ms
+    links:
+      a:
+        from: user
+        to: ret
+      b:
+        from: ret
+        to: pre
+      c:
+        from: pre
+        to: rank
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+- short: Rank
+  chapter: technique
+  title: The expensive model, well fed
+  body:
+  - It uses fresh features and predicts several outcomes.
+  scene:
+    entities:
+      user:
+        kind: user
+        x: 0
+        y: 2.4
+        label: user request
+      ret:
+        kind: panel
+        x: 2.4
+        y: 0
+        w: 3.2
+        h: 4.8
+        label: retrieval ~25 ms
+        lines:
+        - two-tower ANN  800
+        - co-watch       400
+        - followed       200
+        - fresh/trending 300
+        - → 1,500
+      pre:
+        kind: model
+        x: 7
+        y: 2.4
+        label: pre-rank
+        sub: → 400
+      rank:
+        kind: gpu
+        x: 9.4
+        y: 2.4
+        label: ranker
+        sub: multi-task · ~40 ms
+      fs:
+        kind: featurestore
+        x: 9.4
+        y: 4.8
+        label: features
+        state: new
+    links:
+      a:
+        from: user
+        to: ret
+      b:
+        from: ret
+        to: pre
+      c:
+        from: pre
+        to: rank
+      d:
+        from: fs
+        to: rank
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: req
+    - route:
+      - d
+      kind: data
+- short: Rerank
+  chapter: tradeoff
+  title: Business rules and variety
+  body:
+  - Diversity, freshness, policy and exploration.
+  callout:
+    kind: interview
+    text: Give each stage a candidate count and a latency budget.
+  scene:
+    entities:
+      user:
+        kind: user
+        x: 0
+        y: 2.4
+        label: user request
+      ret:
+        kind: panel
+        x: 2.4
+        y: 0
+        w: 3.2
+        h: 4.8
+        label: retrieval ~25 ms
+        lines:
+        - two-tower ANN  800
+        - co-watch       400
+        - followed       200
+        - fresh/trending 300
+        - → 1,500
+      pre:
+        kind: model
+        x: 7
+        y: 2.4
+        label: pre-rank
+        sub: → 400
+      rank:
+        kind: gpu
+        x: 9.4
+        y: 2.4
+        label: ranker
+        sub: multi-task · ~40 ms
+      fs:
+        kind: featurestore
+        x: 9.4
+        y: 4.8
+        label: features
+      rer:
+        kind: guardrail
+        x: 11.8
+        y: 2.4
+        label: re-rank
+        sub: diversity · explore · policy
+        state: new
+      feed:
+        kind: client
+        x: 11.8
+        y: 0
+        label: feed of 20
+        state: new
+    links:
+      a:
+        from: user
+        to: ret
+      b:
+        from: ret
+        to: pre
+      c:
+        from: pre
+        to: rank
+      d:
+        from: fs
+        to: rank
+        style: dashed
+      e:
+        from: rank
+        to: rer
+      f:
+        from: rer
+        to: feed
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      - e
+      - f
+      kind: req

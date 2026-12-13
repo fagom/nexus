@@ -1,0 +1,549 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    c:
+      kind: client
+      x: 0.0
+      y: 2.5
+      label: viewers
+    col:
+      kind: gateway
+      x: 3.0
+      y: 2.5
+      label: collector
+    log:
+      kind: stream
+      x: 6.0
+      y: 2.5
+      label: event log
+    agg:
+      kind: worker
+      x: 9.0
+      y: 2.5
+      label: aggregators
+    db:
+      kind: db
+      x: 12.5
+      y: 2.5
+      label: counter store
+    cache:
+      kind: cache
+      x: 12.5
+      y: 0.2
+      label: count cache
+    likes:
+      kind: db
+      x: 3.0
+      y: 5.2
+      label: likes table
+    raw:
+      kind: blob
+      x: 9.0
+      y: 5.2
+      label: raw events
+  links:
+    a:
+      from: c
+      to: col
+    b:
+      from: col
+      to: log
+    c:
+      from: log
+      to: agg
+    d:
+      from: agg
+      to: db
+    e:
+      from: db
+      to: cache
+    f:
+      from: col
+      to: likes
+      style: dashed
+      label: like · unlike
+    g:
+      from: log
+      to: raw
+      style: dashed
+    h:
+      from: cache
+      to: c
+      both: true
+  flows: []
+title: Views and Likes at Scale
+level: advanced
+minutes: 35
+summary: Counting under heavy, skewed writes — sharded counters, log aggregation, idempotence and the difference
+  between a like and a view.
+key_points:
+- One row cannot take a viral item's writes.
+- Log, aggregate in windows, apply idempotently.
+- A like is unique state; the count is derived.
+- Keep raw events so counts can be recomputed.
+- Show fast provisional numbers, pay on validated ones.
+interview:
+- q: How do you avoid double counting on restart?
+  a: Store the applied offset with the counter and apply a batch only if it is newer, atomically.
+  level: advanced
+- q: How do you count unique viewers?
+  a: HyperLogLog for estimates; exact sets only where money depends on it.
+  level: advanced
+goals:
+- text: Remove hot-row contention
+  step: 2
+- text: Make aggregation safe to retry
+  step: 4
+- text: Choose accuracy per use
+  step: 5
+steps:
+- short: Naive
+  chapter: setup
+  title: Add one to a row
+  body:
+  - Correct and simple until a video takes 100,000 views a second.
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: viewers
+      col:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: collector
+      db:
+        kind: db
+        x: 12.5
+        y: 2.5
+        label: counter store
+        state: hot
+    links:
+      a:
+        from: c
+        to: col
+    flows: []
+- short: Log
+  chapter: solution
+  title: Record events, aggregate later
+  body:
+  - Each view is appended; consumers add them up for a second and write once.
+  changes:
+  - + log and windowed aggregation
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: viewers
+      col:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: collector
+      log:
+        kind: stream
+        x: 6.0
+        y: 2.5
+        label: event log
+        state: new
+      agg:
+        kind: worker
+        x: 9.0
+        y: 2.5
+        label: aggregators
+        state: new
+      db:
+        kind: db
+        x: 12.5
+        y: 2.5
+        label: counter store
+    links:
+      a:
+        from: c
+        to: col
+      b:
+        from: col
+        to: log
+      c:
+        from: log
+        to: agg
+      d:
+        from: agg
+        to: db
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      - d
+      kind: data
+- short: Once
+  chapter: technique
+  title: Retries must not double count
+  body:
+  - The counter keeps the last applied offset and ignores older batches.
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: viewers
+      col:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: collector
+      log:
+        kind: stream
+        x: 6.0
+        y: 2.5
+        label: event log
+      agg:
+        kind: worker
+        x: 9.0
+        y: 2.5
+        label: aggregators
+      db:
+        kind: db
+        x: 12.5
+        y: 2.5
+        label: counter store
+        tags:
+        - text: applied offset
+          tone: green
+    links:
+      a:
+        from: c
+        to: col
+      b:
+        from: col
+        to: log
+      c:
+        from: log
+        to: agg
+      d:
+        from: agg
+        to: db
+    flows:
+    - route:
+      - c
+      - d
+      kind: req
+    - route:
+      - c
+      - d
+      kind: req
+- short: Likes
+  chapter: technique
+  title: State, not a tally
+  body:
+  - A unique (user, item) row is the truth. Only a real change emits plus or minus one.
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: viewers
+      col:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: collector
+      log:
+        kind: stream
+        x: 6.0
+        y: 2.5
+        label: event log
+      agg:
+        kind: worker
+        x: 9.0
+        y: 2.5
+        label: aggregators
+      db:
+        kind: db
+        x: 12.5
+        y: 2.5
+        label: counter store
+      likes:
+        kind: db
+        x: 3.0
+        y: 5.2
+        label: likes table
+        state: new
+    links:
+      a:
+        from: c
+        to: col
+      b:
+        from: col
+        to: log
+      c:
+        from: log
+        to: agg
+      d:
+        from: agg
+        to: db
+      f:
+        from: col
+        to: likes
+        style: dashed
+        label: like · unlike
+    flows:
+    - route:
+      - f
+      kind: data
+    - route:
+      - b
+      - c
+      - d
+      kind: req
+- short: Reads
+  chapter: solution
+  title: Cache the number
+  body:
+  - Popular counts are read constantly; a one-second cache and rounded display are enough.
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: viewers
+      col:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: collector
+      log:
+        kind: stream
+        x: 6.0
+        y: 2.5
+        label: event log
+      agg:
+        kind: worker
+        x: 9.0
+        y: 2.5
+        label: aggregators
+      db:
+        kind: db
+        x: 12.5
+        y: 2.5
+        label: counter store
+      cache:
+        kind: cache
+        x: 12.5
+        y: 0.2
+        label: count cache
+        state: new
+      likes:
+        kind: db
+        x: 3.0
+        y: 5.2
+        label: likes table
+    links:
+      a:
+        from: c
+        to: col
+      b:
+        from: col
+        to: log
+      c:
+        from: log
+        to: agg
+      d:
+        from: agg
+        to: db
+      e:
+        from: db
+        to: cache
+      f:
+        from: col
+        to: likes
+        style: dashed
+        label: like · unlike
+      h:
+        from: cache
+        to: c
+        both: true
+    flows:
+    - route:
+      - e
+      kind: data
+    - route:
+      - h
+      kind: res
+      bounce: true
+- short: Trust
+  chapter: tradeoff
+  title: Bots inflate views
+  body:
+  - A fast provisional count now, a validated count later.
+  callout:
+    kind: interview
+    text: Say which number pays creators.
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: viewers
+      col:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: collector
+      log:
+        kind: stream
+        x: 6.0
+        y: 2.5
+        label: event log
+      agg:
+        kind: worker
+        x: 9.0
+        y: 2.5
+        label: aggregators
+      db:
+        kind: db
+        x: 12.5
+        y: 2.5
+        label: counter store
+      cache:
+        kind: cache
+        x: 12.5
+        y: 0.2
+        label: count cache
+      likes:
+        kind: db
+        x: 3.0
+        y: 5.2
+        label: likes table
+      raw:
+        kind: blob
+        x: 9.0
+        y: 5.2
+        label: raw events
+        state: new
+    links:
+      a:
+        from: c
+        to: col
+      b:
+        from: col
+        to: log
+      c:
+        from: log
+        to: agg
+      d:
+        from: agg
+        to: db
+      e:
+        from: db
+        to: cache
+      f:
+        from: col
+        to: likes
+        style: dashed
+        label: like · unlike
+      g:
+        from: log
+        to: raw
+        style: dashed
+      h:
+        from: cache
+        to: c
+        both: true
+    flows:
+    - route:
+      - g
+      kind: data
+    - route:
+      - c
+      - d
+      kind: req
+- short: Repair
+  chapter: insight
+  title: Keep the raw events
+  body:
+  - Any counting bug becomes a recomputation instead of a permanent error.
+  callout:
+    kind: staff
+    text: At small scale a sharded counter is enough. Say when you would not build this.
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: viewers
+      col:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: collector
+      log:
+        kind: stream
+        x: 6.0
+        y: 2.5
+        label: event log
+      agg:
+        kind: worker
+        x: 9.0
+        y: 2.5
+        label: aggregators
+      db:
+        kind: db
+        x: 12.5
+        y: 2.5
+        label: counter store
+      cache:
+        kind: cache
+        x: 12.5
+        y: 0.2
+        label: count cache
+      likes:
+        kind: db
+        x: 3.0
+        y: 5.2
+        label: likes table
+      raw:
+        kind: blob
+        x: 9.0
+        y: 5.2
+        label: raw events
+    links:
+      a:
+        from: c
+        to: col
+      b:
+        from: col
+        to: log
+      c:
+        from: log
+        to: agg
+      d:
+        from: agg
+        to: db
+      e:
+        from: db
+        to: cache
+      f:
+        from: col
+        to: likes
+        style: dashed
+        label: like · unlike
+      g:
+        from: log
+        to: raw
+        style: dashed
+      h:
+        from: cache
+        to: c
+        both: true
+    flows: []

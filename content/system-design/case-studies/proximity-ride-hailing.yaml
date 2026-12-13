@@ -1,0 +1,693 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    drivers:
+      kind: crowd
+      x: 0
+      y: 0.6
+      label: drivers
+      sub: every 4 s
+      count: 9
+    loc:
+      kind: service
+      x: 2.8
+      y: 0.6
+      label: location service
+      sub: 1.25M updates/s
+    idx:
+      kind: panel
+      x: 5.4
+      y: -0.4
+      w: 3.6
+      h: 2.6
+      label: geo index (in memory)
+      lines:
+      - H3 cell → drivers
+      - driver → cell, status
+      - sharded by city
+    kafka:
+      kind: stream
+      x: 10.4
+      y: 0.6
+      label: location stream
+    rider:
+      kind: client
+      x: 0
+      y: 4.2
+      label: rider
+    disp:
+      kind: service
+      x: 3.4
+      y: 4.2
+      label: dispatch
+      sub: rank by ETA
+    eta:
+      kind: service
+      x: 7.2
+      y: 4.2
+      label: routing / ETA
+    trips:
+      kind: db
+      x: 10.4
+      y: 4.2
+      label: trips
+      sub: 'CAS driver: available → offered'
+  links:
+    a:
+      from: drivers
+      to: loc
+    b:
+      from: loc
+      to: idx
+    c:
+      from: loc
+      to: kafka
+      style: dashed
+      via:
+      - - 2.8
+        - -0.9
+      - - 10.4
+        - -0.9
+    d:
+      from: rider
+      to: disp
+    e:
+      from: disp
+      to: idx
+      both: true
+      label: nearby cells
+    f:
+      from: disp
+      to: eta
+      both: true
+    g:
+      from: disp
+      to: trips
+      via:
+      - - 3.4
+        - 5.6
+      - - 10.4
+        - 5.6
+  flows:
+  - route:
+    - a
+    - b
+    kind: data
+    rate: 1.6
+    count: 3
+  - route:
+    - d
+    - e
+    kind: req
+    bounce: true
+    rate: 0.7
+goals:
+- text: Index moving locations for nearby queries
+  step: 2
+- text: Design driver–rider matching
+  step: 5
+steps:
+- short: Scope
+  chapter: setup
+  title: Find a nearby driver
+  body:
+  - Drivers report their location every few seconds; riders ask for a match.
+  scene:
+    entities:
+      drivers:
+        kind: crowd
+        x: 0
+        y: 0.6
+        label: drivers
+        sub: every 4 s
+        count: 9
+      loc:
+        kind: service
+        x: 2.8
+        y: 0.6
+        label: location service
+        sub: 1.25M updates/s
+      rider:
+        kind: client
+        x: 0
+        y: 4.2
+        label: rider
+    links:
+      a:
+        from: drivers
+        to: loc
+    flows:
+    - route:
+      - a
+      kind: data
+- short: Index
+  chapter: technique
+  title: Search by area
+  body:
+  - Divide the map into cells (geohash or H3). Keep drivers by cell in memory; search the rider's cell and its neighbours.
+  scene:
+    entities:
+      drivers:
+        kind: crowd
+        x: 0
+        y: 0.6
+        label: drivers
+        sub: every 4 s
+        count: 9
+      loc:
+        kind: service
+        x: 2.8
+        y: 0.6
+        label: location service
+        sub: 1.25M updates/s
+      idx:
+        kind: panel
+        x: 5.4
+        y: -0.4
+        w: 3.6
+        h: 2.6
+        label: geo index (in memory)
+        lines:
+        - H3 cell → drivers
+        - driver → cell, status
+        - sharded by city
+        state: new
+      rider:
+        kind: client
+        x: 0
+        y: 4.2
+        label: rider
+    links:
+      a:
+        from: drivers
+        to: loc
+      b:
+        from: loc
+        to: idx
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+- short: History
+  chapter: technique
+  title: Keep the stream
+  body:
+  - Locations also go to a log for pricing, ETAs and audits.
+  scene:
+    entities:
+      drivers:
+        kind: crowd
+        x: 0
+        y: 0.6
+        label: drivers
+        sub: every 4 s
+        count: 9
+      loc:
+        kind: service
+        x: 2.8
+        y: 0.6
+        label: location service
+        sub: 1.25M updates/s
+      idx:
+        kind: panel
+        x: 5.4
+        y: -0.4
+        w: 3.6
+        h: 2.6
+        label: geo index (in memory)
+        lines:
+        - H3 cell → drivers
+        - driver → cell, status
+        - sharded by city
+      kafka:
+        kind: stream
+        x: 10.4
+        y: 0.6
+        label: location stream
+        state: new
+      rider:
+        kind: client
+        x: 0
+        y: 4.2
+        label: rider
+    links:
+      a:
+        from: drivers
+        to: loc
+      b:
+        from: loc
+        to: idx
+      c:
+        from: loc
+        to: kafka
+        style: dashed
+        via:
+        - - 2.8
+          - -0.9
+        - - 10.4
+          - -0.9
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+    - route:
+      - c
+      kind: data
+- short: Dispatch
+  chapter: solution
+  title: Match rider and driver
+  body:
+  - Dispatch finds candidates, ranks them by real travel time and offers the ride.
+  scene:
+    entities:
+      drivers:
+        kind: crowd
+        x: 0
+        y: 0.6
+        label: drivers
+        sub: every 4 s
+        count: 9
+      loc:
+        kind: service
+        x: 2.8
+        y: 0.6
+        label: location service
+        sub: 1.25M updates/s
+      idx:
+        kind: panel
+        x: 5.4
+        y: -0.4
+        w: 3.6
+        h: 2.6
+        label: geo index (in memory)
+        lines:
+        - H3 cell → drivers
+        - driver → cell, status
+        - sharded by city
+      kafka:
+        kind: stream
+        x: 10.4
+        y: 0.6
+        label: location stream
+      rider:
+        kind: client
+        x: 0
+        y: 4.2
+        label: rider
+      disp:
+        kind: service
+        x: 3.4
+        y: 4.2
+        label: dispatch
+        sub: rank by ETA
+        state: new
+      eta:
+        kind: service
+        x: 7.2
+        y: 4.2
+        label: routing / ETA
+        state: new
+      trips:
+        kind: db
+        x: 10.4
+        y: 4.2
+        label: trips
+        sub: 'CAS driver: available → offered'
+        state: new
+    links:
+      a:
+        from: drivers
+        to: loc
+      b:
+        from: loc
+        to: idx
+      c:
+        from: loc
+        to: kafka
+        style: dashed
+        via:
+        - - 2.8
+          - -0.9
+        - - 10.4
+          - -0.9
+      d:
+        from: rider
+        to: disp
+      e:
+        from: disp
+        to: idx
+        both: true
+        label: nearby cells
+      f:
+        from: disp
+        to: eta
+        both: true
+      g:
+        from: disp
+        to: trips
+        via:
+        - - 3.4
+          - 5.6
+        - - 10.4
+          - 5.6
+    flows:
+    - route:
+      - d
+      - e
+      kind: req
+      bounce: true
+    - route:
+      - f
+      kind: req
+      bounce: true
+    - route:
+      - g
+      kind: data
+- short: Once
+  chapter: tradeoff
+  title: One driver, one offer
+  body:
+  - Lock the driver while an offer is pending, with a timeout. Persist the trip state machine durably.
+  callout:
+    kind: interview
+    text: 'Partition by city or region: matches are local, so the system shards naturally.'
+  scene:
+    entities:
+      drivers:
+        kind: crowd
+        x: 0
+        y: 0.6
+        label: drivers
+        sub: every 4 s
+        count: 9
+      loc:
+        kind: service
+        x: 2.8
+        y: 0.6
+        label: location service
+        sub: 1.25M updates/s
+      idx:
+        kind: panel
+        x: 5.4
+        y: -0.4
+        w: 3.6
+        h: 2.6
+        label: geo index (in memory)
+        lines:
+        - H3 cell → drivers
+        - driver → cell, status
+        - sharded by city
+      kafka:
+        kind: stream
+        x: 10.4
+        y: 0.6
+        label: location stream
+      rider:
+        kind: client
+        x: 0
+        y: 4.2
+        label: rider
+      disp:
+        kind: service
+        x: 3.4
+        y: 4.2
+        label: dispatch
+        sub: rank by ETA
+        state: hot
+      eta:
+        kind: service
+        x: 7.2
+        y: 4.2
+        label: routing / ETA
+      trips:
+        kind: db
+        x: 10.4
+        y: 4.2
+        label: trips
+        sub: 'CAS driver: available → offered'
+    links:
+      a:
+        from: drivers
+        to: loc
+      b:
+        from: loc
+        to: idx
+      c:
+        from: loc
+        to: kafka
+        style: dashed
+        via:
+        - - 2.8
+          - -0.9
+        - - 10.4
+          - -0.9
+      d:
+        from: rider
+        to: disp
+      e:
+        from: disp
+        to: idx
+        both: true
+        label: nearby cells
+      f:
+        from: disp
+        to: eta
+        both: true
+      g:
+        from: disp
+        to: trips
+        via:
+        - - 3.4
+          - 5.6
+        - - 10.4
+          - 5.6
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+      rate: 1.6
+      count: 3
+    - route:
+      - d
+      - e
+      kind: req
+      bounce: true
+      rate: 0.7
+- short: Offer
+  chapter: technique
+  title: One driver, one offer
+  body:
+  - A compare-and-set moves the driver to "offered", and a timeout frees them.
+  callout:
+    kind: warning
+    text: Without it, two riders can be promised the same car.
+  scene:
+    entities:
+      drivers:
+        kind: crowd
+        x: 0
+        y: 0.6
+        label: drivers
+        sub: every 4 s
+        count: 9
+      loc:
+        kind: service
+        x: 2.8
+        y: 0.6
+        label: location service
+        sub: 1.25M updates/s
+      idx:
+        kind: panel
+        x: 5.4
+        y: -0.4
+        w: 3.6
+        h: 2.6
+        label: geo index (in memory)
+        lines:
+        - H3 cell → drivers
+        - driver → cell, status
+        - sharded by city
+      kafka:
+        kind: stream
+        x: 10.4
+        y: 0.6
+        label: location stream
+      rider:
+        kind: client
+        x: 0
+        y: 4.2
+        label: rider
+      disp:
+        kind: service
+        x: 3.4
+        y: 4.2
+        label: dispatch
+        sub: rank by ETA
+      eta:
+        kind: service
+        x: 7.2
+        y: 4.2
+        label: routing / ETA
+      trips:
+        kind: db
+        x: 10.4
+        y: 4.2
+        label: trips
+        sub: 'CAS driver: available → offered'
+    links:
+      a:
+        from: drivers
+        to: loc
+      b:
+        from: loc
+        to: idx
+      c:
+        from: loc
+        to: kafka
+        style: dashed
+        via:
+        - - 2.8
+          - -0.9
+        - - 10.4
+          - -0.9
+      d:
+        from: rider
+        to: disp
+      e:
+        from: disp
+        to: idx
+        both: true
+        label: nearby cells
+      f:
+        from: disp
+        to: eta
+        both: true
+      g:
+        from: disp
+        to: trips
+        via:
+        - - 3.4
+          - 5.6
+        - - 10.4
+          - 5.6
+    flows:
+    - route:
+      - d
+      - e
+      kind: req
+      bounce: true
+    - route:
+      - f
+      kind: req
+      bounce: true
+- short: Surge
+  chapter: problem
+  title: A stadium empties
+  body:
+  - Split hot cells, batch the matching and be honest about waiting time.
+  callout:
+    kind: staff
+    text: Partitioning by city contains the blast.
+  scene:
+    entities:
+      drivers:
+        kind: crowd
+        x: 0
+        y: 0.6
+        label: drivers
+        sub: every 4 s
+        count: 9
+      loc:
+        kind: service
+        x: 2.8
+        y: 0.6
+        label: location service
+        sub: 1.25M updates/s
+      idx:
+        kind: panel
+        x: 5.4
+        y: -0.4
+        w: 3.6
+        h: 2.6
+        label: geo index (in memory)
+        lines:
+        - H3 cell → drivers
+        - driver → cell, status
+        - sharded by city
+        state: hot
+      kafka:
+        kind: stream
+        x: 10.4
+        y: 0.6
+        label: location stream
+      rider:
+        kind: client
+        x: 0
+        y: 4.2
+        label: rider
+      disp:
+        kind: service
+        x: 3.4
+        y: 4.2
+        label: dispatch
+        sub: rank by ETA
+      eta:
+        kind: service
+        x: 7.2
+        y: 4.2
+        label: routing / ETA
+      trips:
+        kind: db
+        x: 10.4
+        y: 4.2
+        label: trips
+        sub: 'CAS driver: available → offered'
+    links:
+      a:
+        from: drivers
+        to: loc
+      b:
+        from: loc
+        to: idx
+      c:
+        from: loc
+        to: kafka
+        style: dashed
+        via:
+        - - 2.8
+          - -0.9
+        - - 10.4
+          - -0.9
+      d:
+        from: rider
+        to: disp
+      e:
+        from: disp
+        to: idx
+        both: true
+        label: nearby cells
+      f:
+        from: disp
+        to: eta
+        both: true
+      g:
+        from: disp
+        to: trips
+        via:
+        - - 3.4
+          - 5.6
+        - - 10.4
+          - 5.6
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+    - route:
+      - d
+      - e
+      kind: req
+      bounce: true

@@ -1,0 +1,121 @@
+title: Prefix Tree (Trie)
+difficulty: medium
+topics: [design, tries, strings]
+statement: |
+  Implement a trie:
+
+  - `Trie()` creates an empty trie.
+  - `insert(word)` adds a word.
+  - `search(word)` returns whether the exact word was inserted.
+  - `startsWith(prefix)` returns whether any inserted word starts with `prefix`.
+signature:
+  class: Trie
+  constructor: []
+  methods:
+    - {name: insert, params: [{name: word, type: string}], returns: void}
+    - {name: search, params: [{name: word, type: string}], returns: bool}
+    - {name: startsWith, params: [{name: prefix, type: string}], returns: bool}
+examples:
+  - input: 'ops = ["Trie","insert","search","search","startsWith","insert","search"], args = [[],["apple"],["apple"],["app"],["app"],["app"],["app"]]'
+    output: "[null, null, true, false, true, null, true]"
+constraints: ["lowercase letters", "up to 3·10⁴ calls"]
+hints: ["Each node maps a character to a child and marks whether a word ends there."]
+editorial: Nodes hold a child map (or a 26-slot array) and an end-of-word flag. Insert and lookups walk one node per character. Tries back autocomplete, IP routing tables (by bits) and spell checkers.
+complexity: "O(length) per operation"
+tests:
+  - ops: [Trie, insert, search, search, startsWith, insert, search]
+    args: [[], [apple], [apple], [app], [app], [app], [app]]
+    expected: [null, null, true, false, true, null, true]
+hidden:
+  - ops: [Trie, search, startsWith, insert, startsWith, search, search]
+    args: [[], [a], [a], [abc], [ab], [ab], [abc]]
+    expected: [null, false, false, null, true, false, true]
+  - ops: [Trie, insert, insert, search, startsWith, startsWith]
+    args: [[], [car], [cat], [ca], [cat], [cb]]
+    expected: [null, null, null, false, true, false]
+solutions:
+  python: |
+    class Trie:
+        def __init__(self):
+            self.root = {}
+
+        def insert(self, word: str) -> None:
+            n = self.root
+            for ch in word:
+                n = n.setdefault(ch, {})
+            n["$"] = True
+
+        def _walk(self, s):
+            n = self.root
+            for ch in s:
+                if ch not in n:
+                    return None
+                n = n[ch]
+            return n
+
+        def search(self, word: str) -> bool:
+            n = self._walk(word)
+            return bool(n and n.get("$"))
+
+        def startsWith(self, prefix: str) -> bool:
+            return self._walk(prefix) is not None
+  go: |
+    type Trie struct {
+    	next [26]*Trie
+    	end  bool
+    }
+
+    func Constructor() Trie { return Trie{} }
+
+    func (t *Trie) Insert(word string) {
+    	n := t
+    	for i := 0; i < len(word); i++ {
+    		c := word[i] - 'a'
+    		if n.next[c] == nil {
+    			n.next[c] = &Trie{}
+    		}
+    		n = n.next[c]
+    	}
+    	n.end = true
+    }
+
+    func (t *Trie) walk(s string) *Trie {
+    	n := t
+    	for i := 0; i < len(s) && n != nil; i++ {
+    		n = n.next[s[i]-'a']
+    	}
+    	return n
+    }
+
+    func (t *Trie) Search(word string) bool {
+    	n := t.walk(word)
+    	return n != nil && n.end
+    }
+
+    func (t *Trie) StartsWith(prefix string) bool { return t.walk(prefix) != nil }
+  java: |
+    class Trie {
+        private final Trie[] next = new Trie[26];
+        private boolean end;
+
+        public Trie() {}
+
+        public void insert(String word) {
+            Trie n = this;
+            for (char c : word.toCharArray()) {
+                if (n.next[c - 'a'] == null) n.next[c - 'a'] = new Trie();
+                n = n.next[c - 'a'];
+            }
+            n.end = true;
+        }
+
+        private Trie walk(String s) {
+            Trie n = this;
+            for (int i = 0; i < s.length() && n != null; i++) n = n.next[s.charAt(i) - 'a'];
+            return n;
+        }
+
+        public boolean search(String word) { Trie n = walk(word); return n != null && n.end; }
+
+        public boolean startsWith(String prefix) { return walk(prefix) != null; }
+    }

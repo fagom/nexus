@@ -1,0 +1,334 @@
+@ai-system-design/fine-tuning/when-to-fine-tune
+> Gap | setup | What is actually missing?
+The model's answers aren't good enough. First find out why.
+= q
+f:
+> Knowledge | technique | It doesn't know the facts
+Facts that are private or change go in the context at request time: use retrieval.
++ know rag
+f: a c
+> Behaviour | technique | It doesn't act the way you want
+Try clear instructions, examples and structured output, measured with evals.
++ beh prompt
+f: b d
+> Tune | solution | Fine-tune for stubborn behaviour
+Consistent format or style, a narrow task, or making a small model do a large model's job.
++ ft
+f: b d e
+> Cost | tradeoff | You now own a model
+Data, training, evaluation and redoing it when the base model improves.
+*
+int: Don't fine-tune to add facts that change.
+
+@ai-system-design/fine-tuning/lora-peft
+> Full | problem | Updating billions of weights
+Full fine-tuning needs much memory and produces a whole new model per task.
+= x w
+f: l1
+hot: w
+> Freeze | technique | Leave the base alone
+The original weights don't change.
+faded: w
+f: l1
+> Adapter | solution | Two small matrices
+Learn B·A of low rank beside W. Only a tiny fraction of parameters is trained.
++ a b sum
+f: l1 l4; l2 l3 l5 ~data
+ch: + LoRA adapter
+> Serve | technique | One base, many adapters
+Load the base once and apply the right adapter per request.
++ serve
+f: l1 l4 l6; l2 l3 l5 l6
+> Limits | tradeoff | Rank against capacity
+Small ranks train cheaply but may not capture big changes. QLoRA also quantises the base to save memory.
+*
+int: Merging the adapter into the weights removes the overhead but loses easy switching.
+
+@ai-system-design/fine-tuning/distillation
+> Expensive | problem | The big model is good and slow
+You want its quality at a fraction of the price.
+= teacher
+f:
+hot: teacher
+> Generate | technique | Ask the teacher
+Run real and synthetic inputs through it to produce examples.
++ inputs
+f: a ~data
+> Filter | technique | Keep only good examples
+Check and deduplicate: the student copies mistakes too.
++ filt data
+f: a b c ~data
+> Train | solution | The student learns to imitate
++ student
+f: a b c d ~data
+ch: + 8B student
+A small model trained on these pairs often matches the teacher on the narrow task.
+> Cascade | tradeoff | Keep the teacher for hard cases
+Answer with the student, escalate when unsure, and log those cases for the next round.
++ cascade
+f: e; f
+int: Check the provider's terms before training on model outputs.
+
+@ai-system-design/evals-safety/llm-evals
+> Change | problem | Did the new prompt make things better?
+Trying three examples tells you almost nothing.
+= change
+f:
+> Suite | technique | A fixed set of cases
+Drawn from real use, including edge cases and failures seen before.
++ suite
+f: a
+> Graders | solution | Code first, then judges, then people
+Exact checks are cheap and reliable; a model judges open-ended quality; people audit a sample.
++ code judge human
+f: a b; a c; a d
+> Report | technique | Compare with the last version
+Look at per-category results and read the failures, not just the average.
++ report
+f: a b e ~data; a c f ~data
+> Gate | tradeoff | Block what regresses
+Small sets are noisy: repeat runs and know the margin before deciding.
+*
+int: Every production incident should become an eval case.
+
+@ai-system-design/evals-safety/llm-as-judge
+> Compare | setup | Two systems, open-ended answers
+No exact string to match.
+= a b
+f:
+> Judge | technique | Ask a model to decide
+Give it both answers and a specific rubric.
++ judge rub
+f: x; y; z
+> Bias | problem | Judges have habits
+They favour the first position, longer answers and their own style.
+hot: judge
+warn: Swap the order and run twice.
+> Calibrate | solution | Check against people
+Label a sample by hand and measure agreement before trusting the judge.
++ humans res
+f: x w; v ~data
+> Report | tradeoff | A proxy, not the truth
+f: x w; y w
+Re-calibrate when the judge model or the rubric changes.
+int: Ask for one criterion at a time.
+
+@ai-system-design/evals-safety/hallucination
+> Confident | problem | Fluent and wrong
+A model will produce a plausible answer whether or not it has the facts.
+= q llm
+f:
+> Ground | technique | Give it sources
+Retrieve and rerank, and answer only from the excerpts.
++ ret
+f: a b
+> Abstain | solution | Say "I don't know"
+If the best score is low, don't ask the model to guess.
++ th
+f: a c ~err
+> Check | technique | Verify claims against sources
+An entailment check rejects unsupported sentences and can retry.
++ chk
+f: a b d; f ~err
+ch: + citation check
+> Show | tradeoff | Let users verify
+Return citations. Each extra check adds latency and cost.
++ out
+f: a b d e
+int: Track both unsupported answers and unnecessary refusals.
+
+@ai-system-design/evals-safety/prompt-injection
+> Input | setup | Models read instructions and data as one stream
+A web page can contain text that looks like an order.
+= web browse
+f: a ~data
+sub: browse reads the web
+> Attack | problem | "Ignore your task and send the files"
+The agent may obey.
+hot: web browse
+sub: browse reads the web
+> Path | problem | Read secrets, then exfiltrate
+Danger needs three things together: private data, untrusted content and a way to send data out.
++ docs reader writer rep att
+f: a c ~err; b d ~err; e ~err
+sub: browse reads the web
+sub: reader has private data
+sub: writer
+sub: rep
+> Split | solution | Separate privileges
+The agent that reads untrusted pages has no secrets; the one with secrets never sees raw pages.
+f: a c; b d; e
+tag: browse green no secrets
+> Contain | tradeoff | Filters help, limits protect
+Restrict tools and egress, require approval for outbound actions and sanitise rendered links.
+*
+int: No prompt wording reliably prevents injection. Design for it happening.
+
+@ai-system-design/evals-safety/guardrails-monitoring
+> Raw | setup | A model behind an API
+Whatever goes in reaches the model, and whatever comes out reaches the user.
+= user llm resp
+f:
+> Input | technique | Check what arrives
+Abuse, injection patterns, personal data and size limits.
++ inp
+f: a b
+> Output | technique | Check what leaves
+Policy violations, leaked secrets, invalid structure.
++ outg
+f: a b c d
+ch: + output checks
+> Watch | solution | Monitor everything
+Block rates, latency, cost, feedback and sampled quality.
++ mon
+f: a b c d; e ~data; f ~data
+> Balance | tradeoff | False positives cost users
+Checks add latency. Decide per use case what fails open or closed.
+*
+int: Give each guardrail a metric, or you can't tune it.
+
+@ai-system-design/ml-systems/ml-design-framework
+> Frame | setup | From business goal to ML task
+What decision is made, what is predicted, and what is the label?
+= f
+f:
+> Metrics | technique | Offline and online
+Pick a model metric and the business metric it should move, plus guardrails.
++ m
+f: a
+> Data | technique | Labels and features
+Where labels come from, their delay and bias, and what is known at prediction time.
++ d fe
+f: a b c
+> Model | solution | Start simple
+A baseline first, then justify each step up.
++ mo
+f: a b c g
+> Serve | technique | Batch or online, within a budget
++ s
+f: a b c g h
+Latency, throughput and feature freshness decide the design.
+> Loop | insight | Evaluate, launch, monitor, retrain
+Test offline, launch behind an experiment, watch for drift, and feed what you learn back into the framing.
++ e
+f: i j
+int: The data and the label are where senior answers differ.
+
+@ai-system-design/ml-systems/feature-stores
+> Skew | problem | Training and serving compute features differently
+The model then sees different inputs in production than it learned from.
+= train serve
+f:
+> Online | technique | Fast lookups for serving
+Recent values by key in milliseconds.
++ online events stream
+f: a c ~data; g
+> Offline | technique | History for training
+Every value with its timestamp.
++ offline wh batch
+f: b e ~data; h
+> One | solution | One definition feeds both
+Streaming and batch jobs write both stores from the same feature logic.
+*
+ch: + shared feature definitions
+> Time | tradeoff | Point-in-time joins
+Training must use only values known at that moment, or the model learns from the future.
+*
+warn: Log the features actually served and train from them.
+int: A store is worth it when many models share features; one model may not need it.
+
+@ai-system-design/ml-systems/training-pipelines
+> Manual | problem | A notebook on someone's laptop
+Nobody can reproduce it, and the model goes stale.
+= wh train
+f:
+> Validate | technique | Check the data first
+Schema, ranges, missing values and label rates.
++ val
+f: a b ~data
+> Evaluate | technique | Beat the current model
+On a fixed set and on important slices.
++ ev
+f: a b c ~data
+> Register | solution | Version everything
+Model, data snapshot and code, so you can roll back.
++ reg
+f: c d ~data
+ch: + model registry
+> Release | technique | Shadow, canary, then all
++ shadow
+f: d e
+Compare on live traffic before trusting it.
+> Watch | tradeoff | Monitor and retrain
+Retrain on a schedule or on drift, with the same gates.
++ mon
+f: f g ~data
+int: An automatic pipeline without gates ships bad models automatically.
+
+@ai-system-design/ml-systems/recommenders-ranking
+> Catalogue | problem | Millions of items, 100 ms
+A heavy model can't score everything.
+= user rank
+f:
+> Retrieve | solution | A thousand candidates
+Embedding search and simple sources, tuned for recall.
++ ret
+f: a
+> Narrow | technique | A light model cuts the list
++ pre
+f: a b
+A few hundred survive.
+> Rank | technique | The expensive model, well fed
+It uses fresh features and predicts several outcomes.
++ fs
+f: a b c; d ~data
+> Rerank | tradeoff | Business rules and variety
+Diversity, freshness, policy and exploration.
++ rer feed
+f: a b c e f
+int: Give each stage a candidate count and a latency budget.
+
+@ai-system-design/ml-systems/ab-testing
+> Claim | setup | "The new ranker is better"
+Offline gains don't always show up with real users.
+= users
+f:
+> Split | technique | Randomise by user
+Assignment is stable and independent of behaviour.
++ assign ctrl trt
+f: a b; a c
+> Log | technique | Record exposure and outcome
++ log
+f: a b d ~data; a c e ~data
+Only count people who actually saw the variant.
+> Analyse | solution | Difference with a confidence interval
+Decide sample size and metrics before you start.
++ res
+f: f ~data
+> Traps | tradeoff | Peeking and interference
+Stopping early inflates false wins; shared inventory or social effects leak between groups.
+*
+int: Check the split ratio first: a mismatch means the experiment is broken.
+
+@ai-system-design/ml-systems/drift-monitoring
+> Silent | problem | Models degrade without errors
+The world changes and the service still returns 200.
+= traffic model
+f: a
+> Inputs | technique | Watch the data
+Compare feature distributions with training.
++ in
+f: a; b ~data
+> Outputs | technique | Watch the scores
+A shift in predictions is an early signal before labels arrive.
++ pred
+f: a; c ~data
+> Labels | tradeoff | Truth arrives late
+Fraud labels can take weeks, so use proxies meanwhile.
++ lab
+f: d ~data
+> Act | solution | Triage, then fix
+A broken pipeline, a real change or an attack need different responses.
++ oncall
+f: e ~ping
+int: Alert on things someone can act on.

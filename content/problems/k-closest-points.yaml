@@ -1,0 +1,56 @@
+title: k Nearest Points
+difficulty: medium
+topics:
+- heap
+- sorting
+compare: unordered
+statement: Return the `k` points closest to the origin `(0, 0)` by Euclidean distance, in any order. The answer is unique
+  for every test.
+signature:
+  function: kClosest
+  params:
+  - name: points
+    type: int[][]
+  - name: k
+    type: int
+  returns: int[][]
+examples:
+- input: points = [[1, 3], [-2, 2]], k = 1
+  output: '[[-2, 2]]'
+constraints:
+- 1 ≤ k ≤ len(points) ≤ 10⁴
+hints:
+- Compare squared distances — no square roots needed.
+- A max-heap of size k keeps the k best seen so far.
+editorial: Keep a max-heap keyed on squared distance, capped at k; push each point and pop when it grows past k. O(n log k).
+  Quickselect gives O(n) average.
+complexity: O(n log k) time, O(k) space
+tests:
+  - {args: [[[1, 3], [-2, 2]], 1], expected: [[-2, 2]]}
+  - {args: [[[3, 3], [5, -1], [-2, 4]], 2], expected: [[3, 3], [-2, 4]]}
+  - {args: [[[0, 1]], 1], expected: [[0, 1]]}
+hidden:
+  - {args: [[[1, 1], [2, 2], [3, 3], [-1, -1], [10, 0]], 3], expected: [[1, 1], [-1, -1], [2, 2]]}
+  - {args: [[[6, 10], [-3, 3], [-2, 5], [0, 2]], 3], expected: [[0, 2], [-3, 3], [-2, 5]]}
+solutions:
+  python: |
+    class Solution:
+        def kClosest(self, points: List[List[int]], k: int) -> List[List[int]]:
+            return nsmallest(k, points, key=lambda p: p[0] * p[0] + p[1] * p[1])
+  go: |
+    import "sort"
+
+    func kClosest(points [][]int, k int) [][]int {
+    	ps := append([][]int{}, points...)
+    	d := func(p []int) int { return p[0]*p[0] + p[1]*p[1] }
+    	sort.Slice(ps, func(i, j int) bool { return d(ps[i]) < d(ps[j]) })
+    	return ps[:k]
+    }
+  java: |
+    class Solution {
+        public int[][] kClosest(int[][] points, int k) {
+            PriorityQueue<int[]> pq = new PriorityQueue<>((a, b) -> (b[0] * b[0] + b[1] * b[1]) - (a[0] * a[0] + a[1] * a[1]));
+            for (int[] p : points) { pq.add(p); if (pq.size() > k) pq.poll(); }
+            return pq.toArray(new int[0][]);
+        }
+    }

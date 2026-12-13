@@ -1,0 +1,482 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    caller:
+      kind: client
+      x: 0.0
+      y: 2.4
+      label: caller
+    factory:
+      kind: service
+      x: 3.6
+      y: 2.4
+      label: factory
+    card:
+      kind: panel
+      x: 7.6
+      y: 0.0
+      label: CardGateway
+      w: 3.0
+      h: 1.2
+      lines:
+      - charge()
+    bank:
+      kind: panel
+      x: 7.6
+      y: 2.0
+      label: BankGateway
+      w: 3.0
+      h: 1.2
+      lines:
+      - charge()
+    build:
+      kind: service
+      x: 3.6
+      y: 0.0
+      label: builder
+    req:
+      kind: doc
+      x: 7.6
+      y: 4.2
+      label: Request
+      sub: immutable
+    once:
+      kind: lock
+      x: 0.0
+      y: 4.4
+      label: single instance
+  links:
+    a:
+      from: caller
+      to: factory
+    b:
+      from: factory
+      to: card
+    c:
+      from: factory
+      to: bank
+    d:
+      from: caller
+      to: build
+    e:
+      from: build
+      to: req
+    f:
+      from: caller
+      to: once
+      style: dashed
+  flows: []
+title: Creational Patterns
+level: intermediate
+minutes: 25
+summary: Factory, builder, singleton and dependency injection — who is allowed to decide which object gets built.
+key_points:
+- A factory hides which concrete class you got.
+- A builder validates once, then produces an immutable object.
+- A singleton is global state with a nicer name.
+- Passing dependencies in is the simplest pattern of all.
+interview:
+- q: How do you make a lazy singleton thread-safe?
+  a: 'Let the language do it: a module-level value in Python, sync.Once in Go, a holder class or enum in Java. Hand-written
+    double-checked locking needs volatile and is easy to get wrong.'
+  level: advanced
+- q: Factory method or abstract factory?
+  a: A factory method picks one product. An abstract factory produces a matching family, such as a button and a
+    menu for one platform.
+  level: advanced
+goals:
+- text: Move construction decisions to one place
+  step: 2
+- text: Use a builder for objects with many optional parts
+  step: 3
+- text: Explain why singletons hurt tests
+  step: 4
+steps:
+- short: Coupling
+  chapter: problem
+  title: '"new" scattered everywhere'
+  body:
+  - Every caller that writes new CardGateway must change when you add bank transfers or a test double.
+  scene:
+    entities:
+      caller:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: caller
+      card:
+        kind: panel
+        x: 7.6
+        y: 0.0
+        label: CardGateway
+        w: 3.0
+        h: 1.2
+        lines:
+        - charge()
+    links: {}
+    flows: []
+- short: Factory
+  chapter: solution
+  title: Ask for a capability
+  body:
+  - The factory reads the payment type and returns something with charge(). Callers never name a concrete class.
+  changes:
+  - + one place that chooses
+  scene:
+    entities:
+      caller:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: caller
+      factory:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: factory
+        state: new
+      card:
+        kind: panel
+        x: 7.6
+        y: 0.0
+        label: CardGateway
+        w: 3.0
+        h: 1.2
+        lines:
+        - charge()
+      bank:
+        kind: panel
+        x: 7.6
+        y: 2.0
+        label: BankGateway
+        w: 3.0
+        h: 1.2
+        lines:
+        - charge()
+        state: new
+    links:
+      a:
+        from: caller
+        to: factory
+      b:
+        from: factory
+        to: card
+      c:
+        from: factory
+        to: bank
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+    - route:
+      - a
+      - c
+      kind: req
+- short: Builder
+  chapter: technique
+  title: Many optional fields
+  body:
+  - A constructor with nine arguments is unreadable and easy to mis-order.
+  - A builder names each part and checks the combination once, in build().
+  callout:
+    kind: tip
+    text: In Python use keyword arguments and a dataclass; in Go use an options struct or functional options.
+  scene:
+    entities:
+      caller:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: caller
+      factory:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: factory
+      card:
+        kind: panel
+        x: 7.6
+        y: 0.0
+        label: CardGateway
+        w: 3.0
+        h: 1.2
+        lines:
+        - charge()
+      bank:
+        kind: panel
+        x: 7.6
+        y: 2.0
+        label: BankGateway
+        w: 3.0
+        h: 1.2
+        lines:
+        - charge()
+      build:
+        kind: service
+        x: 3.6
+        y: 0.0
+        label: builder
+        state: new
+      req:
+        kind: doc
+        x: 7.6
+        y: 4.2
+        label: Request
+        sub: immutable
+        state: new
+    links:
+      a:
+        from: caller
+        to: factory
+      b:
+        from: factory
+        to: card
+      c:
+        from: factory
+        to: bank
+      d:
+        from: caller
+        to: build
+      e:
+        from: build
+        to: req
+    flows:
+    - route:
+      - d
+      - e
+      kind: req
+- short: Singleton
+  chapter: tradeoff
+  title: One instance, hidden dependency
+  body:
+  - A connection pool or config object may truly be one per process. Reaching for it globally hides who depends
+    on it.
+  callout:
+    kind: warning
+    text: Tests share the instance and leak state into each other.
+  scene:
+    entities:
+      caller:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: caller
+      factory:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: factory
+      card:
+        kind: panel
+        x: 7.6
+        y: 0.0
+        label: CardGateway
+        w: 3.0
+        h: 1.2
+        lines:
+        - charge()
+      bank:
+        kind: panel
+        x: 7.6
+        y: 2.0
+        label: BankGateway
+        w: 3.0
+        h: 1.2
+        lines:
+        - charge()
+      build:
+        kind: service
+        x: 3.6
+        y: 0.0
+        label: builder
+      req:
+        kind: doc
+        x: 7.6
+        y: 4.2
+        label: Request
+        sub: immutable
+      once:
+        kind: lock
+        x: 0.0
+        y: 4.4
+        label: single instance
+        state: new
+    links:
+      a:
+        from: caller
+        to: factory
+      b:
+        from: factory
+        to: card
+      c:
+        from: factory
+        to: bank
+      d:
+        from: caller
+        to: build
+      e:
+        from: build
+        to: req
+      f:
+        from: caller
+        to: once
+        style: dashed
+    flows:
+    - route:
+      - f
+      kind: req
+- short: Injection
+  chapter: solution
+  title: Hand it in
+  body:
+  - Construct the pool once at start-up and pass it to the objects that need it. You keep one instance without any
+    global.
+  scene:
+    entities:
+      caller:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: caller
+      factory:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: factory
+      card:
+        kind: panel
+        x: 7.6
+        y: 0.0
+        label: CardGateway
+        w: 3.0
+        h: 1.2
+        lines:
+        - charge()
+      bank:
+        kind: panel
+        x: 7.6
+        y: 2.0
+        label: BankGateway
+        w: 3.0
+        h: 1.2
+        lines:
+        - charge()
+      build:
+        kind: service
+        x: 3.6
+        y: 0.0
+        label: builder
+      req:
+        kind: doc
+        x: 7.6
+        y: 4.2
+        label: Request
+        sub: immutable
+      once:
+        kind: lock
+        x: 0.0
+        y: 4.4
+        label: single instance
+    links:
+      a:
+        from: caller
+        to: factory
+      b:
+        from: factory
+        to: card
+      c:
+        from: factory
+        to: bank
+      d:
+        from: caller
+        to: build
+      e:
+        from: build
+        to: req
+      f:
+        from: caller
+        to: once
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+    - route:
+      - d
+      - e
+      kind: req
+- short: Choosing
+  chapter: recap
+  title: Smallest thing that works
+  body:
+  - Plain constructor first. Factory when the type is decided at run time. Builder when construction has rules.
+    Injection for anything shared.
+  scene:
+    entities:
+      caller:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: caller
+      factory:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: factory
+      card:
+        kind: panel
+        x: 7.6
+        y: 0.0
+        label: CardGateway
+        w: 3.0
+        h: 1.2
+        lines:
+        - charge()
+      bank:
+        kind: panel
+        x: 7.6
+        y: 2.0
+        label: BankGateway
+        w: 3.0
+        h: 1.2
+        lines:
+        - charge()
+      build:
+        kind: service
+        x: 3.6
+        y: 0.0
+        label: builder
+      req:
+        kind: doc
+        x: 7.6
+        y: 4.2
+        label: Request
+        sub: immutable
+      once:
+        kind: lock
+        x: 0.0
+        y: 4.4
+        label: single instance
+    links:
+      a:
+        from: caller
+        to: factory
+      b:
+        from: factory
+        to: card
+      c:
+        from: factory
+        to: bank
+      d:
+        from: caller
+        to: build
+      e:
+        from: build
+        to: req
+      f:
+        from: caller
+        to: once
+        style: dashed
+    flows: []

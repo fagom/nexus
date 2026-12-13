@@ -1,0 +1,154 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: agent
+      x: 0.0
+      y: 1.0
+      label: your app
+    n1:
+      kind: stream
+      x: 4.0
+      y: 2.6
+      label: spans
+    n2:
+      kind: db
+      x: 8.0
+      y: 1.0
+      label: backend
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: trace view
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Tracing LLM Applications
+level: intermediate
+minutes: 35
+summary: Spans and traces, automatic instrumentation of LangChain and LangGraph, and your own spans.
+key_points:
+- A trace is a tree of spans, each with a name, timing and attributes.
+- OpenInference instrumentation records model and tool calls with OpenTelemetry.
+- Because it is OpenTelemetry, the backend can be swapped.
+interview:
+- q: Why trace an agent?
+  a: 'Its path is decided at run time: only a record shows which tools ran, with what, how long it took and what
+    it cost.'
+  level: advanced
+- q: What should not go into a trace?
+  a: Secrets, and personal data you are not allowed to store.
+  level: advanced
+further_reading:
+- title: OpenTelemetry traces
+  url: https://opentelemetry.io/docs/concepts/signals/traces/
+  source: OpenTelemetry
+- title: OpenInference
+  url: https://github.com/Arize-ai/openinference
+  source: Arize
+goals:
+- text: Read a trace tree
+  step: 1
+- text: Add spans and attributes of your own
+  step: 2
+steps:
+- short: Span
+  chapter: setup
+  title: One unit of work
+  body:
+  - Start, end, attributes and a parent.
+  scene:
+    entities:
+      n0:
+        kind: agent
+        x: 0.0
+        y: 1.0
+        label: your app
+    links: {}
+    flows: []
+- short: Automatic
+  chapter: technique
+  title: Instrument once
+  body:
+  - Every LangChain and LangGraph call is recorded without changing your code.
+  scene:
+    entities:
+      n0:
+        kind: agent
+        x: 0.0
+        y: 1.0
+        label: your app
+      n1:
+        kind: stream
+        x: 4.0
+        y: 2.6
+        label: spans
+        state: new
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: backend
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Manual
+  chapter: insight
+  title: Your own steps
+  body:
+  - Wrap retrieval or business logic in a span so it shows in the tree.
+  scene:
+    entities:
+      n0:
+        kind: agent
+        x: 0.0
+        y: 1.0
+        label: your app
+      n1:
+        kind: stream
+        x: 4.0
+        y: 2.6
+        label: spans
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: backend
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: trace view
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

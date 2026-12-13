@@ -1,0 +1,454 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    game:
+      kind: service
+      x: 0.0
+      y: 2.0
+      label: game server
+    api:
+      kind: gateway
+      x: 3.5
+      y: 2.0
+      label: score API
+    db:
+      kind: db
+      x: 3.5
+      y: 5.0
+      label: match results
+    q:
+      kind: stream
+      x: 7.0
+      y: 2.0
+      label: events
+    z:
+      kind: cache
+      x: 10.5
+      y: 2.0
+      label: sorted set
+      sub: score → player
+    player:
+      kind: client
+      x: 10.5
+      y: 5.0
+      label: player
+    hist:
+      kind: db
+      x: 14.0
+      y: 2.0
+      label: score histogram
+  links:
+    a:
+      from: game
+      to: api
+    b:
+      from: api
+      to: db
+    c:
+      from: api
+      to: q
+    d:
+      from: q
+      to: z
+    e:
+      from: z
+      to: player
+      both: true
+    f:
+      from: q
+      to: hist
+  flows: []
+title: Real-time Leaderboard
+level: advanced
+minutes: 30
+summary: Ranks for millions of players — sorted sets, ties, sharding, percentiles and cheating.
+key_points:
+- A sorted set gives logarithmic updates and ranks.
+- One board for tens of millions of players fits in one node's memory.
+- Exact rank for the top, percentile for the rest.
+- Scores come from the game server, idempotent by match.
+- The database is the truth; the board is rebuildable.
+interview:
+- q: Why is COUNT(*) WHERE score > mine slow?
+  a: It walks every entry above the player.
+  level: advanced
+- q: How do you break ties?
+  a: Pack the time into the score or order by it in the member key, minding precision.
+  level: advanced
+goals:
+- text: Choose the right data structure
+  step: 2
+- text: Shard only when needed, and know the cost
+  step: 4
+- text: Keep scores trustworthy
+  step: 5
+steps:
+- short: Ask
+  chapter: setup
+  title: Top 100, my rank, my neighbours
+  body:
+  - Updated within seconds for millions of players.
+  scene:
+    entities:
+      game:
+        kind: service
+        x: 0.0
+        y: 2.0
+        label: game server
+      player:
+        kind: client
+        x: 10.5
+        y: 5.0
+        label: player
+    links: {}
+    flows: []
+- short: SQL
+  chapter: problem
+  title: Counting everyone above you
+  body:
+  - A mid-table rank scans millions of rows on every view.
+  scene:
+    entities:
+      game:
+        kind: service
+        x: 0.0
+        y: 2.0
+        label: game server
+      db:
+        kind: db
+        x: 3.5
+        y: 5.0
+        label: match results
+        state: hot
+      player:
+        kind: client
+        x: 10.5
+        y: 5.0
+        label: player
+    links: {}
+    flows: []
+- short: Sorted set
+  chapter: solution
+  title: Logarithmic rank
+  body:
+  - A skip list in memory answers top, rank and range directly.
+  changes:
+  - + in-memory sorted set per board and period
+  scene:
+    entities:
+      game:
+        kind: service
+        x: 0.0
+        y: 2.0
+        label: game server
+      db:
+        kind: db
+        x: 3.5
+        y: 5.0
+        label: match results
+      z:
+        kind: cache
+        x: 10.5
+        y: 2.0
+        label: sorted set
+        sub: score → player
+        state: new
+      player:
+        kind: client
+        x: 10.5
+        y: 5.0
+        label: player
+    links:
+      e:
+        from: z
+        to: player
+        both: true
+    flows:
+    - route:
+      - e
+      kind: req
+      bounce: true
+- short: Writes
+  chapter: technique
+  title: From the server, once
+  body:
+  - Results are stored under a unique match id, then applied to the boards.
+  callout:
+    kind: warning
+    text: Never accept a score from the client.
+  scene:
+    entities:
+      game:
+        kind: service
+        x: 0.0
+        y: 2.0
+        label: game server
+      api:
+        kind: gateway
+        x: 3.5
+        y: 2.0
+        label: score API
+        state: new
+      db:
+        kind: db
+        x: 3.5
+        y: 5.0
+        label: match results
+      q:
+        kind: stream
+        x: 7.0
+        y: 2.0
+        label: events
+        state: new
+      z:
+        kind: cache
+        x: 10.5
+        y: 2.0
+        label: sorted set
+        sub: score → player
+      player:
+        kind: client
+        x: 10.5
+        y: 5.0
+        label: player
+    links:
+      a:
+        from: game
+        to: api
+      b:
+        from: api
+        to: db
+      c:
+        from: api
+        to: q
+      d:
+        from: q
+        to: z
+      e:
+        from: z
+        to: player
+        both: true
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+    - route:
+      - c
+      - d
+      kind: data
+- short: Shard
+  chapter: tradeoff
+  title: Only when one node isn't enough
+  body:
+  - By player, ranks need every shard; by score range, players migrate and ranges skew.
+  scene:
+    entities:
+      game:
+        kind: service
+        x: 0.0
+        y: 2.0
+        label: game server
+      api:
+        kind: gateway
+        x: 3.5
+        y: 2.0
+        label: score API
+      db:
+        kind: db
+        x: 3.5
+        y: 5.0
+        label: match results
+      q:
+        kind: stream
+        x: 7.0
+        y: 2.0
+        label: events
+      z:
+        kind: cache
+        x: 10.5
+        y: 2.0
+        label: sorted set
+        sub: score → player
+        tags:
+        - text: N shards
+          tone: amber
+      player:
+        kind: client
+        x: 10.5
+        y: 5.0
+        label: player
+      hist:
+        kind: db
+        x: 14.0
+        y: 2.0
+        label: score histogram
+        state: new
+    links:
+      a:
+        from: game
+        to: api
+      b:
+        from: api
+        to: db
+      c:
+        from: api
+        to: q
+      d:
+        from: q
+        to: z
+      e:
+        from: z
+        to: player
+        both: true
+      f:
+        from: q
+        to: hist
+    flows:
+    - route:
+      - e
+      kind: req
+      bounce: true
+- short: Percentile
+  chapter: insight
+  title: Nobody needs rank 18,402,117
+  body:
+  - Exact for the leaders, a histogram percentile for everyone else.
+  callout:
+    kind: interview
+    text: Proposing this shows product judgement.
+  scene:
+    entities:
+      game:
+        kind: service
+        x: 0.0
+        y: 2.0
+        label: game server
+      api:
+        kind: gateway
+        x: 3.5
+        y: 2.0
+        label: score API
+      db:
+        kind: db
+        x: 3.5
+        y: 5.0
+        label: match results
+      q:
+        kind: stream
+        x: 7.0
+        y: 2.0
+        label: events
+      z:
+        kind: cache
+        x: 10.5
+        y: 2.0
+        label: sorted set
+        sub: score → player
+      player:
+        kind: client
+        x: 10.5
+        y: 5.0
+        label: player
+      hist:
+        kind: db
+        x: 14.0
+        y: 2.0
+        label: score histogram
+    links:
+      a:
+        from: game
+        to: api
+      b:
+        from: api
+        to: db
+      c:
+        from: api
+        to: q
+      d:
+        from: q
+        to: z
+      e:
+        from: z
+        to: player
+        both: true
+      f:
+        from: q
+        to: hist
+    flows:
+    - route:
+      - c
+      - f
+      kind: data
+- short: Recover
+  chapter: technique
+  title: Rebuild from the truth
+  body:
+  - If memory is lost, replay results into a fresh board.
+  callout:
+    kind: staff
+    text: With prizes at stake, reconcile and verify before paying.
+  scene:
+    entities:
+      game:
+        kind: service
+        x: 0.0
+        y: 2.0
+        label: game server
+      api:
+        kind: gateway
+        x: 3.5
+        y: 2.0
+        label: score API
+      db:
+        kind: db
+        x: 3.5
+        y: 5.0
+        label: match results
+      q:
+        kind: stream
+        x: 7.0
+        y: 2.0
+        label: events
+      z:
+        kind: cache
+        x: 10.5
+        y: 2.0
+        label: sorted set
+        sub: score → player
+        state: dead
+      player:
+        kind: client
+        x: 10.5
+        y: 5.0
+        label: player
+      hist:
+        kind: db
+        x: 14.0
+        y: 2.0
+        label: score histogram
+    links:
+      a:
+        from: game
+        to: api
+      b:
+        from: api
+        to: db
+      c:
+        from: api
+        to: q
+      d:
+        from: q
+        to: z
+      e:
+        from: z
+        to: player
+        both: true
+      f:
+        from: q
+        to: hist
+    flows:
+    - route:
+      - a
+      - b
+      kind: req

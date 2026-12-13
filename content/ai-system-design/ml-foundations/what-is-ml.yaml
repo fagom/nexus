@@ -1,0 +1,112 @@
+# Step-through lesson; summary, key points, videos and Q&A come from _outline.yaml.
+metrics:
+  - {id: rules, label: "Hand-written rules"}
+  - {id: examples, label: "Labelled examples"}
+  - {id: acc, label: "Accuracy", unit: "%"}
+goals:
+  - {text: "Explain learning from examples vs writing rules", step: 1}
+  - {text: "Tell supervised, unsupervised and self-supervised learning apart", step: 3}
+  - {text: "Know when ML is the wrong tool", step: 4}
+steps:
+  - short: Rules
+    chapter: problem
+    title: Writing rules runs out of road
+    body:
+      - A support team wants incoming tickets routed to *billing*, *bugs* or *account*. An engineer writes rules like "if the text contains 'invoice' or 'charge', route to billing".
+      - It works at first. Six months and 400 rules later, every new rule breaks two old ones, and accuracy has plateaued at 71%.
+    metrics: {rules: 400, examples: 0, acc: 71}
+    scene:
+      entities:
+        t: {kind: doc, x: 0, y: 2, label: "ticket"}
+        r: {kind: panel, x: 3, y: 0.4, w: 3.6, h: 3.6, label: "rules engine", lines: ["if 'invoice' → billing", "if 'crash' → bugs", "if 'password' → account", "… 397 more"]}
+        out: {kind: note, x: 8.4, y: 2, label: "71% right"}
+      links:
+        a: {from: t, to: r}
+        b: {from: r, to: out}
+      flows:
+        - {route: [a, b], kind: data, rate: 0.8}
+
+  - short: Learn
+    chapter: solution
+    title: Learn the rules from examples
+    body:
+      - The team already has 80,000 past tickets that humans routed. Machine learning turns those examples into a model, a function with millions of adjustable numbers fitted so its outputs match the human labels.
+      - Nobody writes the rules. The model finds patterns in wording, length and product names that no human would enumerate, and reaches 92%.
+    changes: ["- 400 rules", "+ 80k labelled tickets", "+ trained classifier"]
+    metrics: {rules: 0, examples: 80000, acc: 92}
+    scene:
+      entities:
+        data: {kind: dataset, x: 0, y: 0.6, label: "past tickets", sub: "80k labelled"}
+        train: {kind: worker, x: 3.4, y: 0.6, label: "training"}
+        model: {kind: model, x: 6.8, y: 2.2, label: "classifier", state: new}
+        t: {kind: doc, x: 3.4, y: 3.8, label: "new ticket"}
+        out: {kind: note, x: 9.4, y: 2.2, label: "billing (0.94)"}
+      links:
+        a: {from: data, to: train}
+        b: {from: train, to: model, label: "weights"}
+        c: {from: t, to: model}
+        d: {from: model, to: out}
+      flows:
+        - {route: [a, b], kind: data, rate: 0.6}
+        - {route: [c, d], kind: req, rate: 0.9}
+
+  - short: Train vs serve
+    chapter: technique
+    title: Two phases, two systems
+    body:
+      - "**Training** is offline, batch and GPU-heavy. It reads the dataset many times and produces a model artifact. **Inference** (serving) is online and latency-sensitive. It loads the artifact and answers one request at a time."
+      - Most ML system design is about connecting these two loops so that fresh data improves the model and the served model stays healthy.
+    metrics: {rules: 0, examples: 80000, acc: 92}
+    scene:
+      entities:
+        z1: {kind: zone, x: 0, y: 0, w: 4.6, h: 4.8, label: "offline training"}
+        z2: {kind: zone, x: 5.2, y: 0, w: 4.6, h: 4.8, label: "online serving"}
+        data: {kind: dataset, x: 1, y: 1, label: "dataset"}
+        gpu: {kind: gpu, x: 3, y: 3, label: "trainer"}
+        reg: {kind: blob, x: 6.2, y: 1, label: "model registry"}
+        api: {kind: service, x: 8.4, y: 3, label: "inference API"}
+        logs: {kind: stream, x: 6.2, y: 4, label: "request logs"}
+      links:
+        a: {from: data, to: gpu}
+        b: {from: gpu, to: reg, label: "artifact"}
+        c: {from: reg, to: api, label: "deploy"}
+        d: {from: api, to: logs}
+        e: {from: logs, to: data, label: "new labels", via: [[3, 4.6], [1, 4.6]], style: dashed}
+      flows:
+        - {route: [a, b, c], kind: data, rate: 0.5}
+        - {route: [d, e], kind: data, rate: 0.4}
+
+  - short: Kinds
+    chapter: technique
+    title: Where the labels come from
+    body:
+      - "**Supervised:** humans provide the answer for each example (ticket → queue, image → cat). Accurate, but labels are expensive."
+      - "**Unsupervised:** no labels; find structure such as clusters of similar customers or unusual transactions."
+      - "**Self-supervised:** the data labels itself, e.g. hide the next word and predict it. This is how LLMs learn from trillions of words that nobody labelled."
+      - "**Reinforcement:** learn from rewards for actions, as in game-playing or RLHF for chat models."
+    metrics: {rules: 0, examples: 80000, acc: 92}
+    scene:
+      entities:
+        s: {kind: panel, x: 0, y: 0.2, w: 4.6, h: 2.1, label: "supervised", lines: ["(ticket, queue) pairs"]}
+        u: {kind: panel, x: 5.2, y: 0.2, w: 4.6, h: 2.1, label: "unsupervised", lines: ["cluster customers"]}
+        ss: {kind: panel, x: 0, y: 2.7, w: 4.6, h: 2.1, label: "self-supervised", lines: ["predict the next word"]}
+        rl: {kind: panel, x: 5.2, y: 2.7, w: 4.6, h: 2.1, label: "reinforcement", lines: ["reward good answers"]}
+
+  - short: When not
+    chapter: tradeoff
+    title: When ML is the wrong tool
+    body:
+      - "If a clear rule exists (tax calculation, access control), write the rule; it's exact, explainable and free. Use ML when the pattern is real but too fuzzy to write down, there's enough data, and some errors are acceptable."
+      - Always build the dumb baseline first (rules, a heuristic, or "most popular"). The model has to beat it by enough to pay for its data pipeline, monitoring and retraining.
+    callout: {kind: interview, text: "Opening an ML design with \"what's the baseline, and what's an error worth?\" signals maturity."}
+    metrics: {rules: 12, examples: 80000, acc: 93}
+    scene:
+      entities:
+        rules: {kind: guardrail, x: 1, y: 2, label: "hard rules", sub: "VIP → priority"}
+        model: {kind: model, x: 5, y: 2, label: "classifier"}
+        human: {kind: user, x: 8.6, y: 2, label: "human review", sub: "if confidence < 0.6"}
+      links:
+        a: {from: rules, to: model}
+        b: {from: model, to: human, style: dashed}
+      flows:
+        - {route: [a], kind: req, rate: 0.9}

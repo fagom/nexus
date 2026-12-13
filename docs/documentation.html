@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nexus documentation: install, use and develop</title>
+<meta name="description" content="How to install Nexus with Docker, configure AI keys and Langfuse, use lessons, labs and study plans, and develop or contribute.">
+<meta name="keywords" content="interview preparation, system design interview, AI system design, LLM interview, data structures and algorithms, coding interview practice, low-level design, learn Python, pandas, LangChain, LangGraph, Deep Agents, Langfuse, mock interview, study planner, self-hosted, open source">
+<meta name="author" content="Subhashis Pradhan">
+<link rel="canonical" href="https://fagom.github.io/nexus/documentation.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nexus">
+<meta property="og:title" content="Nexus documentation: install, use and develop">
+<meta property="og:description" content="How to install Nexus with Docker, configure AI keys and Langfuse, use lessons, labs and study plans, and develop or contribute.">
+<meta property="og:url" content="https://fagom.github.io/nexus/documentation.html">
+<meta property="og:image" content="https://fagom.github.io/nexus/screenshots/dashboard.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="index.html"><img src="favicon.svg" alt="" width="24" height="24"> Nexus</a>
+<nav><a href="index.html">Features</a><a href="documentation.html" aria-current="page">Documentation</a><a href="roadmap.html">Upcoming</a><a href="https://github.com/fagom/nexus">GitHub</a></nav></header>
+<main>
+<h1>Documentation</h1>
+<ul class="toc"><li><a href="#install">Install</a></li><li><a href="#configure">Configure</a></li><li><a href="#use">Use</a></li><li><a href="#labs">Labs</a></li><li><a href="#observability">Observability</a></li><li><a href="#develop">Develop</a></li><li><a href="#contribute">Contribute</a></li><li><a href="#troubleshoot">Troubleshooting</a></li></ul>
+
+<h2 id="install">Install</h2>
+<p>Requirements: <a href="https://docs.docker.com/get-docker/">Docker</a>, <a href="https://docs.astral.sh/uv/">uv</a>, <a href="https://pnpm.io">pnpm</a> with Node.js 20.19 or newer, and the <a href="https://supabase.com/docs/guides/cli">Supabase CLI</a>. Nexus is developed on macOS; Linux should work, and Windows through WSL has not been tried.</p>
+<pre><code>git clone https://github.com/fagom/nexus.git
+cd nexus
+./nexus runtimes   # once: download and build the code sandboxes
+./nexus start</code></pre>
+<p>Open <code>http://127.0.0.1:8200</code>. The first visit creates your account. <code>./nexus stop</code> stops the app.</p>
+
+<h2 id="configure">Configure</h2>
+<p>Settings live in <code>services/api/.env</code>, created on first start and never committed.</p>
+<table><tr><th>Setting</th><th>Purpose</th></tr>
+<tr><td><code>ANTHROPIC_API_KEY</code>, <code>OPENAI_API_KEY</code></td><td>Mock interviews, AI code review, live lab runs. Optional; calls are billed by the provider. Choose provider and model in the app's Settings.</td></tr>
+<tr><td><code>NEXUS_AUTH_SECRET</code></td><td>Sign-in secret, generated for you.</td></tr>
+<tr><td><code>NEXUS_DATABASE_URL</code></td><td>Postgres connection; defaults to the local Supabase database on port 57322.</td></tr>
+<tr><td><code>NEXUS_RUNNER_CONCURRENCY</code></td><td>How many code runs may execute at once.</td></tr></table>
+
+<h2 id="use">Use</h2>
+<ul><li><strong>Onboarding</strong> asks for your level, interview date, study days and focus.</li>
+<li><strong>Study plan</strong>: create one, then work from "Today". Use Rebalance after a missed stretch. Python and labs are scheduled only if you tick them.</li>
+<li><strong>Lessons</strong>: step with the arrow keys; mark completed to schedule reviews after 3, 10 and 30 days.</li>
+<li><strong>Problems</strong>: run the examples, then submit against hidden tests.</li>
+<li><strong>Mock interviews</strong>: need an API key.</li>
+<li><strong>Reset</strong> any part of your progress in Settings. Forgot the password: <code>./nexus reset-password</code>.</li></ul>
+
+<h2 id="labs">Labs</h2>
+<p>Each lab has notes, code cells you can edit and run, and tasks with a Check button. Running a cell replays the cells before it in a fresh sandbox with no network. The model is scripted, so results repeat; <em>Run with real model</em> uses your key, with limits on calls and output tokens.</p>
+
+<h2 id="observability">Observability</h2>
+<pre><code>./nexus observability up     # asks you to choose a Langfuse email and password
+./nexus restart</code></pre>
+<p>Langfuse runs at <code>http://localhost:3100</code>. Traces stay on your machine and can contain interview transcripts. It uses a few gigabytes of memory; <code>./nexus observability down</code> stops it.</p>
+
+<h2 id="develop">Develop</h2>
+<pre><code>./nexus dev           # API :8200 (reload), web http://127.0.0.1:5190
+./nexus test          # content check, API and web tests, type check
+./nexus test --full   # also every reference solution, code sample and lab</code></pre>
+<p>The web app is React and TypeScript (<code>apps/web</code>), the API is FastAPI (<code>services/api</code>), the curriculum is plain YAML, Markdown and Python in <code>content</code>, and migrations are in <code>supabase</code>.</p>
+
+<h2 id="contribute">Contribute</h2>
+<p>Read the <a href="https://github.com/fagom/nexus/blob/main/CONTRIBUTING.md">contributing guide</a>. Commits follow <a href="https://www.conventionalcommits.org">Conventional Commits</a>; write content in your own words.</p>
+
+<h2 id="troubleshoot">Troubleshooting</h2>
+<ul><li><strong>Docker is not running:</strong> start Docker Desktop and retry.</li>
+<li><strong>A language or lab fails to run:</strong> <code>./nexus runtimes</code>.</li>
+<li><strong>Port in use:</strong> set <code>NEXUS_PORT</code> before <code>./nexus start</code>.</li>
+<li><strong>Logs:</strong> <code>./nexus logs</code>.</li></ul>
+</main>
+<footer>Nexus is open source under the <a href="https://github.com/fagom/nexus/blob/main/LICENSE">AGPL-3.0</a>. Copyright © 2026 Subhashis Pradhan.</footer>
+</body>
+</html>

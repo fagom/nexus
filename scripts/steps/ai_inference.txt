@@ -1,0 +1,158 @@
+@ai-system-design/llms/reasoning-models
+> Ask | setup | Some questions need more than one pass
+A standard model answers token by token straight away. That is fast and cheap, and it fails more often on multi-step problems.
+= user fast
+f:
+> Think | technique | Reasoning before answering
+A reasoning model writes intermediate thinking, checks itself and backtracks before the final answer. You pay for those tokens and wait for them.
++ think
+tag: think amber many hidden tokens
+> Route | solution | Don't use it for everything
+A router sends easy requests to the fast model and hard ones to the reasoning model, with a budget for thinking.
++ router ans
+f: a b <>; c f
+> Verify | technique | Check, then escalate
+Where answers can be checked (tests, schema, arithmetic), try the cheap model first and escalate only on failure.
++ ver
+f: a b d e f
+> Trade | tradeoff | Latency and cost against quality
+Measure on your own tasks. More thinking helps hard problems and does little for lookups.
+*
+int: State which requests justify seconds of latency.
+
+@ai-system-design/inference/inference-basics
+> Request | setup | Two very different phases
+A request is a prompt of many tokens and an answer generated one token at a time.
+= prompt
+f:
+> Prefill | technique | Read the whole prompt at once
+All prompt tokens are processed in parallel. It is compute-bound and decides **time to first token**.
++ pre
+f: a
+hot: pre
+> Cache | technique | Keep the keys and values
+Attention results for every token are stored so they aren't recomputed.
++ kv
+f: a b ~data
+> Decode | solution | One token per step
+Each new token needs a pass over the model, limited by memory bandwidth. It decides **time per output token**.
++ dec out
+f: a b c d
+> Measure | tradeoff | Latency against throughput
+Bigger batches raise tokens per second and make each user wait longer. Report TTFT, time per token and throughput together.
+*
+int: Say which phase your workload is heavy in: long documents stress prefill, long answers stress decode.
+
+@ai-system-design/inference/kv-cache
+> Memory | setup | The GPU holds weights and cache
+What the weights don't use is left for the KV cache, and that limits how many requests run at once.
+= gpu
+f:
+> Size | technique | The arithmetic
+2 (keys and values) × layers × heads × head size × tokens × bytes. For a 70B-class model it is roughly 0.3 MB per token.
++ calc
+hot: gpu
+> Requests | problem | Every request grows its cache
+Long contexts eat memory quickly, so concurrency drops.
++ r1 r2
+f: b ~data; c ~data
+tip: Allocate in small pages rather than reserving the maximum length per request.
+> Prefix | solution | Share what is identical
+A common system prompt is computed once and reused, saving prefill time and memory.
++ pre
+f: a ~data; b; c
+ch: + prefix caching
+> Shrink | tradeoff | Smaller cache, more requests
+Fewer KV heads (grouped-query attention), 8-bit cache entries or offloading each save memory, with some cost in quality or speed.
+*
+int: Put stable content first in the prompt so the prefix matches.
+
+@ai-system-design/inference/batching
+> Arrive | setup | Requests come at any time, lengths vary
+A GPU is only efficient when working on many sequences together.
+= reqs gpu
+f:
+> Static | problem | Waiting for the slowest
+With fixed batches, short answers finish early and their slots sit idle until the longest one ends.
+hot: gpu
+> Continuous | solution | Swap requests every step
+The scheduler adds and removes sequences between decode steps, so slots are refilled at once.
++ q sched done
+f: a b c ~data; d
+ch: + continuous batching
+> Memory | technique | Admit by available cache
+Pages of KV memory are handed out as sequences grow; if memory runs out, a request is paused or recomputed.
++ kv
+f: e ~data
+> Chunk | tradeoff | Long prompts stall everyone
+Processing a huge prompt blocks decode steps. Split prefill into chunks, or run prefill and decode on separate GPUs.
+*
+int: Raise batch size until time per token breaks the target; that is your capacity.
+
+@ai-system-design/inference/quantization
+> Big | problem | 70B parameters at 16 bits
+About 140 GB of weights: more than one GPU holds, before any cache.
+= bf16
+hot: bf16
+f:
+> Fewer bits | technique | Store numbers more coarsely
+A quantiser maps weights, and optionally activations, to 8 or 4 bits, using sample data to choose the scales.
++ calib q
+f: a ~data; b ~data
+> Formats | solution | What you get
+FP8 roughly halves memory with little quality loss; INT4 quarters it and needs care.
++ fp8 int4
+f: a b ~data; c ~data; d ~data
+> Gate | tradeoff | Prove it on your tasks
+Average scores hide regressions in code, maths or rare languages. Evaluate before shipping.
++ ev
+f: e f ~data
+warn: Smaller weights speed up decode only if memory bandwidth was the limit.
+int: Name the quality check, not just the compression ratio.
+
+@ai-system-design/inference/speculative-decoding
+> Serial | problem | One token per big forward pass
+Decode spends most of its time reading the large model's weights to produce a single token.
+= ctx target out
+f: c; d
+hot: target
+sub: target one token per pass
+sub: out
+> Draft | technique | A small model guesses ahead
+It proposes several tokens cheaply.
++ draft
+f: a ~data
+> Verify | solution | Check them all in one pass
+The large model scores the guesses together, keeps the longest acceptable prefix and corrects the first miss.
+f: a b; c d
+ch: + draft and verify
+> Exact | insight | The output distribution is unchanged
+The acceptance rule makes results match what the large model would have produced, only faster.
+*
+> When | tradeoff | It isn't always a win
+Gains depend on the acceptance rate and on spare compute. With large batches the GPU is already busy and speculation can hurt.
+*
+int: Predictable text such as code edits benefits most.
+
+@ai-system-design/inference/gpu-memory-cost
+> Demand | setup | Work in tokens
+Requests per second × input and output tokens gives the throughput you need.
+= demand
+f:
+> Fit | technique | What one node holds
+Weights plus KV cache for the concurrent sequences must fit in GPU memory, with headroom.
++ node
+f: a ~data
+> Fleet | solution | Divide demand by measured throughput
+Load-test one node at your latency target, then size the fleet and price it per million tokens.
++ fleet
+f: a b ~data
+> Spare | technique | Plan for failure and peaks
+Add spare nodes and route by load.
++ lb g1 g2 g3 g4
+f: c; d; e
+tag: g4 blue spare
+> Levers | tradeoff | Lowering the bill
+Smaller or quantised models, prefix caching, better batching, reserved capacity and moving batch work off-peak.
+*
+int: Compare with an API price at your real utilisation; idle GPUs are the hidden cost.

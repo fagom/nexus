@@ -1,0 +1,84 @@
+# Step-through lesson; summary, key points, code, videos and Q&A come from _outline.yaml.
+metrics:
+  - {id: acc, label: "Accuracy", unit: "%"}
+  - {id: precision, label: "Precision", unit: "%"}
+  - {id: recall, label: "Recall", unit: "%"}
+  - {id: thr, label: "Threshold"}
+goals:
+  - {text: "See why accuracy misleads on imbalanced data", step: 0}
+  - {text: "Trade precision against recall with a threshold", step: 2}
+  - {text: "Connect offline metrics to business outcomes", step: 4}
+steps:
+  - short: Accuracy trap
+    chapter: problem
+    title: 99.9% accurate and useless
+    body:
+      - 1 in 1,000 transactions is fraud. A model that says **"never fraud"** is 99.9% accurate and catches nothing.
+      - When classes are imbalanced, accuracy hides exactly the cases you care about.
+    metrics: {acc: 99.9, precision: null, recall: 0, thr: null}
+    scene:
+      entities:
+        tx: {kind: crowd, x: 0, y: 2, label: "1,000,000 tx", count: 9}
+        model: {kind: model, x: 4.4, y: 2, label: "always says OK"}
+        fraud: {kind: note, x: 8.4, y: 2, label: "1,000 frauds missed", state: hot}
+      links:
+        a: {from: tx, to: model}
+        b: {from: model, to: fraud}
+      flows:
+        - {route: [a, b], kind: err, rate: 0.6}
+
+  - short: Confusion
+    chapter: technique
+    title: Count the four outcomes
+    body:
+      - "Compare predictions with the truth on a million transactions: **true positives** (fraud flagged: 800), **false negatives** (fraud missed: 200), **false positives** (good transactions flagged: 4,000), **true negatives** (the rest)."
+      - "**Precision** = TP / (TP + FP) = 800 / 4,800 ≈ 17%: of what we flag, how much is fraud. **Recall** = TP / (TP + FN) = 800 / 1,000 = 80%: of all fraud, how much we catch."
+    metrics: {acc: 99.6, precision: 17, recall: 80, thr: 0.5}
+    scene:
+      entities:
+        tp: {kind: panel, x: 0, y: 0.2, w: 4.6, h: 2.1, label: "true positive", lines: ["800 frauds flagged"]}
+        fn: {kind: panel, x: 5.2, y: 0.2, w: 4.6, h: 2.1, label: "false negative", lines: ["200 frauds missed"]}
+        fp: {kind: panel, x: 0, y: 2.7, w: 4.6, h: 2.1, label: "false positive", lines: ["4,000 good customers flagged"]}
+        tn: {kind: panel, x: 5.2, y: 2.7, w: 4.6, h: 2.1, label: "true negative", lines: ["995,000 left alone"]}
+
+  - short: Threshold
+    chapter: tradeoff
+    title: One dial, two metrics
+    body:
+      - The model outputs a fraud score from 0 to 1, and we pick a threshold. Raising it from 0.5 to 0.9 flags fewer transactions. Precision rises to 60%, recall falls to 55%.
+      - "There is no free lunch. The right threshold depends on costs: a missed fraud costs $400, and a blocked good customer costs maybe $15 in support and lost sales."
+    callout: {kind: tip, text: "A precision-recall curve shows every threshold at once. Its area (PR-AUC) compares models before you pick one."}
+    changes: ["~ threshold 0.5 → 0.9"]
+    metrics: {acc: 99.9, precision: 60, recall: 55, thr: 0.9}
+    scene:
+      entities:
+        lo: {kind: panel, x: 0, y: 0.4, w: 3, h: 3.6, label: "threshold 0.3", lines: ["precision 8%", "recall 92%", "many false alarms"]}
+        mid: {kind: panel, x: 3.4, y: 0.4, w: 3, h: 3.6, label: "threshold 0.5", lines: ["precision 17%", "recall 80%"]}
+        hi: {kind: panel, x: 6.8, y: 0.4, w: 3, h: 3.6, label: "threshold 0.9", lines: ["precision 60%", "recall 55%", "misses more fraud"]}
+
+  - short: Ranking
+    chapter: technique
+    title: Metrics for ranking and regression
+    body:
+      - "Search and recommendations are judged on order. **Precision@k** asks how many of the top k are relevant. **NDCG** gives more credit for relevant items near the top. **MRR** looks at how high the first good result is."
+      - "Numeric predictions (delivery time, demand) use **MAE** (average error in real units) or **RMSE** (punishes big misses more)."
+      - "For probabilities, check **calibration**: of the items scored 0.8, are 80% really positive? Downstream decisions such as pricing rely on it."
+    metrics: {acc: null, precision: null, recall: null, thr: null}
+    scene:
+      entities:
+        r: {kind: panel, x: 0, y: 0.2, w: 4.6, h: 4.4, label: "ranking", lines: ["precision@10", "NDCG@10", "MRR"]}
+        g: {kind: panel, x: 5.2, y: 0.2, w: 4.6, h: 4.4, label: "regression / probability", lines: ["MAE, RMSE", "calibration curve", "log loss"]}
+
+  - short: Business
+    chapter: insight
+    title: Offline metrics are a proxy
+    body:
+      - The fraud team cares about **dollars lost plus customers annoyed**, not F1. Translate the confusion matrix into money, pick the threshold that minimises cost, and confirm with an online experiment (A/B test) on the real business metric.
+      - Also track **guardrails**, metrics that must not get worse (e.g. checkout conversion), even when the target metric improves.
+    callout: {kind: interview, text: "Strong answers name an offline metric, an online metric and a guardrail, and explain how they connect."}
+    metrics: {acc: 99.9, precision: 45, recall: 68, thr: 0.8}
+    scene:
+      entities:
+        offline: {kind: panel, x: 0, y: 0.4, w: 3, h: 3.6, label: "offline", lines: ["PR-AUC", "recall @ 1% FPR"]}
+        online: {kind: panel, x: 3.4, y: 0.4, w: 3, h: 3.6, label: "online (A/B)", lines: ["fraud $ lost / day"]}
+        gr: {kind: panel, x: 6.8, y: 0.4, w: 3, h: 3.6, label: "guardrails", lines: ["checkout conversion", "support tickets"]}

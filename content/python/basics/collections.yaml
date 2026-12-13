@@ -1,0 +1,189 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: dataset
+      x: 0.0
+      y: 1.0
+      label: list
+      sub: ordered
+    n1:
+      kind: db
+      x: 4.0
+      y: 2.6
+      label: dict
+      sub: key to value
+    n2:
+      kind: cache
+      x: 8.0
+      y: 1.0
+      label: set
+      sub: unique
+    n3:
+      kind: queue
+      x: 12.0
+      y: 2.6
+      label: deque
+      sub: both ends
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Lists, Dicts, Sets and Tuples
+level: beginner
+minutes: 30
+summary: The four built-in containers, what each is fast at, and the collections module.
+key_points:
+- Dict and set lookups are constant time on average; list membership is linear.
+- Dicts keep insertion order.
+- deque appends and pops at both ends in constant time.
+interview:
+- q: Why is `x in my_list` a problem in a loop?
+  a: It scans the list each time, turning linear work into quadratic. Use a set.
+  level: advanced
+- q: What can be a dict key?
+  a: 'Any hashable object: immutable values such as strings, numbers and tuples of those.'
+  level: advanced
+further_reading:
+- title: Data structures
+  url: https://docs.python.org/3/tutorial/datastructures.html
+  source: python.org
+goals:
+- text: Pick a container by the operations you need
+  step: 1
+- text: Use Counter, defaultdict and deque
+  step: 3
+steps:
+- short: List
+  chapter: setup
+  title: Ordered and indexed
+  body:
+  - Append and index are fast; inserting at the front and searching are not.
+  scene:
+    entities:
+      n0:
+        kind: dataset
+        x: 0.0
+        y: 1.0
+        label: list
+        sub: ordered
+    links: {}
+    flows: []
+- short: Dict
+  chapter: technique
+  title: Lookup by key
+  body:
+  - The workhorse for counting, grouping and caching.
+  scene:
+    entities:
+      n0:
+        kind: dataset
+        x: 0.0
+        y: 1.0
+        label: list
+        sub: ordered
+      n1:
+        kind: db
+        x: 4.0
+        y: 2.6
+        label: dict
+        sub: key to value
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+    flows:
+    - route:
+      - l0
+      kind: req
+- short: Set
+  chapter: technique
+  title: Membership and algebra
+  body:
+  - Union, intersection and difference express intent directly.
+  scene:
+    entities:
+      n0:
+        kind: dataset
+        x: 0.0
+        y: 1.0
+        label: list
+        sub: ordered
+      n1:
+        kind: db
+        x: 4.0
+        y: 2.6
+        label: dict
+        sub: key to value
+      n2:
+        kind: cache
+        x: 8.0
+        y: 1.0
+        label: set
+        sub: unique
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Toolbox
+  chapter: insight
+  title: collections
+  body:
+  - '`Counter`, `defaultdict`, `deque` and `namedtuple` remove most hand-written bookkeeping.'
+  scene:
+    entities:
+      n0:
+        kind: dataset
+        x: 0.0
+        y: 1.0
+        label: list
+        sub: ordered
+      n1:
+        kind: db
+        x: 4.0
+        y: 2.6
+        label: dict
+        sub: key to value
+      n2:
+        kind: cache
+        x: 8.0
+        y: 1.0
+        label: set
+        sub: unique
+      n3:
+        kind: queue
+        x: 12.0
+        y: 2.6
+        label: deque
+        sub: both ends
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

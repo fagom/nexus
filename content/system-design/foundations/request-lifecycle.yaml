@@ -1,0 +1,297 @@
+title: How a Request Travels
+level: beginner
+minutes: 12
+summary: Follow one page load hop by hop — DNS, connection setup, the server, the database — and find where the time really goes.
+metrics:
+  - {id: dns, label: "DNS", unit: ms}
+  - {id: connect, label: "Connect", unit: ms}
+  - {id: server, label: "Server + DB", unit: ms}
+  - {id: transfer, label: "Transfer", unit: ms}
+  - {id: total, label: "Total", unit: ms}
+goals:
+  - {text: "What DNS does and why answers are cached", step: 1}
+  - {text: "Why a new connection costs round trips before any data moves", step: 2}
+  - {text: "The request path: browser → server → database → back", step: 4}
+  - {text: "Where page-load time actually goes", step: 6}
+  - {text: "Two fixes: keep connections warm, move bytes closer", step: 7}
+key_points:
+  - A URL is resolved to an IP address by DNS first; resolvers cache the answer for its TTL.
+  - TCP needs one round trip to set up, TLS 1.3 one more. On a fresh connection that is two round trips before the first byte of the request.
+  - Round-trip time is set by distance and the network, not by how fast your server is.
+  - Most of a typical page load is waiting on the network, not computing — which is why connection reuse, CDNs and fewer round trips matter so much.
+  - Measure each hop before optimising; the slowest hop is rarely where people first guess.
+steps:
+  - short: Press Enter
+    chapter: problem
+    title: Users say the shop feels slow
+    body:
+      - You can't speed something up until you know where its time goes. So let's follow one page load, from the moment someone presses Enter on `shop.example` to the moment the page appears.
+      - It takes about a fifth of a second. A surprising number of things happen in that time.
+    callout: {kind: insight, text: "Every web request is a conversation between several machines. Each exchange costs time, and the costs add up."}
+    metrics: {dns: null, connect: null, server: null, transfer: null, total: null}
+    scene:
+      entities:
+        you: {kind: client, x: 0, y: 2, label: "you", tags: [{text: "https://shop.example", tone: blue}]}
+
+  - short: Look up
+    chapter: technique
+    title: Find the address (DNS)
+    body:
+      - Networks route packets by numeric IP address, not by name. So the browser first asks a <span class="term">DNS resolver</span> — *what is the address of shop.example?*
+      - The resolver answers `203.0.113.7` in about 25 ms.
+    callout: {kind: tip, text: "DNS answers carry a time-to-live (TTL). Browsers, operating systems and resolvers cache them, so repeat visits usually skip this step."}
+    changes: ["+ DNS resolver", "+ lookup: 25 ms"]
+    metrics: {dns: 25, connect: null, server: null, transfer: null, total: 25}
+    scene:
+      entities:
+        you: {kind: client, x: 0, y: 2, label: "you"}
+        dns: {kind: dns, x: 3, y: 0, label: "DNS", sub: "resolver", tags: [{text: "→ 203.0.113.7", tone: amber}]}
+      links:
+        q: {from: you, to: dns, label: "where is shop.example?", both: true}
+      flows:
+        - {route: [q], kind: ping, bounce: true, rate: 0.8}
+
+  - short: Connect
+    chapter: technique
+    title: Open a connection (TCP + TLS)
+    body:
+      - The browser now opens a connection to `203.0.113.7`. The TCP handshake agrees to talk; the TLS handshake agrees on encryption keys. Each needs a <span class="term">round trip</span> — a message there and a reply back.
+      - Here the server is 35 ms away each way-and-back, so setting up the connection costs 70 ms before a single byte of the page is requested.
+    callout: {kind: insight, text: "Round-trip time (RTT) is set by physical distance and network hops. A faster server does nothing for it."}
+    changes: ["+ web server", "~ DNS answer now cached", "+ handshakes: 2 × 35 ms"]
+    metrics: {dns: 25, connect: 70, server: null, transfer: null, total: 95}
+    scene:
+      entities:
+        you: {kind: client, x: 0, y: 2, label: "you"}
+        dns: {kind: dns, x: 3, y: 0, label: "DNS", sub: "cached", state: faded}
+        web: {kind: server, x: 6, y: 2, label: "web server", sub: "203.0.113.7"}
+      links:
+        q: {from: you, to: dns, style: faint}
+        h: {from: you, to: web, label: "TCP + TLS handshake", both: true}
+      flows:
+        - {route: [h], kind: ping, bounce: true, rate: 1.2}
+
+  - short: Request
+    chapter: technique
+    title: Send the request
+    body:
+      - Over the open connection the browser sends `GET /products`. That is one more round trip — 35 ms of travel — plus the server parsing the request, checking the session cookie and running your code.
+    changes: ["+ request: 1 round trip"]
+    metrics: {dns: 25, connect: 70, server: 45, transfer: null, total: 140}
+    scene:
+      entities:
+        you: {kind: client, x: 0, y: 2, label: "you"}
+        dns: {kind: dns, x: 3, y: 0, label: "DNS", sub: "cached", state: faded}
+        web: {kind: server, x: 6, y: 2, label: "web server", load: 0.3}
+      links:
+        q: {from: you, to: dns, style: faint}
+        h: {from: you, to: web, label: "GET /products", both: true}
+      flows:
+        - {route: [h], kind: req, bounce: true, rate: 0.9}
+
+  - short: Database
+    chapter: technique
+    title: The server asks the database
+    body:
+      - The product list doesn't live in the web server — it lives in a <span class="term">database</span>. The server sends a query and waits for rows to come back; here that takes 20 ms.
+      - Watch the request go all the way in and the response come all the way back out.
+    callout: {kind: tip, text: "Keeping data in a database instead of the web server's memory is what later lets you run many identical web servers. (See Scaling.)"}
+    changes: ["+ database", "+ query: 20 ms"]
+    metrics: {dns: 25, connect: 70, server: 65, transfer: null, total: 160}
+    scene:
+      entities:
+        you: {kind: client, x: 0, y: 2, label: "you"}
+        dns: {kind: dns, x: 3, y: 0, label: "DNS", sub: "cached", state: faded}
+        web: {kind: server, x: 6, y: 2, label: "web server", load: 0.3}
+        db: {kind: db, x: 9, y: 2, label: "database", tags: [{text: "SELECT … 20 ms", tone: violet}]}
+      links:
+        q: {from: you, to: dns, style: faint}
+        h: {from: you, to: web, label: "GET /products", both: true}
+        s: {from: web, to: db, label: "query", both: true}
+      flows:
+        - {route: [h, s], kind: req, bounce: true, rate: 0.8}
+
+  - short: Response
+    chapter: solution
+    title: The response comes home
+    body:
+      - The server turns the rows into HTML and streams it back. Downloading the 60 KB page takes about 40 ms on this connection, because TCP starts slowly and ramps up its sending rate (*slow start*).
+      - The page appears after roughly 200 ms.
+    changes: ["+ transfer: 40 ms"]
+    metrics: {dns: 25, connect: 70, server: 65, transfer: 40, total: 200}
+    scene:
+      entities:
+        you: {kind: client, x: 0, y: 2, label: "you", tags: [{text: "page shown", tone: green}]}
+        dns: {kind: dns, x: 3, y: 0, label: "DNS", sub: "cached", state: faded}
+        web: {kind: server, x: 6, y: 2, label: "web server"}
+        db: {kind: db, x: 9, y: 2, label: "database"}
+      links:
+        q: {from: you, to: dns, style: faint}
+        h: {from: you, to: web, label: "200 OK · 60 KB", both: true}
+        s: {from: web, to: db, style: faint}
+      flows:
+        - {route: [h], kind: res, rate: 1.4, count: 3}
+
+  - short: Where time went
+    chapter: insight
+    title: Most of the time was waiting
+    body:
+      - Add it up. Of 200 ms, the server and database worked for maybe 30 ms. **Everything else was messages crossing the network** — the DNS lookup, two handshakes, the request, and the download.
+      - That is typical. Before tuning code, look at round trips.
+    callout: {kind: interview, text: "When asked \"how would you make this page faster?\", start by breaking the latency into hops. It shows you measure before you optimise."}
+    metrics: {dns: 25, connect: 70, server: 65, transfer: 40, total: 200}
+    scene:
+      entities:
+        you: {kind: client, x: 0, y: 2, label: "you"}
+        dns: {kind: dns, x: 3, y: 0, label: "DNS", state: faded}
+        web: {kind: server, x: 6, y: 2, label: "web server"}
+        db: {kind: db, x: 9, y: 2, label: "database"}
+        p: {kind: panel, x: 2.5, y: 4.2, w: 5, h: 2.6, label: "Where the 200 ms went", lines: ["DNS lookup          25 ms", "TCP + TLS           70 ms", "request + server    65 ms", "download            40 ms", "— waiting on the network: ~170 ms"]}
+      links:
+        q: {from: you, to: dns, style: faint}
+        h: {from: you, to: web, both: true}
+        s: {from: web, to: db, both: true}
+
+  - short: Faster
+    chapter: solution
+    title: "Two cheap fixes: reuse and move closer"
+    body:
+      - "**Keep connections alive.** The second request on the same connection skips both handshakes: 70 ms saved every time. HTTP/2 goes further and sends many requests over one connection at once."
+      - "**Move bytes closer.** A CDN edge 5 ms away serves the images, CSS and scripts — and even terminates TLS — so most round trips get 7× shorter."
+    callout: {kind: staff, text: "At scale you also cut the round trips themselves — preconnect hints, 0-RTT TLS resumption, inlining critical CSS, server push via 103 Early Hints. Know they exist; pick them by measuring."}
+    changes: ["~ connection reused", "+ CDN edge near the user"]
+    metrics: {dns: 0, connect: 0, server: 65, transfer: 15, total: 80}
+    scene:
+      entities:
+        you: {kind: client, x: 0, y: 2, label: "you", tags: [{text: "80 ms", tone: green}]}
+        cdn: {kind: cdn, x: 3, y: 4, label: "CDN edge", sub: "5 ms away", state: new}
+        web: {kind: server, x: 6, y: 2, label: "web server"}
+        db: {kind: db, x: 9, y: 2, label: "database"}
+      links:
+        h: {from: you, to: web, label: "reused connection", both: true}
+        e: {from: you, to: cdn, label: "static files", both: true}
+        s: {from: web, to: db, both: true}
+      flows:
+        - {route: [h, s], kind: req, bounce: true, rate: 1.1}
+        - {route: [e], kind: res, bounce: true, rate: 1.8}
+
+  - short: Recap
+    chapter: recap
+    title: Recap
+    body:
+      - A request costs **DNS** (cached after the first time), **connection setup** (round trips), **server work** (often the small part) and **transfer**.
+      - Round trips are set by distance. The big wins come from making fewer of them and making them shorter.
+    metrics: {dns: 0, connect: 0, server: 65, transfer: 15, total: 80}
+    scene:
+      entities:
+        you: {kind: client, x: 0, y: 2, label: "you"}
+        cdn: {kind: cdn, x: 3, y: 4, label: "CDN edge"}
+        web: {kind: server, x: 6, y: 2, label: "web server"}
+        db: {kind: db, x: 9, y: 2, label: "database"}
+      links:
+        h: {from: you, to: web, both: true}
+        e: {from: you, to: cdn, both: true}
+        s: {from: web, to: db, both: true}
+code:
+  - title: Time each phase of a request
+    note: "The sandbox has no network, so this simulates the phases with the numbers from the lesson. Change the RTT and see what dominates."
+    python: |
+      RTT_MS = 35          # round trip to the server
+      DNS_MS = 25
+      SERVER_MS = 10       # parse + your code
+      DB_MS = 20
+      PAGE_KB, BANDWIDTH_KB_PER_MS = 60, 1.5
+
+      def page_load(new_connection=True, dns_cached=False):
+          parts = {
+              "dns": 0 if dns_cached else DNS_MS,
+              "connect": 2 * RTT_MS if new_connection else 0,   # TCP + TLS 1.3
+              "request": RTT_MS + SERVER_MS + DB_MS,
+              "transfer": PAGE_KB / BANDWIDTH_KB_PER_MS,
+          }
+          return parts, sum(parts.values())
+
+      for label, kw in [("first visit", {}), ("warm connection", {"new_connection": False, "dns_cached": True})]:
+          parts, total = page_load(**kw)
+          print(f"{label:16} {total:6.0f} ms  " + "  ".join(f"{k}={v:.0f}" for k, v in parts.items()))
+    go: |
+      package main
+
+      import "fmt"
+
+      const (
+      	rttMs    = 35.0
+      	dnsMs    = 25.0
+      	serverMs = 10.0
+      	dbMs     = 20.0
+      	pageKB   = 60.0
+      	kbPerMs  = 1.5
+      )
+
+      func pageLoad(newConn, dnsCached bool) (map[string]float64, float64) {
+      	p := map[string]float64{"dns": dnsMs, "connect": 2 * rttMs, "request": rttMs + serverMs + dbMs, "transfer": pageKB / kbPerMs}
+      	if dnsCached {
+      		p["dns"] = 0
+      	}
+      	if !newConn {
+      		p["connect"] = 0
+      	}
+      	total := 0.0
+      	for _, v := range p {
+      		total += v
+      	}
+      	return p, total
+      }
+
+      func main() {
+      	for _, c := range []struct {
+      		name           string
+      		newConn, dnsOK bool
+      	}{{"first visit", true, false}, {"warm connection", false, true}} {
+      		p, total := pageLoad(c.newConn, c.dnsOK)
+      		fmt.Printf("%-16s %6.0f ms  dns=%.0f connect=%.0f request=%.0f transfer=%.0f\n",
+      			c.name, total, p["dns"], p["connect"], p["request"], p["transfer"])
+      	}
+      }
+    java: |
+      import java.util.LinkedHashMap;
+      import java.util.Map;
+
+      public class Main {
+          static final double RTT = 35, DNS = 25, SERVER = 10, DB = 20, PAGE_KB = 60, KB_PER_MS = 1.5;
+
+          static Map<String, Double> pageLoad(boolean newConn, boolean dnsCached) {
+              Map<String, Double> p = new LinkedHashMap<>();
+              p.put("dns", dnsCached ? 0 : DNS);
+              p.put("connect", newConn ? 2 * RTT : 0);
+              p.put("request", RTT + SERVER + DB);
+              p.put("transfer", PAGE_KB / KB_PER_MS);
+              return p;
+          }
+
+          public static void main(String[] args) {
+              String[] names = {"first visit", "warm connection"};
+              boolean[][] cases = {{true, false}, {false, true}};
+              for (int i = 0; i < 2; i++) {
+                  Map<String, Double> p = pageLoad(cases[i][0], cases[i][1]);
+                  double total = p.values().stream().mapToDouble(Double::doubleValue).sum();
+                  System.out.printf("%-16s %6.0f ms  %s%n", names[i], total, p);
+              }
+          }
+      }
+videos:
+  - {youtube_id: AlkDbnbv7dk, title: "What happens when you type a URL into your browser?", channel: "ByteByteGo", why: "A 5-minute visual of the same journey."}
+  - {youtube_id: 27r4Bzuj5NQ, title: "Everything You Need to Know About DNS", channel: "ByteByteGo", why: "Goes deeper on resolvers, record types and caching."}
+further_reading:
+  - {title: "What happens when you type a URL into your browser", url: "https://bytebytego.com/guides/what-happens-when-you-type-a-url-into-your-browser", source: ByteByteGo system-design-101}
+  - {title: "How does the DNS lookup work", url: "https://bytebytego.com/guides/how-does-the-domain-name-system-dns-lookup-work", source: ByteByteGo system-design-101}
+  - {title: "Latency numbers every programmer should know", url: "https://gist.github.com/jboner/2841832", source: Jonas Bonér}
+interview:
+  - q: A user in Sydney says your US-hosted site takes 2 seconds to load, while US users see 300 ms. Walk through how you would diagnose and fix it.
+    level: intermediate
+    a: |
+      Break the load into hops before guessing. From Sydney the RTT to the US is ~150–200 ms, so a cold page load pays it for DNS (if uncached), TCP, TLS, the HTML request, and then again for every round of dependent assets — easily 8–10 round trips, i.e. well over a second of pure waiting. Confirm with browser timing (Navigation/Resource Timing) or RUM data broken down by phase and region.
+      Fixes, cheapest first: serve static assets and terminate TLS at a CDN edge near Sydney; keep connections alive and use HTTP/2 or HTTP/3 to multiplex; cut dependent round trips (inline critical CSS, preconnect, fewer redirects); cache cacheable HTML at the edge. If dynamic reads dominate, add a read replica or regional deployment in APAC — which then raises consistency questions to discuss.
+  - q: Why does adding a faster CPU to the web server barely change page-load time for most sites?
+    level: beginner
+    a: Because most of the time is spent waiting on network round trips (DNS, handshakes, request/response, transfer), which are bounded by distance and protocol behaviour, not compute. Server time is often a small slice; optimise the largest slice first.

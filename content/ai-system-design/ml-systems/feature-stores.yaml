@@ -1,0 +1,458 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    events:
+      kind: stream
+      x: 0
+      y: 0.6
+      label: event stream
+    wh:
+      kind: db
+      x: 0
+      y: 3.6
+      label: warehouse
+    stream:
+      kind: worker
+      x: 3
+      y: 0.6
+      label: streaming jobs
+      sub: seconds fresh
+    batch:
+      kind: worker
+      x: 3
+      y: 3.6
+      label: batch jobs
+      sub: daily
+    online:
+      kind: featurestore
+      x: 6.2
+      y: 0.6
+      label: online store
+      sub: latest value · ms
+    offline:
+      kind: featurestore
+      x: 6.2
+      y: 3.6
+      label: offline store
+      sub: full history
+    serve:
+      kind: service
+      x: 9.4
+      y: 0.6
+      label: model service
+    train:
+      kind: gpu
+      x: 9.4
+      y: 3.6
+      label: training
+      sub: point-in-time join
+  links:
+    a:
+      from: events
+      to: stream
+    b:
+      from: wh
+      to: batch
+    c:
+      from: stream
+      to: online
+    d:
+      from: batch
+      to: online
+      style: dashed
+    e:
+      from: batch
+      to: offline
+    f:
+      from: stream
+      to: offline
+      style: dashed
+    g:
+      from: online
+      to: serve
+      label: feature vector
+    h:
+      from: offline
+      to: train
+      label: training set
+  flows:
+  - route:
+    - a
+    - c
+    - g
+    kind: data
+    rate: 1
+  - route:
+    - b
+    - e
+    - h
+    kind: data
+    rate: 0.5
+goals:
+- text: Explain offline/online stores and training-serving skew
+  step: 2
+- text: Build point-in-time correct training data
+  step: 3
+steps:
+- short: Skew
+  chapter: problem
+  title: Training and serving compute features differently
+  body:
+  - The model then sees different inputs in production than it learned from.
+  scene:
+    entities:
+      serve:
+        kind: service
+        x: 9.4
+        y: 0.6
+        label: model service
+      train:
+        kind: gpu
+        x: 9.4
+        y: 3.6
+        label: training
+        sub: point-in-time join
+    links: {}
+    flows: []
+- short: Online
+  chapter: technique
+  title: Fast lookups for serving
+  body:
+  - Recent values by key in milliseconds.
+  scene:
+    entities:
+      events:
+        kind: stream
+        x: 0
+        y: 0.6
+        label: event stream
+        state: new
+      stream:
+        kind: worker
+        x: 3
+        y: 0.6
+        label: streaming jobs
+        sub: seconds fresh
+        state: new
+      online:
+        kind: featurestore
+        x: 6.2
+        y: 0.6
+        label: online store
+        sub: latest value · ms
+        state: new
+      serve:
+        kind: service
+        x: 9.4
+        y: 0.6
+        label: model service
+      train:
+        kind: gpu
+        x: 9.4
+        y: 3.6
+        label: training
+        sub: point-in-time join
+    links:
+      a:
+        from: events
+        to: stream
+      c:
+        from: stream
+        to: online
+      g:
+        from: online
+        to: serve
+        label: feature vector
+    flows:
+    - route:
+      - a
+      - c
+      kind: data
+    - route:
+      - g
+      kind: req
+- short: Offline
+  chapter: technique
+  title: History for training
+  body:
+  - Every value with its timestamp.
+  scene:
+    entities:
+      events:
+        kind: stream
+        x: 0
+        y: 0.6
+        label: event stream
+      wh:
+        kind: db
+        x: 0
+        y: 3.6
+        label: warehouse
+        state: new
+      stream:
+        kind: worker
+        x: 3
+        y: 0.6
+        label: streaming jobs
+        sub: seconds fresh
+      batch:
+        kind: worker
+        x: 3
+        y: 3.6
+        label: batch jobs
+        sub: daily
+        state: new
+      online:
+        kind: featurestore
+        x: 6.2
+        y: 0.6
+        label: online store
+        sub: latest value · ms
+      offline:
+        kind: featurestore
+        x: 6.2
+        y: 3.6
+        label: offline store
+        sub: full history
+        state: new
+      serve:
+        kind: service
+        x: 9.4
+        y: 0.6
+        label: model service
+      train:
+        kind: gpu
+        x: 9.4
+        y: 3.6
+        label: training
+        sub: point-in-time join
+    links:
+      a:
+        from: events
+        to: stream
+      b:
+        from: wh
+        to: batch
+      c:
+        from: stream
+        to: online
+      d:
+        from: batch
+        to: online
+        style: dashed
+      e:
+        from: batch
+        to: offline
+      f:
+        from: stream
+        to: offline
+        style: dashed
+      g:
+        from: online
+        to: serve
+        label: feature vector
+      h:
+        from: offline
+        to: train
+        label: training set
+    flows:
+    - route:
+      - b
+      - e
+      kind: data
+    - route:
+      - h
+      kind: req
+- short: One
+  chapter: solution
+  title: One definition feeds both
+  body:
+  - Streaming and batch jobs write both stores from the same feature logic.
+  changes:
+  - + shared feature definitions
+  scene:
+    entities:
+      events:
+        kind: stream
+        x: 0
+        y: 0.6
+        label: event stream
+      wh:
+        kind: db
+        x: 0
+        y: 3.6
+        label: warehouse
+      stream:
+        kind: worker
+        x: 3
+        y: 0.6
+        label: streaming jobs
+        sub: seconds fresh
+      batch:
+        kind: worker
+        x: 3
+        y: 3.6
+        label: batch jobs
+        sub: daily
+      online:
+        kind: featurestore
+        x: 6.2
+        y: 0.6
+        label: online store
+        sub: latest value · ms
+      offline:
+        kind: featurestore
+        x: 6.2
+        y: 3.6
+        label: offline store
+        sub: full history
+      serve:
+        kind: service
+        x: 9.4
+        y: 0.6
+        label: model service
+      train:
+        kind: gpu
+        x: 9.4
+        y: 3.6
+        label: training
+        sub: point-in-time join
+    links:
+      a:
+        from: events
+        to: stream
+      b:
+        from: wh
+        to: batch
+      c:
+        from: stream
+        to: online
+      d:
+        from: batch
+        to: online
+        style: dashed
+      e:
+        from: batch
+        to: offline
+      f:
+        from: stream
+        to: offline
+        style: dashed
+      g:
+        from: online
+        to: serve
+        label: feature vector
+      h:
+        from: offline
+        to: train
+        label: training set
+    flows:
+    - route:
+      - a
+      - c
+      - g
+      kind: data
+      rate: 1
+    - route:
+      - b
+      - e
+      - h
+      kind: data
+      rate: 0.5
+- short: Time
+  chapter: tradeoff
+  title: Point-in-time joins
+  body:
+  - Training must use only values known at that moment, or the model learns from the future.
+  callout:
+    kind: interview
+    text: A store is worth it when many models share features; one model may not need it.
+  scene:
+    entities:
+      events:
+        kind: stream
+        x: 0
+        y: 0.6
+        label: event stream
+      wh:
+        kind: db
+        x: 0
+        y: 3.6
+        label: warehouse
+      stream:
+        kind: worker
+        x: 3
+        y: 0.6
+        label: streaming jobs
+        sub: seconds fresh
+      batch:
+        kind: worker
+        x: 3
+        y: 3.6
+        label: batch jobs
+        sub: daily
+      online:
+        kind: featurestore
+        x: 6.2
+        y: 0.6
+        label: online store
+        sub: latest value · ms
+      offline:
+        kind: featurestore
+        x: 6.2
+        y: 3.6
+        label: offline store
+        sub: full history
+      serve:
+        kind: service
+        x: 9.4
+        y: 0.6
+        label: model service
+      train:
+        kind: gpu
+        x: 9.4
+        y: 3.6
+        label: training
+        sub: point-in-time join
+    links:
+      a:
+        from: events
+        to: stream
+      b:
+        from: wh
+        to: batch
+      c:
+        from: stream
+        to: online
+      d:
+        from: batch
+        to: online
+        style: dashed
+      e:
+        from: batch
+        to: offline
+      f:
+        from: stream
+        to: offline
+        style: dashed
+      g:
+        from: online
+        to: serve
+        label: feature vector
+      h:
+        from: offline
+        to: train
+        label: training set
+    flows:
+    - route:
+      - a
+      - c
+      - g
+      kind: data
+      rate: 1
+    - route:
+      - b
+      - e
+      - h
+      kind: data
+      rate: 0.5

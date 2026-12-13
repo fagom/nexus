@@ -1,0 +1,573 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    loop:
+      kind: service
+      x: 4.0
+      y: 2.4
+      label: event loop
+    os:
+      kind: service
+      x: 9.0
+      y: 2.4
+      label: OS readiness
+      sub: epoll, kqueue
+    t1:
+      kind: worker
+      x: 0.0
+      y: 0.6
+      label: task 1
+    t2:
+      kind: worker
+      x: 0.0
+      y: 2.4
+      label: task 2
+    t3:
+      kind: worker
+      x: 0.0
+      y: 4.2
+      label: task 3
+    exec:
+      kind: worker
+      x: 4.0
+      y: 5.0
+      label: thread executor
+    net:
+      kind: crowd
+      x: 12.6
+      y: 2.4
+      label: sockets
+  links:
+    a:
+      from: t1
+      to: loop
+    b:
+      from: t2
+      to: loop
+    c:
+      from: t3
+      to: loop
+    d:
+      from: loop
+      to: os
+    e:
+      from: os
+      to: net
+    f:
+      from: loop
+      to: exec
+      style: dashed
+  flows: []
+title: Async I/O and Event Loops
+level: advanced
+minutes: 35
+summary: One thread serving thousands of waits — event loops, coroutines, blocking mistakes, and structured concurrency.
+key_points:
+- Async helps waiting, not computing.
+- A task yields only at await.
+- One blocking call stalls every task.
+- Give every task group a scope that waits for and cancels its children.
+interview:
+- q: Is async code free of races?
+  a: No. State can change across any await, so check-then-await-then-act is still a race.
+  level: advanced
+- q: Why does Go not need async/await?
+  a: Its runtime parks a goroutine on blocking I/O and runs another, so blocking code is already non-blocking to
+    the threads.
+  level: advanced
+code:
+- title: A hundred waits on one thread
+  note: Note the limit and the timeout.
+  python: |
+    import asyncio
+    import time
+
+    async def fetch(name, seconds, limit):
+        async with limit:                      # at most 10 requests in flight
+            await asyncio.sleep(seconds)       # yields to the event loop instead of blocking it
+            return name
+
+    async def main():
+        start, limit = time.time(), asyncio.Semaphore(10)
+        results = await asyncio.gather(*(fetch(i, 0.05, limit) for i in range(100)))
+        print(f"{len(results)} requests, 10 at a time: {time.time() - start:.1f} s on one thread")
+        try:
+            async with asyncio.timeout(0.1):   # cancel what takes too long
+                await asyncio.sleep(5)
+        except TimeoutError:
+            print("slow call cancelled after 0.1 s")
+
+    asyncio.run(main())
+  go: "package main\n\nimport (\n\t\"context\"\n\t\"fmt\"\n\t\"time\"\n)\n\n// Go has no async keyword: write blocking\
+    \ code and the runtime parks the goroutine.\nfunc fetch(ctx context.Context, d time.Duration) error {\n\tselect\
+    \ {\n\tcase <-time.After(d):\n\t\treturn nil\n\tcase <-ctx.Done(): // cancellation is passed down explicitly\n\
+    \t\treturn ctx.Err()\n\t}\n}\n\nfunc main() {\n\tctx := context.Background()\n\tstart := time.Now()\n\tdone\
+    \ := make(chan error)\n\tfor range 100 {\n\t\tgo func() { done <- fetch(ctx, 50*time.Millisecond) }()\n\t}\n\
+    \tfor range 100 {\n\t\t<-done\n\t}\n\tfmt.Println(\"100 concurrent requests in\", time.Since(start).Round(10*time.Millisecond))\n\
+    \n\tshort, cancel := context.WithTimeout(ctx, 100*time.Millisecond)\n\tdefer cancel()\n\tfmt.Println(\"slow\
+    \ call:\", fetch(short, 5*time.Second))\n}\n"
+  java: |
+    import java.util.concurrent.*;
+
+    public class Main {
+        static CompletableFuture<Integer> fetch(int id, ScheduledExecutorService timer) {
+            var f = new CompletableFuture<Integer>();
+            timer.schedule(() -> f.complete(id), 50, TimeUnit.MILLISECONDS);   // no thread waits
+            return f;
+        }
+
+        public static void main(String[] args) throws Exception {
+            var timer = Executors.newSingleThreadScheduledExecutor();
+            long start = System.nanoTime();
+            var all = java.util.stream.IntStream.range(0, 100).mapToObj(i -> fetch(i, timer)).toList();
+            CompletableFuture.allOf(all.toArray(CompletableFuture[]::new)).join();
+            int sum = all.stream().mapToInt(CompletableFuture::join).sum();
+            System.out.println("sum " + sum + " in " + (System.nanoTime() - start) / 1_000_000 + " ms");
+
+            var slow = new CompletableFuture<String>().orTimeout(100, TimeUnit.MILLISECONDS)
+                    .exceptionally(e -> "slow call timed out");
+            System.out.println(slow.join());
+            timer.shutdown();
+        }
+    }
+further_reading:
+- title: asyncio — Asynchronous I/O
+  url: https://docs.python.org/3/library/asyncio.html
+  source: Python docs
+goals:
+- text: Explain how an event loop multiplexes waits
+  step: 2
+- text: Avoid blocking the loop
+  step: 4
+- text: Compare async with threads and goroutines
+  step: 5
+steps:
+- short: Idea
+  chapter: setup
+  title: Do not wait in a thread
+  body:
+  - Most server time is waiting for the network. Register interest and do something else meanwhile.
+  scene:
+    entities:
+      loop:
+        kind: service
+        x: 4.0
+        y: 2.4
+        label: event loop
+      os:
+        kind: service
+        x: 9.0
+        y: 2.4
+        label: OS readiness
+        sub: epoll, kqueue
+      net:
+        kind: crowd
+        x: 12.6
+        y: 2.4
+        label: sockets
+    links:
+      d:
+        from: loop
+        to: os
+      e:
+        from: os
+        to: net
+    flows:
+    - route:
+      - d
+      - e
+      kind: req
+- short: Coroutines
+  chapter: technique
+  title: Pause at await
+  body:
+  - Each task runs until it awaits, then returns control to the loop.
+  changes:
+  - + one thread, many tasks
+  scene:
+    entities:
+      loop:
+        kind: service
+        x: 4.0
+        y: 2.4
+        label: event loop
+      os:
+        kind: service
+        x: 9.0
+        y: 2.4
+        label: OS readiness
+        sub: epoll, kqueue
+      t1:
+        kind: worker
+        x: 0.0
+        y: 0.6
+        label: task 1
+        state: new
+      t2:
+        kind: worker
+        x: 0.0
+        y: 2.4
+        label: task 2
+        state: new
+      t3:
+        kind: worker
+        x: 0.0
+        y: 4.2
+        label: task 3
+        state: new
+      net:
+        kind: crowd
+        x: 12.6
+        y: 2.4
+        label: sockets
+    links:
+      a:
+        from: t1
+        to: loop
+      b:
+        from: t2
+        to: loop
+      c:
+        from: t3
+        to: loop
+      d:
+        from: loop
+        to: os
+      e:
+        from: os
+        to: net
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - b
+      kind: req
+    - route:
+      - c
+      kind: req
+- short: Resume
+  chapter: solution
+  title: Ready events wake tasks
+  body:
+  - The operating system reports which sockets are ready; the loop resumes their tasks.
+  scene:
+    entities:
+      loop:
+        kind: service
+        x: 4.0
+        y: 2.4
+        label: event loop
+      os:
+        kind: service
+        x: 9.0
+        y: 2.4
+        label: OS readiness
+        sub: epoll, kqueue
+      t1:
+        kind: worker
+        x: 0.0
+        y: 0.6
+        label: task 1
+      t2:
+        kind: worker
+        x: 0.0
+        y: 2.4
+        label: task 2
+      t3:
+        kind: worker
+        x: 0.0
+        y: 4.2
+        label: task 3
+      net:
+        kind: crowd
+        x: 12.6
+        y: 2.4
+        label: sockets
+    links:
+      a:
+        from: t1
+        to: loop
+      b:
+        from: t2
+        to: loop
+      c:
+        from: t3
+        to: loop
+      d:
+        from: loop
+        to: os
+      e:
+        from: os
+        to: net
+    flows:
+    - route:
+      - e
+      - d
+      - a
+      kind: res
+- short: Blocking
+  chapter: problem
+  title: The frozen loop
+  body:
+  - A synchronous sleep, file read or heavy calculation stops every task at once.
+  callout:
+    kind: warning
+    text: One time.sleep in a coroutine stalls the whole server.
+  scene:
+    entities:
+      loop:
+        kind: service
+        x: 4.0
+        y: 2.4
+        label: event loop
+        state: hot
+      os:
+        kind: service
+        x: 9.0
+        y: 2.4
+        label: OS readiness
+        sub: epoll, kqueue
+      t1:
+        kind: worker
+        x: 0.0
+        y: 0.6
+        label: task 1
+      t2:
+        kind: worker
+        x: 0.0
+        y: 2.4
+        label: task 2
+        state: dead
+      t3:
+        kind: worker
+        x: 0.0
+        y: 4.2
+        label: task 3
+        state: dead
+      net:
+        kind: crowd
+        x: 12.6
+        y: 2.4
+        label: sockets
+    links:
+      a:
+        from: t1
+        to: loop
+      b:
+        from: t2
+        to: loop
+      c:
+        from: t3
+        to: loop
+      d:
+        from: loop
+        to: os
+      e:
+        from: os
+        to: net
+    flows: []
+- short: Offload
+  chapter: technique
+  title: Send it elsewhere
+  body:
+  - Run blocking calls in an executor and CPU work in processes.
+  scene:
+    entities:
+      loop:
+        kind: service
+        x: 4.0
+        y: 2.4
+        label: event loop
+      os:
+        kind: service
+        x: 9.0
+        y: 2.4
+        label: OS readiness
+        sub: epoll, kqueue
+      t1:
+        kind: worker
+        x: 0.0
+        y: 0.6
+        label: task 1
+      t2:
+        kind: worker
+        x: 0.0
+        y: 2.4
+        label: task 2
+      t3:
+        kind: worker
+        x: 0.0
+        y: 4.2
+        label: task 3
+      exec:
+        kind: worker
+        x: 4.0
+        y: 5.0
+        label: thread executor
+        state: new
+      net:
+        kind: crowd
+        x: 12.6
+        y: 2.4
+        label: sockets
+    links:
+      a:
+        from: t1
+        to: loop
+      b:
+        from: t2
+        to: loop
+      c:
+        from: t3
+        to: loop
+      d:
+        from: loop
+        to: os
+      e:
+        from: os
+        to: net
+      f:
+        from: loop
+        to: exec
+        style: dashed
+    flows:
+    - route:
+      - f
+      kind: req
+- short: Races
+  chapter: tradeoff
+  title: Still possible
+  body:
+  - Between two awaits you are alone; across one, anything may change. Use async locks around such sections.
+  scene:
+    entities:
+      loop:
+        kind: service
+        x: 4.0
+        y: 2.4
+        label: event loop
+      os:
+        kind: service
+        x: 9.0
+        y: 2.4
+        label: OS readiness
+        sub: epoll, kqueue
+      t1:
+        kind: worker
+        x: 0.0
+        y: 0.6
+        label: task 1
+      t2:
+        kind: worker
+        x: 0.0
+        y: 2.4
+        label: task 2
+      t3:
+        kind: worker
+        x: 0.0
+        y: 4.2
+        label: task 3
+      exec:
+        kind: worker
+        x: 4.0
+        y: 5.0
+        label: thread executor
+      net:
+        kind: crowd
+        x: 12.6
+        y: 2.4
+        label: sockets
+    links:
+      a:
+        from: t1
+        to: loop
+      b:
+        from: t2
+        to: loop
+      c:
+        from: t3
+        to: loop
+      d:
+        from: loop
+        to: os
+      e:
+        from: os
+        to: net
+      f:
+        from: loop
+        to: exec
+        style: dashed
+    flows:
+    - route:
+      - a
+      - d
+      kind: req
+- short: Structure
+  chapter: recap
+  title: No orphan tasks
+  body:
+  - A task group waits for all children and cancels siblings when one fails.
+  callout:
+    kind: staff
+    text: Choose async for very many mostly idle connections; choose threads or goroutines when simplicity matters
+      more.
+  scene:
+    entities:
+      loop:
+        kind: service
+        x: 4.0
+        y: 2.4
+        label: event loop
+      os:
+        kind: service
+        x: 9.0
+        y: 2.4
+        label: OS readiness
+        sub: epoll, kqueue
+      t1:
+        kind: worker
+        x: 0.0
+        y: 0.6
+        label: task 1
+      t2:
+        kind: worker
+        x: 0.0
+        y: 2.4
+        label: task 2
+      t3:
+        kind: worker
+        x: 0.0
+        y: 4.2
+        label: task 3
+      exec:
+        kind: worker
+        x: 4.0
+        y: 5.0
+        label: thread executor
+      net:
+        kind: crowd
+        x: 12.6
+        y: 2.4
+        label: sockets
+    links:
+      a:
+        from: t1
+        to: loop
+      b:
+        from: t2
+        to: loop
+      c:
+        from: t3
+        to: loop
+      d:
+        from: loop
+        to: os
+      e:
+        from: os
+        to: net
+      f:
+        from: loop
+        to: exec
+        style: dashed
+    flows: []

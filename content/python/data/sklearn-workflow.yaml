@@ -1,0 +1,150 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: dataset
+      x: 0.0
+      y: 1.0
+      label: data
+    n1:
+      kind: service
+      x: 4.0
+      y: 2.6
+      label: split
+    n2:
+      kind: model
+      x: 8.0
+      y: 1.0
+      label: pipeline
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: metrics
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: The scikit-learn Workflow
+level: intermediate
+minutes: 40
+summary: Split, pipeline, fit, evaluate and cross-validate without leaking.
+key_points:
+- Hold out a test set before looking at anything.
+- A pipeline fits preprocessing on training folds only.
+- Compare against a trivial baseline.
+interview:
+- q: Why a pipeline?
+  a: It applies the same steps to train and new data and prevents statistics from the test data leaking into training.
+  level: advanced
+- q: Accuracy is 99% on imbalanced data; good?
+  a: Possibly useless. Check precision, recall and a baseline that predicts the majority class.
+  level: advanced
+further_reading:
+- title: scikit-learn getting started
+  url: https://scikit-learn.org/stable/getting_started.html
+  source: scikit-learn.org
+goals:
+- text: Build a pipeline and evaluate it honestly
+  step: 1
+- text: Explain why preprocessing belongs inside the pipeline
+  step: 2
+steps:
+- short: Split
+  chapter: setup
+  title: Train and test
+  body:
+  - '`train_test_split(X, y, stratify=y, random_state=0)`'
+  scene:
+    entities:
+      n0:
+        kind: dataset
+        x: 0.0
+        y: 1.0
+        label: data
+    links: {}
+    flows: []
+- short: Pipeline
+  chapter: technique
+  title: Steps as one estimator
+  body:
+  - '`make_pipeline(StandardScaler(), LogisticRegression())`'
+  scene:
+    entities:
+      n0:
+        kind: dataset
+        x: 0.0
+        y: 1.0
+        label: data
+      n1:
+        kind: service
+        x: 4.0
+        y: 2.6
+        label: split
+        state: new
+      n2:
+        kind: model
+        x: 8.0
+        y: 1.0
+        label: pipeline
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Validate
+  chapter: insight
+  title: Cross-validation
+  body:
+  - '`cross_val_score` gives a spread, not one lucky number.'
+  scene:
+    entities:
+      n0:
+        kind: dataset
+        x: 0.0
+        y: 1.0
+        label: data
+      n1:
+        kind: service
+        x: 4.0
+        y: 2.6
+        label: split
+      n2:
+        kind: model
+        x: 8.0
+        y: 1.0
+        label: pipeline
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: metrics
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

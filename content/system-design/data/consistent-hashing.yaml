@@ -1,0 +1,413 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    ring:
+      kind: panel
+      x: 2.4
+      y: 0
+      w: 4.6
+      h: 4.6
+      label: hash ring 0 … 2³²−1
+      lines:
+      - ''
+      - A#0   B#0   C#0
+      - A#1   C#1   B#1
+      - … 200 vnodes per server
+      - key → first vnode clockwise
+    k:
+      kind: note
+      x: 0
+      y: 2.2
+      label: hash(user:42) = 0x8c…
+    a:
+      kind: cache
+      x: 9
+      y: 0.4
+      label: cache A
+      load: 0.33
+    b:
+      kind: cache
+      x: 9
+      y: 2.2
+      label: cache B
+      load: 0.33
+    c:
+      kind: cache
+      x: 9
+      y: 4
+      label: cache C
+      load: 0.34
+    e:
+      kind: cache
+      x: 11.4
+      y: 2.2
+      label: new node E
+      state: new
+      sub: takes ~1/N
+  links:
+    l0:
+      from: k
+      to: ring
+    l1:
+      from: ring
+      to: b
+      label: owner
+    l2:
+      from: a
+      to: e
+      style: dashed
+    l3:
+      from: b
+      to: e
+      style: dashed
+    l4:
+      from: c
+      to: e
+      style: dashed
+  flows:
+  - route:
+    - l0
+    - l1
+    kind: req
+    rate: 0.8
+goals:
+- text: Explain why hash(key) mod N breaks on resize
+  step: 2
+- text: Describe the hash ring and virtual nodes
+  step: 3
+steps:
+- short: Modulo
+  chapter: problem
+  title: hash(key) mod N moves almost everything
+  body:
+  - 'With three cache nodes, `hash % 3` picks one. Add a fourth and about three quarters of keys change node: the
+    cache goes cold and the database takes the hit.'
+  scene:
+    entities:
+      k:
+        kind: note
+        x: 0
+        y: 2.2
+        label: hash(user:42) = 0x8c…
+      a:
+        kind: cache
+        x: 9
+        y: 0.4
+        label: cache A
+        load: 0.33
+      b:
+        kind: cache
+        x: 9
+        y: 2.2
+        label: cache B
+        load: 0.33
+      c:
+        kind: cache
+        x: 9
+        y: 4
+        label: cache C
+        load: 0.34
+    links: {}
+    flows: []
+- short: Ring
+  chapter: solution
+  title: Put keys and nodes on a circle
+  body:
+  - Hash both onto the same ring. A key belongs to the first node clockwise from its position.
+  scene:
+    entities:
+      ring:
+        kind: panel
+        x: 2.4
+        y: 0
+        w: 4.6
+        h: 4.6
+        label: hash ring 0 … 2³²−1
+        lines:
+        - ''
+        - A#0   B#0   C#0
+        - A#1   C#1   B#1
+        - … 200 vnodes per server
+        - key → first vnode clockwise
+        state: new
+      k:
+        kind: note
+        x: 0
+        y: 2.2
+        label: hash(user:42) = 0x8c…
+      a:
+        kind: cache
+        x: 9
+        y: 0.4
+        label: cache A
+        load: 0.33
+      b:
+        kind: cache
+        x: 9
+        y: 2.2
+        label: cache B
+        load: 0.33
+      c:
+        kind: cache
+        x: 9
+        y: 4
+        label: cache C
+        load: 0.34
+    links:
+      l0:
+        from: k
+        to: ring
+      l1:
+        from: ring
+        to: b
+        label: owner
+    flows:
+    - route:
+      - l0
+      kind: req
+    - route:
+      - l1
+      kind: req
+- short: Add
+  chapter: technique
+  title: Only one arc moves
+  body:
+  - Node E takes over just the keys between it and its predecessor, roughly 1/N of the total. Everything else stays
+    where it was.
+  changes:
+  - + node E, ~1/4 of keys move
+  scene:
+    entities:
+      ring:
+        kind: panel
+        x: 2.4
+        y: 0
+        w: 4.6
+        h: 4.6
+        label: hash ring 0 … 2³²−1
+        lines:
+        - ''
+        - A#0   B#0   C#0
+        - A#1   C#1   B#1
+        - … 200 vnodes per server
+        - key → first vnode clockwise
+      k:
+        kind: note
+        x: 0
+        y: 2.2
+        label: hash(user:42) = 0x8c…
+      a:
+        kind: cache
+        x: 9
+        y: 0.4
+        label: cache A
+        load: 0.33
+      b:
+        kind: cache
+        x: 9
+        y: 2.2
+        label: cache B
+        load: 0.33
+      c:
+        kind: cache
+        x: 9
+        y: 4
+        label: cache C
+        load: 0.34
+      e:
+        kind: cache
+        x: 11.4
+        y: 2.2
+        label: new node E
+        state: new
+        sub: takes ~1/N
+    links:
+      l0:
+        from: k
+        to: ring
+      l1:
+        from: ring
+        to: b
+        label: owner
+      l2:
+        from: a
+        to: e
+        style: dashed
+      l3:
+        from: b
+        to: e
+        style: dashed
+      l4:
+        from: c
+        to: e
+        style: dashed
+    flows:
+    - route:
+      - l2
+      kind: data
+    - route:
+      - l3
+      kind: data
+    - route:
+      - l4
+      kind: data
+- short: Virtual
+  chapter: technique
+  title: Many points per node
+  body:
+  - With one point each, arcs are very uneven. Giving every node 100 or more **virtual nodes** evens the load and
+    spreads a failed node's keys across all survivors.
+  callout:
+    kind: tip
+    text: Bigger machines get more virtual nodes.
+  scene:
+    entities:
+      ring:
+        kind: panel
+        x: 2.4
+        y: 0
+        w: 4.6
+        h: 4.6
+        label: hash ring 0 … 2³²−1
+        lines:
+        - ''
+        - A#0   B#0   C#0
+        - A#1   C#1   B#1
+        - … 200 vnodes per server
+        - key → first vnode clockwise
+      k:
+        kind: note
+        x: 0
+        y: 2.2
+        label: hash(user:42) = 0x8c…
+      a:
+        kind: cache
+        x: 9
+        y: 0.4
+        label: cache A
+        load: 0.33
+      b:
+        kind: cache
+        x: 9
+        y: 2.2
+        label: cache B
+        load: 0.33
+      c:
+        kind: cache
+        x: 9
+        y: 4
+        label: cache C
+        load: 0.34
+      e:
+        kind: cache
+        x: 11.4
+        y: 2.2
+        label: new node E
+        state: new
+        sub: takes ~1/N
+    links:
+      l0:
+        from: k
+        to: ring
+      l1:
+        from: ring
+        to: b
+        label: owner
+      l2:
+        from: a
+        to: e
+        style: dashed
+      l3:
+        from: b
+        to: e
+        style: dashed
+      l4:
+        from: c
+        to: e
+        style: dashed
+    flows:
+    - route:
+      - l0
+      - l1
+      kind: req
+      rate: 0.8
+- short: Limits
+  chapter: tradeoff
+  title: It balances keys, not traffic
+  body:
+  - One celebrity key is still one key. Cache it locally, replicate it or split it.
+  callout:
+    kind: interview
+    text: 'Name where it''s used: cache clusters, Dynamo-style stores, and some load balancers.'
+  scene:
+    entities:
+      ring:
+        kind: panel
+        x: 2.4
+        y: 0
+        w: 4.6
+        h: 4.6
+        label: hash ring 0 … 2³²−1
+        lines:
+        - ''
+        - A#0   B#0   C#0
+        - A#1   C#1   B#1
+        - … 200 vnodes per server
+        - key → first vnode clockwise
+      k:
+        kind: note
+        x: 0
+        y: 2.2
+        label: hash(user:42) = 0x8c…
+      a:
+        kind: cache
+        x: 9
+        y: 0.4
+        label: cache A
+        load: 0.33
+        state: hot
+      b:
+        kind: cache
+        x: 9
+        y: 2.2
+        label: cache B
+        load: 0.33
+      c:
+        kind: cache
+        x: 9
+        y: 4
+        label: cache C
+        load: 0.34
+      e:
+        kind: cache
+        x: 11.4
+        y: 2.2
+        label: new node E
+        state: new
+        sub: takes ~1/N
+    links:
+      l0:
+        from: k
+        to: ring
+      l1:
+        from: ring
+        to: b
+        label: owner
+      l2:
+        from: a
+        to: e
+        style: dashed
+      l3:
+        from: b
+        to: e
+        style: dashed
+      l4:
+        from: c
+        to: e
+        style: dashed
+    flows:
+    - route:
+      - l0
+      - l1
+      kind: req
+      rate: 0.8

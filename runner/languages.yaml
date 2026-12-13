@@ -1,0 +1,97 @@
+# Code runner languages. Each run is one throwaway container: no network, capped memory/CPU/PIDs,
+# read-only root, non-root user. The source arrives base64-encoded in $NEXUS_SRC and is decoded into
+# a tmpfs, so the API needs no bind mounts (works the same on a Mac and on a server).
+#
+# Add a language: pick an official image, the file name the toolchain expects, and the command.
+
+python:
+  label: Python 3.13
+  image: python:3.13-slim
+  file: main.py
+  monaco: python
+  run: python -u main.py
+  memory: 256m
+  timeout_s: 10
+  starter: |
+    def main():
+        name = input().strip() or "world"
+        print(f"Hello, {name}!")
+
+
+    if __name__ == "__main__":
+        main()
+
+go:
+  label: Go 1.24
+  image: golang:1.24-alpine
+  file: main.go
+  monaco: go
+  run: go run main.go
+  memory: 512m
+  timeout_s: 15
+  env:
+    GOCACHE: /cache/go-build
+    GOTOOLCHAIN: local
+    CGO_ENABLED: "0"
+  cache_volume: nexus-gocache
+  starter: |
+    package main
+
+    import (
+    	"bufio"
+    	"fmt"
+    	"os"
+    	"strings"
+    )
+
+    func main() {
+    	reader := bufio.NewReader(os.Stdin)
+    	name, _ := reader.ReadString('\n')
+    	name = strings.TrimSpace(name)
+    	if name == "" {
+    		name = "world"
+    	}
+    	fmt.Printf("Hello, %s!\n", name)
+    }
+
+java:
+  label: Java 21
+  image: eclipse-temurin:21-jdk
+  file: Main.java
+  monaco: java
+  run: java -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xshare:auto Main.java
+  memory: 512m
+  timeout_s: 20
+  starter: |
+    import java.util.Scanner;
+
+    public class Main {
+        public static void main(String[] args) {
+            Scanner in = new Scanner(System.in);
+            String name = in.hasNextLine() ? in.nextLine().trim() : "";
+            if (name.isEmpty()) name = "world";
+            System.out.println("Hello, " + name + "!");
+        }
+    }
+
+# Hands-on labs: data and AI libraries preinstalled (built locally from runner/python-ds).
+python-ds:
+  label: Python 3.13 + data & AI
+  image: nexus-python-ds:1
+  build: python-ds
+  judge: false
+  file: main.py
+  monaco: python
+  run: python -u main.py
+  memory: 1g
+  timeout_s: 40
+  env:
+    OMP_NUM_THREADS: "1"
+    OPENBLAS_NUM_THREADS: "1"
+    MPLCONFIGDIR: /tmp/mpl
+  starter: |
+    import numpy as np
+    import pandas as pd
+
+    df = pd.DataFrame({"x": np.arange(5), "y": np.arange(5) ** 2})
+    print(df)

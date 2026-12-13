@@ -1,0 +1,109 @@
+# Step-through lesson; summary, key points, code, videos and Q&A come from _outline.yaml.
+metrics:
+  - {id: layers, label: "Layers"}
+  - {id: params, label: "Parameters"}
+  - {id: acc, label: "Accuracy", unit: "%"}
+goals:
+  - {text: "Explain a neuron as weighted sum + non-linearity", step: 0}
+  - {text: "See why depth lets networks learn features", step: 2}
+  - {text: "Know the main architecture families", step: 4}
+steps:
+  - short: Neuron
+    chapter: setup
+    title: One neuron
+    body:
+      - "A neuron takes inputs (say an email's features: has a link, number of exclamation marks, sender age), multiplies each by a **weight**, adds a **bias**, and passes the sum through an **activation** function such as ReLU (`max(0, x)`) or sigmoid."
+      - On its own that's logistic regression. It can only draw a straight line between classes.
+    metrics: {layers: 1, params: 4, acc: 78}
+    scene:
+      entities:
+        x1: {kind: note, x: 0, y: 0.4, label: "has_link"}
+        x2: {kind: note, x: 0, y: 2.2, label: "!!! count"}
+        x3: {kind: note, x: 0, y: 4, label: "sender_age"}
+        n: {kind: model, x: 4.4, y: 2.2, label: "Σ w·x + b → σ"}
+        out: {kind: note, x: 8.4, y: 2.2, label: "P(spam)"}
+      links:
+        a: {from: x1, to: n, label: "w1"}
+        b: {from: x2, to: n, label: "w2"}
+        c: {from: x3, to: n, label: "w3"}
+        d: {from: n, to: out}
+      flows:
+        - {route: [a, d], kind: data, rate: 0.8}
+        - {route: [b], kind: data, rate: 0.8}
+        - {route: [c], kind: data, rate: 0.8}
+
+  - short: Not linear
+    chapter: problem
+    title: Some patterns aren't a straight line
+    body:
+      - "Spam is likely if there's a link *and* the sender is new, but not if either is true alone. No single straight line separates those cases (the classic XOR problem)."
+      - Stacking neurons fixes this, *but only because of the activation*. Without a non-linearity, many layers collapse into one linear function.
+    metrics: {layers: 1, params: 4, acc: 78}
+    scene:
+      entities:
+        p: {kind: panel, x: 1.5, y: 0.2, w: 7, h: 4.4, label: "link × new sender", lines: ["link, new sender → spam", "link, old sender → ok", "no link, new sender → ok", "no link, old sender → ok"]}
+
+  - short: Layers
+    chapter: solution
+    title: Hidden layers learn features
+    body:
+      - A **hidden layer** of neurons computes intermediate features. One might learn "new sender with a link", another "shouting". The output neuron combines them.
+      - In deep networks, early layers learn simple features (edges, character patterns) and later layers combine them into concepts (faces, intent). Nobody hand-designs those features.
+    changes: ["+ hidden layer of 16 neurons"]
+    metrics: {layers: 2, params: 81, acc: 94}
+    scene:
+      entities:
+        x: {kind: note, x: 0, y: 2.2, label: "inputs"}
+        h1: {kind: model, x: 3.2, y: 0.4, label: "h1", sub: "link & new"}
+        h2: {kind: model, x: 3.2, y: 2.2, label: "h2", sub: "shouting"}
+        h3: {kind: model, x: 3.2, y: 4, label: "h3 …"}
+        o: {kind: model, x: 6.8, y: 2.2, label: "output"}
+        out: {kind: note, x: 9.4, y: 2.2, label: "P(spam)"}
+      links:
+        a: {from: x, to: h1}
+        b: {from: x, to: h2}
+        c: {from: x, to: h3}
+        d: {from: h1, to: o}
+        e: {from: h2, to: o}
+        f: {from: h3, to: o}
+        g: {from: o, to: out}
+      flows:
+        - {route: [a, d, g], kind: data, rate: 0.8}
+        - {route: [b, e], kind: data, rate: 0.8}
+        - {route: [c, f], kind: data, rate: 0.8}
+
+  - short: Training
+    chapter: technique
+    title: Training is the same loop at scale
+    body:
+      - Training works the same way as for a single neuron. Run the forward pass, compute the loss, **backpropagate** gradients layer by layer with the chain rule, and update every weight.
+      - Modern networks have millions to trillions of parameters. That's why they need GPUs, which do the underlying matrix multiplications thousands at a time.
+    metrics: {layers: 2, params: 81, acc: 94}
+    scene:
+      entities:
+        data: {kind: dataset, x: 0, y: 2, label: "batch"}
+        net: {kind: model, x: 4, y: 2, label: "network", sub: "forward"}
+        loss: {kind: note, x: 8, y: 2, label: "loss"}
+        gpu: {kind: gpu, x: 4, y: 4.4, label: "GPU", sub: "matrix multiplies"}
+      links:
+        a: {from: data, to: net}
+        b: {from: net, to: loss}
+        c: {from: loss, to: net, label: "gradients", via: [[8, 0.4], [4, 0.4]], style: dashed}
+        g: {from: gpu, to: net, style: faint}
+      flows:
+        - {route: [a, b], kind: data, rate: 0.9}
+        - {route: [c], kind: ping, rate: 0.9}
+
+  - short: Families
+    chapter: insight
+    title: Architectures follow the data
+    body:
+      - "**MLPs** (stacked dense layers) for tabular features. **CNNs** slide small filters over images, reusing weights across positions. **RNNs** processed sequences one step at a time and have been largely replaced by **Transformers**, which look at the whole sequence at once with attention."
+      - Each architecture builds in an assumption about the data (locality for images, order for text), so it needs less data to learn.
+    metrics: {layers: 96, params: 70B, acc: null}
+    scene:
+      entities:
+        m: {kind: panel, x: 0, y: 0.2, w: 4.6, h: 2.1, label: "MLP", lines: ["tabular features"]}
+        c: {kind: panel, x: 5.2, y: 0.2, w: 4.6, h: 2.1, label: "CNN", lines: ["images, audio spectrograms"]}
+        r: {kind: panel, x: 0, y: 2.7, w: 4.6, h: 2.1, label: "RNN / LSTM", lines: ["older sequence models"]}
+        t: {kind: panel, x: 5.2, y: 2.7, w: 4.6, h: 2.1, label: "Transformer", lines: ["text, code, images, everything"]}

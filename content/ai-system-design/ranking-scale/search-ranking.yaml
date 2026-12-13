@@ -1,0 +1,639 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    user:
+      kind: client
+      x: 0.0
+      y: 2.5
+      label: query
+    qu:
+      kind: service
+      x: 3.5
+      y: 2.5
+      label: query understanding
+    lex:
+      kind: search
+      x: 7.0
+      y: 0.6
+      label: inverted index
+    vec:
+      kind: vectordb
+      x: 7.0
+      y: 4.4
+      label: vector index
+    l1:
+      kind: worker
+      x: 10.5
+      y: 2.5
+      label: first-stage rank
+    l2:
+      kind: reranker
+      x: 14.0
+      y: 2.5
+      label: learned ranker
+    log:
+      kind: stream
+      x: 14.0
+      y: 5.4
+      label: clicks + positions
+    judge:
+      kind: db
+      x: 10.5
+      y: 5.4
+      label: judgements
+  links:
+    a:
+      from: user
+      to: qu
+    b:
+      from: qu
+      to: lex
+    c:
+      from: qu
+      to: vec
+    d:
+      from: lex
+      to: l1
+    e:
+      from: vec
+      to: l1
+    f:
+      from: l1
+      to: l2
+    g:
+      from: l2
+      to: user
+      label: results
+    h:
+      from: l2
+      to: log
+      style: dashed
+    i:
+      from: log
+      to: l2
+      style: dashed
+      label: training
+    j:
+      from: judge
+      to: l2
+      style: dashed
+  flows: []
+title: Search Ranking (Learning to Rank)
+level: staff
+minutes: 40
+summary: From query to ordered results — understanding, retrieval, learned ranking, biased labels and evaluation.
+key_points:
+- Understand the query before ranking.
+- Hybrid retrieval then staged ranking.
+- LambdaMART is a strong baseline; cross-encoders add semantics.
+- Clicks are biased by position.
+- NDCG offline, interleaving and A/B online.
+interview:
+- q: Why interleave?
+  a: Each user compares both rankers at once, so far less traffic is needed.
+  level: advanced
+- q: New items never rank. Why?
+  a: Historical engagement features favour old ones; add exploration and content signals.
+  level: advanced
+further_reading:
+- title: 'From RankNet to LambdaRank to LambdaMART: An Overview'
+  url: https://www.microsoft.com/en-us/research/publication/from-ranknet-to-lambdarank-to-lambdamart-an-overview/
+  source: Microsoft Research
+goals:
+- text: Design the search funnel
+  step: 2
+- text: Get labels and remove click bias
+  step: 4
+- text: Evaluate offline and online
+  step: 5
+steps:
+- short: Query
+  chapter: setup
+  title: Relevance to an explicit ask
+  body:
+  - Unlike a feed, the user said what they want.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: query
+      qu:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: query understanding
+    links:
+      a:
+        from: user
+        to: qu
+    flows:
+    - route:
+      - a
+      kind: req
+- short: Retrieve
+  chapter: technique
+  title: Words and meaning
+  body:
+  - Both indexes supply candidates.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: query
+      qu:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: query understanding
+      lex:
+        kind: search
+        x: 7.0
+        y: 0.6
+        label: inverted index
+        state: new
+      vec:
+        kind: vectordb
+        x: 7.0
+        y: 4.4
+        label: vector index
+        state: new
+    links:
+      a:
+        from: user
+        to: qu
+      b:
+        from: qu
+        to: lex
+      c:
+        from: qu
+        to: vec
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+    - route:
+      - a
+      - c
+      kind: req
+- short: Stages
+  chapter: solution
+  title: Cheap on thousands, smart on hundreds
+  body:
+  - A fast score trims, then a learned ranker orders.
+  changes:
+  - + two-stage ranking
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: query
+      qu:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: query understanding
+      lex:
+        kind: search
+        x: 7.0
+        y: 0.6
+        label: inverted index
+      vec:
+        kind: vectordb
+        x: 7.0
+        y: 4.4
+        label: vector index
+      l1:
+        kind: worker
+        x: 10.5
+        y: 2.5
+        label: first-stage rank
+        state: new
+      l2:
+        kind: reranker
+        x: 14.0
+        y: 2.5
+        label: learned ranker
+        state: new
+    links:
+      a:
+        from: user
+        to: qu
+      b:
+        from: qu
+        to: lex
+      c:
+        from: qu
+        to: vec
+      d:
+        from: lex
+        to: l1
+      e:
+        from: vec
+        to: l1
+      f:
+        from: l1
+        to: l2
+      g:
+        from: l2
+        to: user
+        label: results
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      - f
+      kind: req
+    - route:
+      - a
+      - c
+      - e
+      - f
+      kind: req
+    - route:
+      - g
+      kind: res
+- short: Labels
+  chapter: problem
+  title: Clicks lie about relevance
+  body:
+  - Position drives clicks. Mix judged pairs, debiased clicks and a little randomisation.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: query
+      qu:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: query understanding
+      lex:
+        kind: search
+        x: 7.0
+        y: 0.6
+        label: inverted index
+      vec:
+        kind: vectordb
+        x: 7.0
+        y: 4.4
+        label: vector index
+      l1:
+        kind: worker
+        x: 10.5
+        y: 2.5
+        label: first-stage rank
+      l2:
+        kind: reranker
+        x: 14.0
+        y: 2.5
+        label: learned ranker
+      log:
+        kind: stream
+        x: 14.0
+        y: 5.4
+        label: clicks + positions
+        state: new
+      judge:
+        kind: db
+        x: 10.5
+        y: 5.4
+        label: judgements
+        state: new
+    links:
+      a:
+        from: user
+        to: qu
+      b:
+        from: qu
+        to: lex
+      c:
+        from: qu
+        to: vec
+      d:
+        from: lex
+        to: l1
+      e:
+        from: vec
+        to: l1
+      f:
+        from: l1
+        to: l2
+      g:
+        from: l2
+        to: user
+        label: results
+      h:
+        from: l2
+        to: log
+        style: dashed
+      i:
+        from: log
+        to: l2
+        style: dashed
+        label: training
+      j:
+        from: judge
+        to: l2
+        style: dashed
+    flows:
+    - route:
+      - h
+      kind: data
+    - route:
+      - i
+      kind: data
+    - route:
+      - j
+      kind: data
+- short: Tail
+  chapter: tradeoff
+  title: No history for rare queries
+  body:
+  - Semantic matching carries the tail; cache the head.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: query
+      qu:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: query understanding
+      lex:
+        kind: search
+        x: 7.0
+        y: 0.6
+        label: inverted index
+      vec:
+        kind: vectordb
+        x: 7.0
+        y: 4.4
+        label: vector index
+        state: hot
+      l1:
+        kind: worker
+        x: 10.5
+        y: 2.5
+        label: first-stage rank
+      l2:
+        kind: reranker
+        x: 14.0
+        y: 2.5
+        label: learned ranker
+      log:
+        kind: stream
+        x: 14.0
+        y: 5.4
+        label: clicks + positions
+      judge:
+        kind: db
+        x: 10.5
+        y: 5.4
+        label: judgements
+    links:
+      a:
+        from: user
+        to: qu
+      b:
+        from: qu
+        to: lex
+      c:
+        from: qu
+        to: vec
+      d:
+        from: lex
+        to: l1
+      e:
+        from: vec
+        to: l1
+      f:
+        from: l1
+        to: l2
+      g:
+        from: l2
+        to: user
+        label: results
+      h:
+        from: l2
+        to: log
+        style: dashed
+      i:
+        from: log
+        to: l2
+        style: dashed
+        label: training
+      j:
+        from: judge
+        to: l2
+        style: dashed
+    flows:
+    - route:
+      - a
+      - c
+      - e
+      - f
+      - g
+      kind: req
+- short: Evaluate
+  chapter: technique
+  title: NDCG, then people
+  body:
+  - A golden query set, interleaving, then A/B with success metrics.
+  callout:
+    kind: interview
+    text: Zero-result rate and reformulations are early warnings.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: query
+      qu:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: query understanding
+      lex:
+        kind: search
+        x: 7.0
+        y: 0.6
+        label: inverted index
+      vec:
+        kind: vectordb
+        x: 7.0
+        y: 4.4
+        label: vector index
+      l1:
+        kind: worker
+        x: 10.5
+        y: 2.5
+        label: first-stage rank
+      l2:
+        kind: reranker
+        x: 14.0
+        y: 2.5
+        label: learned ranker
+      log:
+        kind: stream
+        x: 14.0
+        y: 5.4
+        label: clicks + positions
+      judge:
+        kind: db
+        x: 10.5
+        y: 5.4
+        label: judgements
+    links:
+      a:
+        from: user
+        to: qu
+      b:
+        from: qu
+        to: lex
+      c:
+        from: qu
+        to: vec
+      d:
+        from: lex
+        to: l1
+      e:
+        from: vec
+        to: l1
+      f:
+        from: l1
+        to: l2
+      g:
+        from: l2
+        to: user
+        label: results
+      h:
+        from: l2
+        to: log
+        style: dashed
+      i:
+        from: log
+        to: l2
+        style: dashed
+        label: training
+      j:
+        from: judge
+        to: l2
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      - f
+      - g
+      kind: req
+- short: Debug
+  chapter: insight
+  title: Log every stage
+  body:
+  - You need to see where a result was lost.
+  callout:
+    kind: staff
+    text: Fixing query understanding often beats a better ranker.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: query
+      qu:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: query understanding
+      lex:
+        kind: search
+        x: 7.0
+        y: 0.6
+        label: inverted index
+      vec:
+        kind: vectordb
+        x: 7.0
+        y: 4.4
+        label: vector index
+      l1:
+        kind: worker
+        x: 10.5
+        y: 2.5
+        label: first-stage rank
+      l2:
+        kind: reranker
+        x: 14.0
+        y: 2.5
+        label: learned ranker
+        state: dead
+      log:
+        kind: stream
+        x: 14.0
+        y: 5.4
+        label: clicks + positions
+      judge:
+        kind: db
+        x: 10.5
+        y: 5.4
+        label: judgements
+    links:
+      a:
+        from: user
+        to: qu
+      b:
+        from: qu
+        to: lex
+      c:
+        from: qu
+        to: vec
+      d:
+        from: lex
+        to: l1
+      e:
+        from: vec
+        to: l1
+      f:
+        from: l1
+        to: l2
+      g:
+        from: l2
+        to: user
+        label: results
+      h:
+        from: l2
+        to: log
+        style: dashed
+      i:
+        from: log
+        to: l2
+        style: dashed
+        label: training
+      j:
+        from: judge
+        to: l2
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      kind: req
+    - route:
+      - g
+      kind: req

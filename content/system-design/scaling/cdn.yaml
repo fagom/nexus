@@ -1,0 +1,106 @@
+# Step-through lesson; summary, key points, videos and Q&A come from _outline.yaml.
+metrics:
+  - {id: rtt, label: "User RTT", unit: ms}
+  - {id: load, label: "Origin traffic", unit: Gbit/s}
+  - {id: hit, label: "Edge hit rate", unit: "%"}
+goals:
+  - {text: "Explain how a CDN cuts latency and origin load", step: 1}
+  - {text: "Control caching with headers and versioned URLs", step: 3}
+steps:
+  - short: Far away
+    chapter: problem
+    title: Users in Sydney, servers in Virginia
+    body:
+      - The video site's servers are in one US region. A viewer in Sydney is ~200 ms away per round trip, so every image and video segment pays that distance. Pages feel sluggish, and every byte crosses an ocean.
+      - The origin is also pushing 40 Gbit/s of identical files to millions of people.
+    metrics: {rtt: 200, load: 40, hit: 0}
+    scene:
+      entities:
+        syd: {kind: crowd, x: 0, y: 3.6, label: "Sydney", count: 6}
+        ldn: {kind: crowd, x: 0, y: 0.6, label: "London", count: 6}
+        origin: {kind: server, x: 8, y: 2, label: "origin (us-east)", state: hot, load: 0.9}
+      links:
+        a: {from: syd, to: origin, label: "200 ms RTT"}
+        b: {from: ldn, to: origin, label: "80 ms RTT"}
+      flows:
+        - {route: [a], kind: res, bounce: true, rate: 0.6}
+        - {route: [b], kind: res, bounce: true, rate: 0.9}
+
+  - short: Edge
+    chapter: solution
+    title: Cache at the edge
+    body:
+      - A <span class="term">CDN</span> runs hundreds of edge locations near users. DNS or anycast sends each user to the nearest one. If the edge has the file, it serves it from a few milliseconds away. If not, it fetches it from the origin once, caches it, and serves everyone after that.
+      - With a 95% hit rate, origin traffic drops 20× and Sydney users see 15 ms instead of 200 ms.
+    changes: ["+ edge in Sydney", "+ edge in London"]
+    metrics: {rtt: 15, load: 2, hit: 95}
+    scene:
+      entities:
+        syd: {kind: crowd, x: 0, y: 3.6, label: "Sydney", count: 6}
+        ldn: {kind: crowd, x: 0, y: 0.6, label: "London", count: 6}
+        e1: {kind: cdn, x: 3.4, y: 3.6, label: "edge SYD", state: new, tags: [{text: "15 ms", tone: green}]}
+        e2: {kind: cdn, x: 3.4, y: 0.6, label: "edge LON", state: new}
+        origin: {kind: server, x: 8, y: 2, label: "origin", load: 0.2}
+      links:
+        a: {from: syd, to: e1, both: true}
+        b: {from: ldn, to: e2, both: true}
+        f1: {from: e1, to: origin, style: dashed, label: "miss only"}
+        f2: {from: e2, to: origin, style: dashed}
+      flows:
+        - {route: [a], kind: res, bounce: true, rate: 1.8, count: 2}
+        - {route: [b], kind: res, bounce: true, rate: 1.8, count: 2}
+        - {route: [f1], kind: data, rate: 0.2}
+
+  - short: Shield
+    chapter: technique
+    title: Tiered caching and origin shield
+    body:
+      - With hundreds of edges, a new file would miss at each of them and hit the origin hundreds of times. A **shield** (a mid-tier cache) sits between edges and origin, so each file is fetched from the origin about once.
+      - Large video libraries also use the CDN as a front for object storage, so the "origin" is often just a bucket.
+    metrics: {rtt: 15, load: 0.5, hit: 98}
+    scene:
+      entities:
+        e1: {kind: cdn, x: 0.5, y: 0.2, label: "edge SYD"}
+        e2: {kind: cdn, x: 0.5, y: 2.2, label: "edge LON"}
+        e3: {kind: cdn, x: 0.5, y: 4.2, label: "edge NYC"}
+        sh: {kind: cache, x: 4.4, y: 2.2, label: "shield", state: new}
+        blob: {kind: blob, x: 8.2, y: 2.2, label: "origin bucket"}
+      links:
+        a: {from: e1, to: sh}
+        b: {from: e2, to: sh}
+        c: {from: e3, to: sh}
+        d: {from: sh, to: blob, label: "once per file"}
+      flows:
+        - {route: [d], kind: data, rate: 0.3}
+
+  - short: Headers
+    chapter: technique
+    title: Telling the CDN what it may cache
+    body:
+      - "`Cache-Control: public, max-age=31536000, immutable` caches for a year. Use it for files whose URL changes whenever the content changes, like `app.3f9a2c.js` or `/v/8812/seg-0004.ts`."
+      - "HTML and API responses get short TTLs or `no-store`. Anything personalised must be `private` (or keyed by user), or one user's data can be served to another."
+      - Purging is slow and partial. **Versioned URLs** make deploys instant and safe instead.
+    callout: {kind: warning, text: "A CDN caching a logged-in page with Cache-Control: public is a classic data leak. Default to private for anything behind auth."}
+    metrics: {rtt: 15, load: 0.5, hit: 98}
+    scene:
+      entities:
+        a: {kind: panel, x: 0, y: 0.2, w: 4.6, h: 4.2, label: "cache forever", lines: ["/static/app.3f9a2c.js", "/img/p/88/1080.webp", "max-age=1y, immutable"]}
+        b: {kind: panel, x: 5.2, y: 0.2, w: 4.6, h: 4.2, label: "short or never", lines: ["/index.html  max-age=60", "/api/cart  private, no-store", "/feed  vary by user"]}
+
+  - short: Beyond files
+    chapter: insight
+    title: More than a file cache
+    body:
+      - CDNs terminate TLS close to users (saving handshake round trips), absorb DDoS attacks, run WAF rules, and can run small functions at the edge (redirects, A/B bucketing, auth checks).
+      - For dynamic APIs the gain is mostly the shorter handshake plus a fast private backbone back to the origin.
+    metrics: {rtt: 15, load: 0.5, hit: 98}
+    scene:
+      entities:
+        users: {kind: crowd, x: 0, y: 2, label: "users", count: 9}
+        edge: {kind: cdn, x: 3.6, y: 2, label: "edge", tags: [{text: "TLS · WAF · DDoS", tone: violet}]}
+        api: {kind: service, x: 7.6, y: 2, label: "API origin"}
+      links:
+        a: {from: users, to: edge, label: "short hop"}
+        b: {from: edge, to: api, label: "warm backbone"}
+      flows:
+        - {route: [a, b], kind: req, bounce: true, rate: 1}

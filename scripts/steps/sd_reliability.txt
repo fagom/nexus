@@ -1,0 +1,100 @@
+@system-design/reliability/redundancy-failover
+> Zones | setup | Run everything in three zones
+A zone is a data centre with its own power and network. A load balancer spreads traffic over identical API servers in each.
+= users lb za zb zc a1 b1 c1
+f: u l1; u l2; u l3
+> Failure | problem | Zone A goes dark
+Health checks fail and the load balancer stops sending traffic there within seconds. The other two zones absorb it, **if they had spare capacity**.
+dead: a1
+hot: b1 c1
+f: u l2; u l3
+tip: With three zones, run each at or below about 60% so two can carry everything.
+> Data | technique | The database needs a plan too
+A synchronous standby in another zone has every committed write. An async replica is cheaper and may lag.
++ dba dbb dbc
+f: r1 ~data; r2 ~data
+> Failover | solution | Promote the standby
+Detect the failure, confirm it, fence the old primary so it cannot accept writes, promote the standby and repoint clients.
+dead: a1 dba
+tag: dbb green promoted
+f: u l2; r2 ~data
+warn: Without fencing, a primary that was only unreachable comes back and you have two writers.
+> Objectives | insight | RTO and RPO drive the design
+Recovery time is how long you are down; recovery point is how much data you may lose. Synchronous replication buys RPO 0 at the price of write latency.
+*
+int: An untested failover doesn't count. Say how often you rehearse it.
+
+@system-design/reliability/rate-limiting
+> Abuse | problem | One client can take everyone down
+A buggy script sends thousands of requests a second. Without limits it consumes the capacity meant for all customers.
+= clients api
+hot: api
+f:
+> Gateway | solution | Check at the front door
+The gateway identifies the caller and asks: is this request within the limit? Rejected requests never reach the servers.
++ gw redis
+f: a b; c <> ~ping
+ch: + limiter at the gateway
+> Bucket | technique | The token bucket
+Each caller has a bucket holding up to B tokens, refilled at R per second. A request takes one. This allows short bursts while holding the average to R.
+tag: redis blue atomic Lua
+tip: Update the count atomically in the store, or concurrent requests both spend the last token.
+> Reject | technique | Say no politely
+Return `429` with `Retry-After`, so well-behaved clients back off instead of hammering.
++ reject
+f: a d ~err
+> Degrade | tradeoff | What if the limiter store fails?
+Fail open and you lose protection; fail closed and you cause the outage yourself. Most APIs fail open with a rough local limit as a backstop.
+*
+dead: redis
+f: a b
+int: State the choice and why: a login endpoint and a public read API deserve different answers.
+
+@system-design/reliability/timeouts-retries
+> Chain | setup | A page that calls three services
+The product page needs price, inventory and recommendations. Its latency and availability depend on all of them.
+= page price inv recs
+f:
+sub: price
+sub: inv
+sub: recs
+> Hang | problem | One slow dependency holds everything
+Recommendations stops answering. With no timeout, request threads pile up waiting, and soon the page can't serve anything.
+hot: recs page
+sub: price
+sub: inv
+> Timeouts | technique | Every call has a deadline
+Set each timeout from the dependency's p99, and pass the remaining budget downstream so nobody works on an answer that is already too late.
+f: a <>; b <>
+> Retries | tradeoff | Retries can finish off a struggling service
+Retry only idempotent calls, with exponential backoff and jitter, and cap retries as a share of traffic. Three layers each retrying three times is 27× load.
+hot: inv
+f: b ~err
+warn: Retry at one layer only.
+> Breaker | solution | Stop calling what is broken
+After many failures the circuit opens and calls fail immediately. Later a few probes test whether it has recovered. The page renders without recommendations.
++ cb
+f: a <>; b <>; c d ~err
+int: Name the fallback for each dependency. Optional features should never take down the core path.
+
+@system-design/reliability/observability-slos
+> Blind | problem | "Checkout feels slow"
+Hundreds of services, one complaint. You need to see what the system is doing without adding new code during the incident.
+= svc oncall
+f:
+> Signals | technique | Metrics, logs and traces
+Metrics are cheap numbers over time and tell you **that** something is wrong. Traces follow one request across services and show **where**. Logs explain **why**.
++ metrics logs traces
+f: a ~data; b ~data; c ~data
+> SLO | solution | Agree what good means
+For example: 99.9% of checkouts succeed under 1 s over 30 days. The 0.1% left over is the error budget, about 43 minutes a month.
++ slo
+f: a d ~data
+> Alert | technique | Page on burn rate
+Alert when the budget is being spent fast enough to matter, not when one machine's CPU is high.
+f: a d ~data; e ~ping
+tip: A page should be urgent, actionable and about something users feel.
+> Budget | insight | The budget settles arguments
+Budget left: ship features. Budget spent: fix reliability. It turns an argument into a number both sides agreed on.
+*
+int: Start with the user journey and its SLI, then work back to the instrumentation.

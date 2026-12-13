@@ -1,0 +1,48 @@
+kind: system-design
+title: Design routing and ETA
+level: L5–L7
+lesson: system-design/product-scale/maps-routing
+prompt: Design the backend that returns driving routes and arrival estimates with live traffic.
+scope_notes:
+- Continental road graph.
+- Traffic changes continuously.
+- Responses within a few hundred milliseconds.
+rubric:
+- id: graph
+  title: Graph representation
+  weight: 1.0
+  must_mention:
+  - road graph
+  - tiles or partitions
+- id: routing
+  title: Fast routing
+  weight: 1.5
+  must_mention:
+  - why plain Dijkstra is too slow
+  - precomputed hierarchy or partitions
+  - A* heuristic
+- id: traffic
+  title: Live traffic
+  weight: 1.25
+  must_mention:
+  - GPS aggregation per segment
+  - updating weights without rebuilding
+  - privacy
+- id: eta
+  title: ETA quality
+  weight: 1.0
+  must_mention:
+  - time-dependent weights
+  - learned correction
+  - measuring error
+- id: ops
+  title: Serving and operations
+  weight: 1.0
+  must_mention:
+  - geographic sharding
+  - rerouting
+  staff_signals:
+  - degradation without live data
+reference_answer: Partition the road graph and precompute shortcuts so queries explore a tiny fraction; overlay live segment
+  speeds from anonymised location streams; correct ETAs with a model trained on completed trips; serve by region with fallbacks
+  to historical speeds.

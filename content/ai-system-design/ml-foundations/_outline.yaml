@@ -1,0 +1,106 @@
+what-is-ml:
+  title: What Machine Learning Is
+  level: beginner
+  minutes: 15
+  summary: Learning a function from examples instead of writing rules — supervised, unsupervised and reinforcement learning, and when ML is (and isn't) the right tool.
+  goals:
+    - text: Distinguish supervised, unsupervised, self-supervised and reinforcement learning
+    - text: Frame a product problem as an ML task
+  key_points:
+    - "Supervised: learn input → label from examples (spam or not, price, click probability)."
+    - "Unsupervised: find structure without labels (clustering, anomaly detection)."
+    - "Self-supervised: create labels from the data itself (predict the next word) — how LLMs are pretrained."
+    - "Reinforcement learning: learn actions from rewards (game play, RLHF)."
+    - Use ML when rules are too many or change, there's enough data, and an error rate is acceptable. Start with a heuristic baseline.
+    - In a design interview, framing (what is predicted, from what, optimised for which metric) matters more than the model.
+  videos:
+    - {youtube_id: LPZh9BOjkQs, title: "Large Language Models explained briefly", channel: "3Blue1Brown"}
+  interview:
+    - q: How would you frame "show users more relevant notifications" as an ML problem?
+      a: Predict P(user engages with notification | user, notification, context) as binary classification on logged sends; send when the predicted value minus a fatigue cost exceeds a threshold. Measure with an online A/B test on long-term engagement and opt-out rate, not just open rate.
+      level: intermediate
+
+training-loop:
+  title: The Training Loop
+  level: beginner
+  minutes: 20
+  summary: Models learn by repeatedly predicting, measuring the error with a loss, and nudging weights downhill — gradient descent, learning rate, batches and epochs.
+  goals:
+    - text: Explain loss functions and gradient descent
+    - text: Know what batch size, learning rate and epochs control
+  key_points:
+    - A loss function scores how wrong predictions are (mean squared error for numbers, cross-entropy for classes).
+    - Gradient descent moves each weight a small step against its gradient; backpropagation computes all gradients efficiently.
+    - The learning rate sets step size — too high diverges, too low crawls; schedules warm up then decay.
+    - Mini-batches (e.g. 32–4,096 examples) balance noise and hardware efficiency; one epoch is one pass over the data.
+    - Optimisers like Adam adapt the step per weight.
+  code:
+    - title: Gradient descent on a line
+      note: Fit y = 3x + 2 from noisy points.
+      python: |
+        import random
+        random.seed(1)
+        data = [(x, 3 * x + 2 + random.gauss(0, 0.5)) for x in [i / 10 for i in range(50)]]
+        w, b, lr = 0.0, 0.0, 0.02
+        for epoch in range(300):
+            gw = gb = 0.0
+            for x, y in data:
+                err = (w * x + b) - y
+                gw += 2 * err * x / len(data)
+                gb += 2 * err / len(data)
+            w, b = w - lr * gw, b - lr * gb
+            if epoch % 60 == 0:
+                loss = sum(((w * x + b) - y) ** 2 for x, y in data) / len(data)
+                print(f"epoch {epoch:3d}  loss {loss:7.3f}  w {w:.2f}  b {b:.2f}")
+        print(f"learned w={w:.2f}, b={b:.2f} (true 3, 2)")
+  videos:
+    - {youtube_id: sDv4f4s2SB8, title: "Gradient Descent, Step-by-Step", channel: "StatQuest with Josh Starmer"}
+    - {youtube_id: IHZwWFHWa-w, title: "Gradient descent, how neural networks learn", channel: "3Blue1Brown"}
+    - {youtube_id: VMj-3S1tku0, title: "The spelled-out intro to neural networks and backpropagation: building micrograd", channel: "Andrej Karpathy"}
+  interview:
+    - q: Your training loss suddenly becomes NaN. What do you check?
+      a: Learning rate too high (try lower or add warm-up), exploding gradients (clip them), bad inputs (NaN/inf, unnormalised features), numerical issues in the loss (log of zero) or mixed-precision overflow (use loss scaling / bf16).
+      level: intermediate
+
+generalization:
+  title: Generalisation, Overfitting and Data Splits
+  level: beginner
+  minutes: 20
+  summary: A model is only useful if it works on data it hasn't seen — bias and variance, regularisation, and splitting data without leaking the answer.
+  goals:
+    - text: Diagnose underfitting and overfitting from curves
+    - text: Split data correctly and avoid leakage
+  key_points:
+    - "Underfitting (high bias): bad on training and validation. Overfitting (high variance): great on training, worse on validation."
+    - Remedies for overfitting — more data, regularisation (weight decay, dropout), simpler models, early stopping, augmentation.
+    - Train / validation / test splits; tune on validation, report on test once.
+    - Split by time for anything temporal, and by user/entity to avoid the same user in train and test.
+    - Leakage — features that encode the label or the future — gives great offline numbers and failure in production.
+  videos:
+    - {youtube_id: EuBBz3bI-aA, title: "Machine Learning Fundamentals: Bias and Variance", channel: "StatQuest with Josh Starmer"}
+    - {youtube_id: fSytzGwwBVw, title: "Machine Learning Fundamentals: Cross Validation", channel: "StatQuest with Josh Starmer"}
+  interview:
+    - q: A fraud model scores 0.99 AUC offline and is useless in production. Likely cause?
+      a: Leakage — e.g. a feature like "chargeback_filed" or account status computed after the fraud, or a random split letting future data inform the past. Rebuild features as of prediction time and split by time.
+      level: intermediate
+
+eval-metrics:
+  title: Evaluation Metrics
+  level: beginner
+  minutes: 20
+  summary: Pick metrics that match the product — precision, recall, F1, ROC/PR AUC, ranking metrics, calibration — and connect offline metrics to online outcomes.
+  goals:
+    - text: Choose between precision, recall and AUC for a task
+    - text: Use ranking metrics such as NDCG and recall@k
+  key_points:
+    - Precision = of the flagged, how many are right; recall = of the real positives, how many were found. The threshold trades one for the other.
+    - With rare positives (fraud, abuse), accuracy is meaningless and PR-AUC is more informative than ROC-AUC.
+    - Ranking — recall@k, MRR, NDCG reward getting the right items near the top.
+    - Calibration matters when scores are used as probabilities (ads bidding, expected value).
+    - Offline metrics are a proxy; confirm with online A/B tests on business metrics and guardrails.
+  videos:
+    - {youtube_id: 4jRBRDbJemM, title: "ROC and AUC, Clearly Explained!", channel: "StatQuest with Josh Starmer"}
+  interview:
+    - q: For a content-moderation classifier, would you optimise precision or recall?
+      a: It depends on the action. For automatic removal, high precision (wrongly removing posts harms users); for routing to human review, high recall (catch as much as possible, humans filter). Many systems use two thresholds for exactly this.
+      level: intermediate

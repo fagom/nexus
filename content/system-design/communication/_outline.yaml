@@ -1,0 +1,99 @@
+api-styles:
+  title: REST, gRPC and GraphQL
+  level: intermediate
+  minutes: 20
+  summary: Three ways for services and clients to talk synchronously — and how to choose, version and paginate them.
+  goals:
+    - text: Compare REST, gRPC and GraphQL on fit and cost
+    - text: Design resources, pagination and idempotent writes
+  key_points:
+    - "**REST** over HTTP/JSON: resources and verbs, cacheable GETs, universal tooling — the default for public APIs."
+    - "**gRPC**: Protobuf contracts, HTTP/2, streaming, generated clients — great between internal services, awkward in browsers."
+    - "**GraphQL**: the client asks for exactly the fields it needs across entities; watch N+1 resolvers, caching and query-cost limits."
+    - Use cursor pagination (opaque "after" token) rather than offsets for large or changing lists.
+    - Make writes safe to retry with idempotency keys; version with additive changes first and new versions only for breaking ones.
+  videos:
+    - {youtube_id: 4vLxWqE94l4, title: "Top 6 Most Popular API Architecture Styles", channel: "ByteByteGo"}
+    - {youtube_id: _YlYuNMTCc8, title: "What is an API and how do you design it?", channel: "Gaurav Sen"}
+    - {youtube_id: eIQh02xuVw4, title: "GraphQL Explained in 100 Seconds", channel: "Fireship"}
+  further_reading:
+    - {title: "Top 6 cases to apply idempotency", url: "https://bytebytego.com/guides/top-6-cases-to-apply-idempotency", source: ByteByteGo}
+  interview:
+    - q: Why is offset pagination a problem for a feed?
+      a: OFFSET N makes the database walk past N rows (slow for deep pages), and inserts between requests shift items so users see duplicates or miss items. A cursor (e.g. last seen (created_at, id)) seeks directly and stays stable.
+      level: intermediate
+    - q: How do idempotency keys work for a POST /payments endpoint?
+      a: The client generates a unique key per logical payment and sends it with every retry. The server stores key → result atomically with the operation; a repeat with the same key returns the stored result instead of charging again.
+      level: intermediate
+
+message-queues:
+  title: Message Queues
+  level: intermediate
+  minutes: 20
+  summary: Put a buffer between producers and consumers to absorb spikes, decouple services and retry work — and handle the duplicates, ordering and poison messages that come with it.
+  goals:
+    - text: Know when async work beats a synchronous call
+    - text: Explain at-least-once delivery and idempotent consumers
+    - text: Use dead-letter queues and back-pressure
+  key_points:
+    - A queue lets producers keep going when consumers are slow or down, and smooths traffic spikes into steady work.
+    - Delivery is almost always at-least-once — consumers must be idempotent (dedupe by message id or make the effect naturally idempotent).
+    - Visibility timeouts redeliver messages whose consumer crashed; set them longer than the processing time.
+    - Messages that keep failing go to a dead-letter queue for inspection, instead of blocking everything.
+    - Watch queue depth and age of the oldest message — they're the best early warning.
+  videos:
+    - {youtube_id: oUJbuFMyBDk, title: "What is a MESSAGE QUEUE and Where is it used?", channel: "Gaurav Sen"}
+  further_reading:
+    - {title: "How do we retry on failures?", url: "https://bytebytego.com/guides/how-do-we-retry-on-failures", source: ByteByteGo}
+  interview:
+    - q: Exactly-once delivery — possible?
+      a: Not end to end across a network in general. You get at-least-once delivery plus idempotent processing (or transactional writes of the result and the consumed offset together), which together give exactly-once effects.
+      level: advanced
+
+pubsub-kafka:
+  title: Pub/Sub and Event Logs (Kafka)
+  level: intermediate
+  minutes: 25
+  summary: One event, many independent consumers — how a partitioned, replicated log works, why it's fast, and how ordering, consumer groups and retention shape your design.
+  goals:
+    - text: Explain topics, partitions, offsets and consumer groups
+    - text: Choose partition keys for ordering and parallelism
+  key_points:
+    - A topic is split into partitions — append-only logs. Order is guaranteed only within a partition, so key by the entity whose events must stay ordered.
+    - Consumers track offsets; each partition is read by one consumer in a group, so partitions cap parallelism.
+    - Retention keeps events for days or forever — new consumers can replay history, and logs become the source for streams and rebuilt views.
+    - Kafka is fast because of sequential disk I/O, the OS page cache, batching and zero-copy transfer.
+    - Replication (ISR, acks=all) trades latency for durability.
+  videos:
+    - {youtube_id: uvb00oaa3k8, title: "Kafka in 100 Seconds", channel: "Fireship"}
+    - {youtube_id: UNUz1-msbOM, title: "System Design: Why is Kafka fast?", channel: "ByteByteGo"}
+    - {youtube_id: rJHTK2TfZ1I, title: "What's an Event Driven System?", channel: "Gaurav Sen"}
+  further_reading:
+    - {title: "The ultimate Kafka 101", url: "https://bytebytego.com/guides/the-ultimate-kafka-101-you-cannot-miss", source: ByteByteGo}
+  interview:
+    - q: Order events must be processed in order per order, but you need high throughput. How?
+      a: Use order_id as the partition key so each order's events land in one partition in order, and use many partitions so different orders are processed in parallel by the consumer group.
+      level: intermediate
+
+realtime:
+  title: Real-time — Polling, SSE and WebSockets
+  level: intermediate
+  minutes: 20
+  summary: Push updates to clients as they happen — short and long polling, server-sent events and WebSockets — and how to fan messages out to millions of connections.
+  goals:
+    - text: Choose between polling, long polling, SSE and WebSockets
+    - text: Route messages to the server holding a user's connection
+  key_points:
+    - "Short polling is simple and wasteful; long polling holds the request until there's news."
+    - "**SSE**: one-way server→client stream over HTTP, auto-reconnect — great for feeds, notifications and LLM token streaming."
+    - "**WebSockets**: full duplex, low overhead per message — chat, collaboration, games."
+    - Connections are stateful, so you need a connection registry (user → gateway server) or pub/sub per channel to route messages.
+    - Plan for reconnect storms after deploys, heartbeats to detect dead connections, and per-server connection limits.
+  videos:
+    - {youtube_id: 1BfCnjr_Vjg, title: "WebSockets in 100 Seconds & Beyond with Socket.io", channel: "Fireship"}
+  further_reading:
+    - {title: "Short/long polling, SSE, WebSocket", url: "https://bytebytego.com/guides/shortlong-polling-sse-websocket", source: ByteByteGo}
+  interview:
+    - q: A user is connected to gateway server 17. How does a message from another user reach them?
+      a: The sender's message goes to a chat service, which looks up the recipient's active connections in a presence/session store (user → gateway ids) and publishes to those gateways — or every gateway subscribes to a pub/sub channel per user it hosts. Gateway 17 writes to the socket; offline users get a stored message and a push notification.
+      level: intermediate

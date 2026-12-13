@@ -1,0 +1,743 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    user:
+      kind: client
+      x: 0
+      y: 1.6
+      label: search box
+      sub: debounce 80 ms
+    cdn:
+      kind: cdn
+      x: 2.6
+      y: 1.6
+      label: edge cache
+      sub: short prefixes
+    svc:
+      kind: service
+      x: 5.2
+      y: 1.6
+      label: suggest service
+      count: 3
+      sub: trie in memory
+    trie:
+      kind: panel
+      x: 7.6
+      y: -0.4
+      w: 4
+      h: 3.6
+      label: node "how to b"
+      lines:
+      - 'top-k precomputed:'
+      - how to boil eggs
+      - how to buy bitcoin
+      - how to braid hair
+      - … O(prefix length)
+    logs:
+      kind: stream
+      x: 0
+      y: 4.8
+      label: search logs
+    build:
+      kind: worker
+      x: 2.8
+      y: 4.8
+      label: hourly builder
+      sub: counts · decay · filters
+    trend:
+      kind: worker
+      x: 5.6
+      y: 4.8
+      label: trending overlay
+      sub: last 10 min
+    snap:
+      kind: blob
+      x: 8.4
+      y: 4.8
+      label: trie snapshots
+  links:
+    a:
+      from: user
+      to: cdn
+    b:
+      from: cdn
+      to: svc
+    c:
+      from: logs
+      to: build
+    d:
+      from: build
+      to: snap
+    e:
+      from: snap
+      to: svc
+      style: dashed
+      via:
+      - - 8.4
+        - 3.6
+      - - 5.2
+        - 3.6
+    f:
+      from: logs
+      to: trend
+      style: faint
+      via:
+      - - 0
+        - 6
+      - - 5.6
+        - 6
+    g:
+      from: trend
+      to: svc
+      style: dashed
+  flows:
+  - route:
+    - a
+    - b
+    kind: req
+    bounce: true
+    rate: 1.4
+    count: 2
+  - route:
+    - c
+    - d
+    kind: data
+    rate: 0.5
+goals:
+- text: Serve top-k suggestions per prefix quickly
+  step: 3
+- text: Rebuild and update popularity data
+  step: 5
+steps:
+- short: Scope
+  chapter: setup
+  title: Suggestions while typing
+  body:
+  - Return the top completions for a prefix within about 50 ms.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0
+        y: 1.6
+        label: search box
+        sub: debounce 80 ms
+      svc:
+        kind: service
+        x: 5.2
+        y: 1.6
+        label: suggest service
+        count: 3
+        sub: trie in memory
+    links: {}
+    flows: []
+- short: Trie
+  chapter: solution
+  title: Precompute the answers
+  body:
+  - A prefix tree whose nodes store their top suggestions, so a query is one walk down the tree.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0
+        y: 1.6
+        label: search box
+        sub: debounce 80 ms
+      svc:
+        kind: service
+        x: 5.2
+        y: 1.6
+        label: suggest service
+        count: 3
+        sub: trie in memory
+        tags:
+        - text: trie in memory
+          tone: blue
+      trie:
+        kind: panel
+        x: 7.6
+        y: -0.4
+        w: 4
+        h: 3.6
+        label: node "how to b"
+        lines:
+        - 'top-k precomputed:'
+        - how to boil eggs
+        - how to buy bitcoin
+        - how to braid hair
+        - … O(prefix length)
+        state: new
+    links: {}
+    flows: []
+- short: Cache
+  chapter: technique
+  title: Short prefixes repeat endlessly
+  body:
+  - The client debounces; the edge caches common prefixes.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0
+        y: 1.6
+        label: search box
+        sub: debounce 80 ms
+      cdn:
+        kind: cdn
+        x: 2.6
+        y: 1.6
+        label: edge cache
+        sub: short prefixes
+        state: new
+      svc:
+        kind: service
+        x: 5.2
+        y: 1.6
+        label: suggest service
+        count: 3
+        sub: trie in memory
+      trie:
+        kind: panel
+        x: 7.6
+        y: -0.4
+        w: 4
+        h: 3.6
+        label: node "how to b"
+        lines:
+        - 'top-k precomputed:'
+        - how to boil eggs
+        - how to buy bitcoin
+        - how to braid hair
+        - … O(prefix length)
+    links:
+      a:
+        from: user
+        to: cdn
+      b:
+        from: cdn
+        to: svc
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+      bounce: true
+- short: Build
+  chapter: technique
+  title: Rebuild from search logs
+  body:
+  - A batch job aggregates queries, filters offensive ones and publishes new trie snapshots.
+  changes:
+  - + offline build pipeline
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0
+        y: 1.6
+        label: search box
+        sub: debounce 80 ms
+      cdn:
+        kind: cdn
+        x: 2.6
+        y: 1.6
+        label: edge cache
+        sub: short prefixes
+      svc:
+        kind: service
+        x: 5.2
+        y: 1.6
+        label: suggest service
+        count: 3
+        sub: trie in memory
+      trie:
+        kind: panel
+        x: 7.6
+        y: -0.4
+        w: 4
+        h: 3.6
+        label: node "how to b"
+        lines:
+        - 'top-k precomputed:'
+        - how to boil eggs
+        - how to buy bitcoin
+        - how to braid hair
+        - … O(prefix length)
+      logs:
+        kind: stream
+        x: 0
+        y: 4.8
+        label: search logs
+        state: new
+      build:
+        kind: worker
+        x: 2.8
+        y: 4.8
+        label: hourly builder
+        sub: counts · decay · filters
+        state: new
+      snap:
+        kind: blob
+        x: 8.4
+        y: 4.8
+        label: trie snapshots
+        state: new
+    links:
+      a:
+        from: user
+        to: cdn
+      b:
+        from: cdn
+        to: svc
+      c:
+        from: logs
+        to: build
+      d:
+        from: build
+        to: snap
+      e:
+        from: snap
+        to: svc
+        style: dashed
+        via:
+        - - 8.4
+          - 3.6
+        - - 5.2
+          - 3.6
+    flows:
+    - route:
+      - c
+      - d
+      - e
+      kind: data
+- short: Trending
+  chapter: tradeoff
+  title: News breaks between builds
+  body:
+  - A streaming job keeps a small overlay of fast-rising queries and merges it at query time.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0
+        y: 1.6
+        label: search box
+        sub: debounce 80 ms
+      cdn:
+        kind: cdn
+        x: 2.6
+        y: 1.6
+        label: edge cache
+        sub: short prefixes
+      svc:
+        kind: service
+        x: 5.2
+        y: 1.6
+        label: suggest service
+        count: 3
+        sub: trie in memory
+      trie:
+        kind: panel
+        x: 7.6
+        y: -0.4
+        w: 4
+        h: 3.6
+        label: node "how to b"
+        lines:
+        - 'top-k precomputed:'
+        - how to boil eggs
+        - how to buy bitcoin
+        - how to braid hair
+        - … O(prefix length)
+      logs:
+        kind: stream
+        x: 0
+        y: 4.8
+        label: search logs
+      build:
+        kind: worker
+        x: 2.8
+        y: 4.8
+        label: hourly builder
+        sub: counts · decay · filters
+      trend:
+        kind: worker
+        x: 5.6
+        y: 4.8
+        label: trending overlay
+        sub: last 10 min
+        state: new
+      snap:
+        kind: blob
+        x: 8.4
+        y: 4.8
+        label: trie snapshots
+    links:
+      a:
+        from: user
+        to: cdn
+      b:
+        from: cdn
+        to: svc
+      c:
+        from: logs
+        to: build
+      d:
+        from: build
+        to: snap
+      e:
+        from: snap
+        to: svc
+        style: dashed
+        via:
+        - - 8.4
+          - 3.6
+        - - 5.2
+          - 3.6
+      f:
+        from: logs
+        to: trend
+        style: faint
+        via:
+        - - 0
+          - 6
+        - - 5.6
+          - 6
+      g:
+        from: trend
+        to: svc
+        style: dashed
+    flows:
+    - route:
+      - f
+      - g
+      kind: data
+    - route:
+      - a
+      - b
+      kind: req
+      bounce: true
+- short: Shard
+  chapter: insight
+  title: When one machine isn't enough
+  body:
+  - Shard by prefix, splitting by traffic rather than alphabetically, and replicate each shard.
+  callout:
+    kind: interview
+    text: Say how fresh suggestions must be; that decides batch or streaming.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0
+        y: 1.6
+        label: search box
+        sub: debounce 80 ms
+      cdn:
+        kind: cdn
+        x: 2.6
+        y: 1.6
+        label: edge cache
+        sub: short prefixes
+      svc:
+        kind: service
+        x: 5.2
+        y: 1.6
+        label: suggest service
+        count: 3
+        sub: trie in memory
+      trie:
+        kind: panel
+        x: 7.6
+        y: -0.4
+        w: 4
+        h: 3.6
+        label: node "how to b"
+        lines:
+        - 'top-k precomputed:'
+        - how to boil eggs
+        - how to buy bitcoin
+        - how to braid hair
+        - … O(prefix length)
+      logs:
+        kind: stream
+        x: 0
+        y: 4.8
+        label: search logs
+      build:
+        kind: worker
+        x: 2.8
+        y: 4.8
+        label: hourly builder
+        sub: counts · decay · filters
+      trend:
+        kind: worker
+        x: 5.6
+        y: 4.8
+        label: trending overlay
+        sub: last 10 min
+      snap:
+        kind: blob
+        x: 8.4
+        y: 4.8
+        label: trie snapshots
+    links:
+      a:
+        from: user
+        to: cdn
+      b:
+        from: cdn
+        to: svc
+      c:
+        from: logs
+        to: build
+      d:
+        from: build
+        to: snap
+      e:
+        from: snap
+        to: svc
+        style: dashed
+        via:
+        - - 8.4
+          - 3.6
+        - - 5.2
+          - 3.6
+      f:
+        from: logs
+        to: trend
+        style: faint
+        via:
+        - - 0
+          - 6
+        - - 5.6
+          - 6
+      g:
+        from: trend
+        to: svc
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+      bounce: true
+      rate: 1.4
+      count: 2
+    - route:
+      - c
+      - d
+      kind: data
+      rate: 0.5
+- short: Typos
+  chapter: tradeoff
+  title: Forgiveness costs work
+  body:
+  - Search for near matches only when the exact prefix returns too little.
+  callout:
+    kind: interview
+    text: Say how much latency one typo of tolerance adds.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0
+        y: 1.6
+        label: search box
+        sub: debounce 80 ms
+      cdn:
+        kind: cdn
+        x: 2.6
+        y: 1.6
+        label: edge cache
+        sub: short prefixes
+      svc:
+        kind: service
+        x: 5.2
+        y: 1.6
+        label: suggest service
+        count: 3
+        sub: trie in memory
+      trie:
+        kind: panel
+        x: 7.6
+        y: -0.4
+        w: 4
+        h: 3.6
+        label: node "how to b"
+        lines:
+        - 'top-k precomputed:'
+        - how to boil eggs
+        - how to buy bitcoin
+        - how to braid hair
+        - … O(prefix length)
+      logs:
+        kind: stream
+        x: 0
+        y: 4.8
+        label: search logs
+      build:
+        kind: worker
+        x: 2.8
+        y: 4.8
+        label: hourly builder
+        sub: counts · decay · filters
+      trend:
+        kind: worker
+        x: 5.6
+        y: 4.8
+        label: trending overlay
+        sub: last 10 min
+      snap:
+        kind: blob
+        x: 8.4
+        y: 4.8
+        label: trie snapshots
+    links:
+      a:
+        from: user
+        to: cdn
+      b:
+        from: cdn
+        to: svc
+      c:
+        from: logs
+        to: build
+      d:
+        from: build
+        to: snap
+      e:
+        from: snap
+        to: svc
+        style: dashed
+        via:
+        - - 8.4
+          - 3.6
+        - - 5.2
+          - 3.6
+      f:
+        from: logs
+        to: trend
+        style: faint
+        via:
+        - - 0
+          - 6
+        - - 5.6
+          - 6
+      g:
+        from: trend
+        to: svc
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+      bounce: true
+- short: Takedown
+  chapter: insight
+  title: Filter at serve time too
+  body:
+  - A blocklist applied on the way out removes a bad suggestion in seconds, without waiting for a rebuild.
+  callout:
+    kind: staff
+    text: Require many distinct users before a query can appear.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0
+        y: 1.6
+        label: search box
+        sub: debounce 80 ms
+      cdn:
+        kind: cdn
+        x: 2.6
+        y: 1.6
+        label: edge cache
+        sub: short prefixes
+      svc:
+        kind: service
+        x: 5.2
+        y: 1.6
+        label: suggest service
+        count: 3
+        sub: trie in memory
+      trie:
+        kind: panel
+        x: 7.6
+        y: -0.4
+        w: 4
+        h: 3.6
+        label: node "how to b"
+        lines:
+        - 'top-k precomputed:'
+        - how to boil eggs
+        - how to buy bitcoin
+        - how to braid hair
+        - … O(prefix length)
+      logs:
+        kind: stream
+        x: 0
+        y: 4.8
+        label: search logs
+      build:
+        kind: worker
+        x: 2.8
+        y: 4.8
+        label: hourly builder
+        sub: counts · decay · filters
+      trend:
+        kind: worker
+        x: 5.6
+        y: 4.8
+        label: trending overlay
+        sub: last 10 min
+      snap:
+        kind: blob
+        x: 8.4
+        y: 4.8
+        label: trie snapshots
+        state: dead
+    links:
+      a:
+        from: user
+        to: cdn
+      b:
+        from: cdn
+        to: svc
+      c:
+        from: logs
+        to: build
+      d:
+        from: build
+        to: snap
+      e:
+        from: snap
+        to: svc
+        style: dashed
+        via:
+        - - 8.4
+          - 3.6
+        - - 5.2
+          - 3.6
+      f:
+        from: logs
+        to: trend
+        style: faint
+        via:
+        - - 0
+          - 6
+        - - 5.6
+          - 6
+      g:
+        from: trend
+        to: svc
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+      bounce: true

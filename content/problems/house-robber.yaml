@@ -1,0 +1,47 @@
+title: Non-adjacent Maximum
+difficulty: medium
+topics: [dynamic-programming]
+statement: "`nums[i]` is the money in house `i` along a street. You can't take from two adjacent houses. Return the most money you can take."
+signature: {function: rob, params: [{name: nums, type: "int[]"}], returns: int}
+examples:
+  - {input: "nums = [2, 7, 9, 3, 1]", output: "12", explanation: "2 + 9 + 1"}
+constraints: ["1 ≤ len(nums) ≤ 100", "0 ≤ nums[i] ≤ 400"]
+hints: ["At each house: skip it (keep the best so far) or take it (best up to two houses back + this one)."]
+editorial: "best[i] = max(best[i−1], best[i−2] + nums[i]); only the last two values are needed."
+complexity: "O(n) time, O(1) space"
+tests:
+  - {args: [[1, 2, 3, 1]], expected: 4}
+  - {args: [[2, 7, 9, 3, 1]], expected: 12}
+  - {args: [[5]], expected: 5}
+hidden:
+  - {args: [[2, 1, 1, 2]], expected: 4}
+  - {args: [[0, 0, 0]], expected: 0}
+  - {args: [[10, 1, 1, 10, 1, 1, 10]], expected: 30}
+solutions:
+  python: |
+    class Solution:
+        def rob(self, nums: List[int]) -> int:
+            a = b = 0
+            for x in nums:
+                a, b = b, max(b, a + x)
+            return b
+  go: |
+    func rob(nums []int) int {
+    	a, b := 0, 0
+    	for _, x := range nums {
+    		c := b
+    		if a+x > c {
+    			c = a + x
+    		}
+    		a, b = b, c
+    	}
+    	return b
+    }
+  java: |
+    class Solution {
+        public int rob(int[] nums) {
+            int a = 0, b = 0;
+            for (int x : nums) { int c = Math.max(b, a + x); a = b; b = c; }
+            return b;
+        }
+    }

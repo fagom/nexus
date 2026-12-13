@@ -1,0 +1,633 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    c:
+      kind: client
+      x: 0.0
+      y: 2.0
+      label: web servers
+    f1:
+      kind: cache
+      x: 3.5
+      y: 0.6
+      label: follower tier A
+    f2:
+      kind: cache
+      x: 3.5
+      y: 3.6
+      label: follower tier B
+    leader:
+      kind: cache
+      x: 7.0
+      y: 2.0
+      label: leader tier
+      sub: one per shard
+    db:
+      kind: db
+      x: 10.5
+      y: 2.0
+      label: sharded MySQL
+    rl:
+      kind: cache
+      x: 7.0
+      y: 5.4
+      label: replica region leader
+    rdb:
+      kind: db
+      x: 10.5
+      y: 5.4
+      label: replica database
+    inv:
+      kind: worker
+      x: 10.5
+      y: 0.0
+      label: inverse repair
+  links:
+    a:
+      from: c
+      to: f1
+      both: true
+    b:
+      from: c
+      to: f2
+      both: true
+    d:
+      from: f1
+      to: leader
+      both: true
+    e:
+      from: f2
+      to: leader
+      both: true
+    f:
+      from: leader
+      to: db
+      both: true
+    g:
+      from: leader
+      to: rl
+      style: dashed
+      label: refill · invalidate
+    h:
+      from: db
+      to: rdb
+      style: dashed
+      label: replication
+    i:
+      from: rl
+      to: leader
+      style: dashed
+      label: forward writes
+    j:
+      from: inv
+      to: db
+      style: dashed
+  flows: []
+title: Social Graph Store (TAO)
+level: staff
+minutes: 40
+summary: Objects and associations at a billion reads a second — the data model, leader and follower caches, and
+  consistency across regions.
+key_points:
+- Two tables, objects and associations, cover most product queries.
+- Association lists ordered by time, with materialised counts.
+- One leader cache per shard serialises writes; follower tiers scale reads.
+- Writers read their own writes; other followers are eventually consistent.
+- Choose query direction by degree for high-degree nodes.
+interview:
+- q: Why a leader tier instead of plain look-aside?
+  a: It orders writes, updates cached lists in place and stops herds reaching the database.
+  level: advanced
+- q: Is writing an edge and its inverse atomic?
+  a: Not across shards here. A repair job fixes half-written pairs; strict atomicity costs a cross-shard transaction
+    on every write.
+  level: advanced
+further_reading:
+- title: 'TAO: Facebook''s Distributed Data Store for the Social Graph'
+  url: https://www.usenix.org/system/files/conference/atc13/atc13-bronson.pdf
+  source: USENIX
+goals:
+- text: Model a social graph as objects and association lists
+  step: 2
+- text: Explain the leader and follower cache tiers
+  step: 4
+- text: Handle hot nodes and huge edge lists
+  step: 6
+steps:
+- short: Shape
+  chapter: setup
+  title: Pages are many tiny graph queries
+  body:
+  - 'Friends, likes, comments: each page needs hundreds of one-hop lookups, and reads outnumber writes enormously.'
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: web servers
+      db:
+        kind: db
+        x: 10.5
+        y: 2.0
+        label: sharded MySQL
+    links: {}
+    flows: []
+- short: Model
+  chapter: technique
+  title: Objects and association lists
+  body:
+  - All edges of one type from one node form a list, newest first, with a stored count. An object's shard holds
+    its outgoing edges, so common queries stay on one shard.
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: web servers
+      db:
+        kind: db
+        x: 10.5
+        y: 2.0
+        label: sharded MySQL
+        tags:
+        - text: id → shard
+          tone: blue
+    links: {}
+    flows: []
+- short: Followers
+  chapter: solution
+  title: Reads hit cache tiers
+  body:
+  - Follower tiers answer almost every read. Add another tier to add read capacity.
+  changes:
+  - + follower cache tiers
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: web servers
+      f1:
+        kind: cache
+        x: 3.5
+        y: 0.6
+        label: follower tier A
+        state: new
+      f2:
+        kind: cache
+        x: 3.5
+        y: 3.6
+        label: follower tier B
+        state: new
+      db:
+        kind: db
+        x: 10.5
+        y: 2.0
+        label: sharded MySQL
+    links:
+      a:
+        from: c
+        to: f1
+        both: true
+      b:
+        from: c
+        to: f2
+        both: true
+    flows:
+    - route:
+      - a
+      kind: req
+      bounce: true
+    - route:
+      - b
+      kind: req
+      bounce: true
+- short: Leader
+  chapter: solution
+  title: All writes pass one place
+  body:
+  - The leader for a shard writes the database, updates its cached list and tells followers to refill.
+  callout:
+    kind: warning
+    text: Invalidating a whole list for one new edge wastes it. Send a refill.
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: web servers
+      f1:
+        kind: cache
+        x: 3.5
+        y: 0.6
+        label: follower tier A
+      f2:
+        kind: cache
+        x: 3.5
+        y: 3.6
+        label: follower tier B
+      leader:
+        kind: cache
+        x: 7.0
+        y: 2.0
+        label: leader tier
+        sub: one per shard
+        state: new
+      db:
+        kind: db
+        x: 10.5
+        y: 2.0
+        label: sharded MySQL
+    links:
+      a:
+        from: c
+        to: f1
+        both: true
+      b:
+        from: c
+        to: f2
+        both: true
+      d:
+        from: f1
+        to: leader
+        both: true
+      e:
+        from: f2
+        to: leader
+        both: true
+      f:
+        from: leader
+        to: db
+        both: true
+    flows:
+    - route:
+      - a
+      kind: data
+      bounce: true
+    - route:
+      - d
+      kind: data
+      bounce: true
+    - route:
+      - f
+      kind: data
+      bounce: true
+    - route:
+      - e
+      kind: res
+- short: Own writes
+  chapter: insight
+  title: The writer sees it, others soon
+  body:
+  - The follower that forwarded the write applies the result before replying. Other tiers catch up asynchronously.
+  callout:
+    kind: interview
+    text: 'State the consistency model out loud: read-after-write for the writer, eventual for everyone else.'
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: web servers
+      f1:
+        kind: cache
+        x: 3.5
+        y: 0.6
+        label: follower tier A
+      f2:
+        kind: cache
+        x: 3.5
+        y: 3.6
+        label: follower tier B
+      leader:
+        kind: cache
+        x: 7.0
+        y: 2.0
+        label: leader tier
+        sub: one per shard
+      db:
+        kind: db
+        x: 10.5
+        y: 2.0
+        label: sharded MySQL
+    links:
+      a:
+        from: c
+        to: f1
+        both: true
+      b:
+        from: c
+        to: f2
+        both: true
+      d:
+        from: f1
+        to: leader
+        both: true
+      e:
+        from: f2
+        to: leader
+        both: true
+      f:
+        from: leader
+        to: db
+        both: true
+    flows:
+    - route:
+      - a
+      - d
+      - f
+      kind: req
+      bounce: true
+    - route:
+      - e
+      kind: ping
+- short: Regions
+  chapter: technique
+  title: One primary region per shard
+  body:
+  - Reads stay local everywhere. A write in a replica region is forwarded to the primary leader.
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: web servers
+      f1:
+        kind: cache
+        x: 3.5
+        y: 0.6
+        label: follower tier A
+      f2:
+        kind: cache
+        x: 3.5
+        y: 3.6
+        label: follower tier B
+      leader:
+        kind: cache
+        x: 7.0
+        y: 2.0
+        label: leader tier
+        sub: one per shard
+      db:
+        kind: db
+        x: 10.5
+        y: 2.0
+        label: sharded MySQL
+      rl:
+        kind: cache
+        x: 7.0
+        y: 5.4
+        label: replica region leader
+        state: new
+      rdb:
+        kind: db
+        x: 10.5
+        y: 5.4
+        label: replica database
+        state: new
+    links:
+      a:
+        from: c
+        to: f1
+        both: true
+      b:
+        from: c
+        to: f2
+        both: true
+      d:
+        from: f1
+        to: leader
+        both: true
+      e:
+        from: f2
+        to: leader
+        both: true
+      f:
+        from: leader
+        to: db
+        both: true
+      g:
+        from: leader
+        to: rl
+        style: dashed
+        label: refill · invalidate
+      h:
+        from: db
+        to: rdb
+        style: dashed
+        label: replication
+      i:
+        from: rl
+        to: leader
+        style: dashed
+        label: forward writes
+    flows:
+    - route:
+      - h
+      kind: data
+    - route:
+      - i
+      kind: data
+    - route:
+      - g
+      kind: ping
+- short: Hot
+  chapter: problem
+  title: A celebrity node
+  body:
+  - Millions read one object, and its follower list cannot be cached. Clone hot shards, cache small objects at the
+    client, and query from the low-degree side.
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: web servers
+      f1:
+        kind: cache
+        x: 3.5
+        y: 0.6
+        label: follower tier A
+      f2:
+        kind: cache
+        x: 3.5
+        y: 3.6
+        label: follower tier B
+      leader:
+        kind: cache
+        x: 7.0
+        y: 2.0
+        label: leader tier
+        sub: one per shard
+        state: hot
+      db:
+        kind: db
+        x: 10.5
+        y: 2.0
+        label: sharded MySQL
+      rl:
+        kind: cache
+        x: 7.0
+        y: 5.4
+        label: replica region leader
+      rdb:
+        kind: db
+        x: 10.5
+        y: 5.4
+        label: replica database
+    links:
+      a:
+        from: c
+        to: f1
+        both: true
+      b:
+        from: c
+        to: f2
+        both: true
+      d:
+        from: f1
+        to: leader
+        both: true
+      e:
+        from: f2
+        to: leader
+        both: true
+      f:
+        from: leader
+        to: db
+        both: true
+      g:
+        from: leader
+        to: rl
+        style: dashed
+        label: refill · invalidate
+      h:
+        from: db
+        to: rdb
+        style: dashed
+        label: replication
+      i:
+        from: rl
+        to: leader
+        style: dashed
+        label: forward writes
+    flows:
+    - route:
+      - a
+      kind: req
+      bounce: true
+    - route:
+      - b
+      kind: req
+      bounce: true
+    - route:
+      - d
+      kind: req
+    - route:
+      - e
+      kind: req
+- short: Failure
+  chapter: tradeoff
+  title: A leader dies
+  body:
+  - Followers read the database directly and a substitute leader takes writes. Half-written inverse edges are repaired
+    later.
+  callout:
+    kind: staff
+    text: This store does one hop. Multi-hop analytics belongs offline or in a special index.
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: web servers
+      f1:
+        kind: cache
+        x: 3.5
+        y: 0.6
+        label: follower tier A
+      f2:
+        kind: cache
+        x: 3.5
+        y: 3.6
+        label: follower tier B
+      leader:
+        kind: cache
+        x: 7.0
+        y: 2.0
+        label: leader tier
+        sub: one per shard
+        state: dead
+      db:
+        kind: db
+        x: 10.5
+        y: 2.0
+        label: sharded MySQL
+      rl:
+        kind: cache
+        x: 7.0
+        y: 5.4
+        label: replica region leader
+      rdb:
+        kind: db
+        x: 10.5
+        y: 5.4
+        label: replica database
+      inv:
+        kind: worker
+        x: 10.5
+        y: 0.0
+        label: inverse repair
+        state: new
+    links:
+      a:
+        from: c
+        to: f1
+        both: true
+      b:
+        from: c
+        to: f2
+        both: true
+      d:
+        from: f1
+        to: leader
+        both: true
+      e:
+        from: f2
+        to: leader
+        both: true
+      f:
+        from: leader
+        to: db
+        both: true
+      g:
+        from: leader
+        to: rl
+        style: dashed
+        label: refill · invalidate
+      h:
+        from: db
+        to: rdb
+        style: dashed
+        label: replication
+      i:
+        from: rl
+        to: leader
+        style: dashed
+        label: forward writes
+      j:
+        from: inv
+        to: db
+        style: dashed
+    flows:
+    - route:
+      - j
+      kind: data

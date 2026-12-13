@@ -1,0 +1,125 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: caller
+    n1:
+      kind: gateway
+      x: 6.0
+      y: 2.6
+      label: wrapper
+    n2:
+      kind: service
+      x: 12.0
+      y: 1.0
+      label: function
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+  flows: []
+title: Decorators and Context Managers
+level: intermediate
+minutes: 30
+summary: Wrap functions to add behaviour, decorators with arguments, and writing your own context managers.
+key_points:
+- A decorator is a function that takes a function and returns one.
+- functools.wraps keeps the name and docstring.
+- A generator with one yield makes a context manager.
+interview:
+- q: How does a decorator with arguments work?
+  a: 'It is a function returning a decorator: three levels, arguments, then function, then call.'
+  level: advanced
+- q: Name a decorator you use for performance.
+  a: functools.cache, which memoises a pure function by its arguments.
+  level: advanced
+further_reading:
+- title: functools
+  url: https://docs.python.org/3/library/functools.html
+  source: python.org
+goals:
+- text: Write a decorator that keeps the wrapped function's identity
+  step: 1
+- text: Build a context manager with contextlib
+  step: 2
+steps:
+- short: Wrap
+  chapter: setup
+  title: Before and after
+  body:
+  - The wrapper runs code around the original call.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: caller
+    links: {}
+    flows: []
+- short: Configure
+  chapter: technique
+  title: Decorators with arguments
+  body:
+  - '`@retry(times=3)` calls `retry` first, then decorates with what it returns.'
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: caller
+      n1:
+        kind: gateway
+        x: 6.0
+        y: 2.6
+        label: wrapper
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+    flows:
+    - route:
+      - l0
+      kind: req
+- short: Scope
+  chapter: insight
+  title: Context managers
+  body:
+  - The same before-and-after idea for a block of code.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: caller
+      n1:
+        kind: gateway
+        x: 6.0
+        y: 2.6
+        label: wrapper
+      n2:
+        kind: service
+        x: 12.0
+        y: 1.0
+        label: function
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req

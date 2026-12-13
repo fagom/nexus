@@ -1,0 +1,79 @@
+title: Add Digit Lists
+difficulty: medium
+topics:
+- linked-list
+- math
+statement: Two non-negative numbers are stored as linked lists of digits in **reverse** order (ones digit first). Return their
+  sum in the same form.
+signature:
+  function: addTwoNumbers
+  params:
+  - name: l1
+    type: ListNode
+  - name: l2
+    type: ListNode
+  returns: ListNode
+examples:
+- input: l1 = [2, 4, 3], l2 = [5, 6, 4]
+  output: '[7, 0, 8]'
+  explanation: 342 + 465 = 807
+constraints:
+- 1 ≤ length ≤ 100
+- no leading zeros except the number 0
+hints:
+- Add column by column with a carry, like on paper.
+editorial: Walk both lists together, summing the digits and the carry; emit `sum % 10` and carry `sum / 10`. Continue while
+  either list or the carry remains.
+complexity: O(max(m, n)) time
+tests:
+  - {args: [[2, 4, 3], [5, 6, 4]], expected: [7, 0, 8]}
+  - {args: [[0], [0]], expected: [0]}
+  - {args: [[9, 9, 9, 9, 9, 9, 9], [9, 9, 9, 9]], expected: [8, 9, 9, 9, 0, 0, 0, 1]}
+hidden:
+  - {args: [[5], [5]], expected: [0, 1]}
+  - {args: [[1, 8], [0]], expected: [1, 8]}
+  - {args: [[3, 7, 1, 9], [8, 2, 9]], expected: [1, 0, 1, 0, 1]}
+solutions:
+  python: |
+    class Solution:
+        def addTwoNumbers(self, l1: Optional[ListNode], l2: Optional[ListNode]) -> Optional[ListNode]:
+            dummy = tail = ListNode(); carry = 0
+            while l1 or l2 or carry:
+                s = carry + (l1.val if l1 else 0) + (l2.val if l2 else 0)
+                carry, d = divmod(s, 10)
+                tail.next = ListNode(d); tail = tail.next
+                l1 = l1.next if l1 else None; l2 = l2.next if l2 else None
+            return dummy.next
+  go: |
+    func addTwoNumbers(l1 *ListNode, l2 *ListNode) *ListNode {
+    	dummy := &ListNode{}
+    	tail, carry := dummy, 0
+    	for l1 != nil || l2 != nil || carry > 0 {
+    		s := carry
+    		if l1 != nil {
+    			s += l1.Val
+    			l1 = l1.Next
+    		}
+    		if l2 != nil {
+    			s += l2.Val
+    			l2 = l2.Next
+    		}
+    		carry = s / 10
+    		tail.Next = &ListNode{Val: s % 10}
+    		tail = tail.Next
+    	}
+    	return dummy.Next
+    }
+  java: |
+    class Solution {
+        public ListNode addTwoNumbers(ListNode l1, ListNode l2) {
+            ListNode dummy = new ListNode(), tail = dummy; int carry = 0;
+            while (l1 != null || l2 != null || carry > 0) {
+                int s = carry;
+                if (l1 != null) { s += l1.val; l1 = l1.next; }
+                if (l2 != null) { s += l2.val; l2 = l2.next; }
+                carry = s / 10; tail.next = new ListNode(s % 10); tail = tail.next;
+            }
+            return dummy.next;
+        }
+    }

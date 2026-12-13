@@ -1,0 +1,62 @@
+kind: system-design
+title: Design a URL shortener
+level: L4–L6
+lesson: system-design/case-studies/url-shortener
+prompt: Design a service like a link shortener — users submit a long URL and get back a short one that redirects to it.
+scope_notes:
+  - About 100 million new short links a month; reads outnumber writes about 100 to 1.
+  - Links never expire unless the owner deletes them. Custom aliases are a nice-to-have.
+  - Redirect latency should be well under 50 ms at p99 for popular links worldwide.
+  - Basic click analytics (count per day per link) are wanted but can lag by minutes.
+rubric:
+  - id: requirements
+    title: Requirements and scope
+    weight: 1
+    must_mention: ["functional requirements (create, redirect, optional custom alias)", "non-functional (latency, availability, durability)", "read-heavy ratio"]
+  - id: estimates
+    title: Estimates
+    weight: 0.75
+    must_mention: ["writes per second (~40/s)", "reads per second (~4k/s average, more at peak)", "storage over years (~a few TB)"]
+  - id: api_data
+    title: API and data model
+    weight: 1
+    must_mention: ["POST create and GET /{code} returning 301/302", "key–value table code → long URL", "owner", "created_at"]
+  - id: id_generation
+    title: Short-code generation
+    weight: 1.25
+    must_mention: ["base62 encoding", "collision handling", "counter / range allocation or hashing with retries", "code length vs keyspace"]
+    staff_signals: ["explains why random codes avoid enumeration", "pre-allocated ID ranges per node"]
+  - id: scaling
+    title: Scaling the read path
+    weight: 1.25
+    must_mention: ["cache hot codes", "CDN or edge redirect", "sharding by code", "replication"]
+    staff_signals: ["301 vs 302 trade-off for analytics and caching", "multi-region reads"]
+  - id: tradeoffs
+    title: Trade-offs and failure handling
+    weight: 1
+    must_mention: ["analytics written asynchronously through a queue", "abuse / spam links", "what happens if the cache or a shard fails"]
+    staff_signals: ["cost reasoning", "operational concerns", "how the design evolves"]
+reference_answer: |
+  **Scope.** Create (with optional alias), redirect, delete; analytics may lag. Read:write ≈ 100:1.
+
+  **Estimates.** 100M links/month ≈ 40 writes/s; ≈ 4k redirects/s average, plan for 10× peaks. 500 bytes/row →
+  ~600 GB/year; a 7-character base62 code gives 62⁷ ≈ 3.5 trillion codes, ample.
+
+  **API.** `POST /links {url, alias?} → {code}`; `GET /{code}` → `302 Location: …` (302 keeps every click visible
+  for analytics; 301 lets browsers cache, cutting load but hiding repeat clicks).
+
+  **IDs.** A counter service hands each app node a block of IDs (e.g. 10,000 at a time); the node base62-encodes
+  them — no collisions, no coordination per request. Optionally shuffle bits so codes aren't guessable.
+
+  **Storage.** A key–value store (DynamoDB/Cassandra) keyed by code, sharded by hash of code, replicated ×3.
+  Aliases: conditional insert so two users can't claim the same one.
+
+  **Read path.** Edge/CDN caching for hot links, then an in-memory cache (Redis) in front of the store;
+  >90% hit rate expected because popularity is heavily skewed.
+
+  **Analytics.** The redirect handler emits a click event to a queue (Kafka); a stream job aggregates per
+  link per day into a separate table. Redirects never wait on analytics.
+
+  **Failures & abuse.** Cache loss → store absorbs reads (size it for that). Scan submitted URLs against
+  malware lists; rate-limit creation per user/IP. Multi-region: replicate the KV store; writes go to the
+  ID ranges owned by each region so they never collide.

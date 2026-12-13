@@ -1,0 +1,75 @@
+title: Rooms Needed
+difficulty: medium
+topics:
+- intervals
+- heap
+- sorting
+statement: Each meeting is `[start, end)`. Return the minimum number of rooms so that no two meetings in the same room overlap.
+  A meeting ending at time t frees its room for one starting at t.
+signature:
+  function: minMeetingRooms
+  params:
+  - name: meetings
+    type: int[][]
+  returns: int
+examples:
+- input: meetings = [[0,30],[5,10],[15,20]]
+  output: '2'
+constraints:
+- 1 ≤ len(meetings) ≤ 10⁴
+hints:
+- The answer is the maximum number of meetings in progress at once.
+- Sort starts and ends separately and sweep.
+editorial: Sort all starts and all ends. Sweep starts in order; before taking a start, release every meeting whose end ≤ this
+  start. Track the peak in use. Equivalently, a min-heap of end times sized by rooms in use.
+complexity: O(n log n) time
+tests:
+  - {args: [[[0, 30], [5, 10], [15, 20]]], expected: 2}
+  - {args: [[[7, 10], [2, 4]]], expected: 1}
+  - {args: [[[1, 5], [5, 10]]], expected: 1}
+hidden:
+  - {args: [[[1, 10], [2, 7], [3, 19], [8, 12], [10, 20], [11, 30]]], expected: 4}
+  - {args: [[[5, 8], [5, 8], [5, 8]]], expected: 3}
+solutions:
+  python: |
+    class Solution:
+        def minMeetingRooms(self, meetings: List[List[int]]) -> int:
+            starts = sorted(m[0] for m in meetings); ends = sorted(m[1] for m in meetings)
+            used = best = j = 0
+            for s in starts:
+                while ends[j] <= s: used -= 1; j += 1
+                used += 1; best = max(best, used)
+            return best
+  go: |
+    import "sort"
+
+    func minMeetingRooms(meetings [][]int) int {
+    	n := len(meetings)
+    	starts, ends := make([]int, n), make([]int, n)
+    	for i, m := range meetings {
+    		starts[i], ends[i] = m[0], m[1]
+    	}
+    	sort.Ints(starts)
+    	sort.Ints(ends)
+    	used, best, j := 0, 0, 0
+    	for _, s := range starts {
+    		for ends[j] <= s {
+    			used--
+    			j++
+    		}
+    		used++
+    		best = max(best, used)
+    	}
+    	return best
+    }
+  java: |
+    class Solution {
+        public int minMeetingRooms(int[][] meetings) {
+            int n = meetings.length; int[] st = new int[n], en = new int[n];
+            for (int i = 0; i < n; i++) { st[i] = meetings[i][0]; en[i] = meetings[i][1]; }
+            Arrays.sort(st); Arrays.sort(en);
+            int used = 0, best = 0, j = 0;
+            for (int s : st) { while (en[j] <= s) { used--; j++; } used++; best = Math.max(best, used); }
+            return best;
+        }
+    }

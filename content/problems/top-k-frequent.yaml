@@ -1,0 +1,51 @@
+title: K Most Frequent Numbers
+difficulty: medium
+topics: [hashing, heap, bucket-sort]
+compare: unordered
+statement: Return the `k` values that occur most often in `nums`, in any order. The answer is guaranteed to be unique.
+signature: {function: topKFrequent, params: [{name: nums, type: "int[]"}, {name: k, type: int}], returns: "int[]"}
+examples:
+  - {input: "nums = [1, 1, 1, 2, 2, 3], k = 2", output: "[1, 2]"}
+constraints: ["1 ≤ len(nums) ≤ 10⁵", "k is between 1 and the number of distinct values"]
+hints: ["Count first. Then you need the k largest counts — a heap of size k, or buckets indexed by count."]
+editorial: Count with a hash map. Either keep a min-heap of size k (O(n log k)), or bucket values by frequency (counts range 1..n) and read buckets from high to low (O(n)).
+complexity: "O(n) with buckets, O(n log k) with a heap"
+tests:
+  - {args: [[1, 1, 1, 2, 2, 3], 2], expected: [1, 2]}
+  - {args: [[1], 1], expected: [1]}
+hidden:
+  - {args: [[4, 4, 4, 5, 5, 6, 6, 6, 6], 2], expected: [6, 4]}
+  - {args: [[-1, -1, 2, 2, 2, 3], 1], expected: [2]}
+solutions:
+  python: |
+    class Solution:
+        def topKFrequent(self, nums: List[int], k: int) -> List[int]:
+            return [v for v, _ in Counter(nums).most_common(k)]
+  go: |
+    func topKFrequent(nums []int, k int) []int {
+    	cnt := map[int]int{}
+    	for _, x := range nums {
+    		cnt[x]++
+    	}
+    	buckets := make([][]int, len(nums)+1)
+    	for v, c := range cnt {
+    		buckets[c] = append(buckets[c], v)
+    	}
+    	out := []int{}
+    	for c := len(nums); c > 0 && len(out) < k; c-- {
+    		out = append(out, buckets[c]...)
+    	}
+    	return out[:k]
+    }
+  java: |
+    class Solution {
+        public int[] topKFrequent(int[] nums, int k) {
+            Map<Integer, Integer> cnt = new HashMap<>();
+            for (int x : nums) cnt.merge(x, 1, Integer::sum);
+            PriorityQueue<Integer> heap = new PriorityQueue<>((a, b) -> cnt.get(a) - cnt.get(b));
+            for (int v : cnt.keySet()) { heap.add(v); if (heap.size() > k) heap.poll(); }
+            int[] out = new int[k];
+            for (int i = 0; i < k; i++) out[i] = heap.poll();
+            return out;
+        }
+    }

@@ -1,0 +1,429 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    users:
+      kind: crowd
+      x: 0
+      y: 2.4
+      label: workspaces
+      count: 9
+    router:
+      kind: gateway
+      x: 2.8
+      y: 2.4
+      label: cell router
+      sub: workspace → cell
+    c1:
+      kind: zone
+      x: 5
+      y: -0.3
+      w: 3
+      h: 1.8
+      label: cell 1
+    c2:
+      kind: zone
+      x: 5
+      y: 1.7
+      w: 3
+      h: 1.8
+      label: cell 2
+      state: hot
+    c3:
+      kind: zone
+      x: 5
+      y: 3.7
+      w: 3
+      h: 1.8
+      label: cell 3 … 50
+    a1:
+      kind: server
+      x: 6.5
+      y: 0.6
+      label: app + DB + cache
+    a2:
+      kind: server
+      x: 6.5
+      y: 2.6
+      label: bad deploy
+      state: dead
+    a3:
+      kind: server
+      x: 6.5
+      y: 4.6
+      label: app + DB + cache
+    note:
+      kind: note
+      x: 10
+      y: 2.6
+      label: only 2% of customers hit
+  links:
+    a:
+      from: users
+      to: router
+    b:
+      from: router
+      to: a1
+    c:
+      from: router
+      to: a2
+      style: dashed
+    d:
+      from: router
+      to: a3
+  flows:
+  - route:
+    - a
+    - b
+    kind: req
+    rate: 1
+  - route:
+    - a
+    - d
+    kind: req
+    rate: 1
+goals:
+- text: Explain cells, the cell router and blast radius
+  step: 2
+- text: Know the trade-offs of cell-based designs
+  step: 3
+steps:
+- short: Shared
+  chapter: problem
+  title: One bad deploy hits everyone
+  body:
+  - A single shared stack means one poison request or bad release affects every customer.
+  scene:
+    entities:
+      users:
+        kind: crowd
+        x: 0
+        y: 2.4
+        label: workspaces
+        count: 9
+      a1:
+        kind: server
+        x: 6.5
+        y: 0.6
+        label: app + DB + cache
+        state: hot
+    links: {}
+    flows: []
+- short: Cells
+  chapter: solution
+  title: Many complete, independent copies
+  body:
+  - Each cell has its own app, database and cache and serves a slice of customers.
+  scene:
+    entities:
+      users:
+        kind: crowd
+        x: 0
+        y: 2.4
+        label: workspaces
+        count: 9
+      c1:
+        kind: zone
+        x: 5
+        y: -0.3
+        w: 3
+        h: 1.8
+        label: cell 1
+        state: new
+      c2:
+        kind: zone
+        x: 5
+        y: 1.7
+        w: 3
+        h: 1.8
+        label: cell 2
+        state: hot
+      c3:
+        kind: zone
+        x: 5
+        y: 3.7
+        w: 3
+        h: 1.8
+        label: cell 3 … 50
+        state: new
+      a1:
+        kind: server
+        x: 6.5
+        y: 0.6
+        label: app + DB + cache
+      a2:
+        kind: server
+        x: 6.5
+        y: 2.6
+        label: bad deploy
+        state: dead
+      a3:
+        kind: server
+        x: 6.5
+        y: 4.6
+        label: app + DB + cache
+        state: new
+    links: {}
+    flows: []
+- short: Router
+  chapter: technique
+  title: A thin layer picks the cell
+  body:
+  - It maps each workspace to its cell. It must be very simple, because it is the one shared part.
+  scene:
+    entities:
+      users:
+        kind: crowd
+        x: 0
+        y: 2.4
+        label: workspaces
+        count: 9
+      router:
+        kind: gateway
+        x: 2.8
+        y: 2.4
+        label: cell router
+        sub: workspace → cell
+        state: new
+      c1:
+        kind: zone
+        x: 5
+        y: -0.3
+        w: 3
+        h: 1.8
+        label: cell 1
+      c2:
+        kind: zone
+        x: 5
+        y: 1.7
+        w: 3
+        h: 1.8
+        label: cell 2
+        state: hot
+      c3:
+        kind: zone
+        x: 5
+        y: 3.7
+        w: 3
+        h: 1.8
+        label: cell 3 … 50
+      a1:
+        kind: server
+        x: 6.5
+        y: 0.6
+        label: app + DB + cache
+      a2:
+        kind: server
+        x: 6.5
+        y: 2.6
+        label: bad deploy
+        state: dead
+      a3:
+        kind: server
+        x: 6.5
+        y: 4.6
+        label: app + DB + cache
+    links:
+      a:
+        from: users
+        to: router
+      b:
+        from: router
+        to: a1
+      c:
+        from: router
+        to: a2
+        style: dashed
+      d:
+        from: router
+        to: a3
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+    - route:
+      - a
+      - c
+      kind: req
+    - route:
+      - a
+      - d
+      kind: req
+- short: Contain
+  chapter: insight
+  title: Failure stays in its box
+  body:
+  - A bad deploy to one cell affects 2% of customers. Roll out cell by cell and stop at the first sign of trouble.
+  scene:
+    entities:
+      users:
+        kind: crowd
+        x: 0
+        y: 2.4
+        label: workspaces
+        count: 9
+      router:
+        kind: gateway
+        x: 2.8
+        y: 2.4
+        label: cell router
+        sub: workspace → cell
+      c1:
+        kind: zone
+        x: 5
+        y: -0.3
+        w: 3
+        h: 1.8
+        label: cell 1
+      c2:
+        kind: zone
+        x: 5
+        y: 1.7
+        w: 3
+        h: 1.8
+        label: cell 2
+        state: hot
+      c3:
+        kind: zone
+        x: 5
+        y: 3.7
+        w: 3
+        h: 1.8
+        label: cell 3 … 50
+      a1:
+        kind: server
+        x: 6.5
+        y: 0.6
+        label: app + DB + cache
+      a2:
+        kind: server
+        x: 6.5
+        y: 2.6
+        label: bad deploy
+        state: dead
+      a3:
+        kind: server
+        x: 6.5
+        y: 4.6
+        label: app + DB + cache
+      note:
+        kind: note
+        x: 10
+        y: 2.6
+        label: only 2% of customers hit
+        state: new
+    links:
+      a:
+        from: users
+        to: router
+      b:
+        from: router
+        to: a1
+      c:
+        from: router
+        to: a2
+        style: dashed
+      d:
+        from: router
+        to: a3
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+      bounce: true
+    - route:
+      - a
+      - d
+      kind: req
+      bounce: true
+- short: Cost
+  chapter: tradeoff
+  title: What cells cost
+  body:
+  - More infrastructure, tooling to move tenants between cells, and no easy queries across all of them.
+  callout:
+    kind: interview
+    text: 'State the blast radius as a number: "one cell, about 2%".'
+  scene:
+    entities:
+      users:
+        kind: crowd
+        x: 0
+        y: 2.4
+        label: workspaces
+        count: 9
+      router:
+        kind: gateway
+        x: 2.8
+        y: 2.4
+        label: cell router
+        sub: workspace → cell
+      c1:
+        kind: zone
+        x: 5
+        y: -0.3
+        w: 3
+        h: 1.8
+        label: cell 1
+      c2:
+        kind: zone
+        x: 5
+        y: 1.7
+        w: 3
+        h: 1.8
+        label: cell 2
+        state: hot
+      c3:
+        kind: zone
+        x: 5
+        y: 3.7
+        w: 3
+        h: 1.8
+        label: cell 3 … 50
+      a1:
+        kind: server
+        x: 6.5
+        y: 0.6
+        label: app + DB + cache
+      a2:
+        kind: server
+        x: 6.5
+        y: 2.6
+        label: bad deploy
+        state: dead
+      a3:
+        kind: server
+        x: 6.5
+        y: 4.6
+        label: app + DB + cache
+      note:
+        kind: note
+        x: 10
+        y: 2.6
+        label: only 2% of customers hit
+    links:
+      a:
+        from: users
+        to: router
+      b:
+        from: router
+        to: a1
+      c:
+        from: router
+        to: a2
+        style: dashed
+      d:
+        from: router
+        to: a3
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+      rate: 1
+    - route:
+      - a
+      - d
+      kind: req
+      rate: 1

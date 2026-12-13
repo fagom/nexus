@@ -1,0 +1,515 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    user:
+      kind: client
+      x: 0
+      y: 2.2
+      label: query
+    root:
+      kind: service
+      x: 3
+      y: 2.2
+      label: root
+      sub: deadline 80 ms · 98% is enough
+    s1:
+      kind: server
+      x: 7
+      y: 0
+      label: shard 1
+      sub: 8 ms
+    s2:
+      kind: server
+      x: 7
+      y: 1.5
+      label: shard 2
+      sub: 9 ms
+    s3:
+      kind: server
+      x: 7
+      y: 3
+      label: shard 3
+      sub: 250 ms GC
+      state: hot
+    s3b:
+      kind: server
+      x: 9.8
+      y: 3
+      label: replica of 3
+      sub: hedge at p95
+      state: new
+    s4:
+      kind: server
+      x: 7
+      y: 4.5
+      label: … 200 shards
+  links:
+    a:
+      from: user
+      to: root
+    b:
+      from: root
+      to: s1
+    c:
+      from: root
+      to: s2
+    d:
+      from: root
+      to: s3
+      style: dashed
+    e:
+      from: root
+      to: s3b
+      via:
+      - - 3
+        - 5.6
+      - - 9.8
+        - 5.6
+    f:
+      from: root
+      to: s4
+  flows:
+  - route:
+    - b
+    kind: req
+    bounce: true
+    rate: 1.2
+  - route:
+    - c
+    kind: req
+    bounce: true
+    rate: 1.2
+  - route:
+    - e
+    kind: req
+    bounce: true
+    rate: 0.6
+goals:
+- text: Compute how fan-out amplifies tail latency
+  step: 2
+- text: Apply hedged requests and other tail-tolerant techniques
+  step: 3
+steps:
+- short: Fan-out
+  chapter: setup
+  title: One query, many shards
+  body:
+  - The root asks every shard and waits for all of them.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0
+        y: 2.2
+        label: query
+      root:
+        kind: service
+        x: 3
+        y: 2.2
+        label: root
+        sub: deadline 80 ms · 98% is enough
+      s1:
+        kind: server
+        x: 7
+        y: 0
+        label: shard 1
+        sub: 8 ms
+      s2:
+        kind: server
+        x: 7
+        y: 1.5
+        label: shard 2
+        sub: 9 ms
+      s3:
+        kind: server
+        x: 7
+        y: 3
+        label: shard 3
+        sub: 250 ms GC
+        state: hot
+      s4:
+        kind: server
+        x: 7
+        y: 4.5
+        label: … 200 shards
+    links:
+      a:
+        from: user
+        to: root
+      b:
+        from: root
+        to: s1
+      c:
+        from: root
+        to: s2
+      d:
+        from: root
+        to: s3
+        style: dashed
+      f:
+        from: root
+        to: s4
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - b
+      kind: req
+      bounce: true
+    - route:
+      - c
+      kind: req
+      bounce: true
+    - route:
+      - d
+      kind: req
+      bounce: true
+    - route:
+      - f
+      kind: req
+      bounce: true
+- short: Tail
+  chapter: problem
+  title: The slowest shard decides
+  body:
+  - If each shard is slow 1% of the time, a query touching 100 shards is slow **63%** of the time.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0
+        y: 2.2
+        label: query
+      root:
+        kind: service
+        x: 3
+        y: 2.2
+        label: root
+        sub: deadline 80 ms · 98% is enough
+      s1:
+        kind: server
+        x: 7
+        y: 0
+        label: shard 1
+        sub: 8 ms
+      s2:
+        kind: server
+        x: 7
+        y: 1.5
+        label: shard 2
+        sub: 9 ms
+      s3:
+        kind: server
+        x: 7
+        y: 3
+        label: shard 3
+        sub: 250 ms GC
+        state: hot
+      s4:
+        kind: server
+        x: 7
+        y: 4.5
+        label: … 200 shards
+    links:
+      a:
+        from: user
+        to: root
+      b:
+        from: root
+        to: s1
+      c:
+        from: root
+        to: s2
+      d:
+        from: root
+        to: s3
+        style: dashed
+      f:
+        from: root
+        to: s4
+    flows:
+    - route:
+      - b
+      kind: req
+      bounce: true
+      rate: 1.2
+    - route:
+      - c
+      kind: req
+      bounce: true
+      rate: 1.2
+- short: Hedge
+  chapter: solution
+  title: Ask a second replica
+  body:
+  - If a shard hasn't answered by its p95, send the same request to another replica and take whichever returns first.
+    A few percent more load cuts the tail sharply.
+  callout:
+    kind: warning
+    text: Only hedge idempotent reads, and stop when the system is overloaded.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0
+        y: 2.2
+        label: query
+      root:
+        kind: service
+        x: 3
+        y: 2.2
+        label: root
+        sub: deadline 80 ms · 98% is enough
+      s1:
+        kind: server
+        x: 7
+        y: 0
+        label: shard 1
+        sub: 8 ms
+      s2:
+        kind: server
+        x: 7
+        y: 1.5
+        label: shard 2
+        sub: 9 ms
+      s3:
+        kind: server
+        x: 7
+        y: 3
+        label: shard 3
+        sub: 250 ms GC
+        state: hot
+      s3b:
+        kind: server
+        x: 9.8
+        y: 3
+        label: replica of 3
+        sub: hedge at p95
+        state: new
+      s4:
+        kind: server
+        x: 7
+        y: 4.5
+        label: … 200 shards
+    links:
+      a:
+        from: user
+        to: root
+      b:
+        from: root
+        to: s1
+      c:
+        from: root
+        to: s2
+      d:
+        from: root
+        to: s3
+        style: dashed
+      e:
+        from: root
+        to: s3b
+        via:
+        - - 3
+          - 5.6
+        - - 9.8
+          - 5.6
+      f:
+        from: root
+        to: s4
+    flows:
+    - route:
+      - d
+      kind: req
+    - route:
+      - e
+      kind: ping
+      bounce: true
+- short: Partial
+  chapter: technique
+  title: Answer without the stragglers
+  body:
+  - Set a deadline and return results from the shards that replied, marking them partial.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0
+        y: 2.2
+        label: query
+      root:
+        kind: service
+        x: 3
+        y: 2.2
+        label: root
+        sub: deadline 80 ms · 98% is enough
+      s1:
+        kind: server
+        x: 7
+        y: 0
+        label: shard 1
+        sub: 8 ms
+      s2:
+        kind: server
+        x: 7
+        y: 1.5
+        label: shard 2
+        sub: 9 ms
+      s3:
+        kind: server
+        x: 7
+        y: 3
+        label: shard 3
+        sub: 250 ms GC
+        state: faded
+      s3b:
+        kind: server
+        x: 9.8
+        y: 3
+        label: replica of 3
+        sub: hedge at p95
+        state: new
+      s4:
+        kind: server
+        x: 7
+        y: 4.5
+        label: … 200 shards
+    links:
+      a:
+        from: user
+        to: root
+      b:
+        from: root
+        to: s1
+      c:
+        from: root
+        to: s2
+      d:
+        from: root
+        to: s3
+        style: dashed
+      e:
+        from: root
+        to: s3b
+        via:
+        - - 3
+          - 5.6
+        - - 9.8
+          - 5.6
+      f:
+        from: root
+        to: s4
+    flows:
+    - route:
+      - b
+      kind: req
+      bounce: true
+    - route:
+      - c
+      kind: req
+      bounce: true
+    - route:
+      - e
+      kind: req
+      bounce: true
+    - route:
+      - f
+      kind: req
+      bounce: true
+    - route:
+      - a
+      kind: req
+- short: Causes
+  chapter: insight
+  title: Where the tail comes from
+  body:
+  - 'Queueing, garbage collection, compaction and noisy neighbours. Keep utilisation moderate: queueing delay climbs
+    steeply near full.'
+  callout:
+    kind: interview
+    text: Quote percentiles, not averages.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0
+        y: 2.2
+        label: query
+      root:
+        kind: service
+        x: 3
+        y: 2.2
+        label: root
+        sub: deadline 80 ms · 98% is enough
+      s1:
+        kind: server
+        x: 7
+        y: 0
+        label: shard 1
+        sub: 8 ms
+      s2:
+        kind: server
+        x: 7
+        y: 1.5
+        label: shard 2
+        sub: 9 ms
+      s3:
+        kind: server
+        x: 7
+        y: 3
+        label: shard 3
+        sub: 250 ms GC
+        state: hot
+      s3b:
+        kind: server
+        x: 9.8
+        y: 3
+        label: replica of 3
+        sub: hedge at p95
+        state: new
+      s4:
+        kind: server
+        x: 7
+        y: 4.5
+        label: … 200 shards
+    links:
+      a:
+        from: user
+        to: root
+      b:
+        from: root
+        to: s1
+      c:
+        from: root
+        to: s2
+      d:
+        from: root
+        to: s3
+        style: dashed
+      e:
+        from: root
+        to: s3b
+        via:
+        - - 3
+          - 5.6
+        - - 9.8
+          - 5.6
+      f:
+        from: root
+        to: s4
+    flows:
+    - route:
+      - b
+      kind: req
+      bounce: true
+      rate: 1.2
+    - route:
+      - c
+      kind: req
+      bounce: true
+      rate: 1.2
+    - route:
+      - e
+      kind: req
+      bounce: true
+      rate: 0.6

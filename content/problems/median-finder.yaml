@@ -1,0 +1,96 @@
+title: Running Median
+difficulty: hard
+topics: [design, heap]
+statement: |
+  Numbers arrive one at a time. Support `MedianFinder()`, `addNum(x)` and `findMedian()` (the middle value, or the mean of the two middle values for an even count).
+signature:
+  class: MedianFinder
+  constructor: []
+  methods:
+    - {name: addNum, params: [{name: x, type: int}], returns: void}
+    - {name: findMedian, params: [], returns: double}
+examples:
+  - input: 'ops = ["MedianFinder","addNum","addNum","findMedian","addNum","findMedian"], args = [[],[1],[2],[],[3],[]]'
+    output: "[null, null, null, 1.5, null, 2.0]"
+constraints: ["up to 5·10⁴ calls", "findMedian is called only after at least one addNum"]
+hints: ["Keep the smaller half in a max-heap and the larger half in a min-heap, balanced in size."]
+editorial: Push each number into the max-heap of the low half, move its top to the min-heap of the high half, and rebalance so the low half has the same size or one more. The median comes from the heap tops. This pattern appears in streaming percentiles — at scale you'd switch to sketches like t-digest.
+complexity: "O(log n) add, O(1) median"
+tests:
+  - ops: [MedianFinder, addNum, addNum, findMedian, addNum, findMedian]
+    args: [[], [1], [2], [], [3], []]
+    expected: [null, null, null, 1.5, null, 2.0]
+hidden:
+  - ops: [MedianFinder, addNum, findMedian, addNum, findMedian, addNum, findMedian, addNum, findMedian]
+    args: [[], [6], [], [10], [], [2], [], [6], []]
+    expected: [null, null, 6.0, null, 8.0, null, 6.0, null, 6.0]
+  - ops: [MedianFinder, addNum, addNum, addNum, addNum, findMedian]
+    args: [[], [-1], [-2], [-3], [-4], []]
+    expected: [null, null, null, null, null, -2.5]
+solutions:
+  python: |
+    class MedianFinder:
+        def __init__(self):
+            self.lo, self.hi = [], []   # lo is a max-heap (negated)
+
+        def addNum(self, x: int) -> None:
+            heapq.heappush(self.lo, -x)
+            heapq.heappush(self.hi, -heapq.heappop(self.lo))
+            if len(self.hi) > len(self.lo):
+                heapq.heappush(self.lo, -heapq.heappop(self.hi))
+
+        def findMedian(self) -> float:
+            if len(self.lo) > len(self.hi):
+                return float(-self.lo[0])
+            return (-self.lo[0] + self.hi[0]) / 2
+  go: |
+    import "container/heap"
+
+    type ih []int
+
+    func (h ih) Len() int            { return len(h) }
+    func (h ih) Less(i, j int) bool  { return h[i] < h[j] }
+    func (h ih) Swap(i, j int)       { h[i], h[j] = h[j], h[i] }
+    func (h *ih) Push(x interface{}) { *h = append(*h, x.(int)) }
+    func (h *ih) Pop() interface{} {
+    	old := *h
+    	x := old[len(old)-1]
+    	*h = old[:len(old)-1]
+    	return x
+    }
+
+    type MedianFinder struct{ lo, hi *ih } // lo holds negated values
+
+    func Constructor() MedianFinder { return MedianFinder{&ih{}, &ih{}} }
+
+    func (m *MedianFinder) AddNum(x int) {
+    	heap.Push(m.lo, -x)
+    	heap.Push(m.hi, -heap.Pop(m.lo).(int))
+    	if m.hi.Len() > m.lo.Len() {
+    		heap.Push(m.lo, -heap.Pop(m.hi).(int))
+    	}
+    }
+
+    func (m *MedianFinder) FindMedian() float64 {
+    	if m.lo.Len() > m.hi.Len() {
+    		return float64(-(*m.lo)[0])
+    	}
+    	return float64(-(*m.lo)[0]+(*m.hi)[0]) / 2
+    }
+  java: |
+    class MedianFinder {
+        private final PriorityQueue<Integer> lo = new PriorityQueue<>(Collections.reverseOrder());
+        private final PriorityQueue<Integer> hi = new PriorityQueue<>();
+
+        public MedianFinder() {}
+
+        public void addNum(int x) {
+            lo.add(x);
+            hi.add(lo.poll());
+            if (hi.size() > lo.size()) lo.add(hi.poll());
+        }
+
+        public double findMedian() {
+            return lo.size() > hi.size() ? lo.peek() : (lo.peek() + (double) hi.peek()) / 2;
+        }
+    }

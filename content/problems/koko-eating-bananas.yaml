@@ -1,0 +1,78 @@
+title: Slowest Steady Pace
+difficulty: medium
+topics:
+- binary-search
+statement: There are piles of tasks, `piles[i]` items each. Each hour you work on one pile and finish up to `speed` items
+  from it (if fewer remain, the rest of that hour is idle). Return the minimum integer `speed` that finishes everything within
+  `h` hours.
+signature:
+  function: minEatingSpeed
+  params:
+  - name: piles
+    type: int[]
+  - name: h
+    type: int
+  returns: int
+examples:
+- input: piles = [3, 6, 7, 11], h = 8
+  output: '4'
+constraints:
+- 1 ≤ len(piles) ≤ h ≤ 10⁹
+- 1 ≤ piles[i] ≤ 10⁹
+hints:
+- If speed s works, every faster speed works too. Binary search on the answer.
+editorial: Hours needed at speed `s` is `Σ ceil(p / s)`. Search `s` in [1, max(piles)] for the smallest value with hours ≤
+  h. Use 64-bit sums.
+complexity: O(n log max) time
+tests:
+  - {args: [[3, 6, 7, 11], 8], expected: 4}
+  - {args: [[30, 11, 23, 4, 20], 5], expected: 30}
+  - {args: [[30, 11, 23, 4, 20], 6], expected: 23}
+hidden:
+  - {args: [[1], 1], expected: 1}
+  - {args: [[1000000000], 2], expected: 500000000}
+  - {args: [[312884470], 312884469], expected: 2}
+  - {args: [[5, 5, 5, 5], 100], expected: 1}
+solutions:
+  python: |
+    class Solution:
+        def minEatingSpeed(self, piles: List[int], h: int) -> int:
+            lo, hi = 1, max(piles)
+            while lo < hi:
+                mid = (lo + hi) // 2
+                if sum((p + mid - 1) // mid for p in piles) <= h: hi = mid
+                else: lo = mid + 1
+            return lo
+  go: |
+    func minEatingSpeed(piles []int, h int) int {
+    	lo, hi := 1, 0
+    	for _, p := range piles {
+    		hi = max(hi, p)
+    	}
+    	for lo < hi {
+    		mid := (lo + hi) / 2
+    		hours := 0
+    		for _, p := range piles {
+    			hours += (p + mid - 1) / mid
+    		}
+    		if hours <= h {
+    			hi = mid
+    		} else {
+    			lo = mid + 1
+    		}
+    	}
+    	return lo
+    }
+  java: |
+    class Solution {
+        public int minEatingSpeed(int[] piles, int h) {
+            int lo = 1, hi = 0;
+            for (int p : piles) hi = Math.max(hi, p);
+            while (lo < hi) {
+                int mid = lo + (hi - lo) / 2; long hours = 0;
+                for (int p : piles) hours += (p + (long) mid - 1) / mid;
+                if (hours <= h) hi = mid; else lo = mid + 1;
+            }
+            return lo;
+        }
+    }

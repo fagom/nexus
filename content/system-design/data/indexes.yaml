@@ -1,0 +1,114 @@
+# Step-through lesson; summary, key points, code, videos and Q&A come from _outline.yaml.
+metrics:
+  - {id: rows, label: "Rows"}
+  - {id: read, label: "Rows read"}
+  - {id: ms, label: "Query time", unit: ms}
+  - {id: wcost, label: "Write cost", unit: x}
+goals:
+  - {text: "Explain how a B-tree index finds a row", step: 1}
+  - {text: "Design composite and covering indexes", step: 3}
+  - {text: "Weigh the write cost of every index", step: 4}
+steps:
+  - short: Full scan
+    chapter: problem
+    title: One query reads 50 million rows
+    body:
+      - "`SELECT * FROM orders WHERE customer_id = 81` takes 9 seconds. With no index, the database reads every one of 50 million rows to find this customer's 12 orders."
+    metrics: {rows: 50M, read: 50M, ms: 9000, wcost: 1}
+    scene:
+      entities:
+        q: {kind: client, x: 0, y: 2, label: "query", sub: "customer_id = 81"}
+        t: {kind: db, x: 5, y: 2, label: "orders table", sub: "50M rows", state: hot, load: 1, tags: [{text: "full scan", tone: red}]}
+      links:
+        a: {from: q, to: t}
+      flows:
+        - {route: [a], kind: req, rate: 0.4}
+
+  - short: B-tree
+    chapter: solution
+    title: A sorted lookup structure
+    body:
+      - An index on `customer_id` keeps the column's values **sorted** in a B-tree, with each entry pointing to its row. Each tree node holds hundreds of keys, so even 50 million entries are only 3–4 levels deep.
+      - The query now walks root → branch → leaf, then reads 12 rows. It takes under a millisecond.
+    changes: ["+ index on orders(customer_id)"]
+    metrics: {rows: 50M, read: 12, ms: 0.8, wcost: 2}
+    scene:
+      entities:
+        root: {kind: panel, x: 3.6, y: 0, w: 2.8, h: 1.1, label: "root", lines: ["… 40 | 80 | 120 …"]}
+        b1: {kind: panel, x: 0.6, y: 1.8, w: 2.8, h: 1.1, label: "branch", lines: ["41 … 79"]}
+        b2: {kind: panel, x: 3.6, y: 1.8, w: 2.8, h: 1.1, label: "branch", lines: ["80 … 119"]}
+        b3: {kind: panel, x: 6.6, y: 1.8, w: 2.8, h: 1.1, label: "branch", lines: ["120 …"]}
+        leaf: {kind: panel, x: 3.6, y: 3.6, w: 2.8, h: 1.1, label: "leaf", lines: ["81 → 12 row ids"]}
+      links:
+        a: {from: root, to: b2}
+        b: {from: b2, to: leaf}
+        x: {from: root, to: b1, style: faint}
+        y: {from: root, to: b3, style: faint}
+      flows:
+        - {route: [a, b], kind: req, rate: 1}
+
+  - short: Ranges
+    chapter: technique
+    title: Sorted means ranges are cheap
+    body:
+      - Because leaves are sorted and linked, `WHERE created_at BETWEEN '2026-01-01' AND '2026-01-31'` finds the first match and reads forward. Prefix matches like `LIKE 'smi%'` work the same way.
+      - A **hash** index only supports equality. B-trees are the default because they do equality, ranges and ordering.
+    metrics: {rows: 50M, read: 41000, ms: 30, wcost: 2}
+    scene:
+      entities:
+        l1: {kind: panel, x: 0, y: 1.6, w: 2.3, h: 1.2, label: "leaf", lines: ["Dec 30 · Dec 31"]}
+        l2: {kind: panel, x: 2.5, y: 1.6, w: 2.3, h: 1.2, label: "leaf", lines: ["Jan 01 · Jan 02"]}
+        l3: {kind: panel, x: 5, y: 1.6, w: 2.3, h: 1.2, label: "leaf", lines: ["… Jan 30"]}
+        l4: {kind: panel, x: 7.5, y: 1.6, w: 2.3, h: 1.2, label: "leaf", lines: ["Jan 31 · Feb 01"]}
+      links:
+        a: {from: l2, to: l3, label: "read forward"}
+        b: {from: l3, to: l4}
+      flows:
+        - {route: [a, b], kind: data, rate: 1.2}
+
+  - short: Composite
+    chapter: technique
+    title: Composite and covering indexes
+    body:
+      - "The real query is `WHERE customer_id = ? ORDER BY created_at DESC LIMIT 20`. An index on `(customer_id, created_at)` serves both the filter and the sort. Column order matters: it helps queries on `customer_id` alone, but not on `created_at` alone (the leftmost-prefix rule)."
+      - If the index also includes the selected columns (`INCLUDE (total, status)`), the query never touches the table. That's a **covering** index.
+    callout: {kind: tip, text: "Run EXPLAIN (ANALYZE) on the slow query before and after. The plan should change from a Seq Scan to an Index (Only) Scan."}
+    changes: ["~ index → (customer_id, created_at) INCLUDE (total, status)"]
+    metrics: {rows: 50M, read: 20, ms: 0.3, wcost: 2}
+    scene:
+      entities:
+        q: {kind: client, x: 0, y: 2, label: "orders of 81, newest 20"}
+        idx: {kind: search, x: 4.4, y: 2, label: "composite index", sub: "(customer_id, created_at)", tags: [{text: "index-only scan", tone: green}]}
+        t: {kind: db, x: 8.4, y: 2, label: "table", state: faded}
+      links:
+        a: {from: q, to: idx, both: true}
+        b: {from: idx, to: t, style: faint, label: "not needed"}
+      flows:
+        - {route: [a], kind: req, bounce: true, rate: 1.2}
+
+  - short: Cost
+    chapter: tradeoff
+    title: Every index taxes writes
+    body:
+      - Each insert or update must also update every index on the table. Six indexes can mean six extra random writes per row, plus more disk and memory.
+      - Index for the queries you actually run (check the slow-query log), drop unused ones, and remember that a low-selectivity column (like a `status` with 3 values) rarely helps on its own.
+    metrics: {rows: 50M, read: 20, ms: 0.3, wcost: 7}
+    scene:
+      entities:
+        w: {kind: client, x: 0, y: 2.2, label: "INSERT order"}
+        t: {kind: db, x: 4, y: 2.2, label: "table"}
+        i1: {kind: search, x: 8, y: 0, label: "idx customer"}
+        i2: {kind: search, x: 8, y: 1.5, label: "idx created_at"}
+        i3: {kind: search, x: 8, y: 3, label: "idx status"}
+        i4: {kind: search, x: 8, y: 4.5, label: "idx email"}
+      links:
+        a: {from: w, to: t}
+        b1: {from: t, to: i1}
+        b2: {from: t, to: i2}
+        b3: {from: t, to: i3}
+        b4: {from: t, to: i4}
+      flows:
+        - {route: [a, b1], kind: data, rate: 0.8}
+        - {route: [a, b2], kind: data, rate: 0.8}
+        - {route: [a, b3], kind: data, rate: 0.8}
+        - {route: [a, b4], kind: data, rate: 0.8}

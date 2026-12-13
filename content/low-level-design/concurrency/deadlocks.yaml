@@ -1,0 +1,552 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    t1:
+      kind: worker
+      x: 0.0
+      y: 1.0
+      label: thread 1
+      sub: A → B
+    t2:
+      kind: worker
+      x: 0.0
+      y: 4.0
+      label: thread 2
+      sub: B → A
+    a:
+      kind: lock
+      x: 6.0
+      y: 1.0
+      label: lock A
+    b:
+      kind: lock
+      x: 6.0
+      y: 4.0
+      label: lock B
+    ord:
+      kind: note
+      x: 10.0
+      y: 2.5
+      label: 'order: A before B'
+  links:
+    a:
+      from: t1
+      to: a
+      label: holds
+    b:
+      from: t2
+      to: b
+      label: holds
+    c:
+      from: t1
+      to: b
+      style: dashed
+      label: wants
+    d:
+      from: t2
+      to: a
+      style: dashed
+      label: wants
+  flows: []
+title: Deadlock, Livelock and Starvation
+level: advanced
+minutes: 30
+summary: The four conditions, breaking them, diagnosing a hung process, and the quieter liveness failures.
+key_points:
+- Deadlock needs mutual exclusion, hold-and-wait, no preemption and a cycle.
+- A global lock order removes the cycle.
+- Try-lock with timeout lets a thread back off.
+- A thread dump shows who holds what and waits for what.
+interview:
+- q: How do you debug a hung service?
+  a: Take thread or goroutine dumps and look for a cycle of waiters or many threads blocked on one lock or pool.
+  level: advanced
+- q: Can you deadlock without locks?
+  a: 'Yes: unbuffered channels, a bounded pool whose tasks wait for tasks in the same pool, or two services calling
+    each other synchronously.'
+  level: advanced
+code:
+- title: Ordered locking
+  note: Six threads transfer in both directions without hanging.
+  python: |
+    import threading
+
+    class Account:
+        def __init__(self, id, balance):
+            self.id, self.balance, self.lock = id, balance, threading.Lock()
+
+    def transfer(a, b, amount):
+        first, second = sorted((a, b), key=lambda x: x.id)   # one global order: no cycle
+        with first.lock, second.lock:
+            a.balance -= amount
+            b.balance += amount
+
+    x, y = Account(1, 1000), Account(2, 1000)
+    threads = [threading.Thread(target=lambda s=s, d=d: [transfer(s, d, 1) for _ in range(500)])
+               for s, d in [(x, y), (y, x)] * 3]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    print("balances:", x.balance, y.balance, "total", x.balance + y.balance)
+
+    # Detecting the danger: try with a timeout instead of waiting for ever.
+    with x.lock:
+        print("second attempt on a held lock:", x.lock.acquire(timeout=0.1))
+  go: "package main\n\nimport (\n\t\"fmt\"\n\t\"sync\"\n)\n\ntype Account struct {\n\tid, balance int\n\tmu    \
+    \      sync.Mutex\n}\n\nfunc transfer(a, b *Account, amount int) {\n\tfirst, second := a, b\n\tif first.id >\
+    \ second.id {\n\t\tfirst, second = second, first // always lock the lower id first\n\t}\n\tfirst.mu.Lock()\n\
+    \tdefer first.mu.Unlock()\n\tsecond.mu.Lock()\n\tdefer second.mu.Unlock()\n\ta.balance -= amount\n\tb.balance\
+    \ += amount\n}\n\nfunc main() {\n\tx, y := &Account{id: 1, balance: 1000}, &Account{id: 2, balance: 1000}\n\t\
+    var wg sync.WaitGroup\n\tfor i := range 6 {\n\t\tsrc, dst := x, y\n\t\tif i%2 == 1 {\n\t\t\tsrc, dst = y, x\n\
+    \t\t}\n\t\twg.Add(1)\n\t\tgo func() {\n\t\t\tdefer wg.Done()\n\t\t\tfor range 500 {\n\t\t\t\ttransfer(src, dst,\
+    \ 1)\n\t\t\t}\n\t\t}()\n\t}\n\twg.Wait()\n\tfmt.Println(\"balances:\", x.balance, y.balance, \"total\", x.balance+y.balance)\n\
+    \tfmt.Println(\"TryLock on a free lock:\", x.mu.TryLock())\n}\n"
+  java: |
+    import java.util.concurrent.TimeUnit;
+    import java.util.concurrent.locks.ReentrantLock;
+
+    public class Main {
+        static class Account {
+            final int id;
+            int balance;
+            final ReentrantLock lock = new ReentrantLock();
+            Account(int id, int balance) { this.id = id; this.balance = balance; }
+        }
+
+        static void transfer(Account a, Account b, int amount) {
+            Account first = a.id < b.id ? a : b, second = a.id < b.id ? b : a;
+            first.lock.lock();
+            second.lock.lock();
+            try {
+                a.balance -= amount;
+                b.balance += amount;
+            } finally {
+                second.lock.unlock();
+                first.lock.unlock();
+            }
+        }
+
+        public static void main(String[] args) throws Exception {
+            Account x = new Account(1, 1000), y = new Account(2, 1000);
+            Thread[] ts = new Thread[6];
+            for (int i = 0; i < ts.length; i++) {
+                Account src = i % 2 == 0 ? x : y, dst = i % 2 == 0 ? y : x;
+                ts[i] = new Thread(() -> { for (int k = 0; k < 500; k++) transfer(src, dst, 1); });
+                ts[i].start();
+            }
+            for (Thread t : ts) t.join();
+            System.out.println("balances: " + x.balance + " " + y.balance + " total " + (x.balance + y.balance));
+            System.out.println("tryLock with timeout on a free lock: " + x.lock.tryLock(100, TimeUnit.MILLISECONDS));
+        }
+    }
+practice:
+- dining-philosophers
+goals:
+- text: Name the four conditions for deadlock
+  step: 2
+- text: Prevent deadlock with lock ordering and timeouts
+  step: 4
+- text: Distinguish livelock and starvation
+  step: 5
+steps:
+- short: Setup
+  chapter: setup
+  title: Two locks, opposite order
+  body:
+  - One transfer locks A then B; the reverse transfer locks B then A.
+  scene:
+    entities:
+      t1:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: thread 1
+        sub: A → B
+      t2:
+        kind: worker
+        x: 0.0
+        y: 4.0
+        label: thread 2
+        sub: B → A
+      a:
+        kind: lock
+        x: 6.0
+        y: 1.0
+        label: lock A
+      b:
+        kind: lock
+        x: 6.0
+        y: 4.0
+        label: lock B
+    links:
+      a:
+        from: t1
+        to: a
+        label: holds
+      b:
+        from: t2
+        to: b
+        label: holds
+      c:
+        from: t1
+        to: b
+        style: dashed
+        label: wants
+      d:
+        from: t2
+        to: a
+        style: dashed
+        label: wants
+    flows: []
+- short: Cycle
+  chapter: problem
+  title: Each holds what the other needs
+  body:
+  - Both wait for ever. No error, no CPU, only silence.
+  scene:
+    entities:
+      t1:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: thread 1
+        sub: A → B
+      t2:
+        kind: worker
+        x: 0.0
+        y: 4.0
+        label: thread 2
+        sub: B → A
+      a:
+        kind: lock
+        x: 6.0
+        y: 1.0
+        label: lock A
+        state: hot
+        tags:
+        - text: held
+          tone: red
+      b:
+        kind: lock
+        x: 6.0
+        y: 4.0
+        label: lock B
+        state: hot
+        tags:
+        - text: held
+          tone: red
+    links:
+      a:
+        from: t1
+        to: a
+        label: holds
+      b:
+        from: t2
+        to: b
+        label: holds
+      c:
+        from: t1
+        to: b
+        style: dashed
+        label: wants
+      d:
+        from: t2
+        to: a
+        style: dashed
+        label: wants
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - b
+      kind: req
+    - route:
+      - c
+      kind: req
+    - route:
+      - d
+      kind: req
+- short: Conditions
+  chapter: insight
+  title: All four are required
+  body:
+  - Exclusive resources, holding while waiting, no forced release and a circular chain. Remove any one.
+  scene:
+    entities:
+      t1:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: thread 1
+        sub: A → B
+        state: hot
+      t2:
+        kind: worker
+        x: 0.0
+        y: 4.0
+        label: thread 2
+        sub: B → A
+        state: hot
+      a:
+        kind: lock
+        x: 6.0
+        y: 1.0
+        label: lock A
+      b:
+        kind: lock
+        x: 6.0
+        y: 4.0
+        label: lock B
+    links:
+      a:
+        from: t1
+        to: a
+        label: holds
+      b:
+        from: t2
+        to: b
+        label: holds
+      c:
+        from: t1
+        to: b
+        style: dashed
+        label: wants
+      d:
+        from: t2
+        to: a
+        style: dashed
+        label: wants
+    flows: []
+- short: Ordering
+  chapter: solution
+  title: Everyone takes A first
+  body:
+  - With one global order a cycle cannot form. Order by a stable id.
+  changes:
+  - + lock ordering
+  scene:
+    entities:
+      t1:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: thread 1
+        sub: A → B
+      t2:
+        kind: worker
+        x: 0.0
+        y: 4.0
+        label: thread 2
+        sub: B → A
+      a:
+        kind: lock
+        x: 6.0
+        y: 1.0
+        label: lock A
+      b:
+        kind: lock
+        x: 6.0
+        y: 4.0
+        label: lock B
+      ord:
+        kind: note
+        x: 10.0
+        y: 2.5
+        label: 'order: A before B'
+        state: new
+    links:
+      a:
+        from: t1
+        to: a
+        label: holds
+      b:
+        from: t2
+        to: b
+        label: holds
+      c:
+        from: t1
+        to: b
+        style: dashed
+        label: wants
+      d:
+        from: t2
+        to: a
+        style: dashed
+        label: wants
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - b
+      kind: ping
+- short: Back off
+  chapter: technique
+  title: Try, then release
+  body:
+  - Attempt the second lock with a timeout; on failure release the first, wait a random time and retry.
+  callout:
+    kind: warning
+    text: 'Without randomness both retry in step for ever: livelock.'
+  scene:
+    entities:
+      t1:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: thread 1
+        sub: A → B
+      t2:
+        kind: worker
+        x: 0.0
+        y: 4.0
+        label: thread 2
+        sub: B → A
+      a:
+        kind: lock
+        x: 6.0
+        y: 1.0
+        label: lock A
+      b:
+        kind: lock
+        x: 6.0
+        y: 4.0
+        label: lock B
+    links:
+      a:
+        from: t1
+        to: a
+        label: holds
+      b:
+        from: t2
+        to: b
+        label: holds
+      c:
+        from: t1
+        to: b
+        style: dashed
+        label: wants
+      d:
+        from: t2
+        to: a
+        style: dashed
+        label: wants
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - c
+      kind: req
+- short: Starvation
+  chapter: tradeoff
+  title: Never your turn
+  body:
+  - A thread can be passed over indefinitely by unfair locks or a stream of readers. Fair queues fix it and cost
+    throughput.
+  scene:
+    entities:
+      t1:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: thread 1
+        sub: A → B
+      t2:
+        kind: worker
+        x: 0.0
+        y: 4.0
+        label: thread 2
+        sub: B → A
+        state: hot
+      a:
+        kind: lock
+        x: 6.0
+        y: 1.0
+        label: lock A
+      b:
+        kind: lock
+        x: 6.0
+        y: 4.0
+        label: lock B
+    links:
+      a:
+        from: t1
+        to: a
+        label: holds
+      b:
+        from: t2
+        to: b
+        label: holds
+      c:
+        from: t1
+        to: b
+        style: dashed
+        label: wants
+      d:
+        from: t2
+        to: a
+        style: dashed
+        label: wants
+    flows: []
+- short: In the large
+  chapter: recap
+  title: Same bug, bigger boxes
+  body:
+  - Database transactions deadlock too; the database kills one and you retry. Services with synchronous cycles exhaust
+    each other's pools.
+  callout:
+    kind: staff
+    text: Design so that only one lock is ever needed, and ordering becomes moot.
+  scene:
+    entities:
+      t1:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: thread 1
+        sub: A → B
+      t2:
+        kind: worker
+        x: 0.0
+        y: 4.0
+        label: thread 2
+        sub: B → A
+      a:
+        kind: lock
+        x: 6.0
+        y: 1.0
+        label: lock A
+      b:
+        kind: lock
+        x: 6.0
+        y: 4.0
+        label: lock B
+      ord:
+        kind: note
+        x: 10.0
+        y: 2.5
+        label: 'order: A before B'
+        state: new
+    links:
+      a:
+        from: t1
+        to: a
+        label: holds
+      b:
+        from: t2
+        to: b
+        label: holds
+      c:
+        from: t1
+        to: b
+        style: dashed
+        label: wants
+      d:
+        from: t2
+        to: a
+        style: dashed
+        label: wants
+    flows: []

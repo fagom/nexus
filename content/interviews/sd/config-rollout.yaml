@@ -1,0 +1,56 @@
+kind: system-design
+title: Design a configuration and feature-flag system
+level: L5–L7
+lesson: system-design/infrastructure-scale/config-rollout
+prompt: Design a system that lets engineers change configuration and feature flags across a large fleet safely, taking effect
+  within seconds.
+scope_notes:
+- Hundreds of thousands of servers.
+- A bad change has taken the site down before.
+- Flags target users by attributes.
+rubric:
+- id: authoring
+  title: Authoring and validation
+  weight: 1.0
+  must_mention:
+  - schema validation
+  - code review
+  - version history
+- id: distribution
+  title: Distribution
+  weight: 1.25
+  must_mention:
+  - tree of proxies
+  - local cache on each host
+  - watch or push
+  staff_signals:
+  - behaviour when the config service is down
+- id: safety
+  title: Safe rollout
+  weight: 1.5
+  must_mention:
+  - staged canary
+  - automatic health comparison
+  - fast rollback
+  - kill switch
+  staff_signals:
+  - config treated as code deploy
+- id: evaluation
+  title: Flag evaluation
+  weight: 0.75
+  must_mention:
+  - local evaluation
+  - consistent hashing of users
+  - percentage ramps
+- id: ops
+  title: Operations
+  weight: 1.0
+  must_mention:
+  - audit
+  - ownership
+  - stale flag cleanup
+  staff_signals:
+  - correlating incidents with changes
+reference_answer: Configs live in versioned storage, are validated and reviewed, then pushed through a fan-out tree to an
+  agent on every host that serves reads from disk. Changes canary to a few hosts and clusters with automatic metric checks
+  before going wide, with one-click rollback. Services keep the last good value if the system is unreachable.

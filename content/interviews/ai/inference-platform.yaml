@@ -1,0 +1,54 @@
+kind: ai-system-design
+title: Design an LLM inference platform
+level: L5–L7
+lesson: ai-system-design/llm-platform/inference-platform
+prompt: Design an internal platform serving several LLMs to many product teams.
+scope_notes:
+- Interactive and batch traffic.
+- GPUs are scarce and expensive.
+- Latency targets on first token and token rate.
+rubric:
+- id: sizing
+  title: Capacity
+  weight: 1.25
+  must_mention:
+  - tokens per second
+  - measured goodput
+  - KV cache memory
+  staff_signals:
+  - cost per million tokens
+- id: engine
+  title: Serving efficiency
+  weight: 1.25
+  must_mention:
+  - continuous batching
+  - paged KV cache
+  - prefix caching
+  - quantisation
+- id: routing
+  title: Routing and scheduling
+  weight: 1.25
+  must_mention:
+  - load and prefix-aware routing
+  - admission control
+  - priorities
+- id: scaling
+  title: Scaling and reliability
+  weight: 1.25
+  must_mention:
+  - cold start of weights
+  - autoscale on queued tokens
+  - load shedding
+  - fallbacks
+- id: platform
+  title: Multi-tenancy
+  weight: 1.0
+  must_mention:
+  - quotas
+  - usage metering
+  - model versioning
+  staff_signals:
+  - rollout of new models with evals
+reference_answer: A gateway authenticates and meters; a router chooses a replica by queued work and prefix affinity; engines
+  batch continuously with paged caches. Scale on backlog with warm spares, isolate tenants by quota and priority, and fill
+  idle time with batch.

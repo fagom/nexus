@@ -1,0 +1,705 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    alice:
+      kind: client
+      x: 0
+      y: 0.6
+      label: alice phone
+    bob:
+      kind: client
+      x: 0
+      y: 4.2
+      label: bob laptop
+    g1:
+      kind: gateway
+      x: 2.8
+      y: 0.6
+      label: gateway 12
+      sub: WebSockets
+    g2:
+      kind: gateway
+      x: 2.8
+      y: 4.2
+      label: gateway 87
+    chat:
+      kind: service
+      x: 5.8
+      y: 2.4
+      label: chat service
+      sub: assign seq · dedupe
+    reg:
+      kind: cache
+      x: 5.8
+      y: 0
+      label: session registry
+      sub: bob → gw 87
+    store:
+      kind: db
+      x: 9
+      y: 2.4
+      label: messages
+      sub: conversation_id + seq
+    push:
+      kind: service
+      x: 9
+      y: 4.6
+      label: push
+      sub: offline devices
+  links:
+    a:
+      from: alice
+      to: g1
+      both: true
+    b:
+      from: g1
+      to: chat
+      label: send
+    c:
+      from: chat
+      to: store
+      label: persist first
+    d:
+      from: chat
+      to: reg
+      both: true
+    e:
+      from: chat
+      to: g2
+      label: deliver
+    f:
+      from: g2
+      to: bob
+      both: true
+    p:
+      from: chat
+      to: push
+      style: dashed
+  flows:
+  - route:
+    - b
+    - c
+    kind: req
+    rate: 0.8
+  - route:
+    - e
+    - f
+    kind: data
+    rate: 0.8
+goals:
+- text: Route messages between persistent connections
+  step: 2
+- text: Store and order messages per conversation
+  step: 4
+- text: Support offline delivery, receipts and presence
+  step: 6
+steps:
+- short: Scope
+  chapter: setup
+  title: 1:1 and group messages
+  body:
+  - Delivered in order, within a second, and never lost, even if the recipient is offline.
+  scene:
+    entities:
+      alice:
+        kind: client
+        x: 0
+        y: 0.6
+        label: alice phone
+      bob:
+        kind: client
+        x: 0
+        y: 4.2
+        label: bob laptop
+      chat:
+        kind: service
+        x: 5.8
+        y: 2.4
+        label: chat service
+        sub: assign seq · dedupe
+    links: {}
+    flows: []
+- short: Connect
+  chapter: technique
+  title: Persistent connections
+  body:
+  - Each device holds a WebSocket to a gateway.
+  scene:
+    entities:
+      alice:
+        kind: client
+        x: 0
+        y: 0.6
+        label: alice phone
+      bob:
+        kind: client
+        x: 0
+        y: 4.2
+        label: bob laptop
+      g1:
+        kind: gateway
+        x: 2.8
+        y: 0.6
+        label: gateway 12
+        sub: WebSockets
+        state: new
+      g2:
+        kind: gateway
+        x: 2.8
+        y: 4.2
+        label: gateway 87
+        state: new
+      chat:
+        kind: service
+        x: 5.8
+        y: 2.4
+        label: chat service
+        sub: assign seq · dedupe
+    links:
+      a:
+        from: alice
+        to: g1
+        both: true
+      b:
+        from: g1
+        to: chat
+        label: send
+      e:
+        from: chat
+        to: g2
+        label: deliver
+      f:
+        from: g2
+        to: bob
+        both: true
+    flows:
+    - route:
+      - a
+      - b
+      kind: ping
+      bounce: true
+    - route:
+      - f
+      kind: ping
+- short: Store
+  chapter: solution
+  title: Persist before you acknowledge
+  body:
+  - The chat service writes the message, partitioned by conversation with an increasing sequence number, then acks
+    the sender.
+  callout:
+    kind: warning
+    text: Use a client-generated message id so a resend isn't stored twice.
+  scene:
+    entities:
+      alice:
+        kind: client
+        x: 0
+        y: 0.6
+        label: alice phone
+      bob:
+        kind: client
+        x: 0
+        y: 4.2
+        label: bob laptop
+      g1:
+        kind: gateway
+        x: 2.8
+        y: 0.6
+        label: gateway 12
+        sub: WebSockets
+      g2:
+        kind: gateway
+        x: 2.8
+        y: 4.2
+        label: gateway 87
+      chat:
+        kind: service
+        x: 5.8
+        y: 2.4
+        label: chat service
+        sub: assign seq · dedupe
+      store:
+        kind: db
+        x: 9
+        y: 2.4
+        label: messages
+        sub: conversation_id + seq
+        state: new
+    links:
+      a:
+        from: alice
+        to: g1
+        both: true
+      b:
+        from: g1
+        to: chat
+        label: send
+      c:
+        from: chat
+        to: store
+        label: persist first
+      e:
+        from: chat
+        to: g2
+        label: deliver
+      f:
+        from: g2
+        to: bob
+        both: true
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: data
+- short: Route
+  chapter: technique
+  title: Find the recipient
+  body:
+  - A session registry says which gateway holds Bob. The message is forwarded there.
+  scene:
+    entities:
+      alice:
+        kind: client
+        x: 0
+        y: 0.6
+        label: alice phone
+      bob:
+        kind: client
+        x: 0
+        y: 4.2
+        label: bob laptop
+      g1:
+        kind: gateway
+        x: 2.8
+        y: 0.6
+        label: gateway 12
+        sub: WebSockets
+      g2:
+        kind: gateway
+        x: 2.8
+        y: 4.2
+        label: gateway 87
+      chat:
+        kind: service
+        x: 5.8
+        y: 2.4
+        label: chat service
+        sub: assign seq · dedupe
+      reg:
+        kind: cache
+        x: 5.8
+        y: 0
+        label: session registry
+        sub: bob → gw 87
+        state: new
+      store:
+        kind: db
+        x: 9
+        y: 2.4
+        label: messages
+        sub: conversation_id + seq
+    links:
+      a:
+        from: alice
+        to: g1
+        both: true
+      b:
+        from: g1
+        to: chat
+        label: send
+      c:
+        from: chat
+        to: store
+        label: persist first
+      d:
+        from: chat
+        to: reg
+        both: true
+      e:
+        from: chat
+        to: g2
+        label: deliver
+      f:
+        from: g2
+        to: bob
+        both: true
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      kind: ping
+      bounce: true
+    - route:
+      - e
+      - f
+      kind: res
+- short: Offline
+  chapter: technique
+  title: Not connected
+  body:
+  - Send a push notification. On reconnect the device asks for everything after its last sequence number.
+  scene:
+    entities:
+      alice:
+        kind: client
+        x: 0
+        y: 0.6
+        label: alice phone
+      bob:
+        kind: client
+        x: 0
+        y: 4.2
+        label: bob laptop
+      g1:
+        kind: gateway
+        x: 2.8
+        y: 0.6
+        label: gateway 12
+        sub: WebSockets
+      g2:
+        kind: gateway
+        x: 2.8
+        y: 4.2
+        label: gateway 87
+      chat:
+        kind: service
+        x: 5.8
+        y: 2.4
+        label: chat service
+        sub: assign seq · dedupe
+      reg:
+        kind: cache
+        x: 5.8
+        y: 0
+        label: session registry
+        sub: bob → gw 87
+      store:
+        kind: db
+        x: 9
+        y: 2.4
+        label: messages
+        sub: conversation_id + seq
+      push:
+        kind: service
+        x: 9
+        y: 4.6
+        label: push
+        sub: offline devices
+        state: new
+    links:
+      a:
+        from: alice
+        to: g1
+        both: true
+      b:
+        from: g1
+        to: chat
+        label: send
+      c:
+        from: chat
+        to: store
+        label: persist first
+      d:
+        from: chat
+        to: reg
+        both: true
+      e:
+        from: chat
+        to: g2
+        label: deliver
+      f:
+        from: g2
+        to: bob
+        both: true
+      p:
+        from: chat
+        to: push
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: req
+    - route:
+      - p
+      kind: data
+- short: Groups
+  chapter: tradeoff
+  title: Fan-out per member
+  body:
+  - Small groups fan out per member. Very large channels are better read from the shared log when members open them.
+  callout:
+    kind: interview
+    text: Ordering is per conversation; say how you assign the sequence.
+  scene:
+    entities:
+      alice:
+        kind: client
+        x: 0
+        y: 0.6
+        label: alice phone
+      bob:
+        kind: client
+        x: 0
+        y: 4.2
+        label: bob laptop
+      g1:
+        kind: gateway
+        x: 2.8
+        y: 0.6
+        label: gateway 12
+        sub: WebSockets
+      g2:
+        kind: gateway
+        x: 2.8
+        y: 4.2
+        label: gateway 87
+      chat:
+        kind: service
+        x: 5.8
+        y: 2.4
+        label: chat service
+        sub: assign seq · dedupe
+      reg:
+        kind: cache
+        x: 5.8
+        y: 0
+        label: session registry
+        sub: bob → gw 87
+      store:
+        kind: db
+        x: 9
+        y: 2.4
+        label: messages
+        sub: conversation_id + seq
+      push:
+        kind: service
+        x: 9
+        y: 4.6
+        label: push
+        sub: offline devices
+    links:
+      a:
+        from: alice
+        to: g1
+        both: true
+      b:
+        from: g1
+        to: chat
+        label: send
+      c:
+        from: chat
+        to: store
+        label: persist first
+      d:
+        from: chat
+        to: reg
+        both: true
+      e:
+        from: chat
+        to: g2
+        label: deliver
+      f:
+        from: g2
+        to: bob
+        both: true
+      p:
+        from: chat
+        to: push
+        style: dashed
+    flows:
+    - route:
+      - b
+      - c
+      kind: req
+      rate: 0.8
+    - route:
+      - e
+      - f
+      kind: data
+      rate: 0.8
+- short: Sync
+  chapter: technique
+  title: '"Give me everything after 4,812"'
+  body:
+  - A device sends its last sequence number on reconnect, which repairs missed pushes and fills new devices.
+  callout:
+    kind: tip
+    text: Deduplicate on the client by message id.
+  scene:
+    entities:
+      alice:
+        kind: client
+        x: 0
+        y: 0.6
+        label: alice phone
+      bob:
+        kind: client
+        x: 0
+        y: 4.2
+        label: bob laptop
+      g1:
+        kind: gateway
+        x: 2.8
+        y: 0.6
+        label: gateway 12
+        sub: WebSockets
+      g2:
+        kind: gateway
+        x: 2.8
+        y: 4.2
+        label: gateway 87
+      chat:
+        kind: service
+        x: 5.8
+        y: 2.4
+        label: chat service
+        sub: assign seq · dedupe
+      reg:
+        kind: cache
+        x: 5.8
+        y: 0
+        label: session registry
+        sub: bob → gw 87
+      store:
+        kind: db
+        x: 9
+        y: 2.4
+        label: messages
+        sub: conversation_id + seq
+      push:
+        kind: service
+        x: 9
+        y: 4.6
+        label: push
+        sub: offline devices
+    links:
+      a:
+        from: alice
+        to: g1
+        both: true
+      b:
+        from: g1
+        to: chat
+        label: send
+      c:
+        from: chat
+        to: store
+        label: persist first
+      d:
+        from: chat
+        to: reg
+        both: true
+      e:
+        from: chat
+        to: g2
+        label: deliver
+      f:
+        from: g2
+        to: bob
+        both: true
+      p:
+        from: chat
+        to: push
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: data
+- short: Storm
+  chapter: problem
+  title: A gateway dies
+  body:
+  - Half a million clients come back together. Jittered backoff and cheap session resume keep it from cascading.
+  callout:
+    kind: staff
+    text: Plan deploys as controlled, slow versions of this failure.
+  scene:
+    entities:
+      alice:
+        kind: client
+        x: 0
+        y: 0.6
+        label: alice phone
+      bob:
+        kind: client
+        x: 0
+        y: 4.2
+        label: bob laptop
+      g1:
+        kind: gateway
+        x: 2.8
+        y: 0.6
+        label: gateway 12
+        sub: WebSockets
+      g2:
+        kind: gateway
+        x: 2.8
+        y: 4.2
+        label: gateway 87
+        state: dead
+      chat:
+        kind: service
+        x: 5.8
+        y: 2.4
+        label: chat service
+        sub: assign seq · dedupe
+      reg:
+        kind: cache
+        x: 5.8
+        y: 0
+        label: session registry
+        sub: bob → gw 87
+      store:
+        kind: db
+        x: 9
+        y: 2.4
+        label: messages
+        sub: conversation_id + seq
+      push:
+        kind: service
+        x: 9
+        y: 4.6
+        label: push
+        sub: offline devices
+    links:
+      a:
+        from: alice
+        to: g1
+        both: true
+      b:
+        from: g1
+        to: chat
+        label: send
+      c:
+        from: chat
+        to: store
+        label: persist first
+      d:
+        from: chat
+        to: reg
+        both: true
+      e:
+        from: chat
+        to: g2
+        label: deliver
+      f:
+        from: g2
+        to: bob
+        both: true
+      p:
+        from: chat
+        to: push
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      kind: ping
+      bounce: true

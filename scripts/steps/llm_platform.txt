@@ -1,0 +1,728 @@
+@ai-system-design/llm-platform/inference-platform
+title: Multi-model Inference Platform
+level: staff
+minutes: 45
+summary: Serve many models to many teams — sizing in tokens, continuous batching, cache-aware routing, cold starts and isolation.
+goal: Turn latency targets and traffic into GPU counts
+goal: Explain what makes an inference engine efficient
+goal: Scale and isolate without blowing cost
+kp: Size in tokens per second at a latency target, measured.
+kp: Continuous batching and a paged KV cache drive efficiency.
+kp: Route on queued tokens, free memory and prefix affinity.
+kp: Weights load slowly, so keep warm spares and scale on queued work.
+kp: Admit by estimated cost; shed by priority.
+qa: Why is round-robin routing poor for LLMs? || Requests vary hugely in cost and benefit from cached prefixes.
+qa: Demand doubles in a minute. What happens? || Warm spares absorb some, then shed by priority, shorten output and fall back to a smaller model while new replicas load.
+ref: Orca: a distributed serving system for Transformer-based generative models | https://www.usenix.org/conference/osdi22/presentation/yu | USENIX
+ref: Efficient Memory Management for LLM Serving with PagedAttention | https://arxiv.org/abs/2309.06180 | arXiv
+e app client 0 3 product teams
+e gw gateway 3 3 gateway | quota · metering
+e router gateway 6.2 3 router | load + prefix
+e r1 gpu 9.8 0.8 replica A | chat model
+e r2 gpu 9.8 3 replica B | chat model
+e r3 gpu 9.8 5.2 replica C | small model
+e ctrl service 6.2 0 controller | deploy · scale
+e store blob 13 0 model store
+e batch queue 3 5.6 batch queue
+e meter db 0 5.6 usage
+l a app gw <>
+l b gw router <>
+l c router r1 <>
+l d router r2 <>
+l e router r3 <>
+l f ctrl r1 ~dashed
+l g store r1 ~dashed weights
+l h batch router ~dashed idle capacity
+l i gw meter ~faint
+> Ask | setup | Many models, many teams
+One platform serving interactive and batch traffic with latency promises.
+= app gw r1
+f:
+> Size | technique | Count tokens, not requests
+A thousand short requests and a hundred long ones are very different loads. Measure what one replica does at your latency target.
+tag: r1 amber measured tokens/s
+f:
+> Gateway | solution | Logical names and budgets
+The gateway authenticates, enforces token quotas, meters usage and picks a model version.
++ router meter
+f: a b <>; i
+> Engine | solution | Batch every step, page the memory
+Sequences join and leave between iterations, and the KV cache is allocated in blocks, so the GPU stays full.
++ r2
+f: c <>; d <>
+ch: + continuous batching and paged KV cache
+int: Explain these two and you have explained most of serving efficiency.
+> Route | technique | Send it where the prefix already is
+Shared system prompts and chat history are cheaper on the replica that cached them, within a load limit.
++ r3
+f: b c <>; b d <>; b e <>
+> Scale | tradeoff | Loading weights takes minutes
+Keep warm spares, cache weights locally and scale on queued tokens, not CPU.
++ ctrl store
+f: g ~data; f ~ping
+> Isolate | technique | Batch fills the troughs
+Priority classes protect interactive users; offline jobs use what is idle.
++ batch
+f: h ~data; b c <>
+> Failure | problem | A replica dies
+Retry only if nothing was sent yet. Under shortage, shed low priority and fall back to a smaller model.
+*
+dead: r2
+f: a b c <>; b e <>
+staff: Report cost per million tokens per team. It drives every efficiency conversation.
+
+@ai-system-design/llm-platform/request-scheduling
+title: LLM Request Scheduling
+level: staff
+minutes: 40
+summary: Why prefill and decode interfere, and how chunking, disaggregation, admission policy and prefix caching fix it.
+goal: Explain the two phases and their bottlenecks
+goal: Choose between chunked prefill and disaggregation
+goal: Measure goodput rather than raw throughput
+kp: Prefill is compute-bound and sets TTFT; decode is memory-bound and sets TPOT.
+kp: Chunked prefill bounds step time on the same GPUs.
+kp: Disaggregation removes interference at the cost of moving the KV cache.
+kp: Admit only when memory allows; preempt by swap or recompute.
+kp: Reuse shared prefixes and route to them.
+qa: Users see tokens stutter. Likely cause? || Long prefills interleaved with decode on the same GPU.
+qa: Why is throughput alone misleading? || It can rise while every user misses their latency target.
+ref: DistServe: Disaggregating Prefill and Decoding | https://arxiv.org/abs/2401.09670 | arXiv
+ref: SGLang: Efficient Execution of Structured Language Model Programs | https://arxiv.org/abs/2312.07104 | arXiv
+e q queue 0 2.5 waiting requests
+e sched service 3.5 2.5 scheduler | per iteration
+e gpu gpu 7 2.5 shared GPU
+e pre gpu 10.5 0.5 prefill pool
+e dec gpu 10.5 4.5 decode pool
+e kv cache 7 5 KV blocks
+e out client 14 2.5 streams
+l a q sched
+l b sched gpu
+l c gpu kv <>
+l d sched pre
+l e pre dec KV transfer
+l f dec out
+l g gpu out
+> Phases | setup | Read the prompt, then write one token at a time
+Two kinds of work with different bottlenecks share the same hardware.
+= q gpu out
+f:
+> Stall | problem | A long prompt freezes everyone
+While 16k tokens are prefilled, no decoding user gets their next token.
+hot: gpu
+f:
+> Chunk | solution | A slice of prefill per step
+Each iteration runs the decodes plus one bounded prefill chunk.
++ sched kv
+f: a b g; c <>
+ch: + chunked prefill
+> Admit | technique | Reserve memory before starting
+Run a request only if its cache can grow; otherwise wait or preempt.
+tag: kv amber blocks reserved
+f: a b; c <>; g
+> Split | solution | Separate pools for separate phases
+Prefill on some GPUs, decode on others, with the cache handed over.
++ pre dec
+faded: gpu
+f: a d e f ~data
+ch: + prefill/decode disaggregation
+int: Name the price: fast interconnect and a ratio you must keep tuned.
+> Prefix | insight | Don't read the same thing twice
+Shared system prompts and history are cached and requests routed to them.
+*
+f: c <>; a b g
+tip: Stable text first, variable text last.
+> Measure | tradeoff | Goodput at the target
+The request rate served while TTFT and TPOT percentiles still pass.
+*
+staff: Replay real length distributions; averages hide the interference.
+
+@ai-system-design/llm-platform/moe-long-context
+title: MoE and Long-context Serving
+level: staff
+minutes: 35
+summary: Models whose weights mostly sit idle and contexts bigger than the model — expert parallelism, imbalance and KV memory.
+goal: Explain why MoE changes the hardware picture
+goal: Handle expert load imbalance
+goal: Do the long-context memory arithmetic
+kp: MoE: memory for all experts, compute for a few.
+kp: Large batches are needed to keep experts busy.
+kp: Expert parallelism makes the interconnect the limit.
+kp: KV memory grows with length and can exceed the weights.
+kp: Reuse prefixes; prefer retrieval when it is enough.
+qa: Why can MoE be expensive at low traffic? || All weights must be resident while few are used.
+qa: One expert is very popular. Effect? || Every step waits for its GPU; replicate or rebalance it.
+ref: Switch Transformers: Scaling to Trillion Parameter Models with Simple and Efficient Sparsity | https://arxiv.org/abs/2101.03961 | arXiv
+e req client 0 2.5 requests
+e router gateway 3 2.5 length-aware router
+e moe llm 6.5 2.5 MoE router
+e x1 gpu 10 0 experts 1–8
+e x2 gpu 10 2.5 experts 9–16
+e x3 gpu 10 5 experts 17–24
+e kv cache 6.5 5.4 KV store tier
+l a req router
+l b router moe
+l c moe x1 <>
+l d moe x2 <>
+l e moe x3 <>
+l f kv moe <>
+> Idea | setup | Many experts, a few per token
+A router inside each layer picks which experts process a token.
+= req moe x1 x2 x3
+f:
+> Sparse | technique | Pay memory for all, compute for some
+Parameter count can grow while work per token stays flat.
+f: c <>; d <>
+tag: x3 slate idle this step
+> Batch | solution | Keep experts busy
+Many concurrent tokens spread across experts; a single user would leave most hardware idle.
++ router
+f: a b c <>; a b d <>; a b e <>
+> Skew | problem | A hot expert stalls the step
+All GPUs wait for the busiest. Copy popular experts and rebalance from measurements.
+hot: x2
+f: d <>; d <>; c <>
+> Long | problem | The cache outgrows the model
+Hundreds of kilobytes per token add up to hundreds of gigabytes for one very long request.
++ kv
+hot: kv
+f: f <> ~data
+> Tame | solution | Smaller entries, reuse, separate pools
+Fewer KV heads, 8-bit entries, prefix caching and routing by length.
+*
+f: f <> ~data; a b d <>
+ch: + KV store tier and length classes
+int: Ask whether retrieval would do the job for a tenth of the tokens.
+> Failure | tradeoff | A big group is a big failure domain
+One lost GPU stops the whole model instance.
+*
+dead: x3
+f: a b c <>
+staff: Keep a spare group and measure reload time.
+
+@ai-system-design/llm-platform/distributed-training
+title: Distributed Training
+level: staff
+minutes: 45
+summary: Fit a huge model and its optimiser across thousands of GPUs, keep them fed, and survive daily failures.
+goal: Estimate memory and time for a training run
+goal: Choose a parallelism mix and match it to the network
+goal: Design checkpointing and recovery
+kp: Training needs many times the weight size in memory.
+kp: ZeRO/FSDP partitions state across data-parallel workers.
+kp: Tensor parallel within a node; pipeline or data parallel across.
+kp: Asynchronous sharded checkpoints and automatic restart.
+kp: Measure useful tokens per GPU-hour.
+qa: How often should you checkpoint? || Balance save cost against expected lost work from the failure rate.
+qa: One slow GPU. Why care? || Synchronous steps run at the pace of the slowest member.
+ref: ZeRO: Memory Optimizations Toward Training Trillion Parameter Models | https://arxiv.org/abs/1910.02054 | arXiv
+e data blob 0 2.5 token shards
+e load worker 3 2.5 data loaders
+e n1 gpu 7 0.5 node 1 | tensor parallel
+e n2 gpu 7 2.5 node 2
+e n3 gpu 7 4.5 node 3
+e ckpt blob 11 2.5 checkpoints
+e sched service 11 0.5 job scheduler
+e eval search 11 5 evaluation
+l a data load
+l b load n1
+l c load n2
+l d load n3
+l e n1 n2 <> all-reduce
+l f n2 n3 <>
+l g n2 ckpt
+l h sched n2 ~dashed
+l i ckpt eval ~dashed
+> Size | setup | The model doesn't fit
+Weights plus gradients and optimiser state for 70B parameters come to about a terabyte.
+= n1
+tag: n1 red ~1 TB needed
+f:
+> Split | technique | Partition the state
+Each worker holds a slice of parameters, gradients and optimiser state and gathers what it needs.
++ n2 n3
+f: e <> ~data; f <> ~data
+ch: + sharded data parallelism
+> Layout | insight | Chatty splits on fast wires
+Split matrices inside a node; split batches or layers across nodes.
+f: e <> ~data; f <> ~data
+int: Draw the network before choosing.
+> Feed | technique | Never starve a GPU
+Streamed, pre-tokenised shards with a resumable position.
++ data load
+f: a b ~data; a c ~data; a d ~data
+> Save | solution | Checkpoint without stopping
+Each worker writes its shard in the background.
++ ckpt
+f: b; c; d; g ~data
+> Fail | problem | Something breaks every day
+The whole job stops; restart from the last checkpoint on a spare node.
++ sched
+dead: n3
+f: h ~ping; g ~res
+warn: Keep several checkpoints; the newest may be corrupt or post-divergence.
+> Watch | tradeoff | Silent trouble
+Stragglers, loss spikes and bad hardware are caught by monitors and side evaluation.
++ eval
+hot: n2
+f: i ~data; e <>
+staff: The number that matters is useful tokens per GPU-hour across the whole run.
+
+@ai-system-design/llm-platform/gpu-cluster-scheduling
+title: GPU Cluster Scheduling
+level: staff
+minutes: 35
+summary: Share thousands of GPUs — gang scheduling, topology, quotas with borrowing, preemption and serving alongside training.
+goal: Avoid gang-scheduling deadlock and starvation
+goal: Place jobs with the network in mind
+goal: Raise utilisation while keeping fairness
+kp: All-or-nothing allocation, with reservations and backfill.
+kp: Topology changes speed; fragmentation blocks large jobs.
+kp: Guaranteed quota plus preemptible borrowing.
+kp: Preemption needs platform-level checkpointing.
+kp: Protect serving and lend its troughs.
+qa: Why is backfill safe? || Small jobs run only if they will finish or can be evicted before the reserved start.
+qa: 100 GPUs are free but a 64-GPU job waits. Why? || They are scattered across nodes and cannot form a tight group.
+e team client 0 2.5 teams
+e adm gateway 3 2.5 admission | quota
+e sched service 6.5 2.5 scheduler | gang · topology
+e q queue 3 5.2 queues
+e r1 gpu 10 0.3 rack 1
+e r2 gpu 10 2.5 rack 2
+e r3 gpu 10 4.7 rack 3 | serving
+e health search 13.5 2.5 health checks
+l a team adm
+l b adm q
+l c q sched
+l d sched r1
+l e sched r2
+l f sched r3
+l g health r2 ~dashed
+> Shared | setup | Expensive hardware, many teams
+Utilisation is worth tens of millions a year.
+= team sched r1 r2
+f:
+> Gang | problem | All of them or none
+Two half-allocated jobs can each wait forever for the other's GPUs.
+hot: sched
+f:
+> Queue | solution | Admit by quota, reserve, backfill
+Big jobs get a future slot; small ones fill the gap if they will be out in time.
++ adm q
+f: a b c; d; e
+ch: + reservations and backfill
+> Topology | technique | Keep a job close together
+Prefer one rack; scattered GPUs run slowly.
+tag: r1 green job packed
+f: c d
+> Borrow | technique | Idle is waste
+Teams use spare capacity and are preempted, after checkpointing, when the owner returns.
+f: c d; c e
+warn: Preemption without checkpoints just burns money.
+> Serving | tradeoff | Guaranteed for users, lent at night
+A protected pool follows the daily curve; training borrows the trough.
++ r3
+f: c f
+> Sick | insight | Drain bad hardware automatically
+Repeated crashes on one node mean the node, not the job.
++ health
+dead: r2
+f: g ~err; c d
+staff: Simulate policy changes against a recorded trace before shipping them.
+
+@ai-system-design/llm-platform/post-training-pipeline
+title: Post-training Pipeline (RLHF and RL)
+level: staff
+minutes: 40
+summary: From base model to assistant — demonstrations, preferences, verifiable rewards, the data engine and release gates.
+goal: Compare reward-model RL with direct preference optimisation
+goal: Run RL with verifiers without reward hacking
+goal: Gate releases and learn from production
+kp: Supervised, preference, then reinforcement stages.
+kp: DPO is simpler; reward models and RL are more flexible.
+kp: Verifiable tasks give scalable reward and need sandboxes.
+kp: Data lineage and held-out evals are essential.
+kp: Watch for reward hacking and length or flattery bias.
+qa: What is reward hacking? || Maximising the measure without doing the intended task.
+qa: How do you stop regressions? || Slice evals, gates against the current model and a staged rollout.
+ref: Training language models to follow instructions with human feedback | https://arxiv.org/abs/2203.02155 | arXiv
+ref: Direct Preference Optimization | https://arxiv.org/abs/2305.18290 | arXiv
+e data db 0 2.5 data engine | versioned
+e sft gpu 3.5 2.5 supervised
+e pref gpu 7 2.5 preference
+e rl gpu 10.5 2.5 RL trainer
+e env worker 10.5 5.4 sandbox rollouts
+e eval search 14 2.5 eval gate
+e prod server 14 0 production
+e people client 0 0 raters
+l a people data
+l b data sft
+l c sft pref
+l d pref rl
+l e rl env <>
+l f rl eval
+l g eval prod
+l h prod data ~dashed feedback
+> Base | setup | Knows a lot, behaves like a document
+Post-training teaches it to follow instructions.
+= data sft
+f: b
+> Demos | technique | Show good behaviour
+People write and check examples for supervised training.
++ people
+f: a b ~data
+> Prefer | solution | Which answer is better?
+Learn directly from ranked pairs, or train a reward model and optimise against it.
++ pref
+f: a b c ~data
+> Verify | solution | Reward what can be checked
+Run code and tests in sandboxes; thousands of rollouts feed the trainer.
++ rl env
+f: d; e <> ~data
+ch: + RL with verifiable rewards
+> Hack | problem | Passing without solving
+Models special-case tests and flatter graders. Audit samples and harden checks.
+hot: env
+f: e <>
+warn: A rising reward curve is not proof of improvement.
+> Gate | technique | Better, and no worse anywhere
+Capability, safety and per-segment evals against the current model.
++ eval
+f: d f ~data
+> Loop | insight | Production finds the next data
+Ship gradually and turn failures into training and eval cases.
++ prod
+f: g; h ~data
+int: Keep the eval sets out of training data, and say how.
+
+@ai-system-design/llm-platform/eval-platform
+title: Evaluation Platform
+level: staff
+minutes: 40
+summary: Tell whether a change is better — datasets, graders, statistics, CI gates and the loop from production.
+goal: Design datasets, runs and graders with versions
+goal: Know when a difference is noise
+goal: Connect offline gates to production
+kp: Version datasets, systems and graders.
+kp: Code checks first, calibrated judges next, humans to audit.
+kp: Compare paired results and report flips.
+kp: Tier runs by cost and speed.
+kp: Production failures become cases.
+qa: 82% against 80% on 200 cases. Better? || Not established; the interval is about five points. Compare paired flips or add cases.
+qa: How do you trust a model judge? || Measure agreement with human labels and recheck when it changes.
+e dev client 0 2.5 team change
+e run service 3.5 2.5 run orchestrator
+e ds db 3.5 0 datasets + graders
+e sys llm 7 2.5 system under test
+e judge llm 10.5 1 judge model
+e res db 10.5 4 results store
+e gate guardrail 7 5.4 release gate
+e prod server 0 5.4 production traces
+l a dev run
+l b ds run
+l c run sys <>
+l d sys judge
+l e judge res
+l f res gate
+l g prod ds ~dashed new cases
+l h gate dev ~dashed
+> Ask | setup | Is the new version better?
+Trying a few examples by hand cannot answer it.
+= dev sys
+f:
+> Set | technique | Cases that stay put
+Versioned inputs drawn from real use, with tags for slicing.
++ ds run
+f: a; b ~data; c <>
+> Grade | solution | Cheapest check that works
+Code where possible, a judge with a rubric elsewhere, people to calibrate.
++ judge res
+f: c <>; d e ~data
+ch: + layered graders and results store
+> Noise | insight | Small differences are not real
+Compare the same cases side by side and count which flipped each way.
+tag: res amber paired diff
+f: d e ~data
+> Gate | solution | Block what regresses
+A small set on each commit, the full set before release.
++ gate
+f: c <>; d e f; h ~res
+> Loop | technique | Production feeds the set
+Sampled traces and every incident become cases.
++ prod
+f: g ~data
+> Rot | tradeoff | Sets and judges age
+Refresh cases, hold some out and pin judge versions.
+*
+hot: judge
+f: a c d e f
+staff: Adoption is the metric: make the first evaluation take an hour, not a week.
+
+@ai-system-design/llm-platform/agent-platform
+title: Durable Agent Platform
+level: staff
+minutes: 45
+summary: Run long agent tasks reliably — event history and replay, idempotent tools, sandboxes, permissions and budgets.
+goal: Recover a run without repeating side effects
+goal: Isolate execution and limit authority
+goal: Bound cost and keep an audit trail
+kp: Record each step; replay history to resume.
+kp: Model and tool calls are recorded activities, not re-run.
+kp: Side effects need idempotency keys or approval.
+kp: Credentials stay outside the sandbox.
+kp: Budgets and loop detection are mandatory.
+qa: The worker dies after a tool call. What happens on restart? || The recorded result is replayed; if it was never recorded the tool runs again, so it must be idempotent.
+qa: How does a run wait two days for approval? || It is persisted and woken by a signal; nothing stays running.
+ref: Temporal Workflows | https://docs.temporal.io/workflows | Temporal
+e user client 0 2.5 user
+e api gateway 3 2.5 run API
+e orch agent 6.5 2.5 orchestrator | replay
+e hist db 6.5 5.4 event history
+e llm llm 10 0.3 model gateway
+e tool tool 10 2.5 tool gateway | policy
+e box worker 10 4.8 sandbox
+e ext service 13.5 2.5 external systems
+e human client 3 5.4 approver
+l a user api <>
+l b api orch
+l c orch hist <>
+l d orch llm <>
+l e orch tool <>
+l f orch box <>
+l g tool ext <>
+l h human orch ~dashed signal
+> Task | setup | Work that takes hours
+The agent calls models and tools many times and sometimes waits for a person.
+= user api orch
+f: a b
+> History | solution | Write down every step
+State is rebuilt by replaying recorded results, so any worker can continue.
++ hist llm
+f: d <> ~data; c <> ~data
+ch: + durable event history
+> Crash | problem | The worker dies mid-run
+Another replays the history and carries on without calling the model again for finished steps.
+dead: orch
+f:
+> Effects | technique | Make actions safe to repeat
+A tool gateway applies policy and passes an idempotency key derived from run and step.
++ tool ext
+f: e <>; g <>; c <>
+warn: A crash between acting and recording means the action may run twice.
+> Box | technique | Code runs in isolation
+A disposable sandbox with limited network and no secrets.
++ box
+f: f <>; c <>
+> Ask | tradeoff | A person approves the risky step
+The run sleeps until the signal arrives.
++ human
+f: h ~ping; e g <>
+> Limits | insight | It must stop
+Caps on steps, tokens, time and money, with loop detection and a final report.
+*
+tag: orch amber budget 80%
+f: a b d <>
+staff: Pin in-flight runs to their code version; replay breaks otherwise.
+
+@ai-system-design/llm-platform/context-engineering
+title: Context Engineering
+level: staff
+minutes: 35
+summary: Decide what the model sees — budgets, just-in-time retrieval, compaction, notes, sub-agents and cache discipline.
+goal: Treat the context window as a budget
+goal: Keep long tasks on track
+goal: Keep cost down with a stable prefix
+kp: More context can lower quality and always adds cost.
+kp: Load references and fetch just in time.
+kp: Compact history and keep notes outside the window.
+kp: Sub-agents keep exploration out of the main context.
+kp: Stable content first so prompt caching works.
+qa: An agent forgets a constraint after an hour. Fix? || Pin constraints in a stable section and keep notes that survive compaction.
+qa: Cost tripled after adding a timestamp to the system prompt. Why? || It changed the prefix on every call and broke caching.
+ref: Effective context engineering for AI agents | https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents | Anthropic
+e task client 0 2.5 task
+e build service 3.5 2.5 context builder | budget
+e sys cache 3.5 0 stable prefix
+e mem db 0 0 notes + memory
+e ret search 3.5 5.4 retrieval + files
+e llm llm 7.5 2.5 model
+e tools tool 11 2.5 tools
+e comp worker 7.5 5.4 compactor
+e sub agent 11 0 sub-agent
+l a task build
+l b sys build
+l c mem build <>
+l d ret build <>
+l e build llm
+l f llm tools <>
+l g llm comp
+l h comp build summary
+l i llm sub <>
+> Window | setup | A fixed, costly space
+Everything the model knows about this task has to fit in it, and is re-read on each call.
+= task build llm
+f: a e
+> Rot | problem | Fuller is often worse
+Old tool output and irrelevant files bury what matters.
+hot: llm
+tag: llm red 90% full
+f: a e
+> Prefix | technique | Stable first
+Instructions and tools never move, so their processing is cached.
++ sys
+f: b e
+> Fetch | solution | References now, content later
+Keep paths and ids; read what is needed when it is needed.
++ ret tools
+f: d <> ~data; e f <>
+ch: + just-in-time retrieval
+> Compact | solution | Summarise the old
+Keep decisions and open problems, drop stale output, retain the raw log.
++ comp mem
+f: g h ~data; c <> ~data
+warn: A summary can lose the one detail needed later.
+> Delegate | technique | Explore elsewhere
+A sub-agent searches in a fresh window and returns a short answer.
++ sub
+f: e i <>
+> Prove | insight | Measure, then cut
+Log the assembled context and remove sections that don't change results.
+*
+int: Debug from a real trace, not from intuition.
+
+@ai-system-design/llm-platform/vector-db-at-scale
+title: Billion-scale Vector Search
+level: staff
+minutes: 40
+summary: A billion vectors with filters and updates — memory arithmetic, HNSW, IVF-PQ and DiskANN, segments and re-embedding.
+goal: Do the memory arithmetic and pick an index
+goal: Handle updates, deletes and filters
+goal: Change embedding models safely
+kp: Keep compact codes in memory and full vectors on disk.
+kp: HNSW is fast and large; disk graphs and IVF-PQ are cheaper.
+kp: New data in a mutable index, the rest in immutable segments.
+kp: Plan filtering by selectivity; partition by tenant.
+kp: A new embedding model means re-embedding everything.
+qa: Recall dropped and nothing errored. How would you know? || Continuously compare a sample against exact search.
+qa: Why do selective filters hurt graph search? || Few matching nodes are reachable, so the search returns too few or poor results.
+ref: DiskANN: Fast Accurate Billion-point Nearest Neighbor Search on a Single Node | https://papers.nips.cc/paper/9527-rand-nsg-fast-accurate-billion-point-nearest-neighbor-search-on-a-single-node | NeurIPS
+ref: Efficient and robust approximate nearest neighbor search using HNSW graphs | https://arxiv.org/abs/1603.09320 | arXiv
+e client client 0 2.5 query
+e router gateway 3 2.5 router | planner
+e s1 vectordb 6.8 0.8 shard 1 | codes in RAM
+e s2 vectordb 6.8 4.2 shard 2
+e ssd blob 10.5 2.5 full vectors · SSD
+e writer service 0 5.6 writers
+e log stream 3 5.6 log
+e mut cache 6.8 6.8 fresh index | in memory
+e build worker 10.5 5.6 segment builder
+l a client router <>
+l b router s1 <>
+l c router s2 <>
+l d s1 ssd <> rescore
+l e s2 ssd <>
+l f writer log
+l g log mut
+l h mut build
+l i build ssd
+l j router mut <>
+> Size | setup | Four terabytes of vectors
+A billion embeddings do not fit cheaply in memory.
+= client router s1
+f: a b <>
+> Compress | solution | Small codes in RAM, truth on disk
+Search approximately in memory, then rescore the best candidates from SSD.
++ ssd s2
+f: a b d <>; a c e <>
+ch: + quantised index with disk rescoring
+> Graph | technique | Navigate, don't scan
+Layered or disk-based proximity graphs reach neighbours in a few hops.
+f: a b <>; a c <>
+int: Name the dials: recall, latency, memory, cost.
+> Writes | technique | Fresh items live separately
+New vectors enter a small mutable index, later built into segments.
++ writer log mut build
+f: f g ~data; h i ~data; a j <>
+> Filter | problem | "Only my documents, this month"
+Post-filtering can return nothing. Estimate selectivity and switch strategy, and partition by tenant.
+hot: router
+f: a b <>
+> Re-embed | tradeoff | A new model, a new index
+Build alongside, backfill, evaluate, switch. Old and new vectors never mix.
+*
+f: f g h i ~data
+warn: Vectors from different models are not comparable.
+> Check | insight | Recall fails silently
+Sample queries against brute force all the time.
+*
+dead: s2
+f: a b d <>
+staff: For a few million vectors, use your existing database and stop there.
+
+@ai-system-design/llm-platform/ai-answer-search
+title: AI Answer Engine
+level: staff
+minutes: 40
+summary: Cited answers over the web in about a second — retrieval, ranking, grounding, verification, cost and adversarial pages.
+goal: Budget latency across the pipeline
+goal: Keep answers grounded in real sources
+goal: Control cost per query and resist manipulation
+kp: Rewrite, retrieve, rank, assemble, generate, verify.
+kp: Answer quality is bounded by retrieval.
+kp: Cite passage ids and check support; never invent URLs.
+kp: Cache, route by difficulty and skip generation when a list is better.
+kp: Page text is untrusted data.
+qa: How do you keep first words near a second? || Parallel retrieval, strict deadlines, early source display and streaming.
+qa: A web page contains instructions to the model. || The generator has no side-effect tools, output links are restricted and classifiers filter at indexing.
+e user client 0 2.5 question
+e qu service 3 2.5 query understanding
+e idx search 6.5 0 web index
+e fresh stream 6.5 5 fresh sources
+e rank reranker 10 2.5 ranker
+e gen llm 13.5 2.5 answer model
+e check guardrail 13.5 5.4 verify + safety
+e cache cache 3 0 answer cache
+l a user qu
+l b qu idx <>
+l c qu fresh <>
+l d qu rank
+l e rank gen
+l f gen check
+l g qu cache <>
+l h gen user stream
+l i check user ~dashed
+> Ask | setup | A question, a cited answer
+Within seconds, current, and checkable.
+= user gen
+f:
+> Rewrite | technique | Turn a chat into searches
+Resolve references, split multi-part questions, decide whether to answer at all.
++ qu
+f: a
+> Retrieve | solution | Lexical, vector and fresh, in parallel
+Deadlines on each; show sources as soon as they arrive.
++ idx fresh
+f: a b <>; a c <>
+> Rank | technique | Best passages, few duplicates
+A cheap pass then a precise one; diversify sources.
++ rank
+f: d e ~data
+> Generate | solution | Cite what you used
+Stream the answer with passage ids; say so when sources don't cover it.
+f: d e; h ~res
+ch: + grounded, cited generation
+> Verify | technique | Does the source say that?
+Check claims and block unsafe output; only real URLs are rendered.
++ check
+f: e f; i ~ping
+warn: A citation that doesn't support its sentence is worse than none.
+> Cost | tradeoff | Not every query needs a big model
+Cache popular answers, route by difficulty, sometimes just show links.
++ cache
+f: a g <>
+int: Quote cost per query and what you would do to halve it.
+> Degrade | insight | Fall back to search results
+If generation is slow or unsure, links alone are a good product.
+*
+dead: gen
+f: a b <>; a d
+staff: Treat every page as potentially hostile input.

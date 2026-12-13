@@ -1,0 +1,52 @@
+kind: ai-system-design
+title: Design an LLM evaluation platform
+level: L5–L7
+lesson: ai-system-design/llm-platform/eval-platform
+prompt: Design the system teams use to decide whether a model or prompt change is safe to ship.
+scope_notes:
+- Many teams, different tasks.
+- Release decisions must be repeatable.
+- Human labelling is expensive.
+rubric:
+- id: data
+  title: Datasets
+  weight: 1.25
+  must_mention:
+  - versioned cases
+  - slices
+  - sourced from production
+  - held-out set
+- id: grading
+  title: Grading
+  weight: 1.25
+  must_mention:
+  - code checks
+  - model judge with rubric
+  - human calibration
+- id: stats
+  title: Statistics
+  weight: 1.25
+  must_mention:
+  - paired comparison
+  - confidence
+  - flips
+  staff_signals:
+  - sample size needed
+- id: pipeline
+  title: Execution and gates
+  weight: 1.0
+  must_mention:
+  - tiers
+  - caching
+  - CI gate
+- id: loop
+  title: Online loop
+  weight: 1.0
+  must_mention:
+  - A/B tests
+  - production failures become cases
+  staff_signals:
+  - judge drift
+reference_answer: Version datasets, systems and graders; run candidates against the same cases; grade with the cheapest reliable
+  method and calibrate judges; report paired differences with uncertainty by slice; gate releases and feed production failures
+  back.

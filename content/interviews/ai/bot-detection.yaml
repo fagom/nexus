@@ -1,0 +1,50 @@
+kind: ai-system-design
+title: Design spam and bot detection
+level: L5–L7
+lesson: ai-system-design/ranking-scale/spam-bot-detection
+prompt: Design a system that detects and acts on spam and fake accounts.
+scope_notes:
+- Hundreds of millions of actions a day.
+- Attackers adapt quickly.
+- Wrongly blocking real users is costly.
+rubric:
+- id: framing
+  title: Framing and costs
+  weight: 1.0
+  must_mention:
+  - abuse types
+  - error costs
+  - base rate
+- id: layers
+  title: Detection layers
+  weight: 1.25
+  must_mention:
+  - rules and reputation
+  - real-time model
+  - graph analysis
+- id: actions
+  title: Actions and appeals
+  weight: 1.25
+  must_mention:
+  - graded friction
+  - human review
+  - appeals
+- id: data
+  title: Features and labels
+  weight: 1.25
+  must_mention:
+  - velocity features
+  - delayed and biased labels
+  - holdout review
+- id: adapt
+  title: Adversaries and operations
+  weight: 1.25
+  must_mention:
+  - shadow mode
+  - drift monitoring
+  - fail behaviour
+  staff_signals:
+  - prevalence metric
+reference_answer: Cheap rules first, then a real-time model on behaviour and velocity features, then asynchronous graph analysis
+  for rings; choose actions by confidence; learn from reviews and appeals, sample blocked traffic to measure precision, and
+  ship changes through shadow mode.

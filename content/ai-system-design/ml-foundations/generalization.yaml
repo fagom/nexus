@@ -1,0 +1,96 @@
+# Step-through lesson; summary, key points, videos and Q&A come from _outline.yaml.
+metrics:
+  - {id: train, label: "Train accuracy", unit: "%"}
+  - {id: val, label: "Validation accuracy", unit: "%"}
+  - {id: gap, label: "Gap", unit: pts}
+goals:
+  - {text: "Recognise overfitting and underfitting", step: 1}
+  - {text: "Use train / validation / test splits correctly", step: 3}
+  - {text: "Spot data leakage", step: 4}
+steps:
+  - short: Memorise
+    chapter: problem
+    title: Perfect in training, poor in production
+    body:
+      - A fraud model scores **99.8%** on the transactions it was trained on. In production it catches far fewer frauds than expected.
+      - It learned the training examples themselves (specific card numbers, exact amounts) rather than patterns that carry over to new transactions. That's <span class="term">overfitting</span>.
+    metrics: {train: 99.8, val: 81, gap: 18.8}
+    scene:
+      entities:
+        tr: {kind: dataset, x: 0, y: 0.6, label: "training data", tags: [{text: "99.8%", tone: green}]}
+        model: {kind: model, x: 4.4, y: 2.2, label: "big model", state: hot, sub: "memorised"}
+        new: {kind: dataset, x: 0, y: 3.8, label: "new data", tags: [{text: "81%", tone: red}]}
+      links:
+        a: {from: tr, to: model}
+        b: {from: new, to: model}
+      flows:
+        - {route: [b], kind: err, rate: 0.6}
+
+  - short: Fit
+    chapter: technique
+    title: Underfit, good fit, overfit
+    body:
+      - "Too simple a model **underfits**: it does poorly on training and validation data alike. Too flexible a model with too little data **overfits**: great on training, worse on validation. The goal is the middle, where validation performance peaks."
+      - The tell is the **gap** between training and validation scores, not the training score.
+    metrics: {train: 99.8, val: 81, gap: 18.8}
+    scene:
+      entities:
+        u: {kind: panel, x: 0, y: 0.4, w: 3, h: 3.6, label: "underfit", lines: ["train 72%", "val 71%", "too simple"]}
+        g: {kind: panel, x: 3.4, y: 0.4, w: 3, h: 3.6, label: "good fit", lines: ["train 93%", "val 91%", "small gap"]}
+        o: {kind: panel, x: 6.8, y: 0.4, w: 3, h: 3.6, label: "overfit", lines: ["train 99.8%", "val 81%", "big gap"]}
+
+  - short: Fixes
+    chapter: solution
+    title: Ways to generalise better
+    body:
+      - "**More and more varied data** is the most reliable fix. Then **regularisation**: penalise large weights (L2), randomly drop units during training (dropout), and stop when validation stops improving (early stopping)."
+      - Simpler models and fewer, better features also help. Data augmentation (crops, paraphrases) creates variety for free.
+    changes: ["+ 3× more data", "+ dropout 0.2", "+ early stopping"]
+    metrics: {train: 94, val: 92, gap: 2}
+    scene:
+      entities:
+        data: {kind: dataset, x: 0, y: 2, label: "more data", count: 3}
+        reg: {kind: guardrail, x: 3.6, y: 2, label: "regularisation", sub: "L2 · dropout · early stop"}
+        model: {kind: model, x: 7.2, y: 2, label: "model", state: new, tags: [{text: "gap 2 pts", tone: green}]}
+      links:
+        a: {from: data, to: reg}
+        b: {from: reg, to: model}
+      flows:
+        - {route: [a, b], kind: data, rate: 0.8}
+
+  - short: Splits
+    chapter: technique
+    title: Train, validation, test
+    body:
+      - "Split once, up front. **Train** to fit weights; **validation** to choose hyper-parameters and when to stop; **test** touched once at the end, to report an honest number."
+      - Every time you look at a set to make a decision, it stops being an unbiased estimate. That's why the test set stays locked.
+      - "For data that changes over time (fraud, demand), split by **time**: train on the past, validate on the future, just as production will."
+    callout: {kind: warning, text: "A random split of time-ordered data lets the model peek at the future, so offline scores look great and production disappoints."}
+    metrics: {train: 94, val: 92, gap: 2}
+    scene:
+      entities:
+        tr: {kind: dataset, x: 0, y: 2, label: "train", sub: "Jan–Aug"}
+        va: {kind: dataset, x: 3.4, y: 2, label: "validation", sub: "Sep–Oct"}
+        te: {kind: dataset, x: 6.8, y: 2, label: "test", sub: "Nov–Dec", tags: [{text: "locked", tone: amber}]}
+      links:
+        a: {from: tr, to: va, label: "time →"}
+        b: {from: va, to: te}
+
+  - short: Leakage
+    chapter: problem
+    title: "Leakage: too good to be true"
+    body:
+      - A churn model hits 99% validation accuracy. One feature is `account_closed_reason`, which is only filled in *after* a customer churns. The model is reading the answer.
+      - Leakage also happens when the same user appears in both train and test, or when normalisation statistics are computed on all data before splitting.
+    callout: {kind: interview, text: "When a result looks amazing, the first question is \"what could have leaked?\". Check that each feature exists at prediction time."}
+    metrics: {train: 99.5, val: 99, gap: 0.5}
+    scene:
+      entities:
+        f: {kind: featurestore, x: 0, y: 2, label: "features", tags: [{text: "closed_reason!", tone: red}]}
+        model: {kind: model, x: 4.4, y: 2, label: "churn model", tags: [{text: "99%?!", tone: amber}]}
+        prod: {kind: service, x: 8.4, y: 2, label: "production", sub: "feature is empty"}
+      links:
+        a: {from: f, to: model}
+        b: {from: model, to: prod}
+      flows:
+        - {route: [b], kind: err, rate: 0.6}

@@ -1,0 +1,92 @@
+title: Count Islands
+difficulty: medium
+topics: [graphs, bfs, dfs, matrix]
+statement: |
+  A grid holds `"1"` for land and `"0"` for water. Land cells connect to land cells directly above, below, left or
+  right of them. Return how many separate islands (connected groups of land) the grid has.
+signature:
+  function: numIslands
+  params: [{name: grid, type: "char[][]"}]
+  returns: int
+examples:
+  - {input: 'grid = [["1","1","0"],["1","0","0"],["0","0","1"]]', output: "2"}
+constraints: ["1 ≤ rows, cols ≤ 300"]
+hints: ["Every time you find unvisited land, you've found a new island — then visit all of it."]
+editorial: Scan cells; on each unvisited `"1"`, count an island and flood-fill (BFS or iterative DFS) to mark all connected land as visited. Each cell is visited a constant number of times. Prefer an explicit stack/queue — recursion can overflow on a 300×300 all-land grid.
+complexity: "O(rows·cols) time and space"
+tests:
+  - {args: [[["1", "1", "0"], ["1", "0", "0"], ["0", "0", "1"]]], expected: 2}
+  - {args: [[["1", "1", "1", "1", "0"], ["1", "1", "0", "1", "0"], ["1", "1", "0", "0", "0"], ["0", "0", "0", "0", "0"]]], expected: 1}
+  - {args: [[["0"]]], expected: 0}
+hidden:
+  - {args: [[["1", "0", "1", "0", "1"]]], expected: 3}
+  - {args: [[["1"], ["0"], ["1"], ["1"]]], expected: 2}
+  - {args: [[["1", "1", "0", "0", "0"], ["1", "1", "0", "0", "0"], ["0", "0", "1", "0", "0"], ["0", "0", "0", "1", "1"]]], expected: 3}
+solutions:
+  python: |
+    class Solution:
+        def numIslands(self, grid: List[List[str]]) -> int:
+            R, C = len(grid), len(grid[0])
+            seen, n = set(), 0
+            for r in range(R):
+                for c in range(C):
+                    if grid[r][c] == "1" and (r, c) not in seen:
+                        n += 1
+                        stack = [(r, c)]
+                        seen.add((r, c))
+                        while stack:
+                            y, x = stack.pop()
+                            for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                                if 0 <= ny < R and 0 <= nx < C and grid[ny][nx] == "1" and (ny, nx) not in seen:
+                                    seen.add((ny, nx))
+                                    stack.append((ny, nx))
+            return n
+  go: |
+    func numIslands(grid [][]byte) int {
+    	n := 0
+    	R, C := len(grid), len(grid[0])
+    	for r := 0; r < R; r++ {
+    		for c := 0; c < C; c++ {
+    			if grid[r][c] != '1' {
+    				continue
+    			}
+    			n++
+    			grid[r][c] = '0'
+    			stack := [][2]int{{r, c}}
+    			for len(stack) > 0 {
+    				p := stack[len(stack)-1]
+    				stack = stack[:len(stack)-1]
+    				for _, d := range [][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
+    					y, x := p[0]+d[0], p[1]+d[1]
+    					if y >= 0 && y < R && x >= 0 && x < C && grid[y][x] == '1' {
+    						grid[y][x] = '0'
+    						stack = append(stack, [2]int{y, x})
+    					}
+    				}
+    			}
+    		}
+    	}
+    	return n
+    }
+  java: |
+    class Solution {
+        public int numIslands(char[][] grid) {
+            int R = grid.length, C = grid[0].length, n = 0;
+            int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+            for (int r = 0; r < R; r++) for (int c = 0; c < C; c++) {
+                if (grid[r][c] != '1') continue;
+                n++;
+                grid[r][c] = '0';
+                Deque<int[]> st = new ArrayDeque<>();
+                st.push(new int[]{r, c});
+                while (!st.isEmpty()) {
+                    int[] p = st.pop();
+                    for (int[] d : dirs) {
+                        int y = p[0] + d[0], x = p[1] + d[1];
+                        if (y >= 0 && y < R && x >= 0 && x < C && grid[y][x] == '1') { grid[y][x] = '0'; st.push(new int[]{y, x}); }
+                    }
+                }
+            }
+            return n;
+        }
+    }

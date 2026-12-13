@@ -1,0 +1,189 @@
+@python/langgraph/state-graphs
+title: State Graphs
+level: intermediate
+minutes: 35
+summary: State, nodes, edges and reducers: the core of LangGraph.
+goal: Build and run a graph
+goal: Explain what a reducer does
+kp: Nodes receive state and return updates.
+kp: A reducer decides how an update combines with the existing value.
+kp: A compiled graph is runnable like a model.
+qa: Why did my list get overwritten? || Without a reducer the last write wins. Annotate the field with one such as operator.add.
+qa: When choose a graph over a plain function? || When you need checkpoints, pauses, streaming of steps or complex routing.
+ref: Graph API | https://docs.langchain.com/oss/python/langgraph/graph-api | LangChain docs
+e n0 client 0.0 1.0 START
+e n1 service 4.0 2.6 node A
+e n2 service 8.0 1.0 node B
+e n3 client 12.0 2.6 END
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> State | setup | A typed dict
++ n0
+Everything the graph knows.
+> Nodes | technique | Functions
++ n1 n2
+f: l1
+Each returns only the keys it changes.
+> Reducers | insight | Merging
++ n3
+f: l2
+`Annotated[list, operator.add]` appends instead of replacing.
+
+@python/langgraph/routing-and-loops
+title: Routing and Loops
+level: intermediate
+minutes: 35
+summary: Conditional edges, cycles with a stopping rule, and parallel branches with Send.
+goal: Route on state
+goal: Loop safely
+kp: A conditional edge is a function returning the next node's name.
+kp: Every cycle needs a stopping condition and the recursion limit as a backstop.
+kp: Send fans out to the same node with different inputs.
+qa: How do you stop a loop? || A counter or quality test in the routing function; the recursion limit catches mistakes.
+qa: What is map-reduce in a graph? || Send one task per item, collect results through a reducer, then a node combines them.
+ref: Graph API | https://docs.langchain.com/oss/python/langgraph/graph-api | LangChain docs
+e n0 client 0.0 1.0 START
+e n1 service 4.0 2.6 draft
+e n2 guardrail 8.0 1.0 check
+e n3 client 12.0 2.6 END
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Branch | setup | Conditional edges
++ n0
+`add_conditional_edges("check", route)`
+> Cycle | technique | Back to an earlier node
++ n1 n2
+f: l1
+Draft, check, revise until good enough.
+> Fan out | insight | Send
++ n3
+f: l2
+`[Send("work", {"item": i}) for i in items]`
+
+@python/langgraph/checkpoints-and-memory
+title: Checkpoints and Memory
+level: advanced
+minutes: 35
+summary: Save state per thread, resume conversations, inspect history and keep long-term memory in a store.
+goal: Persist a conversation by thread id
+goal: Read a graph's saved state
+kp: A checkpointer saves state after each step, keyed by thread_id.
+kp: Threads are short-term memory; a store holds facts across threads.
+kp: Use a database-backed checkpointer in production.
+qa: What does a checkpoint enable? || Resuming after failure or a pause, multi-turn memory and replaying from an earlier point.
+qa: Why separate store and checkpointer? || Conversation state is per thread; user preferences must outlive any one thread.
+ref: Persistence | https://docs.langchain.com/oss/python/langgraph/persistence | LangChain docs
+e n0 user 0.0 1.0 turn
+e n1 agent 4.0 2.6 graph
+e n2 db 8.0 1.0 checkpointer
+e n3 note 12.0 2.6 state
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Thread | setup | An id per conversation
++ n0
+`{"configurable": {"thread_id": "a"}}`
+> Save | technique | After every step
++ n1 n2
+f: l1
+`compile(checkpointer=InMemorySaver())`
+> Recall | insight | Inspect and resume
++ n3
+f: l2
+`graph.get_state(config)`
+
+@python/langgraph/human-in-the-loop
+title: Human in the Loop
+level: advanced
+minutes: 35
+summary: Pause a graph with interrupt, show the person what will happen, and resume with their answer.
+goal: Pause before a consequential action
+goal: Resume with a decision
+kp: interrupt() saves state and returns control to the caller.
+kp: Command(resume=...) supplies the value that interrupt returns.
+kp: The node restarts from its beginning on resume, so do side effects after the interrupt.
+qa: What happens to code before interrupt on resume? || It runs again. Keep it free of side effects or make it idempotent.
+qa: What is needed for interrupts to work? || A checkpointer and a thread id.
+ref: Interrupts | https://docs.langchain.com/oss/python/langgraph/interrupts | LangChain docs
+e n0 agent 0.0 1.0 propose
+e n1 guardrail 4.0 2.6 interrupt
+e n2 user 8.0 1.0 human
+e n3 tool 12.0 2.6 act
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Pause | setup | interrupt
++ n0
+The graph stops and returns the question.
+> Decide | technique | Out of band
++ n1 n2
+f: l1
+It can wait days; state is saved.
+> Resume | insight | Command
++ n3
+f: l2
+The answer becomes the return value of `interrupt`.
+
+@python/langgraph/subgraphs-and-multi-agent
+title: Subgraphs and Multi-Agent Systems
+level: advanced
+minutes: 35
+summary: Compose graphs, hand work to specialists and keep their context apart.
+goal: Use a compiled graph as a node
+goal: Route work with a supervisor
+kp: A subgraph is a node; shared keys pass through.
+kp: A supervisor routes, specialists work, results return.
+kp: Multiple agents earn their cost through separation of context or permissions.
+qa: When is multi-agent the wrong choice? || When one agent with good tools does it: more agents add cost, latency and hand-off errors.
+qa: What should a hand-off contain? || The task, the constraints, what to return and only the context needed.
+ref: Subgraphs | https://docs.langchain.com/oss/python/langgraph/use-subgraphs | LangChain docs
+e n0 agent 0.0 1.0 supervisor
+e n1 agent 4.0 2.6 researcher
+e n2 agent 8.0 1.0 writer
+e n3 note 12.0 2.6 answer
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Compose | setup | Graphs as nodes
++ n0
+Each part is built and tested alone.
+> Route | technique | Supervisor
++ n1 n2
+f: l1
+Decides who works next, or that the job is done.
+> Isolate | insight | Separate context
++ n3
+f: l2
+A specialist sees only its task.
+
+@python/langgraph/streaming-graphs
+title: Streaming
+level: intermediate
+minutes: 25
+summary: Stream node updates, custom progress events and model tokens.
+goal: Choose a stream mode
+goal: Emit your own progress events
+kp: updates gives each node's changes; values gives full state; messages gives tokens.
+kp: get_stream_writer sends custom events.
+kp: Streaming improves perceived latency, not total time.
+qa: What would you stream to a user? || Progress on long steps and tokens of the final answer, not internal prompts.
+qa: What does version="v2" change? || Every chunk is a dict with a type and data, whatever the mode.
+ref: Streaming | https://docs.langchain.com/oss/python/langgraph/streaming | LangChain docs
+e n0 agent 0.0 1.0 graph
+e n1 stream 6.0 2.6 events
+e n2 client 12.0 1.0 UI
+l l0 n0 n1
+l l1 n1 n2
+> Updates | setup | Per node
++ n0
+`stream(inputs, stream_mode="updates", version="v2")`
+> Custom | technique | Progress
++ n1
+f: l0
+`get_stream_writer()({"done": 3})`
+> Tokens | insight | messages mode
++ n2
+f: l1
+Model output as it is generated.

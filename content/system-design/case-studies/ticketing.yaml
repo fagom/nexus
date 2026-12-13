@@ -1,0 +1,575 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    crowd:
+      kind: crowd
+      x: 0
+      y: 2.4
+      label: 2M fans
+      count: 12
+    room:
+      kind: cdn
+      x: 2.8
+      y: 2.4
+      label: waiting room
+      sub: signed tokens
+    book:
+      kind: service
+      x: 6
+      y: 2.4
+      label: booking service
+      sub: conditional update
+    db:
+      kind: db
+      x: 9.2
+      y: 2.4
+      label: seats
+      sub: sharded by event
+    cache:
+      kind: cache
+      x: 6
+      y: 0
+      label: seat map cache
+    pay:
+      kind: service
+      x: 6
+      y: 4.8
+      label: payment
+      sub: idempotent
+    psp:
+      kind: gateway
+      x: 9.2
+      y: 4.8
+      label: PSP
+  links:
+    a:
+      from: crowd
+      to: room
+    b:
+      from: room
+      to: book
+      label: admitted
+    c:
+      from: book
+      to: db
+      label: hold seat
+    d:
+      from: db
+      to: cache
+      style: dashed
+    e:
+      from: book
+      to: pay
+    f:
+      from: pay
+      to: psp
+      both: true
+    g:
+      from: cache
+      to: room
+      style: faint
+  flows:
+  - route:
+    - a
+    kind: req
+    rate: 2
+    count: 3
+  - route:
+    - b
+    - c
+    kind: req
+    rate: 0.7
+  - route:
+    - e
+    - f
+    kind: req
+    rate: 0.4
+goals:
+- text: Prevent double-booking under heavy contention
+  step: 3
+- text: Absorb flash-sale traffic fairly
+  step: 5
+steps:
+- short: Scope
+  chapter: setup
+  title: 50,000 seats, two million people
+  body:
+  - Never sell a seat twice, and be fair.
+  scene:
+    entities:
+      crowd:
+        kind: crowd
+        x: 0
+        y: 2.4
+        label: 2M fans
+        count: 12
+      book:
+        kind: service
+        x: 6
+        y: 2.4
+        label: booking service
+        sub: conditional update
+      db:
+        kind: db
+        x: 9.2
+        y: 2.4
+        label: seats
+        sub: sharded by event
+    links:
+      c:
+        from: book
+        to: db
+        label: hold seat
+    flows: []
+- short: Stampede
+  chapter: problem
+  title: Everyone arrives at once
+  body:
+  - The booking path and database would collapse under the on-sale spike.
+  scene:
+    entities:
+      crowd:
+        kind: crowd
+        x: 0
+        y: 2.4
+        label: 2M fans
+        count: 12
+      book:
+        kind: service
+        x: 6
+        y: 2.4
+        label: booking service
+        sub: conditional update
+        state: hot
+      db:
+        kind: db
+        x: 9.2
+        y: 2.4
+        label: seats
+        sub: sharded by event
+        state: hot
+    links:
+      c:
+        from: book
+        to: db
+        label: hold seat
+    flows: []
+- short: Queue
+  chapter: solution
+  title: A waiting room
+  body:
+  - Visitors get a random position at opening and are admitted at a safe rate with a signed token.
+  changes:
+  - + admission control
+  scene:
+    entities:
+      crowd:
+        kind: crowd
+        x: 0
+        y: 2.4
+        label: 2M fans
+        count: 12
+      room:
+        kind: cdn
+        x: 2.8
+        y: 2.4
+        label: waiting room
+        sub: signed tokens
+        state: new
+      book:
+        kind: service
+        x: 6
+        y: 2.4
+        label: booking service
+        sub: conditional update
+      db:
+        kind: db
+        x: 9.2
+        y: 2.4
+        label: seats
+        sub: sharded by event
+    links:
+      a:
+        from: crowd
+        to: room
+      b:
+        from: room
+        to: book
+        label: admitted
+      c:
+        from: book
+        to: db
+        label: hold seat
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+- short: Hold
+  chapter: technique
+  title: One conditional update
+  body:
+  - '`UPDATE … WHERE status = ''free''` succeeds for exactly one buyer. Holds expire after a few minutes.'
+  callout:
+    kind: warning
+    text: Make expiry part of the condition, so correctness never depends on a cleanup job.
+  scene:
+    entities:
+      crowd:
+        kind: crowd
+        x: 0
+        y: 2.4
+        label: 2M fans
+        count: 12
+      room:
+        kind: cdn
+        x: 2.8
+        y: 2.4
+        label: waiting room
+        sub: signed tokens
+      book:
+        kind: service
+        x: 6
+        y: 2.4
+        label: booking service
+        sub: conditional update
+      db:
+        kind: db
+        x: 9.2
+        y: 2.4
+        label: seats
+        sub: sharded by event
+    links:
+      a:
+        from: crowd
+        to: room
+      b:
+        from: room
+        to: book
+        label: admitted
+      c:
+        from: book
+        to: db
+        label: hold seat
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: data
+- short: Map
+  chapter: technique
+  title: Approximate availability
+  body:
+  - Seat states are pushed to a cache; the hold request is the moment of truth.
+  scene:
+    entities:
+      crowd:
+        kind: crowd
+        x: 0
+        y: 2.4
+        label: 2M fans
+        count: 12
+      room:
+        kind: cdn
+        x: 2.8
+        y: 2.4
+        label: waiting room
+        sub: signed tokens
+      book:
+        kind: service
+        x: 6
+        y: 2.4
+        label: booking service
+        sub: conditional update
+      db:
+        kind: db
+        x: 9.2
+        y: 2.4
+        label: seats
+        sub: sharded by event
+      cache:
+        kind: cache
+        x: 6
+        y: 0
+        label: seat map cache
+        state: new
+    links:
+      a:
+        from: crowd
+        to: room
+      b:
+        from: room
+        to: book
+        label: admitted
+      c:
+        from: book
+        to: db
+        label: hold seat
+      d:
+        from: db
+        to: cache
+        style: dashed
+      g:
+        from: cache
+        to: room
+        style: faint
+    flows:
+    - route:
+      - d
+      - g
+      kind: data
+    - route:
+      - b
+      - c
+      kind: req
+- short: Pay
+  chapter: tradeoff
+  title: Money while the clock runs
+  body:
+  - Payment is idempotent. If it succeeds after the hold expired, refund.
+  callout:
+    kind: interview
+    text: Isolate the hot event in its own shard so other sales survive.
+  scene:
+    entities:
+      crowd:
+        kind: crowd
+        x: 0
+        y: 2.4
+        label: 2M fans
+        count: 12
+      room:
+        kind: cdn
+        x: 2.8
+        y: 2.4
+        label: waiting room
+        sub: signed tokens
+      book:
+        kind: service
+        x: 6
+        y: 2.4
+        label: booking service
+        sub: conditional update
+      db:
+        kind: db
+        x: 9.2
+        y: 2.4
+        label: seats
+        sub: sharded by event
+      cache:
+        kind: cache
+        x: 6
+        y: 0
+        label: seat map cache
+      pay:
+        kind: service
+        x: 6
+        y: 4.8
+        label: payment
+        sub: idempotent
+        state: new
+      psp:
+        kind: gateway
+        x: 9.2
+        y: 4.8
+        label: PSP
+        state: new
+    links:
+      a:
+        from: crowd
+        to: room
+      b:
+        from: room
+        to: book
+        label: admitted
+      c:
+        from: book
+        to: db
+        label: hold seat
+      d:
+        from: db
+        to: cache
+        style: dashed
+      e:
+        from: book
+        to: pay
+      f:
+        from: pay
+        to: psp
+        both: true
+      g:
+        from: cache
+        to: room
+        style: faint
+    flows:
+    - route:
+      - e
+      - f
+      kind: req
+      bounce: true
+- short: Admit
+  chapter: insight
+  title: Let in what you can serve
+  body:
+  - The queue releases people at the rate the booking path completes, not the rate they arrive.
+  callout:
+    kind: interview
+    text: Do the arithmetic from checkout time to admission rate.
+  scene:
+    entities:
+      crowd:
+        kind: crowd
+        x: 0
+        y: 2.4
+        label: 2M fans
+        count: 12
+      room:
+        kind: cdn
+        x: 2.8
+        y: 2.4
+        label: waiting room
+        sub: signed tokens
+      book:
+        kind: service
+        x: 6
+        y: 2.4
+        label: booking service
+        sub: conditional update
+      db:
+        kind: db
+        x: 9.2
+        y: 2.4
+        label: seats
+        sub: sharded by event
+      cache:
+        kind: cache
+        x: 6
+        y: 0
+        label: seat map cache
+      pay:
+        kind: service
+        x: 6
+        y: 4.8
+        label: payment
+        sub: idempotent
+      psp:
+        kind: gateway
+        x: 9.2
+        y: 4.8
+        label: PSP
+    links:
+      a:
+        from: crowd
+        to: room
+      b:
+        from: room
+        to: book
+        label: admitted
+      c:
+        from: book
+        to: db
+        label: hold seat
+      d:
+        from: db
+        to: cache
+        style: dashed
+      e:
+        from: book
+        to: pay
+      f:
+        from: pay
+        to: psp
+        both: true
+      g:
+        from: cache
+        to: room
+        style: faint
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+- short: Expiry
+  chapter: tradeoff
+  title: The hold ends during payment
+  body:
+  - Extend it when payment starts and refund automatically if the seat is still lost.
+  callout:
+    kind: staff
+    text: The turn-the-dial control for admission is worth more than autoscaling.
+  scene:
+    entities:
+      crowd:
+        kind: crowd
+        x: 0
+        y: 2.4
+        label: 2M fans
+        count: 12
+      room:
+        kind: cdn
+        x: 2.8
+        y: 2.4
+        label: waiting room
+        sub: signed tokens
+      book:
+        kind: service
+        x: 6
+        y: 2.4
+        label: booking service
+        sub: conditional update
+      db:
+        kind: db
+        x: 9.2
+        y: 2.4
+        label: seats
+        sub: sharded by event
+      cache:
+        kind: cache
+        x: 6
+        y: 0
+        label: seat map cache
+      pay:
+        kind: service
+        x: 6
+        y: 4.8
+        label: payment
+        sub: idempotent
+      psp:
+        kind: gateway
+        x: 9.2
+        y: 4.8
+        label: PSP
+    links:
+      a:
+        from: crowd
+        to: room
+      b:
+        from: room
+        to: book
+        label: admitted
+      c:
+        from: book
+        to: db
+        label: hold seat
+      d:
+        from: db
+        to: cache
+        style: dashed
+      e:
+        from: book
+        to: pay
+      f:
+        from: pay
+        to: psp
+        both: true
+      g:
+        from: cache
+        to: room
+        style: faint
+    flows:
+    - route:
+      - e
+      - f
+      kind: req
+      bounce: true

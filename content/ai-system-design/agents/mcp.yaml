@@ -1,0 +1,479 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    host1:
+      kind: client
+      x: 0
+      y: 0.4
+      label: chat app
+      sub: MCP client
+    host2:
+      kind: client
+      x: 0
+      y: 2.2
+      label: IDE agent
+      sub: MCP client
+    host3:
+      kind: client
+      x: 0
+      y: 4
+      label: on-call bot
+      sub: MCP client
+    s1:
+      kind: tool
+      x: 5
+      y: 0.4
+      label: jira server
+      sub: 'tools: search, create'
+    s2:
+      kind: tool
+      x: 5
+      y: 2.2
+      label: docs server
+      sub: resources + search
+    s3:
+      kind: tool
+      x: 5
+      y: 4
+      label: metrics server
+      sub: read-only
+    sso:
+      kind: lock
+      x: 8.6
+      y: 2.2
+      label: OAuth / SSO
+      sub: scoped tokens · audit
+  links:
+    a:
+      from: host1
+      to: s1
+      label: JSON-RPC
+    b:
+      from: host2
+      to: s2
+    c:
+      from: host3
+      to: s3
+    d:
+      from: host2
+      to: s1
+      style: faint
+    e:
+      from: host1
+      to: s2
+      style: faint
+    f:
+      from: s2
+      to: sso
+      style: dashed
+  flows:
+  - route:
+    - a
+    kind: req
+    bounce: true
+    rate: 0.8
+  - route:
+    - b
+    kind: req
+    bounce: true
+    rate: 0.8
+  - route:
+    - c
+    kind: req
+    bounce: true
+    rate: 0.8
+goals:
+- text: Explain MCP servers, clients and primitives
+  step: 2
+- text: Reason about MCP security and permissions
+  step: 3
+steps:
+- short: Glue
+  chapter: problem
+  title: Every app writes every integration
+  body:
+  - Three assistants and three systems means nine custom connectors.
+  scene:
+    entities:
+      host1:
+        kind: client
+        x: 0
+        y: 0.4
+        label: chat app
+        sub: MCP client
+        state: hot
+      host2:
+        kind: client
+        x: 0
+        y: 2.2
+        label: IDE agent
+        sub: MCP client
+        state: hot
+      host3:
+        kind: client
+        x: 0
+        y: 4
+        label: on-call bot
+        sub: MCP client
+        state: hot
+      s1:
+        kind: tool
+        x: 5
+        y: 0.4
+        label: jira server
+        sub: 'tools: search, create'
+      s2:
+        kind: tool
+        x: 5
+        y: 2.2
+        label: docs server
+        sub: resources + search
+      s3:
+        kind: tool
+        x: 5
+        y: 4
+        label: metrics server
+        sub: read-only
+    links:
+      a:
+        from: host1
+        to: s1
+        label: JSON-RPC
+      b:
+        from: host2
+        to: s2
+      c:
+        from: host3
+        to: s3
+      d:
+        from: host2
+        to: s1
+        style: faint
+      e:
+        from: host1
+        to: s2
+        style: faint
+    flows: []
+- short: Protocol
+  chapter: solution
+  title: One standard between hosts and servers
+  body:
+  - A system publishes tools and data once as an MCP server; any compatible host can use it.
+  scene:
+    entities:
+      host1:
+        kind: client
+        x: 0
+        y: 0.4
+        label: chat app
+        sub: MCP client
+      host2:
+        kind: client
+        x: 0
+        y: 2.2
+        label: IDE agent
+        sub: MCP client
+      host3:
+        kind: client
+        x: 0
+        y: 4
+        label: on-call bot
+        sub: MCP client
+      s1:
+        kind: tool
+        x: 5
+        y: 0.4
+        label: jira server
+        sub: 'tools: search, create'
+      s2:
+        kind: tool
+        x: 5
+        y: 2.2
+        label: docs server
+        sub: resources + search
+      s3:
+        kind: tool
+        x: 5
+        y: 4
+        label: metrics server
+        sub: read-only
+    links:
+      a:
+        from: host1
+        to: s1
+        label: JSON-RPC
+      b:
+        from: host2
+        to: s2
+      c:
+        from: host3
+        to: s3
+      d:
+        from: host2
+        to: s1
+        style: faint
+      e:
+        from: host1
+        to: s2
+        style: faint
+    flows:
+    - route:
+      - a
+      kind: req
+      bounce: true
+    - route:
+      - b
+      kind: req
+      bounce: true
+    - route:
+      - c
+      kind: req
+      bounce: true
+- short: Reuse
+  chapter: technique
+  title: Mix and match
+  body:
+  - The IDE agent uses Jira and docs; the chat app uses both too, with no new code.
+  scene:
+    entities:
+      host1:
+        kind: client
+        x: 0
+        y: 0.4
+        label: chat app
+        sub: MCP client
+      host2:
+        kind: client
+        x: 0
+        y: 2.2
+        label: IDE agent
+        sub: MCP client
+      host3:
+        kind: client
+        x: 0
+        y: 4
+        label: on-call bot
+        sub: MCP client
+      s1:
+        kind: tool
+        x: 5
+        y: 0.4
+        label: jira server
+        sub: 'tools: search, create'
+      s2:
+        kind: tool
+        x: 5
+        y: 2.2
+        label: docs server
+        sub: resources + search
+      s3:
+        kind: tool
+        x: 5
+        y: 4
+        label: metrics server
+        sub: read-only
+    links:
+      a:
+        from: host1
+        to: s1
+        label: JSON-RPC
+      b:
+        from: host2
+        to: s2
+      c:
+        from: host3
+        to: s3
+      d:
+        from: host2
+        to: s1
+        style: faint
+      e:
+        from: host1
+        to: s2
+        style: faint
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - d
+      kind: req
+    - route:
+      - e
+      kind: req
+    - route:
+      - b
+      kind: req
+- short: Auth
+  chapter: technique
+  title: Act as the user
+  body:
+  - Servers authenticate callers with OAuth so each person sees only what they may.
+  scene:
+    entities:
+      host1:
+        kind: client
+        x: 0
+        y: 0.4
+        label: chat app
+        sub: MCP client
+      host2:
+        kind: client
+        x: 0
+        y: 2.2
+        label: IDE agent
+        sub: MCP client
+      host3:
+        kind: client
+        x: 0
+        y: 4
+        label: on-call bot
+        sub: MCP client
+      s1:
+        kind: tool
+        x: 5
+        y: 0.4
+        label: jira server
+        sub: 'tools: search, create'
+      s2:
+        kind: tool
+        x: 5
+        y: 2.2
+        label: docs server
+        sub: resources + search
+      s3:
+        kind: tool
+        x: 5
+        y: 4
+        label: metrics server
+        sub: read-only
+      sso:
+        kind: lock
+        x: 8.6
+        y: 2.2
+        label: OAuth / SSO
+        sub: scoped tokens · audit
+        state: new
+    links:
+      a:
+        from: host1
+        to: s1
+        label: JSON-RPC
+      b:
+        from: host2
+        to: s2
+      c:
+        from: host3
+        to: s3
+      d:
+        from: host2
+        to: s1
+        style: faint
+      e:
+        from: host1
+        to: s2
+        style: faint
+      f:
+        from: s2
+        to: sso
+        style: dashed
+    flows:
+    - route:
+      - f
+      kind: ping
+    - route:
+      - e
+      kind: req
+      bounce: true
+- short: Risk
+  chapter: tradeoff
+  title: A server is code you trust
+  body:
+  - Tool descriptions and results reach the model. A malicious server can inject instructions, so review and allow-list
+    them.
+  callout:
+    kind: interview
+    text: Central registry, scoped tokens and audit logs are the platform answer.
+  scene:
+    entities:
+      host1:
+        kind: client
+        x: 0
+        y: 0.4
+        label: chat app
+        sub: MCP client
+      host2:
+        kind: client
+        x: 0
+        y: 2.2
+        label: IDE agent
+        sub: MCP client
+      host3:
+        kind: client
+        x: 0
+        y: 4
+        label: on-call bot
+        sub: MCP client
+      s1:
+        kind: tool
+        x: 5
+        y: 0.4
+        label: jira server
+        sub: 'tools: search, create'
+      s2:
+        kind: tool
+        x: 5
+        y: 2.2
+        label: docs server
+        sub: resources + search
+      s3:
+        kind: tool
+        x: 5
+        y: 4
+        label: metrics server
+        sub: read-only
+      sso:
+        kind: lock
+        x: 8.6
+        y: 2.2
+        label: OAuth / SSO
+        sub: scoped tokens · audit
+    links:
+      a:
+        from: host1
+        to: s1
+        label: JSON-RPC
+      b:
+        from: host2
+        to: s2
+      c:
+        from: host3
+        to: s3
+      d:
+        from: host2
+        to: s1
+        style: faint
+      e:
+        from: host1
+        to: s2
+        style: faint
+      f:
+        from: s2
+        to: sso
+        style: dashed
+    flows:
+    - route:
+      - a
+      kind: req
+      bounce: true
+      rate: 0.8
+    - route:
+      - b
+      kind: req
+      bounce: true
+      rate: 0.8
+    - route:
+      - c
+      kind: req
+      bounce: true
+      rate: 0.8

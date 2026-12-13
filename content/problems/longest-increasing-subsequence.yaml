@@ -1,0 +1,60 @@
+title: Longest Increasing Subsequence
+difficulty: medium
+topics: [dynamic-programming, binary-search]
+statement: Return the length of the longest strictly increasing subsequence of `nums` (elements in order, not necessarily adjacent).
+signature: {function: lengthOfLIS, params: [{name: nums, type: "int[]"}], returns: int}
+examples:
+  - {input: "nums = [10, 9, 2, 5, 3, 7, 101, 18]", output: "4", explanation: "[2, 3, 7, 101]"}
+constraints: ["1 ≤ len(nums) ≤ 2500"]
+hints: ["O(n²): best[i] = 1 + max(best[j]) over j < i with nums[j] < nums[i].", "O(n log n): keep tails[k] = smallest tail of an increasing subsequence of length k+1."]
+editorial: Patience sorting — for each number, binary-search the first tail ≥ it and replace it (or append if none). The number of tails is the answer.
+complexity: "O(n log n) time, O(n) space"
+tests:
+  - {args: [[10, 9, 2, 5, 3, 7, 101, 18]], expected: 4}
+  - {args: [[0, 1, 0, 3, 2, 3]], expected: 4}
+  - {args: [[7, 7, 7, 7]], expected: 1}
+hidden:
+  - {args: [[1]], expected: 1}
+  - {args: [[5, 4, 3, 2, 1]], expected: 1}
+  - {args: [[1, 3, 6, 7, 9, 4, 10, 5, 6]], expected: 6}
+solutions:
+  python: |
+    class Solution:
+        def lengthOfLIS(self, nums: List[int]) -> int:
+            tails = []
+            for x in nums:
+                i = bisect.bisect_left(tails, x)
+                if i == len(tails):
+                    tails.append(x)
+                else:
+                    tails[i] = x
+            return len(tails)
+  go: |
+    import "sort"
+
+    func lengthOfLIS(nums []int) int {
+    	tails := []int{}
+    	for _, x := range nums {
+    		i := sort.SearchInts(tails, x)
+    		if i == len(tails) {
+    			tails = append(tails, x)
+    		} else {
+    			tails[i] = x
+    		}
+    	}
+    	return len(tails)
+    }
+  java: |
+    class Solution {
+        public int lengthOfLIS(int[] nums) {
+            int[] tails = new int[nums.length];
+            int n = 0;
+            for (int x : nums) {
+                int lo = 0, hi = n;
+                while (lo < hi) { int m = (lo + hi) / 2; if (tails[m] < x) lo = m + 1; else hi = m; }
+                tails[lo] = x;
+                if (lo == n) n++;
+            }
+            return n;
+        }
+    }

@@ -1,0 +1,150 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: task
+    n1:
+      kind: doc
+      x: 4.0
+      y: 2.6
+      label: todos
+    n2:
+      kind: agent
+      x: 8.0
+      y: 1.0
+      label: work
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: done
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Planning with a Todo List
+level: advanced
+minutes: 25
+summary: Give an agent an explicit plan it can update, and check that it finishes what it listed.
+key_points:
+- A written plan keeps long tasks on track.
+- The todo tool changes state; it performs no work.
+- 'Verify completion yourself: a model can tick items it did not do.'
+interview:
+- q: Why does writing a plan help a model?
+  a: It stays in context, so each step is chosen against the whole task rather than the last message.
+  level: advanced
+- q: How would you detect an unfinished run?
+  a: Check the todo state for items that are not completed before accepting the answer.
+  level: advanced
+further_reading:
+- title: Deep Agents overview
+  url: https://docs.langchain.com/oss/python/deepagents/overview
+  source: LangChain docs
+goals:
+- text: Add the todo middleware
+  step: 1
+- text: Inspect a plan and its progress
+  step: 2
+steps:
+- short: Plan
+  chapter: setup
+  title: Write it down
+  body:
+  - '`TodoListMiddleware` adds `write_todos` and a `todos` state key.'
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: task
+    links: {}
+    flows: []
+- short: Update
+  chapter: technique
+  title: Mark progress
+  body:
+  - Each call replaces the list with new statuses.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: task
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: todos
+        state: new
+      n2:
+        kind: agent
+        x: 8.0
+        y: 1.0
+        label: work
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Verify
+  chapter: insight
+  title: Trust the state, check the work
+  body:
+  - Code can refuse an answer while items are open.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: task
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: todos
+      n2:
+        kind: agent
+        x: 8.0
+        y: 1.0
+        label: work
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: done
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

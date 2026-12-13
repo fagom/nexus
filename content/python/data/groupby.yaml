@@ -1,0 +1,150 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: dataset
+      x: 0.0
+      y: 1.0
+      label: rows
+    n1:
+      kind: service
+      x: 4.0
+      y: 2.6
+      label: split by key
+    n2:
+      kind: service
+      x: 8.0
+      y: 1.0
+      label: aggregate
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: summary
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Group and Aggregate
+level: intermediate
+minutes: 35
+summary: Split-apply-combine, named aggregations, transform and pivot tables.
+key_points:
+- groupby splits, applies and combines.
+- agg reduces each group to a row; transform returns a value per original row.
+- pivot_table reshapes an aggregate into a grid.
+interview:
+- q: agg or transform?
+  a: agg for a summary table; transform to attach a group statistic to every row, such as share of group total.
+  level: advanced
+- q: What happens to missing group keys?
+  a: They are dropped by default; pass dropna=False to keep them.
+  level: advanced
+further_reading:
+- title: Group by
+  url: https://pandas.pydata.org/docs/user_guide/groupby.html
+  source: pandas.pydata.org
+goals:
+- text: Aggregate by group
+  step: 1
+- text: Use transform to keep the row count
+  step: 2
+steps:
+- short: Split
+  chapter: setup
+  title: By one or more keys
+  body:
+  - '`df.groupby(["region", "month"])`'
+  scene:
+    entities:
+      n0:
+        kind: dataset
+        x: 0.0
+        y: 1.0
+        label: rows
+    links: {}
+    flows: []
+- short: Apply
+  chapter: technique
+  title: Named aggregation
+  body:
+  - '`.agg(total=("amount", "sum"), orders=("id", "count"))`'
+  scene:
+    entities:
+      n0:
+        kind: dataset
+        x: 0.0
+        y: 1.0
+        label: rows
+      n1:
+        kind: service
+        x: 4.0
+        y: 2.6
+        label: split by key
+        state: new
+      n2:
+        kind: service
+        x: 8.0
+        y: 1.0
+        label: aggregate
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Attach
+  chapter: insight
+  title: transform
+  body:
+  - '`df.amount / df.groupby("region").amount.transform("sum")`'
+  scene:
+    entities:
+      n0:
+        kind: dataset
+        x: 0.0
+        y: 1.0
+        label: rows
+      n1:
+        kind: service
+        x: 4.0
+        y: 2.6
+        label: split by key
+      n2:
+        kind: service
+        x: 8.0
+        y: 1.0
+        label: aggregate
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: summary
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

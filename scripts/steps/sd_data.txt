@@ -1,0 +1,139 @@
+@system-design/data/consistent-hashing
+> Modulo | problem | hash(key) mod N moves almost everything
+With three cache nodes, `hash % 3` picks one. Add a fourth and about three quarters of keys change node: the cache goes cold and the database takes the hit.
+= k a b c
+f:
+> Ring | solution | Put keys and nodes on a circle
+Hash both onto the same ring. A key belongs to the first node clockwise from its position.
++ ring
+f: l0; l1
+> Add | technique | Only one arc moves
+Node E takes over just the keys between it and its predecessor, roughly 1/N of the total. Everything else stays where it was.
++ e
+f: l2 ~data; l3 ~data; l4 ~data
+ch: + node E, ~1/4 of keys move
+> Virtual | technique | Many points per node
+With one point each, arcs are very uneven. Giving every node 100 or more **virtual nodes** evens the load and spreads a failed node's keys across all survivors.
+*
+tip: Bigger machines get more virtual nodes.
+> Limits | tradeoff | It balances keys, not traffic
+One celebrity key is still one key. Cache it locally, replicate it or split it.
+*
+hot: a
+int: Name where it's used: cache clusters, Dynamo-style stores, and some load balancers.
+
+@system-design/data/unique-ids
+> Need | problem | Many machines, no central counter
+A database sequence is a single point of failure and a bottleneck. Random UUIDs are unique but not ordered, which scatters inserts across a B-tree index.
+= g1 g2 g3
+f:
+> Layout | solution | A 64-bit Snowflake-style id
+Timestamp in the high bits, then machine id, then a sequence within the millisecond. Ids are unique without coordination and roughly time-ordered.
++ id
+f: d ~data
+> Machine | technique | Assign generator ids once
+Each generator leases a distinct machine id from a coordinator at start-up. After that it needs no one.
++ coord
+f: a ~ping; b ~ping; c ~ping
+> Clocks | tradeoff | What if the clock goes backwards?
+An NTP correction could repeat a timestamp. Refuse to issue ids until the clock catches up, or keep a logical offset.
+*
+hot: g2
+warn: Time-ordered ids reveal creation time and volume. Don't use them as secrets.
+> Options | insight | Pick by what you need
+UUIDv7 is time-ordered and needs no coordinator. Ranges leased from a database give short numbers. Snowflake gives 64 bits.
+*
+int: Say whether you need ordering, how short the id must be and whether it may be guessable.
+
+@system-design/data/cap-pacelc
+> Replicas | setup | Two regions, one record
+Europe and the US each hold a replica and serve their local users.
+= ua ub eu us r1 r2
+f: a <>; b <>; p ~data
+> Partition | problem | The link between regions breaks
+Writes accepted on one side can't reach the other. You now have to choose what a request gets.
+faded: eu us
+f: a <>; b <>; p ~err
+> Choose | tradeoff | Consistency or availability
+**CP:** refuse or delay requests that might be wrong. **AP:** answer on both sides and reconcile later. Partition tolerance is not optional.
++ choice
+f: a <>; b <>
+warn: CAP is about behaviour during a partition, not a permanent label on a database.
+> Else | insight | PACELC: the everyday cost
+With no partition you still choose between **latency** and consistency: waiting for the far region adds its round trip to every write.
+*
+f: p <> ~data
+tag: r1 amber +80 ms if sync
+> Per data | solution | Decide per operation
+A bank transfer wants consistency. A like counter or a product view can be stale. One system can offer both.
+*
+int: State the anomaly the user would see, not only the letters.
+
+@system-design/data/consensus
+> Problem | setup | Which value did we agree on?
+Three nodes must agree on a sequence of writes even when one crashes or messages are delayed.
+= client leader f1 f2
+f:
+> Elect | technique | One leader at a time
+Nodes vote for a leader in a numbered **term**. A node votes once per term, so two leaders can't both win the same one.
+hot: leader
+f: b ~ping; c ~ping
+> Replicate | solution | The leader appends and copies
+A client write goes to the leader, which sends the entry to its followers.
+f: a; b ~data; c ~data
+> Commit | technique | Committed once a majority has it
+With 2 of 3 copies stored, the write survives any single failure and the leader answers the client.
++ note
+f: a <>; b <> ~data
+> Failure | tradeoff | Lose the majority, stop writing
+If two of three nodes are unreachable, the survivor cannot make progress. That is the price of never diverging.
+*
+dead: f1 f2
+f: a
+int: Use a proven implementation (etcd, ZooKeeper) for leader election, config and locks. Don't write your own.
+
+@system-design/data/transactions-isolation
+> ACID | setup | Two transactions, one database
+Transactions make several changes succeed or fail together. **Isolation** decides what concurrent ones can see of each other.
+= t1 t2 db
+f: a <>; b <>
+> Anomalies | problem | What weaker levels allow
+Read committed still lets a value change between two reads. Snapshot isolation gives each transaction a consistent view but can allow two decisions based on it.
+hot: db
+> Skew | problem | Write skew
+Two on-call doctors each see that the other is still on duty, and both go off call. Each write is fine alone; together they break the rule.
++ result
+f: a; b; c ~err
+> Fix | solution | Make the conflict visible
+Use **serializable** isolation and retry on abort, or lock the rows you based the decision on with `SELECT … FOR UPDATE`, or add a constraint.
+*
+f: a <>; b ~err
+tip: Atomic single statements avoid many read-then-write races.
+> Cost | tradeoff | Stronger isolation, more aborts and waits
+Choose the weakest level that keeps your invariants true, and write down which invariant that is.
+*
+int: Know your database's default; it usually isn't serializable.
+
+@system-design/data/blob-storage
+> Naive | problem | Photos through the API, into the database
+Large files tie up API threads and bloat the database and its backups.
+= phone api meta
+f: a; g ~data
+hot: api meta
+> Presign | solution | Upload straight to object storage
+The API returns a short-lived signed URL. The client uploads the bytes directly to the bucket.
++ bucket
+f: a <>; b ~data
+ch: + presigned uploads
+> Metadata | technique | Keep facts in the database, bytes in the bucket
+The database stores owner, key, size and status. The object store handles durability and scale.
+f: a g; b ~data
+> Process | technique | React to the upload
+The bucket emits an event; a worker makes thumbnails and marks the item ready.
++ q w
+f: b ~data; c d e ~data
+> Serve | tradeoff | Deliver through a CDN
+The CDN caches popular files near users. Use versioned names so cached copies never need purging, and signed URLs for private content.
++ cdn
+f: f ~data
+int: Mention multipart upload, lifecycle rules for old files, and cleanup of abandoned uploads.

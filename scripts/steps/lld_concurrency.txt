@@ -1,0 +1,590 @@
+@low-level-design/concurrency/threads-and-memory
+title: Threads, Processes and Memory
+level: intermediate
+minutes: 35
+summary: What runs concurrently, what it shares, what it costs — threads, goroutines, virtual threads, the GIL and visibility.
+goal: Compare processes, threads and lightweight tasks
+goal: Explain what the GIL does and does not protect
+goal: Explain why one thread may not see another's write
+kp: Threads of a process share memory; processes do not.
+kp: Concurrency is structure; parallelism is simultaneous execution.
+kp: The GIL allows one thread to run Python bytecode at a time but does not make your code atomic.
+kp: Without synchronisation there is no guarantee a write is seen, or seen in order.
+qa: When do threads help in Python? || When the work waits on I/O, or calls C code that releases the GIL. For pure-Python CPU work use processes.
+qa: Why are goroutines cheap? || Small growable stacks and scheduling in user space, many goroutines per OS thread.
+code: Overlapping waits | threads | Five waits overlap instead of adding up.
+ref: The Go Memory Model | https://go.dev/ref/mem | go.dev
+ref: Java Language Specification, chapter 17 | https://docs.oracle.com/javase/specs/jls/se21/html/jls-17.html | Oracle
+e proc zone 0 0 process
+size proc 8 5
+e heap db 3 0.6 shared heap
+e t1 worker 0.6 3 thread 1 | own stack
+e t2 worker 3.2 3 thread 2 | own stack
+e t3 worker 5.8 3 thread 3 | own stack
+e cpu1 gpu 10 1.4 core 1
+e cpu2 gpu 10 3.4 core 2
+e cache cache 6 0.6 core cache
+l a t1 heap
+l b t2 heap
+l c t3 heap
+l d t1 cpu1 ~faint
+l e t3 cpu2 ~faint
+l f t3 cache
+l g cache heap
+> Process | setup | An isolated address space
+A process owns its memory. Another process cannot read it without asking the operating system to share something.
+= proc heap
+> Threads | technique | Sharing by default
+Threads have their own stacks and share the heap. That makes communication free and mistakes easy.
++ t1 t2 t3
+f: a b; c
+> Cores | insight | Concurrent is not parallel
+Three threads on one core take turns; on several cores they truly run together. Correct code must survive both.
++ cpu1 cpu2
+f: d; e
+> Cost | tradeoff | Heavy and light
+An OS thread reserves a large stack and switches through the kernel. Goroutines and virtual threads are multiplexed onto few threads.
+hot: t1 t2 t3
+tip: Ten thousand blocked OS threads strain a server; ten thousand goroutines are routine.
+> GIL | problem | One bytecode at a time
+Standard CPython runs one thread's Python code at any moment. It releases the lock while waiting, and it can switch between your read and your write.
+= proc heap t1 t2 t3 cpu1
+hot: heap
+warn: The GIL protects the interpreter, not your invariants.
+> Visibility | problem | Writes can linger
+Compilers and processors reorder and cache. Another thread may see a stale value, or two writes in the wrong order.
++ cpu2 cache
+f: f g
+> Ordering | solution | Synchronisation creates a guarantee
+Unlocking and then locking, channel send and receive, or a volatile access establishes "happens before". Use one of them.
+*
+f: f g; a; b
+staff: "It works on my machine" is not evidence: memory models differ between processor families.
+
+@low-level-design/concurrency/race-conditions
+title: Race Conditions and Atomics
+level: intermediate
+minutes: 35
+summary: Read–modify–write, check-then-act, and the tools that make a step indivisible.
+goal: Spot the two common race shapes
+goal: Choose between atomic operations and locks
+goal: Make invariants spanning several fields safe
+kp: A race exists when the result depends on timing and at least one access writes.
+kp: count += 1 is three steps.
+kp: Check-then-act must be one atomic step.
+kp: Atomics protect one variable; an invariant over two needs a lock.
+qa: Is a volatile counter safe to increment? || No. Volatile gives visibility, not atomicity of read-modify-write.
+qa: How do you find races? || Review for shared mutable state, run the race detector (go test -race) or similar tools, and stress test. A clean run proves only that nothing was observed.
+code: Lost updates | race | The unguarded version loses most of its increments.
+practice: single-flight-cache
+e a worker 0 1 thread A
+e b worker 0 4 thread B
+e v db 6 2.4 count = 7
+e la note 3 1 read 7
+e lb note 3 4 read 7
+e wr note 9 2.4 both write 8
+e lk lock 6 4.6 lock
+l a a v
+l b b v
+l c a la ~faint
+l d b lb ~faint
+l e v wr
+l f b lk
+l g a lk
+> Shared | setup | Two threads, one counter
+Both want to add one. The source line looks like a single operation.
+= a b v
+> Interleave | problem | Read, then write
+Each reads 7, computes 8 and writes 8. One increment has vanished.
++ la lb wr
+f: a; b; e
+tag: v red lost update
+> Why rare | insight | Timing decides
+The window is tiny, so tests pass for weeks and production fails under load.
+hot: v
+> Check-then-act | problem | The second shape
+"If the key is missing, create it." Two threads both find it missing and both create it.
+= a b v
+f: a; b
+warn: Calling two thread-safe methods in a row is not thread safe.
+> Atomic | solution | One indivisible instruction
+An atomic add or compare-and-swap does the read and write as a unit. It suits single counters and flags.
+f: a b
+sub: v atomic add
+> Lock | solution | Protect the invariant
+When two fields must change together, hold one lock across both, for readers as well as writers.
++ lk
+f: g a; f b
+ch: + a lock covering the invariant
+> Avoid | recap | Share less
+Give each thread its own data, pass ownership over a queue, or make data immutable. The safest race is the one with nothing shared.
+= a b v lk
+*
+staff: In a database the same shapes appear as lost updates and write skew; the fixes are conditional updates and isolation.
+
+@low-level-design/concurrency/mutexes
+title: Locks
+level: intermediate
+minutes: 35
+summary: Mutexes, reentrant and read–write locks, granularity, and contention.
+goal: Scope a lock to exactly the invariant it protects
+goal: Choose reentrant and read-write locks knowingly
+goal: Reduce contention without breaking correctness
+kp: Document which fields each lock guards.
+kp: Release in finally, defer or a with block.
+kp: Never call unknown code while holding a lock.
+kp: Read-write locks pay off only with long, frequent reads.
+kp: Shard the data to shard the lock.
+qa: Spin lock or blocking lock? || Spinning wins only when the wait is shorter than a context switch; in application code use the blocking lock, which usually spins briefly itself.
+qa: What is wrong with a lock per field? || An invariant over two fields is no longer protected, and taking several locks invites deadlock.
+code: One lock guarding one balance | mutex | Reentrancy differs between the three languages.
+practice: readers-writer-lock
+e t1 worker 0 1 thread 1
+e t2 worker 0 3 thread 2
+e t3 worker 0 5 thread 3
+e lk lock 4 3 mutex
+e data db 8 3 guarded state
+e s1 lock 4 0 shard 0
+e s2 lock 8 0 shard 1
+e slow service 11.4 3 network call
+l a t1 lk
+l b t2 lk
+l c t3 lk
+l d lk data
+l e t1 s1 ~dashed
+l f t3 s2 ~dashed
+l g data slow ~dashed
+> Exclusion | setup | One at a time
+The critical section is the code that must not overlap. A mutex admits one thread into it.
+= t1 t2 lk data
+f: a d
+> Waiting | technique | Others queue
+A thread finding the lock held sleeps until release. It costs a context switch, not correctness.
++ t3
+f: a d; b ~ping; c ~ping
+hot: lk
+> Reentrancy | tradeoff | Taking it twice
+A reentrant lock lets its owner acquire again. Java and Python's RLock can; Go's mutex cannot.
+f: a a
+warn: Needing reentrancy often means a method's locking contract is unclear.
+> Slow inside | problem | Holding across I/O
+A network call under the lock makes every thread wait for the network.
++ slow
+f: a d g
+tag: lk red everyone waits
+> Read-write | technique | Many readers or one writer
+Useful when reads dominate and are not trivially short; otherwise its bookkeeping costs more than it saves.
+= t1 t2 t3 lk data
+f: a d; b d
+> Sharding | solution | More locks, less contention
+Hash keys into shards, each with its own lock. Unrelated keys no longer wait for each other.
++ s1 s2
+f: e; f
+ch: + per-shard locks
+> Guidance | recap | Small, named, ordered
+Keep critical sections short, say what each lock guards, and fix an order if you ever take two.
+*
+staff: Measure contention before optimising; a single uncontended lock costs tens of nanoseconds.
+
+@low-level-design/concurrency/condition-variables
+title: Condition Variables and Monitors
+level: advanced
+minutes: 30
+summary: Sleeping until something becomes true — wait, notify, the while loop, and lost wake-ups.
+goal: Use wait and notify correctly
+goal: Explain why the condition is re-checked in a loop
+goal: Choose between notify one and notify all
+kp: A condition variable always belongs with a lock and a predicate.
+kp: wait releases the lock and reacquires it before returning.
+kp: Always wait in a while loop.
+kp: Change the state under the lock, then notify.
+qa: What is a lost wake-up? || A notification sent before the other thread started waiting. Holding the lock while checking and waiting prevents it.
+qa: notify or notifyAll? || notifyAll unless every waiter waits for the same thing and only one can proceed.
+code: A latch built from a condition | condition | Start the waiter first and the workers after.
+practice: bounded-blocking-queue
+e c worker 0 2.4 consumer
+e p worker 11 2.4 producer
+e lk lock 5.5 2.4 lock
+e q queue 5.5 4.6 items
+e cv note 5.5 0 waiting room
+l a c lk
+l b c cv ~dashed wait
+l c p lk
+l d p q
+l e p cv ~dashed notify
+l f cv c ~dashed wake
+l g c q
+> Problem | problem | Nothing to take yet
+A consumer finds the queue empty. Looping and checking burns a core; sleeping a fixed time adds delay.
+= c q lk
+f: a
+> Wait | technique | Release and sleep, atomically
+wait gives up the lock and parks in one step, so no notification can slip between checking and sleeping.
++ cv
+f: a b
+> Signal | solution | Change, then notify
+The producer takes the lock, adds an item and notifies the condition.
++ p
+f: c d e
+ch: + notify after changing state
+> Wake | technique | Reacquire before returning
+The woken consumer competes for the lock again and returns from wait holding it.
+f: f a g
+> Loop | problem | Do not trust the wake-up
+Another consumer may have taken the item first, and some platforms wake threads for no reason.
+hot: c
+warn: if not ready: wait() is a bug. It must be while.
+> Broadcast | tradeoff | One or all
+Waking all is safe and can cause a stampede. Waking one is efficient and can wake the wrong kind of waiter.
+*
+f: e; f
+> Higher level | recap | Prefer the ready-made
+Blocking queues, latches, barriers and Go channels are built on this and are harder to misuse.
+*
+staff: Separate conditions for not-full and not-empty avoid waking threads that cannot proceed.
+
+@low-level-design/concurrency/semaphores-barriers
+title: Semaphores, Latches and Barriers
+level: advanced
+minutes: 30
+summary: Counting permits and meeting points — limiting concurrency and coordinating phases.
+goal: Limit concurrency with a semaphore
+goal: Tell latch and barrier apart
+goal: Express ordering between threads
+kp: A semaphore holds N permits; it has no owner.
+kp: A latch opens once; a barrier resets and is reused.
+kp: Release permits in finally.
+kp: A buffered channel is a counting semaphore in Go.
+qa: Semaphore of one versus a mutex? || A mutex is owned and released by its holder; a semaphore may be released by anyone, which makes it a signal.
+qa: What happens if one thread never reaches the barrier? || Everyone waits. Use a timeout, and treat the barrier as broken.
+code: Permits and a barrier | semaphore | Five threads, never more than three inside.
+practice: connection-pool building-h2o print-foobar-alternately print-in-order
+e w1 worker 0 0 worker 1
+e w2 worker 0 2 worker 2
+e w3 worker 0 4 worker 3
+e sem gateway 4 2 semaphore | 3 permits
+e db db 8 2 database
+e gate lock 4 5 barrier
+e next worker 8 5 next phase
+l a w1 sem
+l b w2 sem
+l c w3 sem
+l d sem db
+l e w1 gate ~dashed
+l f w2 gate ~dashed
+l g w3 gate ~dashed
+l h gate next
+> Limit | problem | Too many at once
+A hundred threads hitting a database that serves three connections well makes everything slow.
+= w1 w2 w3 db
+> Permits | solution | Acquire, use, release
+The semaphore counts free slots. A thread waits when there are none.
++ sem
+f: a d; b d; c d
+ch: + bounded concurrency
+> Leaks | problem | The forgotten release
+An error path that skips release shrinks the pool a little each time until nothing runs.
+hot: sem
+warn: acquire just before the try, release in finally.
+> Signalling | technique | Order with zero permits
+Start at zero: the waiter blocks until another thread releases. This expresses "B runs after A".
+= w1 w2 sem
+f: a; b
+> Latch | technique | Wait for N events
+The main thread blocks until every worker has reported once. It never resets.
+= w1 w2 w3 gate next
+f: e; f; g; h
+> Barrier | technique | Wait for each other
+All parties arrive, all leave, and the barrier is ready for the next round. Good for simulation steps.
+tag: gate blue cyclic
+f: e; f; g
+> Choose | recap | Which tool
+Capacity: semaphore. Completion: latch or wait group. Phases: barrier. Mutual exclusion: mutex.
+*
+f: a d; b; c
+
+@low-level-design/concurrency/deadlocks
+title: Deadlock, Livelock and Starvation
+level: advanced
+minutes: 30
+summary: The four conditions, breaking them, diagnosing a hung process, and the quieter liveness failures.
+goal: Name the four conditions for deadlock
+goal: Prevent deadlock with lock ordering and timeouts
+goal: Distinguish livelock and starvation
+kp: Deadlock needs mutual exclusion, hold-and-wait, no preemption and a cycle.
+kp: A global lock order removes the cycle.
+kp: Try-lock with timeout lets a thread back off.
+kp: A thread dump shows who holds what and waits for what.
+qa: How do you debug a hung service? || Take thread or goroutine dumps and look for a cycle of waiters or many threads blocked on one lock or pool.
+qa: Can you deadlock without locks? || Yes: unbuffered channels, a bounded pool whose tasks wait for tasks in the same pool, or two services calling each other synchronously.
+code: Ordered locking | deadlock | Six threads transfer in both directions without hanging.
+practice: dining-philosophers
+e t1 worker 0 1 thread 1 | A → B
+e t2 worker 0 4 thread 2 | B → A
+e a lock 6 1 lock A
+e b lock 6 4 lock B
+e ord note 10 2.5 order: A before B
+l a t1 a holds
+l b t2 b holds
+l c t1 b ~dashed wants
+l d t2 a ~dashed wants
+> Setup | setup | Two locks, opposite order
+One transfer locks A then B; the reverse transfer locks B then A.
+= t1 t2 a b
+> Cycle | problem | Each holds what the other needs
+Both wait for ever. No error, no CPU, only silence.
+f: a; b; c; d
+hot: a b
+tag: a red held
+tag: b red held
+> Conditions | insight | All four are required
+Exclusive resources, holding while waiting, no forced release and a circular chain. Remove any one.
+hot: t1 t2
+> Ordering | solution | Everyone takes A first
+With one global order a cycle cannot form. Order by a stable id.
++ ord
+f: a; b ~ping
+ch: + lock ordering
+> Back off | technique | Try, then release
+Attempt the second lock with a timeout; on failure release the first, wait a random time and retry.
+= t1 t2 a b
+f: a; c
+warn: Without randomness both retry in step for ever: livelock.
+> Starvation | tradeoff | Never your turn
+A thread can be passed over indefinitely by unfair locks or a stream of readers. Fair queues fix it and cost throughput.
+hot: t2
+> In the large | recap | Same bug, bigger boxes
+Database transactions deadlock too; the database kills one and you retry. Services with synchronous cycles exhaust each other's pools.
+*
+staff: Design so that only one lock is ever needed, and ordering becomes moot.
+
+@low-level-design/concurrency/producer-consumer
+title: Producer–Consumer, Queues and Channels
+level: intermediate
+minutes: 30
+summary: The most useful concurrent shape — bounded hand-off, backpressure, shutdown, and ownership passing.
+goal: Build a pipeline with bounded queues
+goal: Shut it down without losing work
+goal: Relate queues to channels
+kp: A bounded queue gives backpressure.
+kp: Passing ownership through a queue removes shared state.
+kp: Stop with a close or one sentinel per consumer.
+kp: In Go, only the sender closes a channel.
+qa: How big should the queue be? || Large enough to absorb bursts, small enough that waiting in it does not exceed your latency budget.
+qa: What if a consumer crashes on an item? || Catch and report per item; for durable work, acknowledge only after processing and use a dead letter queue.
+code: A bounded pipeline with clean shutdown | pipeline | One producer, three consumers.
+practice: bounded-blocking-queue
+e p client 0 2.4 producer
+e q queue 4 2.4 bounded queue
+e c1 worker 8 0.8 consumer 1
+e c2 worker 8 2.4 consumer 2
+e c3 worker 8 4 consumer 3
+e out db 11.6 2.4 results
+l a p q
+l b q c1
+l c q c2
+l d q c3
+l e c1 out
+l f c2 out
+l g c3 out
+> Hand-off | setup | Decouple speed
+The producer and consumers never call each other; they meet at a queue.
+= p q c1
+f: a b
+> Scale out | technique | Add consumers
+Several consumers drain the same queue, each item going to exactly one.
++ c2 c3 out
+f: a; b e; c f; d g
+> Full | problem | The producer is faster
+An unbounded queue hides the problem until memory runs out.
+tag: q red full
+f: a ~err
+> Backpressure | solution | Block, drop or refuse
+A bounded queue slows the producer. Where you may not block, drop with a counter or reject the request.
+f: a
+ch: + bounded capacity
+> Shutdown | technique | Finish what is queued
+Stop accepting, close the queue or send one stop marker per consumer, then wait for them.
+hot: q
+warn: Killing consumers first leaves items behind silently.
+> Ownership | insight | Share by communicating
+Once sent, the producer no longer touches the item. No lock is needed for it.
+*
+f: a b e
+> Ordering | tradeoff | Parallel consumers reorder
+If order matters per key, give each key's items to the same consumer.
+*
+staff: The same design at system scale is a partitioned log with consumer groups.
+
+@low-level-design/concurrency/thread-pools
+title: Thread Pools, Futures and Cancellation
+level: advanced
+minutes: 30
+summary: Sizing a pool, queueing, results and errors, timeouts, and stopping work nobody is waiting for.
+goal: Size a pool from the workload
+goal: Collect results and errors
+goal: Cancel and time out work
+kp: CPU-bound pools match the cores; I/O pools are sized by waiting time.
+kp: Bound both the workers and the queue.
+kp: Exceptions live in the future until you read it.
+kp: Cancellation is cooperative.
+qa: How can a pool deadlock itself? || A task submits a subtask to the same full pool and waits for it.
+qa: How do you size an I/O pool? || Roughly arrival rate × time each task takes (Little's law), capped by what the downstream can bear.
+code: Results and failures from a pool | pool | One job fails; the rest complete.
+e c client 0 2.4 submit
+e q queue 3.5 2.4 task queue
+e w1 worker 7 0.8 worker
+e w2 worker 7 2.4 worker
+e w3 worker 7 4 worker
+e fut doc 3.5 0 future
+e ds db 11 2.4 downstream
+l a c q
+l b q w1
+l c q w2
+l d q w3
+l e w2 ds
+l f c fut ~dashed
+l g w1 fut ~dashed result
+> Why pool | problem | A thread per request
+Creating threads costs time and memory, and unlimited creation takes the process down under load.
+= c w1
+> Pool | solution | Reuse a fixed set
+Tasks wait in a queue; workers take the next one.
++ q w2 w3
+f: a b; a c; a d
+ch: + bounded workers and queue
+> Sizing | technique | Depends on where time goes
+Computing: about one per core. Waiting on I/O: many more, limited by the downstream.
++ ds
+f: c e
+> Futures | technique | A handle to a later result
+Submit returns at once; reading the future blocks and rethrows any failure.
++ fut
+f: f; b g
+warn: A future you never read swallows its exception.
+> Rejection | tradeoff | Queue full
+Run in the caller, reject, or block. Decide before production decides for you.
+tag: q red full
+> Cancel | technique | Cooperate to stop
+Signal through a context, an interrupt or a flag that the task checks; give every remote call a deadline.
+hot: w2 ds
+> Isolation | insight | One pool per dependency
+A slow dependency then exhausts only its own workers, not the whole service.
+*
+staff: This is the bulkhead pattern; pair it with a circuit breaker.
+
+@low-level-design/concurrency/async-io
+title: Async I/O and Event Loops
+level: advanced
+minutes: 35
+summary: One thread serving thousands of waits — event loops, coroutines, blocking mistakes, and structured concurrency.
+goal: Explain how an event loop multiplexes waits
+goal: Avoid blocking the loop
+goal: Compare async with threads and goroutines
+kp: Async helps waiting, not computing.
+kp: A task yields only at await.
+kp: One blocking call stalls every task.
+kp: Give every task group a scope that waits for and cancels its children.
+qa: Is async code free of races? || No. State can change across any await, so check-then-await-then-act is still a race.
+qa: Why does Go not need async/await? || Its runtime parks a goroutine on blocking I/O and runs another, so blocking code is already non-blocking to the threads.
+code: A hundred waits on one thread | async | Note the limit and the timeout.
+ref: asyncio — Asynchronous I/O | https://docs.python.org/3/library/asyncio.html | Python docs
+e loop service 4 2.4 event loop
+e os service 9 2.4 OS readiness | epoll, kqueue
+e t1 worker 0 0.6 task 1
+e t2 worker 0 2.4 task 2
+e t3 worker 0 4.2 task 3
+e exec worker 4 5 thread executor
+e net crowd 12.6 2.4 sockets
+l a t1 loop
+l b t2 loop
+l c t3 loop
+l d loop os
+l e os net
+l f loop exec ~dashed
+> Idea | setup | Do not wait in a thread
+Most server time is waiting for the network. Register interest and do something else meanwhile.
+= loop os net
+f: d e
+> Coroutines | technique | Pause at await
+Each task runs until it awaits, then returns control to the loop.
++ t1 t2 t3
+f: a; b; c
+ch: + one thread, many tasks
+> Resume | solution | Ready events wake tasks
+The operating system reports which sockets are ready; the loop resumes their tasks.
+f: e d a ~res
+> Blocking | problem | The frozen loop
+A synchronous sleep, file read or heavy calculation stops every task at once.
+hot: loop
+dead: t2 t3
+warn: One time.sleep in a coroutine stalls the whole server.
+> Offload | technique | Send it elsewhere
+Run blocking calls in an executor and CPU work in processes.
++ exec
+f: f
+> Races | tradeoff | Still possible
+Between two awaits you are alone; across one, anything may change. Use async locks around such sections.
+*
+f: a d
+> Structure | recap | No orphan tasks
+A task group waits for all children and cancels siblings when one fails.
+*
+staff: Choose async for very many mostly idle connections; choose threads or goroutines when simplicity matters more.
+
+@low-level-design/concurrency/lock-free
+title: Compare-and-Swap and Concurrent Collections
+level: staff
+minutes: 35
+summary: Optimistic updates, lock-free structures, the ABA problem, and which library collection to reach for.
+goal: Write a compare-and-swap retry loop
+goal: Know the progress guarantees and their limits
+goal: Pick the right concurrent collection
+kp: CAS changes a value only if it is still what you read.
+kp: Lock-free means some thread always progresses, not that yours will.
+kp: ABA: the value returns to A although the world changed.
+kp: Use library structures before writing your own.
+qa: Is lock-free always faster? || No. Under heavy contention retries waste work; measure against a lock.
+qa: How is ABA avoided? || Version the reference, or rely on garbage collection so a node in use cannot be reused.
+code: A compare-and-swap loop | cas | A simulated CAS in Python, real ones in Go and Java.
+e t1 worker 0 1 thread 1
+e t2 worker 0 4 thread 2
+e head db 5 2.4 head
+e na doc 9 0.6 node A
+e nb doc 9 2.4 node B
+e nc doc 9 4.2 node C
+e ver note 5 5 version 42
+l a t1 head CAS
+l b t2 head CAS
+l c head na
+l d na nb
+l e nb nc
+> Optimism | setup | Try, do not lock
+Read the current value, compute the new one, and swap only if nothing changed.
+= t1 head
+f: a
+> Retry | technique | Losing is fine
+A thread whose swap fails reads again and repeats. No thread ever holds anything.
++ t2
+f: a; b ~err
+ch: + CAS loop
+> Stack | solution | Swing one pointer
+Push sets the new node's next to the head, then swaps head. Pop swaps head to its next.
++ na nb nc
+f: a c d e
+> ABA | problem | Same value, different world
+Head was A, became B, then A again. The swap succeeds on stale assumptions.
+hot: head na
+warn: This bites hardest where memory is reused manually.
+> Versions | technique | Count changes
+Swap the pointer together with a counter so old readers fail.
++ ver
+tag: head amber v42
+> Library | recap | Reach for these
+Concurrent maps, blocking queues, adders and atomics are written by people who test them for a living.
+= t1 t2 head
+f: a; b
+> Limits | tradeoff | One word at a time
+An invariant over several locations is very hard without locks. That is usually the reason to use one.
+*
+staff: Say "I would use a mutex here and measure" unless the interviewer asks for the lock-free version.

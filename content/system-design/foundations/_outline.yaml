@@ -1,0 +1,112 @@
+latency-throughput:
+  title: Latency vs Throughput
+  level: beginner
+  minutes: 15
+  summary: How long one request takes versus how many you can finish per second — and why queues make the first explode as you push the second.
+  goals:
+    - text: Tell latency, throughput and utilisation apart
+    - text: Read p50, p95 and p99 and know why averages lie
+    - text: Use Little's Law to size concurrency
+  key_points:
+    - "**Latency** is time per request; **throughput** is requests completed per second. Improving one can hurt the other (batching raises throughput and latency)."
+    - Report percentiles, not averages. A p99 of 900 ms means 1 in 100 requests is that slow — and a page that makes 50 calls almost always hits one.
+    - "**Little's Law:** requests in flight = arrival rate × time in system. 2,000 req/s at 50 ms needs about 100 concurrent workers."
+    - As utilisation nears 100%, queueing delay grows without bound. Plan for 60–70% busy at peak.
+    - Tail latency adds up across fan-out — the slowest dependency sets the pace.
+  further_reading:
+    - {title: "Latency numbers you should know", url: "https://bytebytego.com/guides/which-latency-numbers-should-you-know", source: ByteByteGo}
+  interview:
+    - q: Your service averages 40 ms but users complain it is slow. What do you look at?
+      a: The latency distribution — p95/p99 — and which requests sit in the tail. Then fan-out (pages calling many services hit the tail often), queueing at saturated resources, GC pauses, cold caches and noisy neighbours. Averages hide all of these.
+      level: beginner
+    - q: A server handles 500 requests per second at 20 ms each. How many requests are in flight on average?
+      a: By Little's Law, L = λW = 500 × 0.02 s = 10 concurrent requests.
+      level: intermediate
+
+napkin-math:
+  title: Napkin Math
+  level: beginner
+  minutes: 20
+  summary: Estimate traffic, storage and bandwidth in a minute with round numbers — the step that turns a vague prompt into a design with a shape.
+  goals:
+    - text: Convert daily volumes to per-second rates quickly
+    - text: Estimate storage over years and bandwidth at peak
+    - text: Use latency numbers to judge what is fast enough
+  key_points:
+    - A day is about 100,000 seconds (86,400). 1 million requests/day ≈ 12/s; 1 billion/day ≈ 12,000/s.
+    - Peak is typically 2–10× the average. Design for the peak, pay for the average where you can.
+    - "Storage = items/day × bytes/item × retention days × replication. 100M rows/day × 1 KB × 365 × 3 ≈ 110 TB."
+    - "Orders of magnitude matter: memory ~100 ns, SSD read ~100 µs, same-region round trip ~0.5 ms, cross-continent ~100 ms."
+    - State your assumptions out loud and round aggressively; the interviewer cares about the reasoning, not the decimals.
+  code:
+    - title: A tiny estimator
+      note: Change the inputs and run it.
+      python: |
+        daily_users = 50_000_000
+        actions_per_user = 20
+        bytes_per_action = 500
+        peak_factor = 3
+
+        per_sec = daily_users * actions_per_user / 86_400
+        print(f"average writes/s : {per_sec:,.0f}")
+        print(f"peak writes/s    : {per_sec * peak_factor:,.0f}")
+        per_year_tb = daily_users * actions_per_user * bytes_per_action * 365 / 1e12
+        print(f"storage per year : {per_year_tb:,.1f} TB (before replication)")
+      go: |
+        package main
+
+        import "fmt"
+
+        func main() {
+        	dailyUsers, actions, bytes, peak := 50_000_000.0, 20.0, 500.0, 3.0
+        	perSec := dailyUsers * actions / 86_400
+        	fmt.Printf("average writes/s : %.0f\n", perSec)
+        	fmt.Printf("peak writes/s    : %.0f\n", perSec*peak)
+        	fmt.Printf("storage per year : %.1f TB (before replication)\n", dailyUsers*actions*bytes*365/1e12)
+        }
+      java: |
+        public class Main {
+            public static void main(String[] args) {
+                double dailyUsers = 50_000_000, actions = 20, bytes = 500, peak = 3;
+                double perSec = dailyUsers * actions / 86_400;
+                System.out.printf("average writes/s : %.0f%n", perSec);
+                System.out.printf("peak writes/s    : %.0f%n", perSec * peak);
+                System.out.printf("storage per year : %.1f TB (before replication)%n", dailyUsers * actions * bytes * 365 / 1e12);
+            }
+        }
+  videos:
+    - {youtube_id: UC5xf8FbdJc, title: "Back-of-the-envelope estimation", channel: "ByteByteGo"}
+  further_reading:
+    - {title: "Latency numbers you should know", url: "https://bytebytego.com/guides/which-latency-numbers-should-you-know", source: ByteByteGo}
+  interview:
+    - q: Estimate the storage for a photo app with 10 million uploads per day, kept forever.
+      a: Assume ~2 MB per photo plus ~3 resized variants (~0.5 MB total) → 2.5 MB × 10M = 25 TB/day ≈ 9 PB/year before replication. That says object storage with tiering (hot → cold), not a database, and that metadata (≈1 KB each → 3.6 TB/year) goes in a separate store.
+      level: beginner
+
+networking-protocols:
+  title: TCP, UDP, HTTP and DNS
+  level: beginner
+  minutes: 20
+  summary: The protocols under every design — what each guarantees, what it costs in round trips, and when to pick which.
+  goals:
+    - text: Explain what TCP guarantees and what UDP gives up
+    - text: Compare HTTP/1.1, HTTP/2 and HTTP/3
+    - text: Describe how DNS resolution and caching work
+  key_points:
+    - "**TCP**: ordered, reliable byte stream with congestion control; costs a handshake (1 RTT) plus TLS (1 more RTT with TLS 1.3)."
+    - "**UDP**: no connection, no ordering or retries. Good for real-time media, games and DNS, or as a base for your own protocol (QUIC)."
+    - "**HTTP/1.1** opens several connections and suffers head-of-line blocking; **HTTP/2** multiplexes streams over one TCP connection; **HTTP/3** runs on QUIC (UDP) so one lost packet doesn't stall every stream."
+    - "**DNS** maps names to addresses through recursive resolvers with TTL-based caching. Low TTLs allow fast failover but raise query load."
+    - Keep-alive and connection pooling remove repeated handshakes — often the cheapest latency win available.
+  videos:
+    - {youtube_id: 27r4Bzuj5NQ, title: "DNS explained", channel: "ByteByteGo"}
+    - {youtube_id: -MTSQjw5DrM, title: "RESTful APIs in 100 seconds", channel: "Fireship"}
+  further_reading:
+    - {title: "HTTP/1 vs HTTP/2 vs HTTP/3", url: "https://bytebytego.com/guides/http1-http2-http3", source: ByteByteGo}
+  interview:
+    - q: Why might you choose UDP for a multiplayer game's position updates?
+      a: Old positions are worthless once a newer one arrives, so TCP's retransmission and in-order delivery add latency for no benefit. With UDP you send frequent updates, tolerate loss, and add only what you need (sequence numbers, occasional reliable messages).
+      level: beginner
+    - q: What does HTTP/3 fix compared with HTTP/2?
+      a: HTTP/2 multiplexes streams over one TCP connection, so a single lost packet blocks all streams until it is retransmitted (TCP head-of-line blocking). HTTP/3 uses QUIC over UDP with independent streams, faster handshakes (0-1 RTT) and connection migration across networks.
+      level: intermediate

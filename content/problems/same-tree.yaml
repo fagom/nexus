@@ -1,0 +1,53 @@
+title: Identical Trees
+difficulty: easy
+topics:
+- trees
+- dfs
+statement: Return `true` if trees `p` and `q` have the same shape and the same values at every node.
+signature:
+  function: isSameTree
+  params:
+  - name: p
+    type: TreeNode
+  - name: q
+    type: TreeNode
+  returns: bool
+examples:
+- input: p = [1, 2, 3], q = [1, 2, 3]
+  output: 'true'
+- input: p = [1, 2], q = [1, null, 2]
+  output: 'false'
+constraints:
+- 0 ≤ nodes ≤ 100
+hints:
+- Two empty trees match; one empty and one not doesn't.
+editorial: Compare roots, then recurse on left pairs and right pairs. Stops at the first difference.
+complexity: O(n) time
+tests:
+  - {args: [[1, 2, 3], [1, 2, 3]], expected: true}
+  - {args: [[1, 2], [1, null, 2]], expected: false}
+  - {args: [[1, 2, 1], [1, 1, 2]], expected: false}
+hidden:
+  - {args: [[], []], expected: true}
+  - {args: [[1], []], expected: false}
+  - {args: [[5, 4, 8, 11, null, 13, 4], [5, 4, 8, 11, null, 13, 4]], expected: true}
+solutions:
+  python: |
+    class Solution:
+        def isSameTree(self, p: Optional[TreeNode], q: Optional[TreeNode]) -> bool:
+            if not p or not q: return p is q
+            return p.val == q.val and self.isSameTree(p.left, q.left) and self.isSameTree(p.right, q.right)
+  go: |
+    func isSameTree(p *TreeNode, q *TreeNode) bool {
+    	if p == nil || q == nil {
+    		return p == q
+    	}
+    	return p.Val == q.Val && isSameTree(p.Left, q.Left) && isSameTree(p.Right, q.Right)
+    }
+  java: |
+    class Solution {
+        public boolean isSameTree(TreeNode p, TreeNode q) {
+            if (p == null || q == null) return p == q;
+            return p.val == q.val && isSameTree(p.left, q.left) && isSameTree(p.right, q.right);
+        }
+    }

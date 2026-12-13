@@ -1,0 +1,153 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: task
+    n1:
+      kind: agent
+      x: 4.0
+      y: 2.6
+      label: deep agent
+    n2:
+      kind: tool
+      x: 8.0
+      y: 1.0
+      label: built-ins
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: result
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: What Makes an Agent Deep
+level: advanced
+minutes: 30
+summary: 'create_deep_agent: a model and tool loop with planning, files, subagents and approval built in.'
+key_points:
+- A deep agent is an agent loop with a ready-made harness around it.
+- Built-in tools cover files, search and delegating to subagents.
+- Approval needs interrupt_on and a checkpointer.
+interview:
+- q: When is create_agent enough?
+  a: Short tasks with a few tools. The harness pays off on long, multi-step work that needs notes and delegation.
+  level: advanced
+- q: What decisions can a reviewer give?
+  a: Approve, edit the arguments, reject, or respond on the tool's behalf.
+  level: advanced
+further_reading:
+- title: Deep Agents overview
+  url: https://docs.langchain.com/oss/python/deepagents/overview
+  source: LangChain docs
+- title: Quickstart
+  url: https://docs.langchain.com/oss/python/deepagents/quickstart
+  source: LangChain docs
+goals:
+- text: Create a deep agent and add your own tools
+  step: 1
+- text: Require approval for a consequential tool
+  step: 2
+steps:
+- short: Harness
+  chapter: setup
+  title: More than a loop
+  body:
+  - '`create_deep_agent` returns a LangGraph graph with tools for files and delegation already attached.'
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: task
+    links: {}
+    flows: []
+- short: Tools
+  chapter: technique
+  title: Add your own
+  body:
+  - Pass functions or tools alongside the built-in ones.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: task
+      n1:
+        kind: agent
+        x: 4.0
+        y: 2.6
+        label: deep agent
+        state: new
+      n2:
+        kind: tool
+        x: 8.0
+        y: 1.0
+        label: built-ins
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Approval
+  chapter: insight
+  title: Stop before acting
+  body:
+  - '`interrupt_on={"send_email": True}` pauses for a person.'
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: task
+      n1:
+        kind: agent
+        x: 4.0
+        y: 2.6
+        label: deep agent
+      n2:
+        kind: tool
+        x: 8.0
+        y: 1.0
+        label: built-ins
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: result
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

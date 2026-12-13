@@ -1,0 +1,73 @@
+title: Longest Shared Subsequence
+difficulty: medium
+topics:
+- dynamic-programming
+- strings
+statement: Return the length of the longest sequence of characters that appears, in order but not necessarily contiguously,
+  in both `a` and `b`.
+signature:
+  function: longestCommonSubsequence
+  params:
+  - name: a
+    type: string
+  - name: b
+    type: string
+  returns: int
+examples:
+- input: a = "abcde", b = "ace"
+  output: '3'
+constraints:
+- 1 ≤ len(a), len(b) ≤ 1000
+hints:
+- dp[i][j] = answer for the first i chars of a and the first j of b.
+editorial: If `a[i-1] == b[j-1]`, `dp[i][j] = dp[i-1][j-1] + 1`; otherwise `max(dp[i-1][j], dp[i][j-1])`. Only the previous
+  row is needed, so memory can be O(min(m, n)). This is the core of `diff` tools.
+complexity: O(m·n) time, O(n) space
+tests:
+  - {args: [abcde, ace], expected: 3}
+  - {args: [abc, abc], expected: 3}
+  - {args: [abc, def], expected: 0}
+hidden:
+  - {args: [bsbininm, jmjkbkjkv], expected: 1}
+  - {args: [oxcpqrsvwf, shmtulqrypy], expected: 2}
+  - {args: [a, a], expected: 1}
+solutions:
+  python: |
+    class Solution:
+        def longestCommonSubsequence(self, a: str, b: str) -> int:
+            prev = [0] * (len(b) + 1)
+            for ca in a:
+                cur = [0]
+                for j, cb in enumerate(b, 1):
+                    cur.append(prev[j - 1] + 1 if ca == cb else max(prev[j], cur[j - 1]))
+                prev = cur
+            return prev[-1]
+  go: |
+    func longestCommonSubsequence(a string, b string) int {
+    	prev := make([]int, len(b)+1)
+    	for i := 0; i < len(a); i++ {
+    		cur := make([]int, len(b)+1)
+    		for j := 1; j <= len(b); j++ {
+    			if a[i] == b[j-1] {
+    				cur[j] = prev[j-1] + 1
+    			} else {
+    				cur[j] = max(prev[j], cur[j-1])
+    			}
+    		}
+    		prev = cur
+    	}
+    	return prev[len(b)]
+    }
+  java: |
+    class Solution {
+        public int longestCommonSubsequence(String a, String b) {
+            int[] prev = new int[b.length() + 1];
+            for (int i = 0; i < a.length(); i++) {
+                int[] cur = new int[b.length() + 1];
+                for (int j = 1; j <= b.length(); j++)
+                    cur[j] = a.charAt(i) == b.charAt(j - 1) ? prev[j - 1] + 1 : Math.max(prev[j], cur[j - 1]);
+                prev = cur;
+            }
+            return prev[b.length()];
+        }
+    }

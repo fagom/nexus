@@ -1,0 +1,447 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    users:
+      kind: crowd
+      x: 0
+      y: 2.4
+      label: users worldwide
+      count: 9
+    dns:
+      kind: dns
+      x: 2.6
+      y: 2.4
+      label: geo routing
+      sub: + tenant directory
+    us:
+      kind: region
+      x: 4.6
+      y: -0.4
+      w: 3.2
+      h: 1.9
+      label: US
+    eu:
+      kind: region
+      x: 4.6
+      y: 1.8
+      w: 3.2
+      h: 1.9
+      label: EU
+    ap:
+      kind: region
+      x: 4.6
+      y: 4
+      w: 3.2
+      h: 1.9
+      label: APAC
+      state: dead
+    usdb:
+      kind: db
+      x: 6.2
+      y: 0.55
+      label: US tenants
+    eudb:
+      kind: db
+      x: 6.2
+      y: 2.75
+      label: EU tenants
+    apdb:
+      kind: db
+      x: 6.2
+      y: 4.95
+      label: APAC tenants
+    dr:
+      kind: db
+      x: 10
+      y: 2.75
+      label: DR replicas
+      sub: async · RPO 5 s
+  links:
+    a:
+      from: users
+      to: dns
+    b:
+      from: dns
+      to: usdb
+    c:
+      from: dns
+      to: eudb
+    d:
+      from: dns
+      to: apdb
+      style: dashed
+    e:
+      from: usdb
+      to: dr
+      style: faint
+    f:
+      from: eudb
+      to: dr
+      style: faint
+  flows:
+  - route:
+    - a
+    - b
+    kind: req
+    rate: 1
+  - route:
+    - a
+    - c
+    kind: req
+    rate: 1
+goals:
+- text: Compare active-passive and active-active multi-region designs
+  step: 2
+- text: Choose data strategies per dataset (home region, global, replicated)
+  step: 3
+steps:
+- short: Far
+  chapter: problem
+  title: One region, users worldwide
+  body:
+  - Users on other continents pay hundreds of milliseconds per request, and a regional outage takes everyone down.
+  scene:
+    entities:
+      users:
+        kind: crowd
+        x: 0
+        y: 2.4
+        label: users worldwide
+        count: 9
+      dns:
+        kind: dns
+        x: 2.6
+        y: 2.4
+        label: geo routing
+        sub: + tenant directory
+      usdb:
+        kind: db
+        x: 6.2
+        y: 0.55
+        label: US tenants
+    links:
+      a:
+        from: users
+        to: dns
+      b:
+        from: dns
+        to: usdb
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+- short: Route
+  chapter: technique
+  title: Send users to a nearby region
+  body:
+  - Geo-routing picks a region by location and health.
+  scene:
+    entities:
+      users:
+        kind: crowd
+        x: 0
+        y: 2.4
+        label: users worldwide
+        count: 9
+      dns:
+        kind: dns
+        x: 2.6
+        y: 2.4
+        label: geo routing
+        sub: + tenant directory
+      usdb:
+        kind: db
+        x: 6.2
+        y: 0.55
+        label: US tenants
+      eudb:
+        kind: db
+        x: 6.2
+        y: 2.75
+        label: EU tenants
+        state: new
+      apdb:
+        kind: db
+        x: 6.2
+        y: 4.95
+        label: APAC tenants
+        state: new
+    links:
+      a:
+        from: users
+        to: dns
+      b:
+        from: dns
+        to: usdb
+      c:
+        from: dns
+        to: eudb
+      d:
+        from: dns
+        to: apdb
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+    - route:
+      - a
+      - c
+      kind: req
+    - route:
+      - a
+      - d
+      kind: req
+- short: Home
+  chapter: solution
+  title: Give each tenant a home region
+  body:
+  - All writes for a tenant go to one region. No cross-region write conflicts, and data stays where law requires.
+  scene:
+    entities:
+      users:
+        kind: crowd
+        x: 0
+        y: 2.4
+        label: users worldwide
+        count: 9
+      dns:
+        kind: dns
+        x: 2.6
+        y: 2.4
+        label: geo routing
+        sub: + tenant directory
+      usdb:
+        kind: db
+        x: 6.2
+        y: 0.55
+        label: US tenants
+      eudb:
+        kind: db
+        x: 6.2
+        y: 2.75
+        label: EU tenants
+        tags:
+        - text: EU data
+          tone: blue
+      apdb:
+        kind: db
+        x: 6.2
+        y: 4.95
+        label: APAC tenants
+    links:
+      a:
+        from: users
+        to: dns
+      b:
+        from: dns
+        to: usdb
+      c:
+        from: dns
+        to: eudb
+      d:
+        from: dns
+        to: apdb
+        style: dashed
+    flows:
+    - route:
+      - a
+      - c
+      kind: req
+      bounce: true
+- short: Replicate
+  chapter: technique
+  title: Copy asynchronously for disaster recovery
+  body:
+  - 'If a region is lost, promote the replica. The last few seconds of writes may be missing: that is your RPO.'
+  scene:
+    entities:
+      users:
+        kind: crowd
+        x: 0
+        y: 2.4
+        label: users worldwide
+        count: 9
+      dns:
+        kind: dns
+        x: 2.6
+        y: 2.4
+        label: geo routing
+        sub: + tenant directory
+      us:
+        kind: region
+        x: 4.6
+        y: -0.4
+        w: 3.2
+        h: 1.9
+        label: US
+        state: new
+      eu:
+        kind: region
+        x: 4.6
+        y: 1.8
+        w: 3.2
+        h: 1.9
+        label: EU
+        state: new
+      ap:
+        kind: region
+        x: 4.6
+        y: 4
+        w: 3.2
+        h: 1.9
+        label: APAC
+        state: dead
+      usdb:
+        kind: db
+        x: 6.2
+        y: 0.55
+        label: US tenants
+        state: dead
+      eudb:
+        kind: db
+        x: 6.2
+        y: 2.75
+        label: EU tenants
+      apdb:
+        kind: db
+        x: 6.2
+        y: 4.95
+        label: APAC tenants
+      dr:
+        kind: db
+        x: 10
+        y: 2.75
+        label: DR replicas
+        sub: async · RPO 5 s
+        state: new
+    links:
+      a:
+        from: users
+        to: dns
+      b:
+        from: dns
+        to: usdb
+      c:
+        from: dns
+        to: eudb
+      d:
+        from: dns
+        to: apdb
+        style: dashed
+      e:
+        from: usdb
+        to: dr
+        style: faint
+      f:
+        from: eudb
+        to: dr
+        style: faint
+    flows:
+    - route:
+      - e
+      kind: data
+    - route:
+      - f
+      kind: data
+- short: Active
+  chapter: tradeoff
+  title: Active-active for everything?
+  body:
+  - Concurrent writes in two places need conflict resolution or cross-region consensus and its latency. Do it only
+    for data that truly needs it.
+  callout:
+    kind: interview
+    text: Ask first which failures and which latency targets justify the cost.
+  scene:
+    entities:
+      users:
+        kind: crowd
+        x: 0
+        y: 2.4
+        label: users worldwide
+        count: 9
+      dns:
+        kind: dns
+        x: 2.6
+        y: 2.4
+        label: geo routing
+        sub: + tenant directory
+      us:
+        kind: region
+        x: 4.6
+        y: -0.4
+        w: 3.2
+        h: 1.9
+        label: US
+      eu:
+        kind: region
+        x: 4.6
+        y: 1.8
+        w: 3.2
+        h: 1.9
+        label: EU
+      ap:
+        kind: region
+        x: 4.6
+        y: 4
+        w: 3.2
+        h: 1.9
+        label: APAC
+        state: dead
+      usdb:
+        kind: db
+        x: 6.2
+        y: 0.55
+        label: US tenants
+      eudb:
+        kind: db
+        x: 6.2
+        y: 2.75
+        label: EU tenants
+      apdb:
+        kind: db
+        x: 6.2
+        y: 4.95
+        label: APAC tenants
+      dr:
+        kind: db
+        x: 10
+        y: 2.75
+        label: DR replicas
+        sub: async · RPO 5 s
+    links:
+      a:
+        from: users
+        to: dns
+      b:
+        from: dns
+        to: usdb
+      c:
+        from: dns
+        to: eudb
+      d:
+        from: dns
+        to: apdb
+        style: dashed
+      e:
+        from: usdb
+        to: dr
+        style: faint
+      f:
+        from: eudb
+        to: dr
+        style: faint
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+      rate: 1
+    - route:
+      - a
+      - c
+      kind: req
+      rate: 1

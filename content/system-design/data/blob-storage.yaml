@@ -1,0 +1,381 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    phone:
+      kind: client
+      x: 0
+      y: 2.2
+      label: phone
+    api:
+      kind: service
+      x: 3
+      y: 0.2
+      label: upload API
+      sub: signs URL
+    meta:
+      kind: db
+      x: 6.2
+      y: 0.2
+      label: metadata DB
+    bucket:
+      kind: blob
+      x: 3
+      y: 4.2
+      label: object store
+      sub: erasure coded · 3 zones
+    q:
+      kind: queue
+      x: 6.2
+      y: 4.2
+      label: ObjectCreated
+    w:
+      kind: worker
+      x: 9
+      y: 4.2
+      label: thumbnailer
+      count: 3
+    cdn:
+      kind: cdn
+      x: 9
+      y: 1.6
+      label: CDN
+      sub: 95% hits
+  links:
+    a:
+      from: phone
+      to: api
+      label: 1 ask
+    b:
+      from: phone
+      to: bucket
+      label: 2 PUT direct
+    c:
+      from: bucket
+      to: q
+    d:
+      from: q
+      to: w
+    e:
+      from: w
+      to: meta
+      style: dashed
+    f:
+      from: cdn
+      to: bucket
+      style: faint
+    g:
+      from: api
+      to: meta
+  flows:
+  - route:
+    - a
+    kind: req
+    bounce: true
+    rate: 0.7
+  - route:
+    - b
+    - c
+    - d
+    kind: data
+    rate: 1
+goals:
+- text: Know when to use object storage instead of a database
+  step: 2
+- text: Use pre-signed URLs, multipart upload and storage tiers
+  step: 3
+steps:
+- short: Naive
+  chapter: problem
+  title: Photos through the API, into the database
+  body:
+  - Large files tie up API threads and bloat the database and its backups.
+  scene:
+    entities:
+      phone:
+        kind: client
+        x: 0
+        y: 2.2
+        label: phone
+      api:
+        kind: service
+        x: 3
+        y: 0.2
+        label: upload API
+        sub: signs URL
+        state: hot
+      meta:
+        kind: db
+        x: 6.2
+        y: 0.2
+        label: metadata DB
+        state: hot
+    links:
+      a:
+        from: phone
+        to: api
+        label: 1 ask
+      g:
+        from: api
+        to: meta
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - g
+      kind: data
+- short: Presign
+  chapter: solution
+  title: Upload straight to object storage
+  body:
+  - The API returns a short-lived signed URL. The client uploads the bytes directly to the bucket.
+  changes:
+  - + presigned uploads
+  scene:
+    entities:
+      phone:
+        kind: client
+        x: 0
+        y: 2.2
+        label: phone
+      api:
+        kind: service
+        x: 3
+        y: 0.2
+        label: upload API
+        sub: signs URL
+      meta:
+        kind: db
+        x: 6.2
+        y: 0.2
+        label: metadata DB
+      bucket:
+        kind: blob
+        x: 3
+        y: 4.2
+        label: object store
+        sub: erasure coded · 3 zones
+        state: new
+    links:
+      a:
+        from: phone
+        to: api
+        label: 1 ask
+      b:
+        from: phone
+        to: bucket
+        label: 2 PUT direct
+      g:
+        from: api
+        to: meta
+    flows:
+    - route:
+      - a
+      kind: req
+      bounce: true
+    - route:
+      - b
+      kind: data
+- short: Metadata
+  chapter: technique
+  title: Keep facts in the database, bytes in the bucket
+  body:
+  - The database stores owner, key, size and status. The object store handles durability and scale.
+  scene:
+    entities:
+      phone:
+        kind: client
+        x: 0
+        y: 2.2
+        label: phone
+      api:
+        kind: service
+        x: 3
+        y: 0.2
+        label: upload API
+        sub: signs URL
+      meta:
+        kind: db
+        x: 6.2
+        y: 0.2
+        label: metadata DB
+      bucket:
+        kind: blob
+        x: 3
+        y: 4.2
+        label: object store
+        sub: erasure coded · 3 zones
+    links:
+      a:
+        from: phone
+        to: api
+        label: 1 ask
+      b:
+        from: phone
+        to: bucket
+        label: 2 PUT direct
+      g:
+        from: api
+        to: meta
+    flows:
+    - route:
+      - a
+      - g
+      kind: req
+    - route:
+      - b
+      kind: data
+- short: Process
+  chapter: technique
+  title: React to the upload
+  body:
+  - The bucket emits an event; a worker makes thumbnails and marks the item ready.
+  scene:
+    entities:
+      phone:
+        kind: client
+        x: 0
+        y: 2.2
+        label: phone
+      api:
+        kind: service
+        x: 3
+        y: 0.2
+        label: upload API
+        sub: signs URL
+      meta:
+        kind: db
+        x: 6.2
+        y: 0.2
+        label: metadata DB
+      bucket:
+        kind: blob
+        x: 3
+        y: 4.2
+        label: object store
+        sub: erasure coded · 3 zones
+      q:
+        kind: queue
+        x: 6.2
+        y: 4.2
+        label: ObjectCreated
+        state: new
+      w:
+        kind: worker
+        x: 9
+        y: 4.2
+        label: thumbnailer
+        count: 3
+        state: new
+    links:
+      a:
+        from: phone
+        to: api
+        label: 1 ask
+      b:
+        from: phone
+        to: bucket
+        label: 2 PUT direct
+      c:
+        from: bucket
+        to: q
+      d:
+        from: q
+        to: w
+      e:
+        from: w
+        to: meta
+        style: dashed
+      g:
+        from: api
+        to: meta
+    flows:
+    - route:
+      - b
+      kind: data
+    - route:
+      - c
+      - d
+      - e
+      kind: data
+- short: Serve
+  chapter: tradeoff
+  title: Deliver through a CDN
+  body:
+  - The CDN caches popular files near users. Use versioned names so cached copies never need purging, and signed
+    URLs for private content.
+  callout:
+    kind: interview
+    text: Mention multipart upload, lifecycle rules for old files, and cleanup of abandoned uploads.
+  scene:
+    entities:
+      phone:
+        kind: client
+        x: 0
+        y: 2.2
+        label: phone
+      api:
+        kind: service
+        x: 3
+        y: 0.2
+        label: upload API
+        sub: signs URL
+      meta:
+        kind: db
+        x: 6.2
+        y: 0.2
+        label: metadata DB
+      bucket:
+        kind: blob
+        x: 3
+        y: 4.2
+        label: object store
+        sub: erasure coded · 3 zones
+      q:
+        kind: queue
+        x: 6.2
+        y: 4.2
+        label: ObjectCreated
+      w:
+        kind: worker
+        x: 9
+        y: 4.2
+        label: thumbnailer
+        count: 3
+      cdn:
+        kind: cdn
+        x: 9
+        y: 1.6
+        label: CDN
+        sub: 95% hits
+        state: new
+    links:
+      a:
+        from: phone
+        to: api
+        label: 1 ask
+      b:
+        from: phone
+        to: bucket
+        label: 2 PUT direct
+      c:
+        from: bucket
+        to: q
+      d:
+        from: q
+        to: w
+      e:
+        from: w
+        to: meta
+        style: dashed
+      f:
+        from: cdn
+        to: bucket
+        style: faint
+      g:
+        from: api
+        to: meta
+    flows:
+    - route:
+      - f
+      kind: data

@@ -1,0 +1,150 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: caller
+    n1:
+      kind: service
+      x: 4.0
+      y: 2.6
+      label: event loop
+    n2:
+      kind: worker
+      x: 8.0
+      y: 1.0
+      label: task A
+    n3:
+      kind: worker
+      x: 12.0
+      y: 2.6
+      label: task B
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Async Python
+level: intermediate
+minutes: 35
+summary: Coroutines, the event loop, gather, limits and timeouts — how LLM applications fan out calls.
+key_points:
+- await yields control while waiting; CPU work still blocks the loop.
+- gather runs awaitables concurrently and keeps result order.
+- A semaphore limits how many run at once.
+interview:
+- q: When does async help?
+  a: For many concurrent waits on I/O, such as model or HTTP calls. Not for CPU-bound work.
+  level: advanced
+- q: What is the risk of unbounded gather?
+  a: 'Thousands of simultaneous requests: rate limits, memory and a slow failure. Limit with a semaphore.'
+  level: advanced
+further_reading:
+- title: asyncio
+  url: https://docs.python.org/3/library/asyncio.html
+  source: python.org
+goals:
+- text: Run I/O concurrently with gather
+  step: 1
+- text: Bound concurrency and time
+  step: 2
+steps:
+- short: Coroutine
+  chapter: setup
+  title: Define and await
+  body:
+  - '`async def` creates a coroutine; `await` runs it and waits.'
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: caller
+    links: {}
+    flows: []
+- short: Gather
+  chapter: technique
+  title: Overlap the waiting
+  body:
+  - Three one-second calls take about one second together.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: caller
+      n1:
+        kind: service
+        x: 4.0
+        y: 2.6
+        label: event loop
+        state: new
+      n2:
+        kind: worker
+        x: 8.0
+        y: 1.0
+        label: task A
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Limit
+  chapter: insight
+  title: Semaphores and timeouts
+  body:
+  - '`asyncio.Semaphore` caps concurrency and `asyncio.timeout` caps waiting.'
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: caller
+      n1:
+        kind: service
+        x: 4.0
+        y: 2.6
+        label: event loop
+      n2:
+        kind: worker
+        x: 8.0
+        y: 1.0
+        label: task A
+      n3:
+        kind: worker
+        x: 12.0
+        y: 2.6
+        label: task B
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

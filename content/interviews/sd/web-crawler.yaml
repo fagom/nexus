@@ -1,0 +1,69 @@
+kind: system-design
+title: Design a web crawler
+level: L5–L7
+lesson: system-design/case-studies/web-crawler
+prompt: Design a crawler that downloads billions of web pages a month for a search engine.
+scope_notes:
+- 1 billion pages per month; keep popular pages fresh within a day.
+- Must obey robots.txt and not overload any website.
+- Store raw HTML for the indexer.
+- Avoid crawler traps and duplicate content.
+rubric:
+- id: requirements
+  title: Requirements and scope
+  weight: 1.0
+  must_mention:
+  - functional requirements
+  - non-functional requirements (latency, availability, consistency)
+  - politeness
+  - freshness
+- id: frontier
+  title: URL frontier
+  weight: 1.5
+  must_mention:
+  - priority
+  - per-host queues
+  - politeness delays
+  staff_signals:
+  - host-to-worker sharding
+- id: fetching
+  title: Fetching
+  weight: 1.0
+  must_mention:
+  - DNS caching
+  - async I/O
+  - robots.txt caching
+- id: dedupe
+  title: Deduplication
+  weight: 1.25
+  must_mention:
+  - URL normalisation
+  - seen-URL set / Bloom filter
+  - content fingerprints (SimHash)
+- id: storage
+  title: Storage and estimates
+  weight: 0.75
+  must_mention:
+  - ~400 pages/s
+  - raw page storage size
+  - object storage
+- id: tradeoffs
+  title: Robustness
+  weight: 1.0
+  must_mention:
+  - crawler traps
+  - recrawl scheduling
+  - failure recovery / checkpointing
+reference_answer: '1B pages/month ≈ 400 pages/s; at ~100 KB each ≈ 100 TB/month of raw HTML in object storage.
+
+
+  Frontier: URLs are prioritised (importance, change rate) then routed by host to a back queue owned by one worker, which
+  enforces robots.txt and a per-host delay; many hosts interleave for throughput.
+
+
+  Fetchers use async I/O with DNS and robots caches. Parsed links are normalised, checked against a sharded seen-set (Bloom
+  filter + KV), and pushed to the frontier. Content fingerprints (SimHash) drop near-duplicates.
+
+
+  Traps: limit depth, URL length and pages per host. Recrawl schedule per page from observed change frequency. Frontier state
+  is persisted so workers can restart.'

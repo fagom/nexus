@@ -1,0 +1,94 @@
+# Step-through lesson; summary, key points, videos and Q&A come from _outline.yaml.
+metrics:
+  - {id: writes, label: "Writes", unit: /s}
+  - {id: model, label: "Data model"}
+  - {id: joins, label: "Joins needed"}
+goals:
+  - {text: "Match data models to access patterns", step: 1}
+  - {text: "Know what each NoSQL family is good at", step: 3}
+  - {text: "Defend a default choice in an interview", step: 4}
+steps:
+  - short: Relational
+    chapter: setup
+    title: "The default: a relational database"
+    body:
+      - An online store has customers, orders, order lines and products. A relational database stores them in tables with a fixed schema, links them with keys, and answers any question with SQL joins.
+      - It also gives **transactions**. Placing an order, reserving stock and charging a card happen all together or not at all.
+    metrics: {writes: 2000, model: tables, joins: "yes"}
+    scene:
+      entities:
+        c: {kind: panel, x: 0, y: 0.2, w: 3, h: 1.8, label: "customers", lines: ["id · name · email"]}
+        o: {kind: panel, x: 3.5, y: 0.2, w: 3, h: 1.8, label: "orders", lines: ["id · customer_id · total"]}
+        l: {kind: panel, x: 7, y: 0.2, w: 3, h: 1.8, label: "order_lines", lines: ["order_id · product_id · qty"]}
+        db: {kind: db, x: 4.4, y: 3.6, label: "Postgres", tags: [{text: "ACID", tone: green}]}
+      links:
+        a: {from: c, to: o, label: "1→many"}
+        b: {from: o, to: l, label: "1→many"}
+
+  - short: Access patterns
+    chapter: technique
+    title: Start from the queries
+    body:
+      - "Choose storage by asking how the data is read and written, not by what's fashionable. How big are the records? What do we look things up by? Do we need joins, ranges or full-text search? What's the write rate? Which things must change atomically?"
+      - For the store, the answers are rich queries, moderate writes and strong consistency for money. That points to relational.
+    metrics: {writes: 2000, model: tables, joins: "yes"}
+    scene:
+      entities:
+        q: {kind: panel, x: 1.5, y: 0.2, w: 7, h: 4.4, label: "questions to ask", lines: ["lookup by? (key, range, text, graph)", "write rate & growth?", "joins / ad-hoc queries?", "atomic multi-row changes?", "consistency the business needs?"]}
+
+  - short: A new need
+    chapter: problem
+    title: A workload that doesn't fit
+    body:
+      - The store adds a click-tracking feature with **200,000 events a second**, always written by `user_id` and read back as "the last 100 events for this user". There are no joins and no transactions.
+      - Pushing that into the orders database would swamp it with writes it doesn't need help with.
+    metrics: {writes: 200000, model: "?", joins: "no"}
+    scene:
+      entities:
+        app: {kind: service, x: 0, y: 2, label: "tracker"}
+        db: {kind: db, x: 6, y: 2, label: "Postgres", state: hot, load: 1, tags: [{text: "200k writes/s", tone: red}]}
+      links:
+        a: {from: app, to: db}
+      flows:
+        - {route: [a], kind: data, rate: 2.5, count: 5}
+
+  - short: Families
+    chapter: technique
+    title: The NoSQL families
+    body:
+      - "**Key-value** (DynamoDB, Redis): get or put by key, extremely fast, scales out easily."
+      - "**Wide-column** (Cassandra, Bigtable): a partition key plus sorted rows inside each partition. Built for huge write rates and reading time-ordered data per key. A perfect fit for click events."
+      - "**Document** (MongoDB): JSON documents with flexible schemas, good when you read a whole aggregate at once."
+      - "**Graph** (Neo4j): relationships first, for traversals like friends-of-friends."
+    changes: ["+ wide-column store for events"]
+    metrics: {writes: 200000, model: wide-column, joins: "no"}
+    scene:
+      entities:
+        app: {kind: service, x: 0, y: 2.4, label: "tracker"}
+        wc: {kind: db, x: 4.4, y: 2.4, label: "Cassandra", sub: "partition = user_id", state: new, count: 6}
+        pg: {kind: db, x: 8.4, y: 0.4, label: "Postgres", sub: "orders stay here"}
+        doc: {kind: panel, x: 6.8, y: 3, w: 3.2, h: 1.8, label: "partition user_42", lines: ["ts 10:01  click /p/9", "ts 10:02  click /cart"]}
+      links:
+        a: {from: app, to: wc, label: "200k/s"}
+      flows:
+        - {route: [a], kind: data, rate: 2.5, count: 5}
+
+  - short: Defaults
+    chapter: insight
+    title: A sensible default
+    body:
+      - "Start relational. It handles more than most people think (Postgres does JSON, full-text search and partitioning), and it keeps your options open."
+      - Add a specialised store when a specific workload clearly outgrows it, and say exactly which property you're buying (write scale, flexible schema, graph traversal) and what you're giving up (joins, transactions, ad-hoc queries).
+    callout: {kind: interview, text: "\"Orders in Postgres for transactions; events in a wide-column store keyed by user for write throughput\" is a strong, specific answer. \"NoSQL because it scales\" is not."}
+    metrics: {writes: 202000, model: "both", joins: "where needed"}
+    scene:
+      entities:
+        app: {kind: service, x: 0.4, y: 2.2, label: "store backend"}
+        pg: {kind: db, x: 5, y: 0.6, label: "Postgres", sub: "orders · payments"}
+        wc: {kind: db, x: 5, y: 3.8, label: "Cassandra", sub: "events"}
+      links:
+        a: {from: app, to: pg, label: "transactions"}
+        b: {from: app, to: wc, label: "high-rate appends"}
+      flows:
+        - {route: [a], kind: req, rate: 0.6}
+        - {route: [b], kind: data, rate: 2, count: 3}

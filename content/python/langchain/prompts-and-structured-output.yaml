@@ -1,0 +1,150 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: doc
+      x: 0.0
+      y: 1.0
+      label: template
+    n1:
+      kind: llm
+      x: 4.0
+      y: 2.6
+      label: model
+    n2:
+      kind: service
+      x: 8.0
+      y: 1.0
+      label: validate
+    n3:
+      kind: db
+      x: 12.0
+      y: 2.6
+      label: typed object
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Prompts and Structured Output
+level: intermediate
+minutes: 35
+summary: Prompt templates, chaining with |, and getting typed data back with a Pydantic schema.
+key_points:
+- A template separates instructions from data.
+- with_structured_output returns an instance of your schema.
+- Validation failures are expected; handle them.
+interview:
+- q: Why prefer structured output to parsing text?
+  a: The schema is sent to the model and the result is validated, so downstream code gets types instead of guesses.
+  level: advanced
+- q: What should go in field descriptions?
+  a: 'What the field means and its allowed values: the model reads them.'
+  level: advanced
+further_reading:
+- title: Structured output
+  url: https://docs.langchain.com/oss/python/langchain/structured-output
+  source: LangChain docs
+goals:
+- text: Build a reusable prompt
+  step: 1
+- text: Get validated objects from a model
+  step: 2
+steps:
+- short: Template
+  chapter: setup
+  title: Variables in, messages out
+  body:
+  - '`ChatPromptTemplate.from_messages([...])`'
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: template
+    links: {}
+    flows: []
+- short: Chain
+  chapter: technique
+  title: Pipe the pieces
+  body:
+  - '`prompt | model` is itself runnable.'
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: template
+      n1:
+        kind: llm
+        x: 4.0
+        y: 2.6
+        label: model
+        state: new
+      n2:
+        kind: service
+        x: 8.0
+        y: 1.0
+        label: validate
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Schema
+  chapter: insight
+  title: Ask for a shape
+  body:
+  - '`model.with_structured_output(Ticket)`'
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: template
+      n1:
+        kind: llm
+        x: 4.0
+        y: 2.6
+        label: model
+      n2:
+        kind: service
+        x: 8.0
+        y: 1.0
+        label: validate
+      n3:
+        kind: db
+        x: 12.0
+        y: 2.6
+        label: typed object
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

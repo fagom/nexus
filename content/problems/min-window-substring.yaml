@@ -1,0 +1,100 @@
+title: Smallest Covering Window
+difficulty: hard
+topics:
+- sliding-window
+- hashing
+- strings
+statement: Return the shortest substring of `s` that contains every character of `t` (with multiplicity). If there is none,
+  return `""`. The answer is unique for every test.
+signature:
+  function: minWindow
+  params:
+  - name: s
+    type: string
+  - name: t
+    type: string
+  returns: string
+examples:
+- input: s = "ADOBECODEBANC", t = "ABC"
+  output: '"BANC"'
+- input: s = "a", t = "aa"
+  output: '""'
+constraints:
+- 1 ≤ len(s), len(t) ≤ 10⁵
+hints:
+- Grow the right edge until the window covers t, then shrink the left edge as far as it stays valid.
+- Track how many required characters are still missing instead of comparing whole maps.
+editorial: Count what `t` needs. Expand `r`; when a needed count drops to zero, one requirement is met. While all are met,
+  record the window and move `l` right, restoring counts. Each index enters and leaves the window once.
+complexity: O(|s| + |t|) time, O(alphabet) space
+tests:
+  - {args: [ADOBECODEBANC, ABC], expected: BANC}
+  - {args: [a, a], expected: a}
+  - {args: [a, aa], expected: ''}
+hidden:
+  - {args: [ab, b], expected: b}
+  - {args: [cabwefgewcwaefgcf, cae], expected: cwae}
+  - {args: [aaflslflsldkalskaaa, aaa], expected: aaa}
+solutions:
+  python: |
+    class Solution:
+        def minWindow(self, s: str, t: str) -> str:
+            need = Counter(t); missing = len(t)
+            l, best = 0, (0, 0)
+            for r, c in enumerate(s, 1):
+                if need[c] > 0: missing -= 1
+                need[c] -= 1
+                if missing == 0:
+                    while need[s[l]] < 0:
+                        need[s[l]] += 1; l += 1
+                    if best == (0, 0) or r - l < best[1] - best[0]:
+                        best = (l, r)
+                    need[s[l]] += 1; missing += 1; l += 1
+            return s[best[0]:best[1]]
+  go: |
+    func minWindow(s string, t string) string {
+    	need := [128]int{}
+    	for i := 0; i < len(t); i++ {
+    		need[t[i]]++
+    	}
+    	missing, l, bl, br := len(t), 0, 0, 0
+    	for r := 1; r <= len(s); r++ {
+    		c := s[r-1]
+    		if need[c] > 0 {
+    			missing--
+    		}
+    		need[c]--
+    		if missing == 0 {
+    			for need[s[l]] < 0 {
+    				need[s[l]]++
+    				l++
+    			}
+    			if br == 0 || r-l < br-bl {
+    				bl, br = l, r
+    			}
+    			need[s[l]]++
+    			missing++
+    			l++
+    		}
+    	}
+    	return s[bl:br]
+    }
+  java: |
+    class Solution {
+        public String minWindow(String s, String t) {
+            int[] need = new int[128];
+            for (char c : t.toCharArray()) need[c]++;
+            int missing = t.length(), l = 0, bl = 0, br = 0;
+            for (int r = 1; r <= s.length(); r++) {
+                char c = s.charAt(r - 1);
+                if (need[c] > 0) missing--;
+                need[c]--;
+                if (missing == 0) {
+                    while (need[s.charAt(l)] < 0) { need[s.charAt(l)]++; l++; }
+                    if (br == 0 || r - l < br - bl) { bl = l; br = r; }
+                    need[s.charAt(l)]++; missing++; l++;
+                }
+            }
+            return s.substring(bl, br);
+        }
+    }

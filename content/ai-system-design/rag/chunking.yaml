@@ -1,0 +1,272 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    src:
+      kind: doc
+      x: 0
+      y: 2.2
+      label: PDFs + wiki
+      sub: 4,000 docs
+    parse:
+      kind: worker
+      x: 2.8
+      y: 2.2
+      label: layout-aware parser
+      sub: headings · tables
+    split:
+      kind: worker
+      x: 5.6
+      y: 2.2
+      label: structure-aware splitter
+      sub: ≤600 tokens · 80 overlap
+    ctx:
+      kind: llm
+      x: 5.6
+      y: 4.6
+      label: contextual header
+      sub: title › section + summary
+    emb:
+      kind: embedder
+      x: 8.6
+      y: 2.2
+      label: embed + BM25
+    idx:
+      kind: vectordb
+      x: 11.2
+      y: 2.2
+      label: index
+      sub: 28k chunks + metadata
+  links:
+    a:
+      from: src
+      to: parse
+    b:
+      from: parse
+      to: split
+    c:
+      from: split
+      to: ctx
+      both: true
+    d:
+      from: split
+      to: emb
+    e:
+      from: emb
+      to: idx
+  flows:
+  - route:
+    - a
+    - b
+    - d
+    - e
+    kind: data
+    rate: 1
+    count: 2
+goals:
+- text: Pick chunk sizes and boundaries
+  step: 2
+- text: Attach context and metadata to chunks
+  step: 3
+steps:
+- short: Docs
+  chapter: setup
+  title: Models can't read everything
+  body:
+  - Retrieval works on pieces, so documents must be cut well. A bad cut can't be fixed later.
+  scene:
+    entities:
+      src:
+        kind: doc
+        x: 0
+        y: 2.2
+        label: PDFs + wiki
+        sub: 4,000 docs
+    links: {}
+    flows: []
+- short: Parse
+  chapter: technique
+  title: Keep the structure
+  body:
+  - Layout-aware parsing keeps headings, tables and reading order.
+  scene:
+    entities:
+      src:
+        kind: doc
+        x: 0
+        y: 2.2
+        label: PDFs + wiki
+        sub: 4,000 docs
+      parse:
+        kind: worker
+        x: 2.8
+        y: 2.2
+        label: layout-aware parser
+        sub: headings · tables
+        state: new
+    links:
+      a:
+        from: src
+        to: parse
+    flows:
+    - route:
+      - a
+      kind: data
+- short: Split
+  chapter: solution
+  title: Cut along meaning
+  body:
+  - Split on sections and paragraphs, a few hundred tokens each, keeping tables and code whole.
+  scene:
+    entities:
+      src:
+        kind: doc
+        x: 0
+        y: 2.2
+        label: PDFs + wiki
+        sub: 4,000 docs
+      parse:
+        kind: worker
+        x: 2.8
+        y: 2.2
+        label: layout-aware parser
+        sub: headings · tables
+      split:
+        kind: worker
+        x: 5.6
+        y: 2.2
+        label: structure-aware splitter
+        sub: ≤600 tokens · 80 overlap
+        state: new
+    links:
+      a:
+        from: src
+        to: parse
+      b:
+        from: parse
+        to: split
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+- short: Context
+  chapter: technique
+  title: Say where each chunk came from
+  body:
+  - Add the title and section path, so "it increased 4%" is findable and understandable.
+  scene:
+    entities:
+      src:
+        kind: doc
+        x: 0
+        y: 2.2
+        label: PDFs + wiki
+        sub: 4,000 docs
+      parse:
+        kind: worker
+        x: 2.8
+        y: 2.2
+        label: layout-aware parser
+        sub: headings · tables
+      split:
+        kind: worker
+        x: 5.6
+        y: 2.2
+        label: structure-aware splitter
+        sub: ≤600 tokens · 80 overlap
+      ctx:
+        kind: llm
+        x: 5.6
+        y: 4.6
+        label: contextual header
+        sub: title › section + summary
+        state: new
+    links:
+      a:
+        from: src
+        to: parse
+      b:
+        from: parse
+        to: split
+      c:
+        from: split
+        to: ctx
+        both: true
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: data
+- short: Index
+  chapter: tradeoff
+  title: Size trades precision for context
+  body:
+  - Small chunks match precisely; large ones keep context. Searching small and returning the parent section gets
+    both.
+  callout:
+    kind: interview
+    text: Tune chunking against a retrieval eval, not by eye.
+  scene:
+    entities:
+      src:
+        kind: doc
+        x: 0
+        y: 2.2
+        label: PDFs + wiki
+        sub: 4,000 docs
+      parse:
+        kind: worker
+        x: 2.8
+        y: 2.2
+        label: layout-aware parser
+        sub: headings · tables
+      split:
+        kind: worker
+        x: 5.6
+        y: 2.2
+        label: structure-aware splitter
+        sub: ≤600 tokens · 80 overlap
+      ctx:
+        kind: llm
+        x: 5.6
+        y: 4.6
+        label: contextual header
+        sub: title › section + summary
+      emb:
+        kind: embedder
+        x: 8.6
+        y: 2.2
+        label: embed + BM25
+        state: new
+      idx:
+        kind: vectordb
+        x: 11.2
+        y: 2.2
+        label: index
+        sub: 28k chunks + metadata
+        state: new
+    links:
+      a:
+        from: src
+        to: parse
+      b:
+        from: parse
+        to: split
+      c:
+        from: split
+        to: ctx
+        both: true
+      d:
+        from: split
+        to: emb
+      e:
+        from: emb
+        to: idx
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      - e
+      kind: data

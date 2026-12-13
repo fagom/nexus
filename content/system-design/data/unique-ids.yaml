@@ -1,0 +1,318 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    coord:
+      kind: lock
+      x: 4.2
+      y: -0.2
+      label: etcd
+      sub: leases machine ids
+    g1:
+      kind: service
+      x: 0.6
+      y: 2.4
+      label: generator 7
+    g2:
+      kind: service
+      x: 4.2
+      y: 2.4
+      label: generator 8
+    g3:
+      kind: service
+      x: 7.8
+      y: 2.4
+      label: generator 9
+    id:
+      kind: panel
+      x: 1.6
+      y: 4.2
+      w: 6.2
+      h: 1.6
+      label: 64-bit id
+      lines:
+      - 0 | 41 bits ms since epoch | 10 bits machine | 12 bits seq
+  links:
+    a:
+      from: coord
+      to: g1
+      style: dashed
+    b:
+      from: coord
+      to: g2
+      style: dashed
+    c:
+      from: coord
+      to: g3
+      style: dashed
+    d:
+      from: g2
+      to: id
+  flows:
+  - route:
+    - d
+    kind: data
+    rate: 1.4
+    count: 2
+goals:
+- text: Compare UUIDv4, UUIDv7, Snowflake and ticket-server IDs
+  step: 2
+- text: Choose based on ordering, size and coordination
+  step: 3
+steps:
+- short: Need
+  chapter: problem
+  title: Many machines, no central counter
+  body:
+  - A database sequence is a single point of failure and a bottleneck. Random UUIDs are unique but not ordered,
+    which scatters inserts across a B-tree index.
+  scene:
+    entities:
+      g1:
+        kind: service
+        x: 0.6
+        y: 2.4
+        label: generator 7
+      g2:
+        kind: service
+        x: 4.2
+        y: 2.4
+        label: generator 8
+      g3:
+        kind: service
+        x: 7.8
+        y: 2.4
+        label: generator 9
+    links: {}
+    flows: []
+- short: Layout
+  chapter: solution
+  title: A 64-bit Snowflake-style id
+  body:
+  - Timestamp in the high bits, then machine id, then a sequence within the millisecond. Ids are unique without
+    coordination and roughly time-ordered.
+  scene:
+    entities:
+      g1:
+        kind: service
+        x: 0.6
+        y: 2.4
+        label: generator 7
+      g2:
+        kind: service
+        x: 4.2
+        y: 2.4
+        label: generator 8
+      g3:
+        kind: service
+        x: 7.8
+        y: 2.4
+        label: generator 9
+      id:
+        kind: panel
+        x: 1.6
+        y: 4.2
+        w: 6.2
+        h: 1.6
+        label: 64-bit id
+        lines:
+        - 0 | 41 bits ms since epoch | 10 bits machine | 12 bits seq
+        state: new
+    links:
+      d:
+        from: g2
+        to: id
+    flows:
+    - route:
+      - d
+      kind: data
+- short: Machine
+  chapter: technique
+  title: Assign generator ids once
+  body:
+  - Each generator leases a distinct machine id from a coordinator at start-up. After that it needs no one.
+  scene:
+    entities:
+      coord:
+        kind: lock
+        x: 4.2
+        y: -0.2
+        label: etcd
+        sub: leases machine ids
+        state: new
+      g1:
+        kind: service
+        x: 0.6
+        y: 2.4
+        label: generator 7
+      g2:
+        kind: service
+        x: 4.2
+        y: 2.4
+        label: generator 8
+      g3:
+        kind: service
+        x: 7.8
+        y: 2.4
+        label: generator 9
+      id:
+        kind: panel
+        x: 1.6
+        y: 4.2
+        w: 6.2
+        h: 1.6
+        label: 64-bit id
+        lines:
+        - 0 | 41 bits ms since epoch | 10 bits machine | 12 bits seq
+    links:
+      a:
+        from: coord
+        to: g1
+        style: dashed
+      b:
+        from: coord
+        to: g2
+        style: dashed
+      c:
+        from: coord
+        to: g3
+        style: dashed
+      d:
+        from: g2
+        to: id
+    flows:
+    - route:
+      - a
+      kind: ping
+    - route:
+      - b
+      kind: ping
+    - route:
+      - c
+      kind: ping
+- short: Clocks
+  chapter: tradeoff
+  title: What if the clock goes backwards?
+  body:
+  - An NTP correction could repeat a timestamp. Refuse to issue ids until the clock catches up, or keep a logical
+    offset.
+  callout:
+    kind: warning
+    text: Time-ordered ids reveal creation time and volume. Don't use them as secrets.
+  scene:
+    entities:
+      coord:
+        kind: lock
+        x: 4.2
+        y: -0.2
+        label: etcd
+        sub: leases machine ids
+      g1:
+        kind: service
+        x: 0.6
+        y: 2.4
+        label: generator 7
+      g2:
+        kind: service
+        x: 4.2
+        y: 2.4
+        label: generator 8
+        state: hot
+      g3:
+        kind: service
+        x: 7.8
+        y: 2.4
+        label: generator 9
+      id:
+        kind: panel
+        x: 1.6
+        y: 4.2
+        w: 6.2
+        h: 1.6
+        label: 64-bit id
+        lines:
+        - 0 | 41 bits ms since epoch | 10 bits machine | 12 bits seq
+    links:
+      a:
+        from: coord
+        to: g1
+        style: dashed
+      b:
+        from: coord
+        to: g2
+        style: dashed
+      c:
+        from: coord
+        to: g3
+        style: dashed
+      d:
+        from: g2
+        to: id
+    flows:
+    - route:
+      - d
+      kind: data
+      rate: 1.4
+      count: 2
+- short: Options
+  chapter: insight
+  title: Pick by what you need
+  body:
+  - UUIDv7 is time-ordered and needs no coordinator. Ranges leased from a database give short numbers. Snowflake
+    gives 64 bits.
+  callout:
+    kind: interview
+    text: Say whether you need ordering, how short the id must be and whether it may be guessable.
+  scene:
+    entities:
+      coord:
+        kind: lock
+        x: 4.2
+        y: -0.2
+        label: etcd
+        sub: leases machine ids
+      g1:
+        kind: service
+        x: 0.6
+        y: 2.4
+        label: generator 7
+      g2:
+        kind: service
+        x: 4.2
+        y: 2.4
+        label: generator 8
+      g3:
+        kind: service
+        x: 7.8
+        y: 2.4
+        label: generator 9
+      id:
+        kind: panel
+        x: 1.6
+        y: 4.2
+        w: 6.2
+        h: 1.6
+        label: 64-bit id
+        lines:
+        - 0 | 41 bits ms since epoch | 10 bits machine | 12 bits seq
+    links:
+      a:
+        from: coord
+        to: g1
+        style: dashed
+      b:
+        from: coord
+        to: g2
+        style: dashed
+      c:
+        from: coord
+        to: g3
+        style: dashed
+      d:
+        from: g2
+        to: id
+    flows:
+    - route:
+      - d
+      kind: data
+      rate: 1.4
+      count: 2

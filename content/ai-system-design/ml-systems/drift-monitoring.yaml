@@ -1,0 +1,345 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    traffic:
+      kind: stream
+      x: 0
+      y: 2.2
+      label: live inputs
+    model:
+      kind: model
+      x: 3
+      y: 2.2
+      label: fraud model
+    in:
+      kind: panel
+      x: 5.8
+      y: -0.2
+      w: 3.6
+      h: 1.9
+      label: input drift
+      lines:
+      - PSI merchant_category 0.9 ✕
+      - freshness ok
+    pred:
+      kind: panel
+      x: 5.8
+      y: 2
+      w: 3.6
+      h: 1.6
+      label: prediction drift
+      lines:
+      - block rate 1.4% ✕ (0.5%)
+    lab:
+      kind: panel
+      x: 5.8
+      y: 4
+      w: 3.6
+      h: 1.6
+      label: labels (45 d delay)
+      lines:
+      - recall on matured labels
+    oncall:
+      kind: user
+      x: 11
+      y: 2.2
+      label: triage
+      sub: data bug or real drift?
+  links:
+    a:
+      from: traffic
+      to: model
+    b:
+      from: traffic
+      to: in
+      style: dashed
+    c:
+      from: model
+      to: pred
+    d:
+      from: model
+      to: lab
+      style: faint
+    e:
+      from: pred
+      to: oncall
+      label: alert
+  flows:
+  - route:
+    - a
+    - c
+    - e
+    kind: err
+    rate: 0.6
+goals:
+- text: Distinguish data drift and concept drift
+  step: 2
+- text: Monitor models when labels arrive late
+  step: 3
+steps:
+- short: Silent
+  chapter: problem
+  title: Models degrade without errors
+  body:
+  - The world changes and the service still returns 200.
+  scene:
+    entities:
+      traffic:
+        kind: stream
+        x: 0
+        y: 2.2
+        label: live inputs
+      model:
+        kind: model
+        x: 3
+        y: 2.2
+        label: fraud model
+    links:
+      a:
+        from: traffic
+        to: model
+    flows:
+    - route:
+      - a
+      kind: req
+- short: Inputs
+  chapter: technique
+  title: Watch the data
+  body:
+  - Compare feature distributions with training.
+  scene:
+    entities:
+      traffic:
+        kind: stream
+        x: 0
+        y: 2.2
+        label: live inputs
+      model:
+        kind: model
+        x: 3
+        y: 2.2
+        label: fraud model
+      in:
+        kind: panel
+        x: 5.8
+        y: -0.2
+        w: 3.6
+        h: 1.9
+        label: input drift
+        lines:
+        - PSI merchant_category 0.9 ✕
+        - freshness ok
+        state: new
+    links:
+      a:
+        from: traffic
+        to: model
+      b:
+        from: traffic
+        to: in
+        style: dashed
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - b
+      kind: data
+- short: Outputs
+  chapter: technique
+  title: Watch the scores
+  body:
+  - A shift in predictions is an early signal before labels arrive.
+  scene:
+    entities:
+      traffic:
+        kind: stream
+        x: 0
+        y: 2.2
+        label: live inputs
+      model:
+        kind: model
+        x: 3
+        y: 2.2
+        label: fraud model
+      in:
+        kind: panel
+        x: 5.8
+        y: -0.2
+        w: 3.6
+        h: 1.9
+        label: input drift
+        lines:
+        - PSI merchant_category 0.9 ✕
+        - freshness ok
+      pred:
+        kind: panel
+        x: 5.8
+        y: 2
+        w: 3.6
+        h: 1.6
+        label: prediction drift
+        lines:
+        - block rate 1.4% ✕ (0.5%)
+        state: new
+    links:
+      a:
+        from: traffic
+        to: model
+      b:
+        from: traffic
+        to: in
+        style: dashed
+      c:
+        from: model
+        to: pred
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - c
+      kind: data
+- short: Labels
+  chapter: tradeoff
+  title: Truth arrives late
+  body:
+  - Fraud labels can take weeks, so use proxies meanwhile.
+  scene:
+    entities:
+      traffic:
+        kind: stream
+        x: 0
+        y: 2.2
+        label: live inputs
+      model:
+        kind: model
+        x: 3
+        y: 2.2
+        label: fraud model
+      in:
+        kind: panel
+        x: 5.8
+        y: -0.2
+        w: 3.6
+        h: 1.9
+        label: input drift
+        lines:
+        - PSI merchant_category 0.9 ✕
+        - freshness ok
+      pred:
+        kind: panel
+        x: 5.8
+        y: 2
+        w: 3.6
+        h: 1.6
+        label: prediction drift
+        lines:
+        - block rate 1.4% ✕ (0.5%)
+      lab:
+        kind: panel
+        x: 5.8
+        y: 4
+        w: 3.6
+        h: 1.6
+        label: labels (45 d delay)
+        lines:
+        - recall on matured labels
+        state: new
+    links:
+      a:
+        from: traffic
+        to: model
+      b:
+        from: traffic
+        to: in
+        style: dashed
+      c:
+        from: model
+        to: pred
+      d:
+        from: model
+        to: lab
+        style: faint
+    flows:
+    - route:
+      - d
+      kind: data
+- short: Act
+  chapter: solution
+  title: Triage, then fix
+  body:
+  - A broken pipeline, a real change or an attack need different responses.
+  callout:
+    kind: interview
+    text: Alert on things someone can act on.
+  scene:
+    entities:
+      traffic:
+        kind: stream
+        x: 0
+        y: 2.2
+        label: live inputs
+      model:
+        kind: model
+        x: 3
+        y: 2.2
+        label: fraud model
+      in:
+        kind: panel
+        x: 5.8
+        y: -0.2
+        w: 3.6
+        h: 1.9
+        label: input drift
+        lines:
+        - PSI merchant_category 0.9 ✕
+        - freshness ok
+      pred:
+        kind: panel
+        x: 5.8
+        y: 2
+        w: 3.6
+        h: 1.6
+        label: prediction drift
+        lines:
+        - block rate 1.4% ✕ (0.5%)
+      lab:
+        kind: panel
+        x: 5.8
+        y: 4
+        w: 3.6
+        h: 1.6
+        label: labels (45 d delay)
+        lines:
+        - recall on matured labels
+      oncall:
+        kind: user
+        x: 11
+        y: 2.2
+        label: triage
+        sub: data bug or real drift?
+        state: new
+    links:
+      a:
+        from: traffic
+        to: model
+      b:
+        from: traffic
+        to: in
+        style: dashed
+      c:
+        from: model
+        to: pred
+      d:
+        from: model
+        to: lab
+        style: faint
+      e:
+        from: pred
+        to: oncall
+        label: alert
+    flows:
+    - route:
+      - e
+      kind: ping

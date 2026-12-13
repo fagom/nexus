@@ -1,0 +1,582 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    p:
+      kind: client
+      x: 0.0
+      y: 2.4
+      label: producer
+    q:
+      kind: queue
+      x: 4.0
+      y: 2.4
+      label: bounded queue
+    c1:
+      kind: worker
+      x: 8.0
+      y: 0.8
+      label: consumer 1
+    c2:
+      kind: worker
+      x: 8.0
+      y: 2.4
+      label: consumer 2
+    c3:
+      kind: worker
+      x: 8.0
+      y: 4.0
+      label: consumer 3
+    out:
+      kind: db
+      x: 11.6
+      y: 2.4
+      label: results
+  links:
+    a:
+      from: p
+      to: q
+    b:
+      from: q
+      to: c1
+    c:
+      from: q
+      to: c2
+    d:
+      from: q
+      to: c3
+    e:
+      from: c1
+      to: out
+    f:
+      from: c2
+      to: out
+    g:
+      from: c3
+      to: out
+  flows: []
+title: Producer–Consumer, Queues and Channels
+level: intermediate
+minutes: 30
+summary: The most useful concurrent shape — bounded hand-off, backpressure, shutdown, and ownership passing.
+key_points:
+- A bounded queue gives backpressure.
+- Passing ownership through a queue removes shared state.
+- Stop with a close or one sentinel per consumer.
+- In Go, only the sender closes a channel.
+interview:
+- q: How big should the queue be?
+  a: Large enough to absorb bursts, small enough that waiting in it does not exceed your latency budget.
+  level: advanced
+- q: What if a consumer crashes on an item?
+  a: Catch and report per item; for durable work, acknowledge only after processing and use a dead letter queue.
+  level: advanced
+code:
+- title: A bounded pipeline with clean shutdown
+  note: One producer, three consumers.
+  python: |
+    import queue
+    import threading
+
+    jobs = queue.Queue(maxsize=4)          # bounded: a slow consumer slows the producer down
+    results, lock = [], threading.Lock()
+    STOP = object()
+
+    def producer():
+        for i in range(20):
+            jobs.put(i)                    # blocks while the queue is full
+        for _ in range(3):
+            jobs.put(STOP)                 # one stop signal per consumer
+
+    def consumer():
+        while (item := jobs.get()) is not STOP:
+            with lock:
+                results.append(item * item)
+
+    threads = [threading.Thread(target=producer)] + [threading.Thread(target=consumer) for _ in range(3)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    print(len(results), "results, sum", sum(results))
+  go: "package main\n\nimport (\n\t\"fmt\"\n\t\"sync\"\n)\n\nfunc main() {\n\tjobs := make(chan int, 4) // bounded\n\
+    \tresults := make(chan int)\n\tgo func() {\n\t\tdefer close(jobs) // the sender closes: consumers' range loops\
+    \ then end\n\t\tfor i := range 20 {\n\t\t\tjobs <- i\n\t\t}\n\t}()\n\tvar wg sync.WaitGroup\n\tfor range 3 {\n\
+    \t\twg.Add(1)\n\t\tgo func() {\n\t\t\tdefer wg.Done()\n\t\t\tfor j := range jobs {\n\t\t\t\tresults <- j * j\n\
+    \t\t\t}\n\t\t}()\n\t}\n\tgo func() { wg.Wait(); close(results) }()\n\tcount, sum := 0, 0\n\tfor r := range results\
+    \ {\n\t\tcount, sum = count+1, sum+r\n\t}\n\tfmt.Println(count, \"results, sum\", sum)\n}\n"
+  java: |
+    import java.util.concurrent.*;
+    import java.util.concurrent.atomic.*;
+
+    public class Main {
+        static final int STOP = -1;
+
+        public static void main(String[] args) throws Exception {
+            var jobs = new ArrayBlockingQueue<Integer>(4);
+            var count = new AtomicInteger();
+            var sum = new AtomicLong();
+            Thread[] consumers = new Thread[3];
+            for (int c = 0; c < consumers.length; c++) {
+                consumers[c] = new Thread(() -> {
+                    try {
+                        for (int j = jobs.take(); j != STOP; j = jobs.take()) {
+                            count.incrementAndGet();
+                            sum.addAndGet((long) j * j);
+                        }
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                });
+                consumers[c].start();
+            }
+            for (int i = 0; i < 20; i++) jobs.put(i);
+            for (int c = 0; c < consumers.length; c++) jobs.put(STOP);
+            for (Thread t : consumers) t.join();
+            System.out.println(count.get() + " results, sum " + sum.get());
+        }
+    }
+practice:
+- bounded-blocking-queue
+goals:
+- text: Build a pipeline with bounded queues
+  step: 2
+- text: Shut it down without losing work
+  step: 4
+- text: Relate queues to channels
+  step: 5
+steps:
+- short: Hand-off
+  chapter: setup
+  title: Decouple speed
+  body:
+  - The producer and consumers never call each other; they meet at a queue.
+  scene:
+    entities:
+      p:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: producer
+      q:
+        kind: queue
+        x: 4.0
+        y: 2.4
+        label: bounded queue
+      c1:
+        kind: worker
+        x: 8.0
+        y: 0.8
+        label: consumer 1
+    links:
+      a:
+        from: p
+        to: q
+      b:
+        from: q
+        to: c1
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+- short: Scale out
+  chapter: technique
+  title: Add consumers
+  body:
+  - Several consumers drain the same queue, each item going to exactly one.
+  scene:
+    entities:
+      p:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: producer
+      q:
+        kind: queue
+        x: 4.0
+        y: 2.4
+        label: bounded queue
+      c1:
+        kind: worker
+        x: 8.0
+        y: 0.8
+        label: consumer 1
+      c2:
+        kind: worker
+        x: 8.0
+        y: 2.4
+        label: consumer 2
+        state: new
+      c3:
+        kind: worker
+        x: 8.0
+        y: 4.0
+        label: consumer 3
+        state: new
+      out:
+        kind: db
+        x: 11.6
+        y: 2.4
+        label: results
+        state: new
+    links:
+      a:
+        from: p
+        to: q
+      b:
+        from: q
+        to: c1
+      c:
+        from: q
+        to: c2
+      d:
+        from: q
+        to: c3
+      e:
+        from: c1
+        to: out
+      f:
+        from: c2
+        to: out
+      g:
+        from: c3
+        to: out
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - b
+      - e
+      kind: req
+    - route:
+      - c
+      - f
+      kind: req
+    - route:
+      - d
+      - g
+      kind: req
+- short: Full
+  chapter: problem
+  title: The producer is faster
+  body:
+  - An unbounded queue hides the problem until memory runs out.
+  scene:
+    entities:
+      p:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: producer
+      q:
+        kind: queue
+        x: 4.0
+        y: 2.4
+        label: bounded queue
+        tags:
+        - text: full
+          tone: red
+      c1:
+        kind: worker
+        x: 8.0
+        y: 0.8
+        label: consumer 1
+      c2:
+        kind: worker
+        x: 8.0
+        y: 2.4
+        label: consumer 2
+      c3:
+        kind: worker
+        x: 8.0
+        y: 4.0
+        label: consumer 3
+      out:
+        kind: db
+        x: 11.6
+        y: 2.4
+        label: results
+    links:
+      a:
+        from: p
+        to: q
+      b:
+        from: q
+        to: c1
+      c:
+        from: q
+        to: c2
+      d:
+        from: q
+        to: c3
+      e:
+        from: c1
+        to: out
+      f:
+        from: c2
+        to: out
+      g:
+        from: c3
+        to: out
+    flows:
+    - route:
+      - a
+      kind: err
+- short: Backpressure
+  chapter: solution
+  title: Block, drop or refuse
+  body:
+  - A bounded queue slows the producer. Where you may not block, drop with a counter or reject the request.
+  changes:
+  - + bounded capacity
+  scene:
+    entities:
+      p:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: producer
+      q:
+        kind: queue
+        x: 4.0
+        y: 2.4
+        label: bounded queue
+      c1:
+        kind: worker
+        x: 8.0
+        y: 0.8
+        label: consumer 1
+      c2:
+        kind: worker
+        x: 8.0
+        y: 2.4
+        label: consumer 2
+      c3:
+        kind: worker
+        x: 8.0
+        y: 4.0
+        label: consumer 3
+      out:
+        kind: db
+        x: 11.6
+        y: 2.4
+        label: results
+    links:
+      a:
+        from: p
+        to: q
+      b:
+        from: q
+        to: c1
+      c:
+        from: q
+        to: c2
+      d:
+        from: q
+        to: c3
+      e:
+        from: c1
+        to: out
+      f:
+        from: c2
+        to: out
+      g:
+        from: c3
+        to: out
+    flows:
+    - route:
+      - a
+      kind: req
+- short: Shutdown
+  chapter: technique
+  title: Finish what is queued
+  body:
+  - Stop accepting, close the queue or send one stop marker per consumer, then wait for them.
+  callout:
+    kind: warning
+    text: Killing consumers first leaves items behind silently.
+  scene:
+    entities:
+      p:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: producer
+      q:
+        kind: queue
+        x: 4.0
+        y: 2.4
+        label: bounded queue
+        state: hot
+      c1:
+        kind: worker
+        x: 8.0
+        y: 0.8
+        label: consumer 1
+      c2:
+        kind: worker
+        x: 8.0
+        y: 2.4
+        label: consumer 2
+      c3:
+        kind: worker
+        x: 8.0
+        y: 4.0
+        label: consumer 3
+      out:
+        kind: db
+        x: 11.6
+        y: 2.4
+        label: results
+    links:
+      a:
+        from: p
+        to: q
+      b:
+        from: q
+        to: c1
+      c:
+        from: q
+        to: c2
+      d:
+        from: q
+        to: c3
+      e:
+        from: c1
+        to: out
+      f:
+        from: c2
+        to: out
+      g:
+        from: c3
+        to: out
+    flows: []
+- short: Ownership
+  chapter: insight
+  title: Share by communicating
+  body:
+  - Once sent, the producer no longer touches the item. No lock is needed for it.
+  scene:
+    entities:
+      p:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: producer
+      q:
+        kind: queue
+        x: 4.0
+        y: 2.4
+        label: bounded queue
+      c1:
+        kind: worker
+        x: 8.0
+        y: 0.8
+        label: consumer 1
+      c2:
+        kind: worker
+        x: 8.0
+        y: 2.4
+        label: consumer 2
+      c3:
+        kind: worker
+        x: 8.0
+        y: 4.0
+        label: consumer 3
+      out:
+        kind: db
+        x: 11.6
+        y: 2.4
+        label: results
+    links:
+      a:
+        from: p
+        to: q
+      b:
+        from: q
+        to: c1
+      c:
+        from: q
+        to: c2
+      d:
+        from: q
+        to: c3
+      e:
+        from: c1
+        to: out
+      f:
+        from: c2
+        to: out
+      g:
+        from: c3
+        to: out
+    flows:
+    - route:
+      - a
+      - b
+      - e
+      kind: req
+- short: Ordering
+  chapter: tradeoff
+  title: Parallel consumers reorder
+  body:
+  - If order matters per key, give each key's items to the same consumer.
+  callout:
+    kind: staff
+    text: The same design at system scale is a partitioned log with consumer groups.
+  scene:
+    entities:
+      p:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: producer
+      q:
+        kind: queue
+        x: 4.0
+        y: 2.4
+        label: bounded queue
+      c1:
+        kind: worker
+        x: 8.0
+        y: 0.8
+        label: consumer 1
+      c2:
+        kind: worker
+        x: 8.0
+        y: 2.4
+        label: consumer 2
+      c3:
+        kind: worker
+        x: 8.0
+        y: 4.0
+        label: consumer 3
+      out:
+        kind: db
+        x: 11.6
+        y: 2.4
+        label: results
+    links:
+      a:
+        from: p
+        to: q
+      b:
+        from: q
+        to: c1
+      c:
+        from: q
+        to: c2
+      d:
+        from: q
+        to: c3
+      e:
+        from: c1
+        to: out
+      f:
+        from: c2
+        to: out
+      g:
+        from: c3
+        to: out
+    flows: []

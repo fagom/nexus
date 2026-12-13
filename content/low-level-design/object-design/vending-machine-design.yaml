@@ -1,0 +1,513 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    user:
+      kind: client
+      x: 0.0
+      y: 2.4
+      label: customer
+    m:
+      kind: service
+      x: 3.6
+      y: 2.4
+      label: Machine
+    st:
+      kind: panel
+      x: 3.6
+      y: 0.0
+      label: State
+      w: 3.4
+      h: 2.0
+      lines:
+      - idle
+      - hasMoney
+      - dispensing
+      - outOfService
+    inv:
+      kind: db
+      x: 8.0
+      y: 1.2
+      label: inventory
+    cash:
+      kind: db
+      x: 8.0
+      y: 3.8
+      label: cash box
+    motor:
+      kind: service
+      x: 11.4
+      y: 1.2
+      label: dispenser
+    pay:
+      kind: panel
+      x: 3.6
+      y: 4.4
+      label: Payment
+      w: 3.4
+      h: 1.6
+      lines:
+      - authorise()
+      - capture()
+  links:
+    a:
+      from: user
+      to: m
+    b:
+      from: m
+      to: st
+    c:
+      from: m
+      to: inv
+    d:
+      from: m
+      to: cash
+    e:
+      from: inv
+      to: motor
+    f:
+      from: m
+      to: pay
+  flows: []
+title: Design a Vending Machine
+level: intermediate
+minutes: 30
+summary: The clearest case for a state machine — money, stock, hardware that fails, and no lost coins.
+key_points:
+- 'States: idle, has money, dispensing, out of service.'
+- Money is an integer number of the smallest unit.
+- Do not take payment as final until the item has dropped.
+- Making change can fail; check it before selling.
+interview:
+- q: The motor jams after payment. What happens?
+  a: The dispense sensor does not confirm, so the machine refunds, marks the slot faulty and logs the event.
+  level: advanced
+- q: How do you add card payments?
+  a: Behind a payment interface with authorise, capture and cancel; capture only after the drop is confirmed.
+  level: advanced
+practice:
+- vending-machine
+goals:
+- text: Model the machine as states and transitions
+  step: 2
+- text: Validate before changing anything
+  step: 4
+- text: Handle dispense failure without losing money
+  step: 5
+steps:
+- short: Scope
+  chapter: setup
+  title: Coins in, snack out
+  body:
+  - Select an item, pay, receive the item and change, or cancel and get a refund. An operator restocks.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: customer
+      m:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: Machine
+    links:
+      a:
+        from: user
+        to: m
+    flows: []
+- short: States
+  chapter: solution
+  title: What is allowed now
+  body:
+  - Selecting with no money, or inserting coins while dispensing, are answered by the current state instead of scattered
+    checks.
+  changes:
+  - + state machine
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: customer
+      m:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: Machine
+      st:
+        kind: panel
+        x: 3.6
+        y: 0.0
+        label: State
+        w: 3.4
+        h: 2.0
+        lines:
+        - idle
+        - hasMoney
+        - dispensing
+        - outOfService
+        state: new
+    links:
+      a:
+        from: user
+        to: m
+      b:
+        from: m
+        to: st
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+- short: Money
+  chapter: technique
+  title: Integers, and change
+  body:
+  - Count in cents. Before selling, confirm the cash box can actually produce the change; otherwise ask for exact
+    money.
+  callout:
+    kind: warning
+    text: Floating point turns 0.10 + 0.20 into something that is not 0.30.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: customer
+      m:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: Machine
+      st:
+        kind: panel
+        x: 3.6
+        y: 0.0
+        label: State
+        w: 3.4
+        h: 2.0
+        lines:
+        - idle
+        - hasMoney
+        - dispensing
+        - outOfService
+      inv:
+        kind: db
+        x: 8.0
+        y: 1.2
+        label: inventory
+        state: new
+      cash:
+        kind: db
+        x: 8.0
+        y: 3.8
+        label: cash box
+        state: new
+    links:
+      a:
+        from: user
+        to: m
+      b:
+        from: m
+        to: st
+      c:
+        from: m
+        to: inv
+      d:
+        from: m
+        to: cash
+    flows:
+    - route:
+      - a
+      - d
+      kind: req
+- short: Dispense
+  chapter: problem
+  title: Hardware lies
+  body:
+  - The command to the motor is not proof. Wait for the drop sensor, then commit stock and money.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: customer
+      m:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: Machine
+      st:
+        kind: panel
+        x: 3.6
+        y: 0.0
+        label: State
+        w: 3.4
+        h: 2.0
+        lines:
+        - idle
+        - hasMoney
+        - dispensing
+        - outOfService
+      inv:
+        kind: db
+        x: 8.0
+        y: 1.2
+        label: inventory
+      cash:
+        kind: db
+        x: 8.0
+        y: 3.8
+        label: cash box
+      motor:
+        kind: service
+        x: 11.4
+        y: 1.2
+        label: dispenser
+        state: new
+    links:
+      a:
+        from: user
+        to: m
+      b:
+        from: m
+        to: st
+      c:
+        from: m
+        to: inv
+      d:
+        from: m
+        to: cash
+      e:
+        from: inv
+        to: motor
+    flows:
+    - route:
+      - a
+      - c
+      - e
+      kind: req
+- short: Failure
+  chapter: tradeoff
+  title: Refund on doubt
+  body:
+  - No confirmation within the timeout means refund, mark the slot, and keep a record an operator can reconcile.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: customer
+      m:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: Machine
+      st:
+        kind: panel
+        x: 3.6
+        y: 0.0
+        label: State
+        w: 3.4
+        h: 2.0
+        lines:
+        - idle
+        - hasMoney
+        - dispensing
+        - outOfService
+      inv:
+        kind: db
+        x: 8.0
+        y: 1.2
+        label: inventory
+      cash:
+        kind: db
+        x: 8.0
+        y: 3.8
+        label: cash box
+      motor:
+        kind: service
+        x: 11.4
+        y: 1.2
+        label: dispenser
+        state: hot
+        tags:
+        - text: jammed
+          tone: red
+    links:
+      a:
+        from: user
+        to: m
+      b:
+        from: m
+        to: st
+      c:
+        from: m
+        to: inv
+      d:
+        from: m
+        to: cash
+      e:
+        from: inv
+        to: motor
+    flows: []
+- short: Cards
+  chapter: technique
+  title: Two-step payment
+  body:
+  - Hold the amount first and capture it after the drop. A cancelled hold costs the customer nothing.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: customer
+      m:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: Machine
+      st:
+        kind: panel
+        x: 3.6
+        y: 0.0
+        label: State
+        w: 3.4
+        h: 2.0
+        lines:
+        - idle
+        - hasMoney
+        - dispensing
+        - outOfService
+      inv:
+        kind: db
+        x: 8.0
+        y: 1.2
+        label: inventory
+      cash:
+        kind: db
+        x: 8.0
+        y: 3.8
+        label: cash box
+      motor:
+        kind: service
+        x: 11.4
+        y: 1.2
+        label: dispenser
+      pay:
+        kind: panel
+        x: 3.6
+        y: 4.4
+        label: Payment
+        w: 3.4
+        h: 1.6
+        lines:
+        - authorise()
+        - capture()
+        state: new
+    links:
+      a:
+        from: user
+        to: m
+      b:
+        from: m
+        to: st
+      c:
+        from: m
+        to: inv
+      d:
+        from: m
+        to: cash
+      e:
+        from: inv
+        to: motor
+      f:
+        from: m
+        to: pay
+    flows:
+    - route:
+      - f
+      kind: req
+- short: Recap
+  chapter: recap
+  title: Extending it
+  body:
+  - New payment types, promotions and remote stock reports plug into interfaces; the state machine stays small.
+  callout:
+    kind: staff
+    text: Power can fail mid-sale. Persist the state transition before actuating, and recover by refunding.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: customer
+      m:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: Machine
+      st:
+        kind: panel
+        x: 3.6
+        y: 0.0
+        label: State
+        w: 3.4
+        h: 2.0
+        lines:
+        - idle
+        - hasMoney
+        - dispensing
+        - outOfService
+      inv:
+        kind: db
+        x: 8.0
+        y: 1.2
+        label: inventory
+      cash:
+        kind: db
+        x: 8.0
+        y: 3.8
+        label: cash box
+      motor:
+        kind: service
+        x: 11.4
+        y: 1.2
+        label: dispenser
+      pay:
+        kind: panel
+        x: 3.6
+        y: 4.4
+        label: Payment
+        w: 3.4
+        h: 1.6
+        lines:
+        - authorise()
+        - capture()
+    links:
+      a:
+        from: user
+        to: m
+      b:
+        from: m
+        to: st
+      c:
+        from: m
+        to: inv
+      d:
+        from: m
+        to: cash
+      e:
+        from: inv
+        to: motor
+      f:
+        from: m
+        to: pay
+    flows: []

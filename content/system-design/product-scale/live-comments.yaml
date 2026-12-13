@@ -1,0 +1,670 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    v:
+      kind: client
+      x: 12.5
+      y: 1.0
+      label: viewers
+    author:
+      kind: client
+      x: 0.0
+      y: 1.0
+      label: commenter
+    api:
+      kind: service
+      x: 3.0
+      y: 1.0
+      label: comment service
+      sub: rate limit
+    mod:
+      kind: guardrail
+      x: 3.0
+      y: 4.0
+      label: moderation
+    disp:
+      kind: queue
+      x: 6.2
+      y: 1.0
+      label: dispatcher
+      sub: stream → gateways
+    gw1:
+      kind: gateway
+      x: 9.5
+      y: 0.0
+      label: gateway A
+    gw2:
+      kind: gateway
+      x: 9.5
+      y: 3.4
+      label: gateway B
+    store:
+      kind: db
+      x: 6.2
+      y: 4.0
+      label: comment store
+  links:
+    a:
+      from: author
+      to: api
+    b:
+      from: api
+      to: mod
+      both: true
+    c:
+      from: api
+      to: disp
+    d:
+      from: api
+      to: store
+    e:
+      from: disp
+      to: gw1
+    f:
+      from: disp
+      to: gw2
+    g:
+      from: gw1
+      to: v
+    h:
+      from: gw2
+      to: v
+  flows: []
+title: Live Comments at Millions of Viewers
+level: staff
+minutes: 40
+summary: One stream, millions of recipients — two-level fan-out, sampling, batching, slow clients and moderation.
+key_points:
+- Full delivery is impossible and useless; sample per viewer.
+- Dispatchers know gateways; gateways know their connections.
+- Serialise once, batch per interval, aggregate reactions.
+- Per-connection queues drop old data.
+- Lowering the per-viewer rate is the overload control.
+interview:
+- q: Must every viewer see the same comments?
+  a: No. Dropping that requirement removes ordering and delivery coordination.
+  level: advanced
+- q: A gateway with 300k connections dies. What happens?
+  a: Clients reconnect with jittered backoff into spare capacity and fetch recent history.
+  level: advanced
+goals:
+- text: Bound fan-out with sampling and batching
+  step: 2
+- text: Design two-level subscription
+  step: 4
+- text: Degrade gracefully under spikes
+  step: 6
+steps:
+- short: Scale
+  chapter: problem
+  title: 2M viewers × 5,000 comments a second
+  body:
+  - Ten billion deliveries a second, for text no one could read.
+  scene:
+    entities:
+      v:
+        kind: client
+        x: 12.5
+        y: 1.0
+        label: viewers
+        state: hot
+      author:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: commenter
+    links: {}
+    flows: []
+- short: Accept
+  chapter: technique
+  title: Check, then store
+  body:
+  - Rate limit, moderate and persist before anyone sees it.
+  scene:
+    entities:
+      v:
+        kind: client
+        x: 12.5
+        y: 1.0
+        label: viewers
+      author:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: commenter
+      api:
+        kind: service
+        x: 3.0
+        y: 1.0
+        label: comment service
+        sub: rate limit
+        state: new
+      mod:
+        kind: guardrail
+        x: 3.0
+        y: 4.0
+        label: moderation
+        state: new
+      store:
+        kind: db
+        x: 6.2
+        y: 4.0
+        label: comment store
+        state: new
+    links:
+      a:
+        from: author
+        to: api
+      b:
+        from: api
+        to: mod
+        both: true
+      d:
+        from: api
+        to: store
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - b
+      kind: ping
+      bounce: true
+    - route:
+      - d
+      kind: data
+- short: Push
+  chapter: technique
+  title: Gateways hold the connections
+  body:
+  - Viewers keep a one-way stream open to a gateway.
+  scene:
+    entities:
+      v:
+        kind: client
+        x: 12.5
+        y: 1.0
+        label: viewers
+      author:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: commenter
+      api:
+        kind: service
+        x: 3.0
+        y: 1.0
+        label: comment service
+        sub: rate limit
+      mod:
+        kind: guardrail
+        x: 3.0
+        y: 4.0
+        label: moderation
+      gw1:
+        kind: gateway
+        x: 9.5
+        y: 0.0
+        label: gateway A
+        state: new
+      gw2:
+        kind: gateway
+        x: 9.5
+        y: 3.4
+        label: gateway B
+        state: new
+      store:
+        kind: db
+        x: 6.2
+        y: 4.0
+        label: comment store
+    links:
+      a:
+        from: author
+        to: api
+      b:
+        from: api
+        to: mod
+        both: true
+      d:
+        from: api
+        to: store
+      g:
+        from: gw1
+        to: v
+      h:
+        from: gw2
+        to: v
+    flows:
+    - route:
+      - g
+      kind: res
+    - route:
+      - h
+      kind: res
+- short: Two levels
+  chapter: solution
+  title: Fan out to gateways, then locally
+  body:
+  - The dispatcher sends one copy to each interested gateway, which loops over its own viewers.
+  changes:
+  - + dispatcher and gateway subscriptions
+  scene:
+    entities:
+      v:
+        kind: client
+        x: 12.5
+        y: 1.0
+        label: viewers
+      author:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: commenter
+      api:
+        kind: service
+        x: 3.0
+        y: 1.0
+        label: comment service
+        sub: rate limit
+      mod:
+        kind: guardrail
+        x: 3.0
+        y: 4.0
+        label: moderation
+      disp:
+        kind: queue
+        x: 6.2
+        y: 1.0
+        label: dispatcher
+        sub: stream → gateways
+        state: new
+      gw1:
+        kind: gateway
+        x: 9.5
+        y: 0.0
+        label: gateway A
+      gw2:
+        kind: gateway
+        x: 9.5
+        y: 3.4
+        label: gateway B
+      store:
+        kind: db
+        x: 6.2
+        y: 4.0
+        label: comment store
+    links:
+      a:
+        from: author
+        to: api
+      b:
+        from: api
+        to: mod
+        both: true
+      c:
+        from: api
+        to: disp
+      d:
+        from: api
+        to: store
+      e:
+        from: disp
+        to: gw1
+      f:
+        from: disp
+        to: gw2
+      g:
+        from: gw1
+        to: v
+      h:
+        from: gw2
+        to: v
+    flows:
+    - route:
+      - a
+      - c
+      - e
+      - g
+      kind: req
+    - route:
+      - a
+      - c
+      - f
+      - h
+      kind: req
+- short: Sample
+  chapter: solution
+  title: Send what can be read
+  body:
+  - A few comments a second per viewer, batched into one frame, with reactions as counts.
+  callout:
+    kind: interview
+    text: 'State the new number: 2M frames a second.'
+  scene:
+    entities:
+      v:
+        kind: client
+        x: 12.5
+        y: 1.0
+        label: viewers
+      author:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: commenter
+      api:
+        kind: service
+        x: 3.0
+        y: 1.0
+        label: comment service
+        sub: rate limit
+      mod:
+        kind: guardrail
+        x: 3.0
+        y: 4.0
+        label: moderation
+      disp:
+        kind: queue
+        x: 6.2
+        y: 1.0
+        label: dispatcher
+        sub: stream → gateways
+        tags:
+        - text: sample + batch
+          tone: blue
+      gw1:
+        kind: gateway
+        x: 9.5
+        y: 0.0
+        label: gateway A
+      gw2:
+        kind: gateway
+        x: 9.5
+        y: 3.4
+        label: gateway B
+      store:
+        kind: db
+        x: 6.2
+        y: 4.0
+        label: comment store
+    links:
+      a:
+        from: author
+        to: api
+      b:
+        from: api
+        to: mod
+        both: true
+      c:
+        from: api
+        to: disp
+      d:
+        from: api
+        to: store
+      e:
+        from: disp
+        to: gw1
+      f:
+        from: disp
+        to: gw2
+      g:
+        from: gw1
+        to: v
+      h:
+        from: gw2
+        to: v
+    flows:
+    - route:
+      - e
+      - g
+      kind: data
+    - route:
+      - f
+      - h
+      kind: data
+- short: Slow
+  chapter: technique
+  title: Never buffer without bound
+  body:
+  - Drop the oldest for a slow client; give a reconnecting one the latest page.
+  scene:
+    entities:
+      v:
+        kind: client
+        x: 12.5
+        y: 1.0
+        label: viewers
+        state: hot
+      author:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: commenter
+      api:
+        kind: service
+        x: 3.0
+        y: 1.0
+        label: comment service
+        sub: rate limit
+      mod:
+        kind: guardrail
+        x: 3.0
+        y: 4.0
+        label: moderation
+      disp:
+        kind: queue
+        x: 6.2
+        y: 1.0
+        label: dispatcher
+        sub: stream → gateways
+      gw1:
+        kind: gateway
+        x: 9.5
+        y: 0.0
+        label: gateway A
+      gw2:
+        kind: gateway
+        x: 9.5
+        y: 3.4
+        label: gateway B
+      store:
+        kind: db
+        x: 6.2
+        y: 4.0
+        label: comment store
+    links:
+      a:
+        from: author
+        to: api
+      b:
+        from: api
+        to: mod
+        both: true
+      c:
+        from: api
+        to: disp
+      d:
+        from: api
+        to: store
+      e:
+        from: disp
+        to: gw1
+      f:
+        from: disp
+        to: gw2
+      g:
+        from: gw1
+        to: v
+      h:
+        from: gw2
+        to: v
+    flows:
+    - route:
+      - e
+      - g
+      kind: req
+    - route:
+      - f
+      - h
+      kind: req
+- short: Failure
+  chapter: tradeoff
+  title: A gateway dies
+  body:
+  - Reconnect with jitter into spare capacity.
+  scene:
+    entities:
+      v:
+        kind: client
+        x: 12.5
+        y: 1.0
+        label: viewers
+      author:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: commenter
+      api:
+        kind: service
+        x: 3.0
+        y: 1.0
+        label: comment service
+        sub: rate limit
+      mod:
+        kind: guardrail
+        x: 3.0
+        y: 4.0
+        label: moderation
+      disp:
+        kind: queue
+        x: 6.2
+        y: 1.0
+        label: dispatcher
+        sub: stream → gateways
+      gw1:
+        kind: gateway
+        x: 9.5
+        y: 0.0
+        label: gateway A
+      gw2:
+        kind: gateway
+        x: 9.5
+        y: 3.4
+        label: gateway B
+        state: dead
+      store:
+        kind: db
+        x: 6.2
+        y: 4.0
+        label: comment store
+    links:
+      a:
+        from: author
+        to: api
+      b:
+        from: api
+        to: mod
+        both: true
+      c:
+        from: api
+        to: disp
+      d:
+        from: api
+        to: store
+      e:
+        from: disp
+        to: gw1
+      f:
+        from: disp
+        to: gw2
+      g:
+        from: gw1
+        to: v
+      h:
+        from: gw2
+        to: v
+    flows:
+    - route:
+      - e
+      - g
+      kind: req
+- short: Spike
+  chapter: insight
+  title: One knob for overload
+  body:
+  - Lower the sample rate before anything breaks.
+  callout:
+    kind: staff
+    text: Pre-provision scheduled events and keep the largest stream off shared capacity.
+  scene:
+    entities:
+      v:
+        kind: client
+        x: 12.5
+        y: 1.0
+        label: viewers
+      author:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: commenter
+      api:
+        kind: service
+        x: 3.0
+        y: 1.0
+        label: comment service
+        sub: rate limit
+      mod:
+        kind: guardrail
+        x: 3.0
+        y: 4.0
+        label: moderation
+      disp:
+        kind: queue
+        x: 6.2
+        y: 1.0
+        label: dispatcher
+        sub: stream → gateways
+      gw1:
+        kind: gateway
+        x: 9.5
+        y: 0.0
+        label: gateway A
+      gw2:
+        kind: gateway
+        x: 9.5
+        y: 3.4
+        label: gateway B
+      store:
+        kind: db
+        x: 6.2
+        y: 4.0
+        label: comment store
+    links:
+      a:
+        from: author
+        to: api
+      b:
+        from: api
+        to: mod
+        both: true
+      c:
+        from: api
+        to: disp
+      d:
+        from: api
+        to: store
+      e:
+        from: disp
+        to: gw1
+      f:
+        from: disp
+        to: gw2
+      g:
+        from: gw1
+        to: v
+      h:
+        from: gw2
+        to: v
+    flows: []

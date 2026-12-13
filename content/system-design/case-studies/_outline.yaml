@@ -1,0 +1,334 @@
+url-shortener:
+  title: Design a URL Shortener
+  level: intermediate
+  minutes: 30
+  summary: A read-heavy key–value service that turns long links into short codes — ID generation, caching the redirect path, and analytics off the hot path.
+  goals:
+    - text: Size the system and pick the code length
+    - text: Generate unique short codes without coordination per request
+    - text: Keep redirects fast and analytics asynchronous
+  key_points:
+    - "Requirements: create (optional custom alias), redirect, expiry/delete; reads ≫ writes (~100:1)."
+    - "Estimates: 100M links/month ≈ 40 writes/s, ~4k redirects/s average; 7 base62 chars = 3.5 trillion codes."
+    - "IDs: counter ranges handed to each app node, base62-encoded (no collisions); or hash + collision retry. Avoid guessable sequential codes if links are private."
+    - "Storage: key–value store keyed by code, replicated; aliases via conditional insert."
+    - "Read path: CDN/edge → cache → store; 302 if you need every click for analytics, 301 to let browsers cache."
+    - "Analytics: emit click events to a queue, aggregate in a stream job — never in the redirect path."
+  videos:
+    - {youtube_id: i7twT3x5yv8, title: "System Design Interview: A Step-By-Step Guide", channel: "ByteByteGo"}
+  further_reading:
+    - {title: "Unique ID generator", url: "https://bytebytego.com/guides/unique-id-generator", source: ByteByteGo}
+  interview:
+    - q: How would you stop someone enumerating every short link?
+      a: Don't hand out sequential codes — encode counter values through a bijective shuffle (e.g. multiply by a large odd constant mod 62⁷, or a small block cipher), rate-limit lookups per IP, and support private links that require auth.
+      level: intermediate
+
+news-feed:
+  title: Design a News Feed
+  level: advanced
+  minutes: 35
+  summary: Show each user a ranked feed of posts from people they follow — fan-out on write versus read, the celebrity problem, and ranking.
+  goals:
+    - text: Compare fan-out on write and fan-out on read
+    - text: Handle celebrities with a hybrid approach
+    - text: Add ranking and pagination
+  key_points:
+    - "Fan-out on write (push): on post, insert the post id into each follower's feed cache — fast reads, expensive for accounts with millions of followers."
+    - "Fan-out on read (pull): build the feed at read time from followees' recent posts — cheap writes, slow reads."
+    - "Hybrid: push for normal users, pull celebrity posts at read time and merge."
+    - Feed cache holds post ids per user (bounded, e.g. last 800); post bodies and counts are hydrated from their own caches.
+    - Ranking takes candidates from the feed plus recommendations, scores them with a model, then applies diversity and freshness rules.
+    - Cursor pagination over (score, id); new posts appear via a "new posts" pill rather than shifting the list.
+  videos:
+    - {youtube_id: hnpzNAPiC0E, title: "Scaling Instagram Infrastructure", channel: "InfoQ"}
+  further_reading:
+    - {title: "How does Twitter recommend tweets?", url: "https://bytebytego.com/guides/how-does-twitter-recommend-tweets", source: ByteByteGo}
+  interview:
+    - q: A user with 50M followers posts. What happens in your design?
+      a: Their post isn't fanned out. It's written to their own timeline store; when a follower loads the feed, the service merges the pushed feed with recent posts from the few celebrities they follow (cached heavily), then ranks.
+      level: advanced
+
+chat-system:
+  title: Design a Chat System
+  level: advanced
+  minutes: 35
+  summary: One-to-one and group messaging with delivery receipts, presence and offline sync — WebSocket gateways, message storage and ordering.
+  goals:
+    - text: Route messages between persistent connections
+    - text: Store and order messages per conversation
+    - text: Support offline delivery, receipts and presence
+  key_points:
+    - Clients hold WebSockets to a gateway fleet; a session store maps user → gateway.
+    - Messages are written to a store partitioned by conversation id, ordered by a per-conversation sequence number.
+    - Delivery — publish to the recipient's gateway(s); offline users get a push notification and sync missing messages by sequence on reconnect.
+    - Receipts (sent/delivered/read) are small messages flowing the other way.
+    - Presence is ephemeral and high-churn — heartbeats with TTLs, fanned out only to interested friends.
+    - Groups — fan-out per member for small groups; for huge channels, readers pull from the channel log.
+  videos:
+    - {youtube_id: vvhC64hQZMk, title: "WHATSAPP System Design: Chat Messaging Systems for Interviews", channel: "Gaurav Sen"}
+  further_reading:
+    - {title: "How do we design a chat application?", url: "https://bytebytego.com/guides/how-do-we-design-a-chat-application-like-whatsapp-facebook-messenger-or-discord", source: ByteByteGo}
+  interview:
+    - q: How do you guarantee messages appear in the same order for everyone in a conversation?
+      a: Assign a sequence number per conversation at write time (a single writer per conversation partition, or an atomic counter) and have clients order and dedupe by it; clients fetch any gaps on reconnect.
+      level: advanced
+
+rate-limiter-design:
+  title: Design a Rate Limiter
+  level: advanced
+  minutes: 25
+  summary: A distributed limiter in front of an API at a million requests per second — algorithm choice, shared counters, latency and failure behaviour.
+  goals:
+    - text: Pick the algorithm and the counter store
+    - text: Keep the check under a few milliseconds at scale
+  key_points:
+    - Token bucket per (client, endpoint) in Redis, updated atomically by a Lua script — one round trip.
+    - Local token leases cut Redis load at the cost of slight overshoot.
+    - Multi-region — per-region budgets rebalanced periodically rather than synchronous global counters.
+    - Fail open with a coarse local limiter if Redis is unavailable; return 429 + Retry-After.
+  videos:
+    - {youtube_id: mhUQe4BKZXs, title: "Rate Limiting system design | TOKEN BUCKET, Leaky Bucket, Sliding Logs", channel: "Tech Dummies"}
+  interview:
+    - q: What happens at a fixed-window boundary, and why does it matter?
+      a: A client can send the full quota at the end of one window and again at the start of the next — 2× the limit within a second. Sliding windows or token buckets avoid that burst.
+      level: intermediate
+
+notification-system:
+  title: Design a Notification System
+  level: advanced
+  minutes: 25
+  summary: Send push, email and SMS reliably to millions — templates, preferences, provider integrations, retries and deduplication.
+  goals:
+    - text: Design a pipeline from event to delivered notification
+    - text: Respect preferences, rate limits and deduplication
+  key_points:
+    - Producers publish notification requests; a service applies user preferences, quiet hours and rate limits, renders templates, then queues per channel.
+    - Channel workers call providers (APNs, FCM, email, SMS) with retries, backoff and failover between providers.
+    - Idempotency keys per notification prevent duplicates on retries.
+    - Track status (queued, sent, delivered, opened) for analytics and debugging.
+    - Priorities — security codes jump the queue; marketing can wait or be dropped.
+  further_reading:
+    - {title: "How does a typical push notification system work?", url: "https://bytebytego.com/guides/how-does-a-typical-push-notification-system-work", source: ByteByteGo}
+  interview:
+    - q: How do you avoid sending the same push twice when a worker crashes after calling the provider?
+      a: Store a notification id and mark state transitions; on retry, check status first. Providers' own collapse/idempotency keys help, but some duplicate risk remains — so design messages to be harmless if repeated.
+      level: advanced
+
+web-crawler:
+  title: Design a Web Crawler
+  level: advanced
+  minutes: 30
+  summary: Crawl billions of pages politely — the URL frontier, politeness per host, deduplication and freshness.
+  goals:
+    - text: Design the URL frontier with priorities and politeness
+    - text: Deduplicate URLs and content at scale
+  key_points:
+    - The frontier is partitioned by host so one worker owns each host's queue and can enforce crawl delays and robots.txt.
+    - Prioritise by importance (link-based scores) and freshness (how often a page changes).
+    - URL dedupe with a Bloom filter or a sharded seen-set; content dedupe with fingerprints (SimHash) for near-duplicates.
+    - DNS caching, connection reuse and async fetching drive throughput.
+    - Defend against traps (infinite calendars, session ids in URLs) with depth and pattern limits.
+  further_reading:
+    - {title: "How to avoid crawling duplicate URLs at Google scale", url: "https://bytebytego.com/guides/how-to-avoid-crawling-duplicate-urls-at-google-scale", source: ByteByteGo}
+  interview:
+    - q: How do you crawl a billion pages a month without hammering any one site?
+      a: About 400 pages/s overall, spread across hosts. Route URLs by host to a single queue owned by one worker, which enforces a per-host delay and concurrency limit; the scheduler interleaves many hosts so total throughput stays high.
+      level: advanced
+
+typeahead:
+  title: Design Typeahead (Autocomplete)
+  level: advanced
+  minutes: 25
+  summary: Suggest completions within ~50 ms as the user types — tries with precomputed top-k, sharding by prefix, and updating popularity.
+  goals:
+    - text: Serve top-k suggestions per prefix quickly
+    - text: Rebuild and update popularity data
+  key_points:
+    - Precompute the top-k completions per prefix (trie nodes hold top-k), so a lookup is O(prefix length).
+    - Shard by prefix range; replicate heavily since it's read-only at query time.
+    - Rebuild aggregated query counts offline (hourly/daily) and swap in; add a small real-time layer for trending terms.
+    - Clients debounce keystrokes and cache recent prefixes; CDN-cache short popular prefixes.
+    - Filter offensive or unsafe suggestions and personalise lightly by blending.
+  further_reading:
+    - {title: "How do search engines work?", url: "https://bytebytego.com/guides/how-do-search-engines-work", source: ByteByteGo}
+  interview:
+    - q: Why store top-k at each trie node instead of searching the subtree?
+      a: A short prefix like "a" has millions of completions; walking the subtree per keystroke is far too slow. Precomputing top-k per node trades memory and rebuild work for constant-time reads.
+      level: advanced
+
+video-streaming:
+  title: Design Video Streaming
+  level: advanced
+  minutes: 30
+  summary: Upload, transcode and stream video to millions — chunked uploads, a transcoding DAG, adaptive bitrate and CDN delivery.
+  goals:
+    - text: Design the upload and transcoding pipeline
+    - text: Explain adaptive bitrate streaming and CDN delivery
+  key_points:
+    - Uploads go straight to object storage via resumable, multipart pre-signed URLs.
+    - Transcoding splits video into segments and runs a parallel DAG — encode to several resolutions and codecs, thumbnails, captions, checks.
+    - HLS/DASH serve a manifest plus short segments; the player switches bitrate based on bandwidth.
+    - Popular content is served from CDN edge caches (and ISP appliances); the long tail from origin.
+    - Metadata, view counts and recommendations are separate services.
+  further_reading:
+    - {title: "How does YouTube handle massive video content upload?", url: "https://bytebytego.com/guides/how-does-youtube-handle-massive-video-content-upload", source: ByteByteGo}
+    - {title: "Netflix's overall architecture", url: "https://bytebytego.com/guides/netflixs-overall-architecture", source: ByteByteGo}
+  interview:
+    - q: Why split videos into segments for transcoding?
+      a: Segments can be transcoded in parallel across many workers (minutes instead of hours for long videos), retried independently on failure, and they map directly onto the segments players fetch for adaptive streaming.
+      level: advanced
+
+file-sync:
+  title: Design File Sync (Dropbox-style)
+  level: advanced
+  minutes: 30
+  summary: Keep files in sync across devices — chunking and dedupe, metadata versioning, change notifications and conflicts.
+  goals:
+    - text: Split files into content-addressed chunks
+    - text: Sync changes and resolve conflicts
+  key_points:
+    - Files are split into blocks (~4 MB) addressed by hash; only changed blocks upload, and identical blocks are stored once.
+    - A metadata service tracks files → block lists with versions per namespace (journal of changes).
+    - Clients learn about changes through long polling or a notification channel, then fetch the journal delta.
+    - Concurrent edits produce a conflicted copy rather than silent loss.
+    - Blocks live in object storage; metadata in a strongly consistent database.
+  further_reading:
+    - {title: "How to upload a large file to S3", url: "https://bytebytego.com/guides/how-to-upload-a-large-file-to-s3", source: ByteByteGo}
+  interview:
+    - q: A user edits one line in a 1 GB file. What gets uploaded?
+      a: Only the changed chunk(s). With content-defined chunking (rolling hash boundaries), an insertion shifts only nearby boundaries, so usually one or two chunks change and upload.
+      level: advanced
+
+proximity-ride-hailing:
+  title: Design Proximity Search and Ride-hailing
+  level: advanced
+  minutes: 35
+  summary: Find nearby drivers or places fast while locations update every few seconds — geohash and quadtree indexes, matching and dispatch.
+  goals:
+    - text: Index moving locations for nearby queries
+    - text: Design driver–rider matching
+  key_points:
+    - Drivers send location every ~4 s; keep the latest in memory keyed by geo cell (geohash, S2 or H3) — high write rate, no need to persist every point.
+    - Nearby search checks the rider's cell and neighbours, expanding until enough candidates.
+    - Static places (restaurants) fit a quadtree or geohash index in a database plus cache.
+    - Matching considers ETA (road network), not straight-line distance, and offers trips to drivers with timeouts.
+    - Shard by region/city; trip state goes in a durable store with a state machine.
+  videos:
+    - {youtube_id: umWABit-wbk, title: "UBER System design", channel: "Tech Dummies"}
+  further_reading:
+    - {title: "Proximity service", url: "https://bytebytego.com/guides/proximity-service", source: ByteByteGo}
+    - {title: "Design Google Maps", url: "https://bytebytego.com/guides/design-google-maps", source: ByteByteGo}
+  interview:
+    - q: Why is a geohash prefix query not enough on its own?
+      a: Nearby points can sit just across a cell boundary with completely different prefixes. You must also search the neighbouring cells (8 around the current one) and then filter by real distance.
+      level: advanced
+
+payment-system:
+  title: Design a Payment System
+  level: advanced
+  minutes: 35
+  summary: Move money exactly once — idempotency, a double-entry ledger, payment service providers, and reconciliation.
+  goals:
+    - text: Make payments idempotent end to end
+    - text: Record money with a double-entry ledger
+    - text: Reconcile with external providers
+  key_points:
+    - Every payment has an idempotency key from the client; the payment record and its state machine are created once.
+    - Card details go to the payment provider (PSP) via a hosted page/token — you never store them.
+    - A double-entry ledger records every movement as balanced debits and credits; it's append-only.
+    - PSP calls can time out with unknown outcome — query status, never blindly retry the charge.
+    - Nightly reconciliation compares your ledger with PSP and bank settlement files and flags mismatches.
+  further_reading:
+    - {title: "Payment system", url: "https://bytebytego.com/guides/payment-system", source: ByteByteGo}
+    - {title: "How to avoid double payment", url: "https://bytebytego.com/guides/how-to-avoid-double-payment", source: ByteByteGo}
+    - {title: "Reconciliation in payment", url: "https://bytebytego.com/guides/reconciliation-in-payment", source: ByteByteGo}
+  interview:
+    - q: The PSP call times out. Did the customer get charged?
+      a: Unknown. Mark the payment "pending/unknown", query the PSP by your idempotency key or reference until it resolves, and rely on webhooks and reconciliation as backstops. Retrying the charge with the same idempotency key is safe; with a new one it's a double charge.
+      level: advanced
+
+kv-store:
+  title: Design a Distributed Key-Value Store
+  level: staff
+  minutes: 35
+  summary: A Dynamo-style store — partitioning with consistent hashing, replication with tunable quorums, failure detection, and anti-entropy.
+  goals:
+    - text: Partition and replicate keys across nodes
+    - text: Tune consistency with N, R and W
+    - text: Repair divergence after failures
+  key_points:
+    - Consistent hashing with virtual nodes places each key on N replicas.
+    - Writes go to W replicas, reads to R; R + W > N gives overlapping quorums.
+    - Sloppy quorums and hinted handoff keep writes available when replicas are down.
+    - Concurrent writes are detected with version vectors and merged or kept as siblings.
+    - Read repair and Merkle-tree anti-entropy fix divergence; gossip spreads membership and failure suspicion.
+    - Each node uses an LSM-tree storage engine.
+  videos:
+    - {youtube_id: zaRkONvyGr8, title: "What is CONSISTENT HASHING and Where is it used?", channel: "Gaurav Sen"}
+  interview:
+    - q: Why do Merkle trees help anti-entropy?
+      a: Replicas compare root hashes per key range; only mismatching subtrees are descended, so they find the few divergent keys while exchanging very little data.
+      level: staff
+
+ticketing:
+  title: Design Ticket Booking
+  level: advanced
+  minutes: 30
+  summary: Sell a limited number of seats to a flood of buyers fairly — holds with expiry, contention, waiting rooms and payment.
+  goals:
+    - text: Prevent double-booking under heavy contention
+    - text: Absorb flash-sale traffic fairly
+  key_points:
+    - Seat holds — a conditional update (available → held with expiry) gives each seat to one buyer; holds expire if payment doesn't complete.
+    - A virtual waiting room admits users at a controlled rate when demand explodes.
+    - Inventory reads can be cached and slightly stale; the hold step is the strongly consistent part.
+    - Payment completes the booking; idempotency on both the hold and the payment.
+    - Bots — rate limits, CAPTCHAs, purchase limits per account.
+  interview:
+    - q: Two users click the same seat at the same moment. What happens?
+      a: Both send a hold request; the database performs UPDATE seat SET state='held', holder=?, expires=? WHERE id=? AND state='available'. Exactly one update affects a row; the other user is told the seat was taken and shown alternatives.
+      level: intermediate
+
+metrics-monitoring:
+  title: Design a Metrics and Monitoring System
+  level: advanced
+  minutes: 30
+  summary: Ingest millions of data points per second, store time series cheaply, query dashboards fast and alert reliably.
+  goals:
+    - text: Design ingestion and time-series storage
+    - text: Handle high cardinality, downsampling and alerting
+  key_points:
+    - Agents push (or servers pull) samples; a queue buffers ingestion spikes.
+    - Time-series databases compress heavily (delta-of-delta timestamps, XOR floats) — ~1–2 bytes per point.
+    - Downsample older data (raw for days, 1-min for weeks, 1-hour for years).
+    - Cardinality (unique label combinations) is the main scaling risk — limit labels like user ids.
+    - Alerting evaluates rules continuously, dedupes and routes notifications; the alerting path must not depend on the system it monitors.
+  further_reading:
+    - {title: "Push vs pull in metrics collecting systems", url: "https://bytebytego.com/guides/push-vs-pull-in-metrics-collecting-systems", source: ByteByteGo}
+    - {title: "Choose the right database for a metric collecting system", url: "https://bytebytego.com/guides/choose-the-right-database-for-metric-collecting-system", source: ByteByteGo}
+  interview:
+    - q: An engineer adds user_id as a metric label. Why is that a problem?
+      a: Each unique label combination is a separate time series; millions of users create millions of series, exploding memory, index size and query cost. Use logs or traces for per-user detail, and keep metric labels low-cardinality.
+      level: intermediate
+
+search-engine:
+  title: Design a Search Engine
+  level: staff
+  minutes: 35
+  summary: Index documents and answer queries in milliseconds — inverted indexes, sharding and replication, ranking, and keeping the index fresh.
+  goals:
+    - text: Build and shard an inverted index
+    - text: Rank results in stages
+  key_points:
+    - An inverted index maps terms → posting lists of document ids (with positions), compressed.
+    - Shard by document (each shard holds a full index of its docs; queries fan out) — simpler and balanced; replicate shards for throughput.
+    - Ranking in stages — cheap retrieval (BM25, ANN for semantic) then heavier ML re-ranking on the top few hundred.
+    - Freshness — a small real-time index merged with large periodically rebuilt segments.
+    - Tail latency from fan-out is the main performance problem.
+  further_reading:
+    - {title: "How do search engines work?", url: "https://bytebytego.com/guides/how-do-search-engines-work", source: ByteByteGo}
+    - {title: "Top 6 Elasticsearch use cases", url: "https://bytebytego.com/guides/top-6-elasticsearch-use-cases", source: ByteByteGo}
+  interview:
+    - q: Shard by document or by term?
+      a: By document is the usual choice — each query hits all shards, but load is balanced and adding documents is simple. Term sharding means a query touches few shards but popular terms create hot shards and multi-term queries need cross-shard intersection.
+      level: staff

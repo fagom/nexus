@@ -1,0 +1,416 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    prod:
+      kind: service
+      x: 0
+      y: 2.2
+      label: order service
+      sub: key = customer_id
+    topic:
+      kind: panel
+      x: 2.6
+      y: 0.2
+      w: 3.6
+      h: 4.4
+      label: topic orders
+      lines:
+      - p0  0 1 2 3 4 5 …
+      - p1  0 1 2 3 …
+      - p2  0 1 2 3 4 …
+      - … 24 partitions
+      - replicated × 3
+    billing:
+      kind: service
+      x: 8
+      y: 0.4
+      label: billing group
+      sub: offset 5
+    wh:
+      kind: service
+      x: 8
+      y: 2.2
+      label: warehouse group
+      sub: offset 5
+    ana:
+      kind: service
+      x: 8
+      y: 4
+      label: analytics group
+      sub: 2 h behind
+  links:
+    a:
+      from: prod
+      to: topic
+      label: append
+    b:
+      from: topic
+      to: billing
+    c:
+      from: topic
+      to: wh
+    d:
+      from: topic
+      to: ana
+      style: dashed
+  flows:
+  - route:
+    - a
+    kind: data
+    rate: 1.6
+    count: 3
+  - route:
+    - b
+    kind: data
+    rate: 1.2
+  - route:
+    - c
+    kind: data
+    rate: 1.2
+  - route:
+    - d
+    kind: data
+    rate: 0.5
+goals:
+- text: Explain topics, partitions, offsets and consumer groups
+  step: 2
+- text: Choose partition keys for ordering and parallelism
+  step: 3
+steps:
+- short: Coupling
+  chapter: problem
+  title: The order service calls everyone
+  body:
+  - Billing, warehouse and analytics all need to know about new orders. Calling each one couples the order service
+    to their uptime, and every new consumer is a code change.
+  scene:
+    entities:
+      prod:
+        kind: service
+        x: 0
+        y: 2.2
+        label: order service
+        sub: key = customer_id
+      billing:
+        kind: service
+        x: 8
+        y: 0.4
+        label: billing group
+        sub: offset 5
+      wh:
+        kind: service
+        x: 8
+        y: 2.2
+        label: warehouse group
+        sub: offset 5
+      ana:
+        kind: service
+        x: 8
+        y: 4
+        label: analytics group
+    links: {}
+    flows: []
+- short: Log
+  chapter: solution
+  title: Publish once to a durable log
+  body:
+  - The order service appends an event to a topic and is done. The log keeps events for days, independent of who
+    reads them.
+  scene:
+    entities:
+      prod:
+        kind: service
+        x: 0
+        y: 2.2
+        label: order service
+        sub: key = customer_id
+      topic:
+        kind: panel
+        x: 2.6
+        y: 0.2
+        w: 3.6
+        h: 4.4
+        label: topic orders
+        lines:
+        - p0  0 1 2 3 4 5 …
+        - p1  0 1 2 3 …
+        - p2  0 1 2 3 4 …
+        - … 24 partitions
+        - replicated × 3
+        state: new
+      billing:
+        kind: service
+        x: 8
+        y: 0.4
+        label: billing group
+        sub: offset 5
+      wh:
+        kind: service
+        x: 8
+        y: 2.2
+        label: warehouse group
+        sub: offset 5
+      ana:
+        kind: service
+        x: 8
+        y: 4
+        label: analytics group
+    links:
+      a:
+        from: prod
+        to: topic
+        label: append
+      b:
+        from: topic
+        to: billing
+      c:
+        from: topic
+        to: wh
+      d:
+        from: topic
+        to: ana
+        style: dashed
+    flows:
+    - route:
+      - a
+      kind: data
+- short: Groups
+  chapter: technique
+  title: Each consumer group reads at its own pace
+  body:
+  - Every group has its own offsets, so analytics lagging by an hour doesn't slow billing. A new group can replay
+    from the beginning.
+  scene:
+    entities:
+      prod:
+        kind: service
+        x: 0
+        y: 2.2
+        label: order service
+        sub: key = customer_id
+      topic:
+        kind: panel
+        x: 2.6
+        y: 0.2
+        w: 3.6
+        h: 4.4
+        label: topic orders
+        lines:
+        - p0  0 1 2 3 4 5 …
+        - p1  0 1 2 3 …
+        - p2  0 1 2 3 4 …
+        - … 24 partitions
+        - replicated × 3
+      billing:
+        kind: service
+        x: 8
+        y: 0.4
+        label: billing group
+        sub: offset 5
+      wh:
+        kind: service
+        x: 8
+        y: 2.2
+        label: warehouse group
+        sub: offset 5
+      ana:
+        kind: service
+        x: 8
+        y: 4
+        label: analytics group
+        sub: 2 h behind
+        tags:
+        - text: lagging
+          tone: amber
+    links:
+      a:
+        from: prod
+        to: topic
+        label: append
+      b:
+        from: topic
+        to: billing
+      c:
+        from: topic
+        to: wh
+      d:
+        from: topic
+        to: ana
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+    - route:
+      - a
+      - c
+      kind: data
+    - route:
+      - a
+      - d
+      kind: data
+- short: Partitions
+  chapter: technique
+  title: Order only within a partition
+  body:
+  - A topic is split into partitions. Key by `order_id` so all events for one order stay in sequence. A group can
+    have at most as many active consumers as partitions.
+  callout:
+    kind: warning
+    text: A very popular key makes one partition hot. Choose keys with many distinct, evenly used values.
+  scene:
+    entities:
+      prod:
+        kind: service
+        x: 0
+        y: 2.2
+        label: order service
+        sub: key = customer_id
+      topic:
+        kind: panel
+        x: 2.6
+        y: 0.2
+        w: 3.6
+        h: 4.4
+        label: topic orders
+        lines:
+        - p0  0 1 2 3 4 5 …
+        - p1  0 1 2 3 …
+        - p2  0 1 2 3 4 …
+        - … 24 partitions
+        - replicated × 3
+        state: hot
+      billing:
+        kind: service
+        x: 8
+        y: 0.4
+        label: billing group
+        sub: offset 5
+      wh:
+        kind: service
+        x: 8
+        y: 2.2
+        label: warehouse group
+        sub: offset 5
+      ana:
+        kind: service
+        x: 8
+        y: 4
+        label: analytics group
+        sub: 2 h behind
+    links:
+      a:
+        from: prod
+        to: topic
+        label: append
+      b:
+        from: topic
+        to: billing
+      c:
+        from: topic
+        to: wh
+      d:
+        from: topic
+        to: ana
+        style: dashed
+    flows:
+    - route:
+      - a
+      kind: data
+      rate: 1.6
+      count: 3
+    - route:
+      - b
+      kind: data
+      rate: 1.2
+    - route:
+      - c
+      kind: data
+      rate: 1.2
+    - route:
+      - d
+      kind: data
+      rate: 0.5
+- short: Delivery
+  chapter: tradeoff
+  title: Exactly-once is an end-to-end property
+  body:
+  - Consumers commit offsets after processing, so a crash replays some events. Idempotent handlers or transactions
+    make the effect happen once.
+  callout:
+    kind: interview
+    text: Queue or log? A queue hands each job to one worker and deletes it; a log keeps events for many independent
+      readers.
+  scene:
+    entities:
+      prod:
+        kind: service
+        x: 0
+        y: 2.2
+        label: order service
+        sub: key = customer_id
+      topic:
+        kind: panel
+        x: 2.6
+        y: 0.2
+        w: 3.6
+        h: 4.4
+        label: topic orders
+        lines:
+        - p0  0 1 2 3 4 5 …
+        - p1  0 1 2 3 …
+        - p2  0 1 2 3 4 …
+        - … 24 partitions
+        - replicated × 3
+      billing:
+        kind: service
+        x: 8
+        y: 0.4
+        label: billing group
+        sub: offset 5
+      wh:
+        kind: service
+        x: 8
+        y: 2.2
+        label: warehouse group
+        sub: offset 5
+      ana:
+        kind: service
+        x: 8
+        y: 4
+        label: analytics group
+        sub: 2 h behind
+    links:
+      a:
+        from: prod
+        to: topic
+        label: append
+      b:
+        from: topic
+        to: billing
+      c:
+        from: topic
+        to: wh
+      d:
+        from: topic
+        to: ana
+        style: dashed
+    flows:
+    - route:
+      - a
+      kind: data
+      rate: 1.6
+      count: 3
+    - route:
+      - b
+      kind: data
+      rate: 1.2
+    - route:
+      - c
+      kind: data
+      rate: 1.2
+    - route:
+      - d
+      kind: data
+      rate: 0.5

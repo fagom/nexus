@@ -1,0 +1,69 @@
+kind: system-design
+title: Design a distributed key-value store
+level: L6–L7
+lesson: system-design/case-studies/kv-store
+prompt: Design a highly available, horizontally scalable key-value store like Dynamo or Cassandra.
+scope_notes:
+- Petabytes of data, millions of operations per second.
+- Writes must be accepted even when some nodes or a zone are down.
+- Clients can choose per request between stronger and faster consistency.
+- Values up to 1 MB.
+rubric:
+- id: requirements
+  title: Requirements and scope
+  weight: 1.0
+  must_mention:
+  - functional requirements
+  - non-functional requirements (latency, availability, consistency)
+  - availability vs consistency choice
+  - tunable consistency
+- id: partitioning
+  title: Partitioning
+  weight: 1.25
+  must_mention:
+  - consistent hashing
+  - virtual nodes
+  - rebalancing
+- id: replication
+  title: Replication and quorums
+  weight: 1.5
+  must_mention:
+  - N replicas
+  - R and W quorums
+  - R + W > N
+  staff_signals:
+  - sloppy quorum and hinted handoff
+- id: conflicts
+  title: Versioning and conflicts
+  weight: 1.0
+  must_mention:
+  - vector clocks / version vectors or LWW
+  - sibling resolution
+- id: repair
+  title: Failure detection and repair
+  weight: 1.25
+  must_mention:
+  - gossip membership
+  - read repair
+  - Merkle-tree anti-entropy
+- id: storage
+  title: Node storage engine
+  weight: 0.75
+  must_mention:
+  - LSM-tree
+  - commit log
+  - compaction
+reference_answer: 'Ring with consistent hashing and virtual nodes; each key is stored on the next N distinct physical nodes
+  (preference list, spread across zones). Any node can coordinate a request.
+
+
+  Writes go to N replicas and succeed after W acks; reads query R and return the newest by version, doing read repair. With
+  N=3, W=2, R=2 we get overlapping quorums; clients may choose W=1/R=1 for speed.
+
+
+  When replicas are down, a sloppy quorum writes to other nodes with hints, handed off on recovery. Concurrent writes are
+  detected with version vectors and returned as siblings (or LWW for simple types).
+
+
+  Gossip spreads membership and suspicion; background anti-entropy compares Merkle trees per range to fix divergence. Each
+  node uses a commit log + memtable + SSTables (LSM) with bloom filters and compaction.'

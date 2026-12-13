@@ -1,0 +1,125 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: agent
+      x: 0.0
+      y: 1.0
+      label: graph
+    n1:
+      kind: stream
+      x: 6.0
+      y: 2.6
+      label: events
+    n2:
+      kind: client
+      x: 12.0
+      y: 1.0
+      label: UI
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+  flows: []
+title: Streaming
+level: intermediate
+minutes: 25
+summary: Stream node updates, custom progress events and model tokens.
+key_points:
+- updates gives each node's changes; values gives full state; messages gives tokens.
+- get_stream_writer sends custom events.
+- Streaming improves perceived latency, not total time.
+interview:
+- q: What would you stream to a user?
+  a: Progress on long steps and tokens of the final answer, not internal prompts.
+  level: advanced
+- q: What does version="v2" change?
+  a: Every chunk is a dict with a type and data, whatever the mode.
+  level: advanced
+further_reading:
+- title: Streaming
+  url: https://docs.langchain.com/oss/python/langgraph/streaming
+  source: LangChain docs
+goals:
+- text: Choose a stream mode
+  step: 1
+- text: Emit your own progress events
+  step: 2
+steps:
+- short: Updates
+  chapter: setup
+  title: Per node
+  body:
+  - '`stream(inputs, stream_mode="updates", version="v2")`'
+  scene:
+    entities:
+      n0:
+        kind: agent
+        x: 0.0
+        y: 1.0
+        label: graph
+    links: {}
+    flows: []
+- short: Custom
+  chapter: technique
+  title: Progress
+  body:
+  - '`get_stream_writer()({"done": 3})`'
+  scene:
+    entities:
+      n0:
+        kind: agent
+        x: 0.0
+        y: 1.0
+        label: graph
+      n1:
+        kind: stream
+        x: 6.0
+        y: 2.6
+        label: events
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+    flows:
+    - route:
+      - l0
+      kind: req
+- short: Tokens
+  chapter: insight
+  title: messages mode
+  body:
+  - Model output as it is generated.
+  scene:
+    entities:
+      n0:
+        kind: agent
+        x: 0.0
+        y: 1.0
+        label: graph
+      n1:
+        kind: stream
+        x: 6.0
+        y: 2.6
+        label: events
+      n2:
+        kind: client
+        x: 12.0
+        y: 1.0
+        label: UI
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req

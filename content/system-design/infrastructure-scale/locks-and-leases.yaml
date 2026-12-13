@@ -1,0 +1,640 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    a:
+      kind: client
+      x: 0.0
+      y: 0.5
+      label: client A
+    b:
+      kind: client
+      x: 0.0
+      y: 4.0
+      label: client B
+    svc:
+      kind: lock
+      x: 4.5
+      y: 2.0
+      label: lock service
+      sub: 5 replicas
+    res:
+      kind: db
+      x: 10.0
+      y: 2.0
+      label: protected store
+    tok:
+      kind: lock
+      x: 4.5
+      y: 5.4
+      label: token counter
+    f1:
+      kind: server
+      x: 7.5
+      y: 0.0
+      label: replica
+    f2:
+      kind: server
+      x: 7.5
+      y: 5.4
+      label: replica
+  links:
+    a:
+      from: a
+      to: svc
+      both: true
+      label: acquire · renew
+    b:
+      from: b
+      to: svc
+      both: true
+      label: acquire
+    c:
+      from: a
+      to: res
+      label: write
+    d:
+      from: b
+      to: res
+      label: write
+    e:
+      from: svc
+      to: f1
+      style: dashed
+      both: true
+    f:
+      from: svc
+      to: f2
+      style: dashed
+      both: true
+    g:
+      from: svc
+      to: tok
+      style: faint
+  flows: []
+title: Locks, Leases and Fencing
+level: staff
+minutes: 35
+summary: Why expiring locks fail, how fencing tokens fix them, and what a lock service built on consensus provides.
+key_points:
+- Decide whether the lock is for efficiency or correctness.
+- Expiry alone cannot stop a paused client from writing.
+- The protected resource must reject old fencing tokens.
+- Consensus-backed sessions, grace periods and one-ahead watches.
+- Prefer idempotency or compare-and-set when possible.
+interview:
+- q: Why not just use a longer timeout?
+  a: Any pause can exceed it, and long timeouts slow recovery.
+  level: advanced
+- q: The resource can't check tokens. Now what?
+  a: The lock only reduces duplicates; rely on idempotency.
+  level: advanced
+further_reading:
+- title: The Chubby lock service for loosely-coupled distributed systems
+  url: https://research.google.com/archive/chubby-osdi06.pdf
+  source: Google Research
+goals:
+- text: Show how a paused holder breaks a naive lock
+  step: 2
+- text: Use fencing tokens correctly
+  step: 4
+- text: Know when you don't need a lock
+  step: 5
+steps:
+- short: Lock
+  chapter: setup
+  title: Only one should write
+  body:
+  - Two clients want to update the same record.
+  scene:
+    entities:
+      a:
+        kind: client
+        x: 0.0
+        y: 0.5
+        label: client A
+      b:
+        kind: client
+        x: 0.0
+        y: 4.0
+        label: client B
+      svc:
+        kind: lock
+        x: 4.5
+        y: 2.0
+        label: lock service
+        sub: 5 replicas
+      res:
+        kind: db
+        x: 10.0
+        y: 2.0
+        label: protected store
+    links:
+      a:
+        from: a
+        to: svc
+        both: true
+        label: acquire · renew
+      b:
+        from: b
+        to: svc
+        both: true
+        label: acquire
+      c:
+        from: a
+        to: res
+        label: write
+      d:
+        from: b
+        to: res
+        label: write
+    flows:
+    - route:
+      - a
+      kind: req
+      bounce: true
+    - route:
+      - c
+      kind: req
+- short: Pause
+  chapter: problem
+  title: A holder that doesn't know it lost
+  body:
+  - A pauses past its expiry, B takes the lock and writes, then A wakes and writes over it.
+  callout:
+    kind: warning
+    text: Garbage collection, swapping and VM migration all cause such pauses.
+  scene:
+    entities:
+      a:
+        kind: client
+        x: 0.0
+        y: 0.5
+        label: client A
+        tags:
+        - text: paused 40 s
+          tone: red
+      b:
+        kind: client
+        x: 0.0
+        y: 4.0
+        label: client B
+      svc:
+        kind: lock
+        x: 4.5
+        y: 2.0
+        label: lock service
+        sub: 5 replicas
+      res:
+        kind: db
+        x: 10.0
+        y: 2.0
+        label: protected store
+    links:
+      a:
+        from: a
+        to: svc
+        both: true
+        label: acquire · renew
+      b:
+        from: b
+        to: svc
+        both: true
+        label: acquire
+      c:
+        from: a
+        to: res
+        label: write
+      d:
+        from: b
+        to: res
+        label: write
+    flows:
+    - route:
+      - b
+      kind: req
+      bounce: true
+    - route:
+      - d
+      kind: req
+    - route:
+      - c
+      kind: err
+- short: Fencing
+  chapter: solution
+  title: A number that only goes up
+  body:
+  - Each grant carries a token. The store remembers the highest and refuses anything older.
+  changes:
+  - + fencing tokens
+  scene:
+    entities:
+      a:
+        kind: client
+        x: 0.0
+        y: 0.5
+        label: client A
+      b:
+        kind: client
+        x: 0.0
+        y: 4.0
+        label: client B
+      svc:
+        kind: lock
+        x: 4.5
+        y: 2.0
+        label: lock service
+        sub: 5 replicas
+      res:
+        kind: db
+        x: 10.0
+        y: 2.0
+        label: protected store
+        tags:
+        - text: rejects 33 < 34
+          tone: green
+      tok:
+        kind: lock
+        x: 4.5
+        y: 5.4
+        label: token counter
+        state: new
+    links:
+      a:
+        from: a
+        to: svc
+        both: true
+        label: acquire · renew
+      b:
+        from: b
+        to: svc
+        both: true
+        label: acquire
+      c:
+        from: a
+        to: res
+        label: write
+      d:
+        from: b
+        to: res
+        label: write
+      g:
+        from: svc
+        to: tok
+        style: faint
+    flows:
+    - route:
+      - a
+      kind: req
+      bounce: true
+    - route:
+      - b
+      kind: req
+      bounce: true
+    - route:
+      - d
+      kind: req
+    - route:
+      - c
+      kind: err
+- short: Consensus
+  chapter: technique
+  title: The service itself must not split
+  body:
+  - Grants are entries in a replicated log, so a failover can't hand the lock out twice.
+  scene:
+    entities:
+      a:
+        kind: client
+        x: 0.0
+        y: 0.5
+        label: client A
+      b:
+        kind: client
+        x: 0.0
+        y: 4.0
+        label: client B
+      svc:
+        kind: lock
+        x: 4.5
+        y: 2.0
+        label: lock service
+        sub: 5 replicas
+      res:
+        kind: db
+        x: 10.0
+        y: 2.0
+        label: protected store
+      tok:
+        kind: lock
+        x: 4.5
+        y: 5.4
+        label: token counter
+      f1:
+        kind: server
+        x: 7.5
+        y: 0.0
+        label: replica
+        state: new
+      f2:
+        kind: server
+        x: 7.5
+        y: 5.4
+        label: replica
+        state: new
+    links:
+      a:
+        from: a
+        to: svc
+        both: true
+        label: acquire · renew
+      b:
+        from: b
+        to: svc
+        both: true
+        label: acquire
+      c:
+        from: a
+        to: res
+        label: write
+      d:
+        from: b
+        to: res
+        label: write
+      e:
+        from: svc
+        to: f1
+        style: dashed
+        both: true
+      f:
+        from: svc
+        to: f2
+        style: dashed
+        both: true
+      g:
+        from: svc
+        to: tok
+        style: faint
+    flows:
+    - route:
+      - e
+      kind: data
+      bounce: true
+    - route:
+      - f
+      kind: data
+      bounce: true
+    - route:
+      - a
+      kind: req
+      bounce: true
+- short: Sessions
+  chapter: technique
+  title: Liveness in one heartbeat
+  body:
+  - Locks belong to a session kept alive by the client. A grace period rides out leader elections.
+  scene:
+    entities:
+      a:
+        kind: client
+        x: 0.0
+        y: 0.5
+        label: client A
+      b:
+        kind: client
+        x: 0.0
+        y: 4.0
+        label: client B
+      svc:
+        kind: lock
+        x: 4.5
+        y: 2.0
+        label: lock service
+        sub: 5 replicas
+      res:
+        kind: db
+        x: 10.0
+        y: 2.0
+        label: protected store
+      tok:
+        kind: lock
+        x: 4.5
+        y: 5.4
+        label: token counter
+      f1:
+        kind: server
+        x: 7.5
+        y: 0.0
+        label: replica
+      f2:
+        kind: server
+        x: 7.5
+        y: 5.4
+        label: replica
+    links:
+      a:
+        from: a
+        to: svc
+        both: true
+        label: acquire · renew
+      b:
+        from: b
+        to: svc
+        both: true
+        label: acquire
+      c:
+        from: a
+        to: res
+        label: write
+      d:
+        from: b
+        to: res
+        label: write
+      e:
+        from: svc
+        to: f1
+        style: dashed
+        both: true
+      f:
+        from: svc
+        to: f2
+        style: dashed
+        both: true
+      g:
+        from: svc
+        to: tok
+        style: faint
+    flows:
+    - route:
+      - a
+      kind: ping
+      bounce: true
+    - route:
+      - b
+      kind: ping
+      bounce: true
+- short: Herd
+  chapter: tradeoff
+  title: Wake one waiter, not all
+  body:
+  - Each waiter watches only the one ahead of it.
+  scene:
+    entities:
+      a:
+        kind: client
+        x: 0.0
+        y: 0.5
+        label: client A
+      b:
+        kind: client
+        x: 0.0
+        y: 4.0
+        label: client B
+      svc:
+        kind: lock
+        x: 4.5
+        y: 2.0
+        label: lock service
+        sub: 5 replicas
+        state: hot
+      res:
+        kind: db
+        x: 10.0
+        y: 2.0
+        label: protected store
+      tok:
+        kind: lock
+        x: 4.5
+        y: 5.4
+        label: token counter
+      f1:
+        kind: server
+        x: 7.5
+        y: 0.0
+        label: replica
+      f2:
+        kind: server
+        x: 7.5
+        y: 5.4
+        label: replica
+    links:
+      a:
+        from: a
+        to: svc
+        both: true
+        label: acquire · renew
+      b:
+        from: b
+        to: svc
+        both: true
+        label: acquire
+      c:
+        from: a
+        to: res
+        label: write
+      d:
+        from: b
+        to: res
+        label: write
+      e:
+        from: svc
+        to: f1
+        style: dashed
+        both: true
+      f:
+        from: svc
+        to: f2
+        style: dashed
+        both: true
+      g:
+        from: svc
+        to: tok
+        style: faint
+    flows:
+    - route:
+      - a
+      kind: req
+      bounce: true
+    - route:
+      - b
+      kind: req
+      bounce: true
+- short: Alternatives
+  chapter: insight
+  title: Do you need a lock at all?
+  body:
+  - A conditional update, an idempotent write or one consumer per key often removes the problem.
+  callout:
+    kind: interview
+    text: Ask what breaks if two clients hold it. That answer sets the design.
+  scene:
+    entities:
+      a:
+        kind: client
+        x: 0.0
+        y: 0.5
+        label: client A
+      b:
+        kind: client
+        x: 0.0
+        y: 4.0
+        label: client B
+      svc:
+        kind: lock
+        x: 4.5
+        y: 2.0
+        label: lock service
+        sub: 5 replicas
+      res:
+        kind: db
+        x: 10.0
+        y: 2.0
+        label: protected store
+      tok:
+        kind: lock
+        x: 4.5
+        y: 5.4
+        label: token counter
+      f1:
+        kind: server
+        x: 7.5
+        y: 0.0
+        label: replica
+      f2:
+        kind: server
+        x: 7.5
+        y: 5.4
+        label: replica
+    links:
+      a:
+        from: a
+        to: svc
+        both: true
+        label: acquire · renew
+      b:
+        from: b
+        to: svc
+        both: true
+        label: acquire
+      c:
+        from: a
+        to: res
+        label: write
+      d:
+        from: b
+        to: res
+        label: write
+      e:
+        from: svc
+        to: f1
+        style: dashed
+        both: true
+      f:
+        from: svc
+        to: f2
+        style: dashed
+        both: true
+      g:
+        from: svc
+        to: tok
+        style: faint
+    flows: []

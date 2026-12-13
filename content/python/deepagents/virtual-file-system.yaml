@@ -1,0 +1,150 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: agent
+      x: 0.0
+      y: 1.0
+      label: agent
+    n1:
+      kind: tool
+      x: 4.0
+      y: 2.6
+      label: file tools
+    n2:
+      kind: db
+      x: 8.0
+      y: 1.0
+      label: backend
+    n3:
+      kind: doc
+      x: 12.0
+      y: 2.6
+      label: notes.md
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Files and Backends
+level: advanced
+minutes: 30
+summary: 'An agent''s notes and artefacts live in a file system: in state, on disk or in a store.'
+key_points:
+- Files keep large content out of the conversation.
+- StateBackend lasts for the thread; a store lasts across threads; disk and shell backends touch the real machine.
+- Restrict paths and never give an agent an unrestricted shell.
+interview:
+- q: Why give an agent files?
+  a: To save long results and load only the part needed, which saves context.
+  level: advanced
+- q: What is the risk of a filesystem backend?
+  a: The agent can read and write real files, including secrets, unless it is confined.
+  level: advanced
+further_reading:
+- title: Backends
+  url: https://docs.langchain.com/oss/python/deepagents/backends
+  source: LangChain docs
+goals:
+- text: Seed files and read results
+  step: 1
+- text: Choose a backend
+  step: 2
+steps:
+- short: Tools
+  chapter: setup
+  title: A familiar interface
+  body:
+  - '`write_file`, `read_file`, `edit_file`, `ls`, `grep`.'
+  scene:
+    entities:
+      n0:
+        kind: agent
+        x: 0.0
+        y: 1.0
+        label: agent
+    links: {}
+    flows: []
+- short: Backends
+  chapter: technique
+  title: Where files live
+  body:
+  - State by default; store, disk or a mix by choice.
+  scene:
+    entities:
+      n0:
+        kind: agent
+        x: 0.0
+        y: 1.0
+        label: agent
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: file tools
+        state: new
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: backend
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Safety
+  chapter: insight
+  title: Confine it
+  body:
+  - Path rules and permissions before real disks.
+  scene:
+    entities:
+      n0:
+        kind: agent
+        x: 0.0
+        y: 1.0
+        label: agent
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: file tools
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: backend
+      n3:
+        kind: doc
+        x: 12.0
+        y: 2.6
+        label: notes.md
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

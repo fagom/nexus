@@ -1,0 +1,52 @@
+kind: system-design
+title: Design a "For You" timeline
+level: L5–L7
+lesson: system-design/product-scale/for-you-timeline
+prompt: Design the main ranked feed of a short-post social network, mixing followed accounts and recommendations.
+scope_notes:
+- 200M daily users.
+- Some accounts have 100M followers.
+- New posts should be eligible within seconds.
+rubric:
+- id: requirements
+  title: Requirements and numbers
+  weight: 1.0
+  must_mention:
+  - read and write rates
+  - latency budget
+  - freshness
+- id: candidates
+  title: Candidate sourcing
+  weight: 1.25
+  must_mention:
+  - in-network store
+  - out-of-network retrieval
+  - celebrity handling
+- id: ranking
+  title: Ranking
+  weight: 1.25
+  must_mention:
+  - multiple predicted actions
+  - staged ranking
+  - feature hydration
+  staff_signals:
+  - value weights and long-term goals
+- id: filtering
+  title: Filtering and mixing
+  weight: 1.0
+  must_mention:
+  - blocks and mutes
+  - safety filtering
+  - diversity
+  - already seen
+- id: ops
+  title: Reliability and evaluation
+  weight: 1.0
+  must_mention:
+  - fallbacks
+  - experiments with guardrails
+  staff_signals:
+  - cost per request
+reference_answer: An orchestrator gathers candidates from a fresh in-memory store of followed accounts and from vector retrieval,
+  hydrates features, scores multiple action probabilities with a model, combines them, filters and mixes, and returns a cursor.
+  Deadlines per source with fallbacks keep latency bounded.

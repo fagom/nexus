@@ -1,0 +1,94 @@
+sd-framework:
+  title: The System Design Interview Framework
+  level: beginner
+  minutes: 20
+  summary: A repeatable 45-minute structure — requirements, estimates, API, data model, high-level design, deep dives, trade-offs — and how to manage the clock.
+  goals:
+    - text: Run the interview in clear phases
+    - text: Spend time where the signal is
+  key_points:
+    - "~5 min: clarify functional and non-functional requirements; write them down; agree on scope."
+    - "~5 min: rough estimates that change the design (QPS, storage, bandwidth)."
+    - "~5 min: API and core data model."
+    - "~10 min: high-level design — boxes and arrows for the main flows, end to end."
+    - "~15 min: deep dives on the hardest parts (or where the interviewer steers), with trade-offs."
+    - "Last minutes: bottlenecks, failure modes, monitoring and what you'd do next."
+    - Think out loud, check in with the interviewer, and don't go deep before the whole flow exists.
+  videos:
+    - {youtube_id: i7twT3x5yv8, title: "System Design Interview: A Step-By-Step Guide", channel: "ByteByteGo"}
+    - {youtube_id: bUHFg8CZFws, title: "System Design Interview – Step By Step Guide", channel: "System Design Interview"}
+  interview:
+    - q: The interviewer says "Design Twitter". What are your first two minutes?
+      a: Ask what to focus on (posting, home timeline, search, notifications?), scale (DAU, posts/day, followers distribution), read/write ratio, latency and consistency expectations — then write a short requirement list and confirm it before designing.
+      level: beginner
+
+estimation-drill:
+  title: Estimation Drills
+  level: beginner
+  minutes: 20
+  summary: Practise turning prompts into numbers in under two minutes, and using the numbers to justify design decisions.
+  goals:
+    - text: Estimate QPS, storage and bandwidth fluently
+    - text: Connect each number to a design decision
+  key_points:
+    - Memorise a few anchors — 86,400 s/day ≈ 10⁵; 1 M/day ≈ 12/s; a server handles ~1–10k simple req/s; a DB node ~5–20k simple queries/s.
+    - Always ask "so what?" — 40 writes/s means one database is fine; 400k/s means sharding and a write-optimised store.
+    - Estimate peak, not just average.
+    - Round numbers, state assumptions, move on; precision is not the point.
+  code:
+    - title: Drill generator
+      note: Run it, estimate before reading the answer below.
+      python: |
+        import random
+        random.seed()
+        dau = random.choice([1, 10, 50, 200, 500]) * 1_000_000
+        actions = random.choice([2, 5, 20, 50])
+        size = random.choice([200, 1_000, 5_000])
+        print(f"{dau:,} daily users, {actions} writes each, {size} bytes per write.")
+        print("Estimate: average writes/s, peak (3x) writes/s, storage per year.")
+        print("\n" * 3 + "--- answer ---")
+        w = dau * actions / 86_400
+        print(f"avg {w:,.0f}/s, peak {3*w:,.0f}/s, {dau*actions*size*365/1e12:,.1f} TB/year")
+  interview:
+    - q: "Estimate the bandwidth to serve 10 million daily video viewers watching 30 minutes each at 3 Mbps."
+      a: 10M × 30 min × 60 s × 3 Mbps = 5.4 × 10¹⁰ megabits/day ≈ 6.75 PB/day; spread over the day ≈ 625 Gbps average, peak maybe 2–3× → ~1.5 Tbps. That's CDN territory, not origin servers.
+      level: intermediate
+
+communicating-tradeoffs:
+  title: Communicating Trade-offs
+  level: intermediate
+  minutes: 15
+  summary: The way you explain choices matters as much as the choices — options, criteria, decision, and what would change your mind.
+  goals:
+    - text: Present alternatives with explicit criteria
+    - text: Handle pushback without losing the thread
+  key_points:
+    - For each significant decision state 2 options, the criteria (latency, cost, complexity, consistency), your pick, and why.
+    - Say what would make you choose differently ("if writes grew 10×, I'd move to…").
+    - Quantify when you can — "this adds one cross-region round trip, ~80 ms".
+    - When the interviewer pushes back, treat it as new information, not an attack — reconsider aloud.
+    - Avoid buzzword lists; one well-reasoned choice beats five named technologies.
+  interview:
+    - q: How do you answer "why not just use Kafka here?"
+      a: Restate the need (e.g. per-task acknowledgment and retries with low volume), compare options against it (a simple queue fits; Kafka adds partitions/offset management we don't need), and name when Kafka would win (replay, many consumers, high throughput).
+      level: intermediate
+
+staff-signals:
+  title: Staff+ Signals in Design Interviews
+  level: staff
+  minutes: 20
+  summary: What separates senior from staff and principal answers — scoping ambiguity, driving the discussion, operability, cost, evolution and organisational impact.
+  goals:
+    - text: Know what interviewers look for at L6–L7
+    - text: Practise showing breadth and judgment, not just depth
+  key_points:
+    - You drive — you set the agenda, choose the deep dives that matter most, and manage time without prompting.
+    - You reframe ambiguous problems and identify the real constraints (business goals, risks, what must not fail).
+    - You reason about operations — rollout, migration from the current system, observability, on-call burden, failure drills.
+    - You reason about cost and capacity in numbers.
+    - You discuss how the design evolves (v1 → v2 at 10× scale) and the team/organisational implications (ownership, interfaces, build vs buy).
+    - You simplify — staff engineers remove complexity rather than add it.
+  interview:
+    - q: At the end, the interviewer asks "anything else you'd want to consider?" What would a staff-level answer cover?
+      a: Migration and rollout plan with risk (dark launch, dual writes, backfill), the main failure modes and how we'd detect them (SLOs, alerts), cost at scale and the biggest lever, what we'd defer from v1, and which teams own which parts and interfaces.
+      level: staff

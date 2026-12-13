@@ -1,0 +1,526 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    team:
+      kind: client
+      x: 0.0
+      y: 2.5
+      label: teams
+    adm:
+      kind: gateway
+      x: 3.0
+      y: 2.5
+      label: admission
+      sub: quota
+    sched:
+      kind: service
+      x: 6.5
+      y: 2.5
+      label: scheduler
+      sub: gang · topology
+    q:
+      kind: queue
+      x: 3.0
+      y: 5.2
+      label: queues
+    r1:
+      kind: gpu
+      x: 10.0
+      y: 0.3
+      label: rack 1
+    r2:
+      kind: gpu
+      x: 10.0
+      y: 2.5
+      label: rack 2
+    r3:
+      kind: gpu
+      x: 10.0
+      y: 4.7
+      label: rack 3
+      sub: serving
+    health:
+      kind: search
+      x: 13.5
+      y: 2.5
+      label: health checks
+  links:
+    a:
+      from: team
+      to: adm
+    b:
+      from: adm
+      to: q
+    c:
+      from: q
+      to: sched
+    d:
+      from: sched
+      to: r1
+    e:
+      from: sched
+      to: r2
+    f:
+      from: sched
+      to: r3
+    g:
+      from: health
+      to: r2
+      style: dashed
+  flows: []
+title: GPU Cluster Scheduling
+level: staff
+minutes: 35
+summary: Share thousands of GPUs — gang scheduling, topology, quotas with borrowing, preemption and serving alongside
+  training.
+key_points:
+- All-or-nothing allocation, with reservations and backfill.
+- Topology changes speed; fragmentation blocks large jobs.
+- Guaranteed quota plus preemptible borrowing.
+- Preemption needs platform-level checkpointing.
+- Protect serving and lend its troughs.
+interview:
+- q: Why is backfill safe?
+  a: Small jobs run only if they will finish or can be evicted before the reserved start.
+  level: advanced
+- q: 100 GPUs are free but a 64-GPU job waits. Why?
+  a: They are scattered across nodes and cannot form a tight group.
+  level: advanced
+goals:
+- text: Avoid gang-scheduling deadlock and starvation
+  step: 2
+- text: Place jobs with the network in mind
+  step: 4
+- text: Raise utilisation while keeping fairness
+  step: 5
+steps:
+- short: Shared
+  chapter: setup
+  title: Expensive hardware, many teams
+  body:
+  - Utilisation is worth tens of millions a year.
+  scene:
+    entities:
+      team:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: teams
+      sched:
+        kind: service
+        x: 6.5
+        y: 2.5
+        label: scheduler
+        sub: gang · topology
+      r1:
+        kind: gpu
+        x: 10.0
+        y: 0.3
+        label: rack 1
+      r2:
+        kind: gpu
+        x: 10.0
+        y: 2.5
+        label: rack 2
+    links:
+      d:
+        from: sched
+        to: r1
+      e:
+        from: sched
+        to: r2
+    flows: []
+- short: Gang
+  chapter: problem
+  title: All of them or none
+  body:
+  - Two half-allocated jobs can each wait forever for the other's GPUs.
+  scene:
+    entities:
+      team:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: teams
+      sched:
+        kind: service
+        x: 6.5
+        y: 2.5
+        label: scheduler
+        sub: gang · topology
+        state: hot
+      r1:
+        kind: gpu
+        x: 10.0
+        y: 0.3
+        label: rack 1
+      r2:
+        kind: gpu
+        x: 10.0
+        y: 2.5
+        label: rack 2
+    links:
+      d:
+        from: sched
+        to: r1
+      e:
+        from: sched
+        to: r2
+    flows: []
+- short: Queue
+  chapter: solution
+  title: Admit by quota, reserve, backfill
+  body:
+  - Big jobs get a future slot; small ones fill the gap if they will be out in time.
+  changes:
+  - + reservations and backfill
+  scene:
+    entities:
+      team:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: teams
+      adm:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: admission
+        sub: quota
+        state: new
+      sched:
+        kind: service
+        x: 6.5
+        y: 2.5
+        label: scheduler
+        sub: gang · topology
+      q:
+        kind: queue
+        x: 3.0
+        y: 5.2
+        label: queues
+        state: new
+      r1:
+        kind: gpu
+        x: 10.0
+        y: 0.3
+        label: rack 1
+      r2:
+        kind: gpu
+        x: 10.0
+        y: 2.5
+        label: rack 2
+    links:
+      a:
+        from: team
+        to: adm
+      b:
+        from: adm
+        to: q
+      c:
+        from: q
+        to: sched
+      d:
+        from: sched
+        to: r1
+      e:
+        from: sched
+        to: r2
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: req
+    - route:
+      - d
+      kind: req
+    - route:
+      - e
+      kind: req
+- short: Topology
+  chapter: technique
+  title: Keep a job close together
+  body:
+  - Prefer one rack; scattered GPUs run slowly.
+  scene:
+    entities:
+      team:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: teams
+      adm:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: admission
+        sub: quota
+      sched:
+        kind: service
+        x: 6.5
+        y: 2.5
+        label: scheduler
+        sub: gang · topology
+      q:
+        kind: queue
+        x: 3.0
+        y: 5.2
+        label: queues
+      r1:
+        kind: gpu
+        x: 10.0
+        y: 0.3
+        label: rack 1
+        tags:
+        - text: job packed
+          tone: green
+      r2:
+        kind: gpu
+        x: 10.0
+        y: 2.5
+        label: rack 2
+    links:
+      a:
+        from: team
+        to: adm
+      b:
+        from: adm
+        to: q
+      c:
+        from: q
+        to: sched
+      d:
+        from: sched
+        to: r1
+      e:
+        from: sched
+        to: r2
+    flows:
+    - route:
+      - c
+      - d
+      kind: req
+- short: Borrow
+  chapter: technique
+  title: Idle is waste
+  body:
+  - Teams use spare capacity and are preempted, after checkpointing, when the owner returns.
+  callout:
+    kind: warning
+    text: Preemption without checkpoints just burns money.
+  scene:
+    entities:
+      team:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: teams
+      adm:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: admission
+        sub: quota
+      sched:
+        kind: service
+        x: 6.5
+        y: 2.5
+        label: scheduler
+        sub: gang · topology
+      q:
+        kind: queue
+        x: 3.0
+        y: 5.2
+        label: queues
+      r1:
+        kind: gpu
+        x: 10.0
+        y: 0.3
+        label: rack 1
+      r2:
+        kind: gpu
+        x: 10.0
+        y: 2.5
+        label: rack 2
+    links:
+      a:
+        from: team
+        to: adm
+      b:
+        from: adm
+        to: q
+      c:
+        from: q
+        to: sched
+      d:
+        from: sched
+        to: r1
+      e:
+        from: sched
+        to: r2
+    flows:
+    - route:
+      - c
+      - d
+      kind: req
+    - route:
+      - c
+      - e
+      kind: req
+- short: Serving
+  chapter: tradeoff
+  title: Guaranteed for users, lent at night
+  body:
+  - A protected pool follows the daily curve; training borrows the trough.
+  scene:
+    entities:
+      team:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: teams
+      adm:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: admission
+        sub: quota
+      sched:
+        kind: service
+        x: 6.5
+        y: 2.5
+        label: scheduler
+        sub: gang · topology
+      q:
+        kind: queue
+        x: 3.0
+        y: 5.2
+        label: queues
+      r1:
+        kind: gpu
+        x: 10.0
+        y: 0.3
+        label: rack 1
+      r2:
+        kind: gpu
+        x: 10.0
+        y: 2.5
+        label: rack 2
+      r3:
+        kind: gpu
+        x: 10.0
+        y: 4.7
+        label: rack 3
+        sub: serving
+        state: new
+    links:
+      a:
+        from: team
+        to: adm
+      b:
+        from: adm
+        to: q
+      c:
+        from: q
+        to: sched
+      d:
+        from: sched
+        to: r1
+      e:
+        from: sched
+        to: r2
+      f:
+        from: sched
+        to: r3
+    flows:
+    - route:
+      - c
+      - f
+      kind: req
+- short: Sick
+  chapter: insight
+  title: Drain bad hardware automatically
+  body:
+  - Repeated crashes on one node mean the node, not the job.
+  callout:
+    kind: staff
+    text: Simulate policy changes against a recorded trace before shipping them.
+  scene:
+    entities:
+      team:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: teams
+      adm:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: admission
+        sub: quota
+      sched:
+        kind: service
+        x: 6.5
+        y: 2.5
+        label: scheduler
+        sub: gang · topology
+      q:
+        kind: queue
+        x: 3.0
+        y: 5.2
+        label: queues
+      r1:
+        kind: gpu
+        x: 10.0
+        y: 0.3
+        label: rack 1
+      r2:
+        kind: gpu
+        x: 10.0
+        y: 2.5
+        label: rack 2
+        state: dead
+      r3:
+        kind: gpu
+        x: 10.0
+        y: 4.7
+        label: rack 3
+        sub: serving
+      health:
+        kind: search
+        x: 13.5
+        y: 2.5
+        label: health checks
+        state: new
+    links:
+      a:
+        from: team
+        to: adm
+      b:
+        from: adm
+        to: q
+      c:
+        from: q
+        to: sched
+      d:
+        from: sched
+        to: r1
+      e:
+        from: sched
+        to: r2
+      f:
+        from: sched
+        to: r3
+      g:
+        from: health
+        to: r2
+        style: dashed
+    flows:
+    - route:
+      - g
+      kind: err
+    - route:
+      - c
+      - d
+      kind: req

@@ -1,0 +1,659 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    god:
+      kind: panel
+      x: 0.0
+      y: 0.0
+      label: OrderService
+      w: 3.4
+      h: 2.4
+      lines:
+      - price()
+      - save()
+      - email()
+      - renderInvoice()
+    price:
+      kind: panel
+      x: 4.4
+      y: 0.0
+      label: PriceRules
+      w: 3.4
+      h: 1.3
+      lines:
+      - total(order)
+    repo:
+      kind: panel
+      x: 4.4
+      y: 2.0
+      label: OrderStore
+      w: 3.4
+      h: 1.3
+      lines:
+      - save(order)
+    note:
+      kind: panel
+      x: 4.4
+      y: 4.0
+      label: Notifier
+      w: 3.4
+      h: 1.3
+      lines:
+      - send(order)
+    svc:
+      kind: service
+      x: 9.0
+      y: 2.0
+      label: Checkout
+      sub: coordinates
+    sms:
+      kind: service
+      x: 9.0
+      y: 4.4
+      label: SmsNotifier
+  links:
+    a:
+      from: god
+      to: price
+      style: dashed
+    b:
+      from: god
+      to: repo
+      style: dashed
+    c:
+      from: god
+      to: note
+      style: dashed
+    d:
+      from: svc
+      to: price
+    e:
+      from: svc
+      to: repo
+    f:
+      from: svc
+      to: note
+    g:
+      from: sms
+      to: note
+      style: dashed
+      label: implements
+  flows: []
+title: SOLID and Composition
+level: intermediate
+minutes: 30
+summary: Five principles, what each one protects against, and when applying it makes the code worse.
+key_points:
+- A class should have one reason to change.
+- Add behaviour by adding code, not by editing a growing switch.
+- A subtype must keep every promise of its base type.
+- Depend on small interfaces owned by the caller.
+- Composition lets behaviour vary at run time without a class per combination.
+interview:
+- q: When is a switch statement fine?
+  a: When the set of cases is closed and lives in one place. A switch repeated across many methods is the signal
+    to use polymorphism.
+  level: advanced
+- q: What is wrong with Square extends Rectangle?
+  a: Code that sets width and expects height unchanged breaks. The subtype does not keep the base contract.
+  level: advanced
+goals:
+- text: Explain each principle through the change it makes cheap
+  step: 2
+- text: Prefer composition to inheritance for varying behaviour
+  step: 4
+- text: Recognise over-abstraction
+  step: 5
+steps:
+- short: Smell
+  chapter: problem
+  title: One class, four reasons to change
+  body:
+  - Tax rules, the database, the email wording and the invoice layout all live in one class.
+  - Four teams edit the same file and each change risks the other three.
+  scene:
+    entities:
+      god:
+        kind: panel
+        x: 0.0
+        y: 0.0
+        label: OrderService
+        w: 3.4
+        h: 2.4
+        lines:
+        - price()
+        - save()
+        - email()
+        - renderInvoice()
+    links: {}
+    flows: []
+- short: Single job
+  chapter: solution
+  title: Split by reason to change
+  body:
+  - Pricing, storage and notification become separate objects. The service that remains only coordinates them.
+  changes:
+  - '- one class doing everything'
+  - + three collaborators
+  scene:
+    entities:
+      god:
+        kind: panel
+        x: 0.0
+        y: 0.0
+        label: OrderService
+        w: 3.4
+        h: 2.4
+        lines:
+        - price()
+        - save()
+        - email()
+        - renderInvoice()
+      price:
+        kind: panel
+        x: 4.4
+        y: 0.0
+        label: PriceRules
+        w: 3.4
+        h: 1.3
+        lines:
+        - total(order)
+        state: new
+      repo:
+        kind: panel
+        x: 4.4
+        y: 2.0
+        label: OrderStore
+        w: 3.4
+        h: 1.3
+        lines:
+        - save(order)
+        state: new
+      note:
+        kind: panel
+        x: 4.4
+        y: 4.0
+        label: Notifier
+        w: 3.4
+        h: 1.3
+        lines:
+        - send(order)
+        state: new
+      svc:
+        kind: service
+        x: 9.0
+        y: 2.0
+        label: Checkout
+        sub: coordinates
+        state: new
+    links:
+      a:
+        from: god
+        to: price
+        style: dashed
+      b:
+        from: god
+        to: repo
+        style: dashed
+      c:
+        from: god
+        to: note
+        style: dashed
+      d:
+        from: svc
+        to: price
+      e:
+        from: svc
+        to: repo
+      f:
+        from: svc
+        to: note
+    flows:
+    - route:
+      - d
+      kind: req
+    - route:
+      - e
+      kind: req
+    - route:
+      - f
+      kind: req
+- short: Open to extension
+  chapter: technique
+  title: New channel, no edits
+  body:
+  - Sending a text message means writing one new class that satisfies Notifier. Checkout does not change.
+  callout:
+    kind: tip
+    text: This is the open/closed principle. It is cheap only if the interface matched the variation that actually
+      arrived.
+  scene:
+    entities:
+      god:
+        kind: panel
+        x: 0.0
+        y: 0.0
+        label: OrderService
+        w: 3.4
+        h: 2.4
+        lines:
+        - price()
+        - save()
+        - email()
+        - renderInvoice()
+      price:
+        kind: panel
+        x: 4.4
+        y: 0.0
+        label: PriceRules
+        w: 3.4
+        h: 1.3
+        lines:
+        - total(order)
+      repo:
+        kind: panel
+        x: 4.4
+        y: 2.0
+        label: OrderStore
+        w: 3.4
+        h: 1.3
+        lines:
+        - save(order)
+      note:
+        kind: panel
+        x: 4.4
+        y: 4.0
+        label: Notifier
+        w: 3.4
+        h: 1.3
+        lines:
+        - send(order)
+      svc:
+        kind: service
+        x: 9.0
+        y: 2.0
+        label: Checkout
+        sub: coordinates
+      sms:
+        kind: service
+        x: 9.0
+        y: 4.4
+        label: SmsNotifier
+        state: new
+    links:
+      a:
+        from: god
+        to: price
+        style: dashed
+      b:
+        from: god
+        to: repo
+        style: dashed
+      c:
+        from: god
+        to: note
+        style: dashed
+      d:
+        from: svc
+        to: price
+      e:
+        from: svc
+        to: repo
+      f:
+        from: svc
+        to: note
+      g:
+        from: sms
+        to: note
+        style: dashed
+        label: implements
+    flows:
+    - route:
+      - f
+      kind: req
+- short: Substitution
+  chapter: tradeoff
+  title: Keep the promises
+  body:
+  - 'Any Notifier must be usable wherever one is expected: same meaning, no surprise exceptions, no stricter inputs.'
+  callout:
+    kind: warning
+    text: A subclass that throws "not supported" is a broken promise, not a specialisation.
+  scene:
+    entities:
+      god:
+        kind: panel
+        x: 0.0
+        y: 0.0
+        label: OrderService
+        w: 3.4
+        h: 2.4
+        lines:
+        - price()
+        - save()
+        - email()
+        - renderInvoice()
+      price:
+        kind: panel
+        x: 4.4
+        y: 0.0
+        label: PriceRules
+        w: 3.4
+        h: 1.3
+        lines:
+        - total(order)
+      repo:
+        kind: panel
+        x: 4.4
+        y: 2.0
+        label: OrderStore
+        w: 3.4
+        h: 1.3
+        lines:
+        - save(order)
+      note:
+        kind: panel
+        x: 4.4
+        y: 4.0
+        label: Notifier
+        w: 3.4
+        h: 1.3
+        lines:
+        - send(order)
+        state: hot
+      svc:
+        kind: service
+        x: 9.0
+        y: 2.0
+        label: Checkout
+        sub: coordinates
+      sms:
+        kind: service
+        x: 9.0
+        y: 4.4
+        label: SmsNotifier
+        state: hot
+    links:
+      a:
+        from: god
+        to: price
+        style: dashed
+      b:
+        from: god
+        to: repo
+        style: dashed
+      c:
+        from: god
+        to: note
+        style: dashed
+      d:
+        from: svc
+        to: price
+      e:
+        from: svc
+        to: repo
+      f:
+        from: svc
+        to: note
+      g:
+        from: sms
+        to: note
+        style: dashed
+        label: implements
+    flows:
+    - route:
+      - g
+      kind: req
+- short: Small interfaces
+  chapter: technique
+  title: Ask for what you use
+  body:
+  - Checkout needs send, not a mail server's twenty methods. Small interfaces are easy to fake in tests.
+  scene:
+    entities:
+      god:
+        kind: panel
+        x: 0.0
+        y: 0.0
+        label: OrderService
+        w: 3.4
+        h: 2.4
+        lines:
+        - price()
+        - save()
+        - email()
+        - renderInvoice()
+      price:
+        kind: panel
+        x: 4.4
+        y: 0.0
+        label: PriceRules
+        w: 3.4
+        h: 1.3
+        lines:
+        - total(order)
+      repo:
+        kind: panel
+        x: 4.4
+        y: 2.0
+        label: OrderStore
+        w: 3.4
+        h: 1.3
+        lines:
+        - save(order)
+      note:
+        kind: panel
+        x: 4.4
+        y: 4.0
+        label: Notifier
+        w: 3.4
+        h: 1.3
+        lines:
+        - send(order)
+        state: hot
+      svc:
+        kind: service
+        x: 9.0
+        y: 2.0
+        label: Checkout
+        sub: coordinates
+      sms:
+        kind: service
+        x: 9.0
+        y: 4.4
+        label: SmsNotifier
+    links:
+      a:
+        from: god
+        to: price
+        style: dashed
+      b:
+        from: god
+        to: repo
+        style: dashed
+      c:
+        from: god
+        to: note
+        style: dashed
+      d:
+        from: svc
+        to: price
+      e:
+        from: svc
+        to: repo
+      f:
+        from: svc
+        to: note
+      g:
+        from: sms
+        to: note
+        style: dashed
+        label: implements
+    flows:
+    - route:
+      - f
+      kind: req
+- short: Inversion
+  chapter: solution
+  title: The policy does not import the detail
+  body:
+  - Checkout depends on interfaces it defines; the database and mail classes depend on those interfaces.
+  - Swapping storage touches wiring code only.
+  scene:
+    entities:
+      price:
+        kind: panel
+        x: 4.4
+        y: 0.0
+        label: PriceRules
+        w: 3.4
+        h: 1.3
+        lines:
+        - total(order)
+      repo:
+        kind: panel
+        x: 4.4
+        y: 2.0
+        label: OrderStore
+        w: 3.4
+        h: 1.3
+        lines:
+        - save(order)
+      note:
+        kind: panel
+        x: 4.4
+        y: 4.0
+        label: Notifier
+        w: 3.4
+        h: 1.3
+        lines:
+        - send(order)
+      svc:
+        kind: service
+        x: 9.0
+        y: 2.0
+        label: Checkout
+        sub: coordinates
+      sms:
+        kind: service
+        x: 9.0
+        y: 4.4
+        label: SmsNotifier
+    links:
+      d:
+        from: svc
+        to: price
+      e:
+        from: svc
+        to: repo
+      f:
+        from: svc
+        to: note
+      g:
+        from: sms
+        to: note
+        style: dashed
+        label: implements
+    flows:
+    - route:
+      - d
+      kind: req
+    - route:
+      - e
+      kind: req
+    - route:
+      - f
+      kind: req
+    - route:
+      - g
+      kind: req
+- short: Restraint
+  chapter: insight
+  title: Abstraction has a price
+  body:
+  - Each indirection is one more file to read. Add it when the second case appears or is certain, not for symmetry.
+  callout:
+    kind: staff
+    text: In review, the useful question is "which change does this make cheaper?" If nobody can name one, inline
+      it.
+  scene:
+    entities:
+      god:
+        kind: panel
+        x: 0.0
+        y: 0.0
+        label: OrderService
+        w: 3.4
+        h: 2.4
+        lines:
+        - price()
+        - save()
+        - email()
+        - renderInvoice()
+        state: new
+      price:
+        kind: panel
+        x: 4.4
+        y: 0.0
+        label: PriceRules
+        w: 3.4
+        h: 1.3
+        lines:
+        - total(order)
+      repo:
+        kind: panel
+        x: 4.4
+        y: 2.0
+        label: OrderStore
+        w: 3.4
+        h: 1.3
+        lines:
+        - save(order)
+      note:
+        kind: panel
+        x: 4.4
+        y: 4.0
+        label: Notifier
+        w: 3.4
+        h: 1.3
+        lines:
+        - send(order)
+      svc:
+        kind: service
+        x: 9.0
+        y: 2.0
+        label: Checkout
+        sub: coordinates
+      sms:
+        kind: service
+        x: 9.0
+        y: 4.4
+        label: SmsNotifier
+    links:
+      a:
+        from: god
+        to: price
+        style: dashed
+      b:
+        from: god
+        to: repo
+        style: dashed
+      c:
+        from: god
+        to: note
+        style: dashed
+      d:
+        from: svc
+        to: price
+      e:
+        from: svc
+        to: repo
+      f:
+        from: svc
+        to: note
+      g:
+        from: sms
+        to: note
+        style: dashed
+        label: implements
+    flows: []

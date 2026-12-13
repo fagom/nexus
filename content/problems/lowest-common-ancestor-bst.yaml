@@ -1,0 +1,68 @@
+title: Shared Ancestor in a BST
+difficulty: medium
+topics:
+- trees
+- binary-search-tree
+statement: In a binary search tree with distinct values, return the **value** of the lowest node that has both `p` and `q`
+  as descendants (a node counts as its own descendant). Both values are in the tree.
+signature:
+  function: lowestCommonAncestor
+  params:
+  - name: root
+    type: TreeNode
+  - name: p
+    type: int
+  - name: q
+    type: int
+  returns: int
+examples:
+- input: root = [6, 2, 8, 0, 4, 7, 9, null, null, 3, 5], p = 2, q = 8
+  output: '6'
+- input: same root, p = 2, q = 4
+  output: '2'
+constraints:
+- 2 ≤ nodes ≤ 10⁵
+hints:
+- If both values are smaller than the node, the answer is on the left.
+editorial: Walk down from the root. Go left while both are smaller, right while both are larger; the first node that splits
+  them (or equals one) is the answer.
+complexity: O(h) time, O(1) space
+tests:
+  - {args: [[6, 2, 8, 0, 4, 7, 9, null, null, 3, 5], 2, 8], expected: 6}
+  - {args: [[6, 2, 8, 0, 4, 7, 9, null, null, 3, 5], 2, 4], expected: 2}
+  - {args: [[2, 1], 2, 1], expected: 2}
+hidden:
+  - {args: [[6, 2, 8, 0, 4, 7, 9, null, null, 3, 5], 3, 5], expected: 4}
+  - {args: [[6, 2, 8, 0, 4, 7, 9, null, null, 3, 5], 7, 9], expected: 8}
+  - {args: [[6, 2, 8, 0, 4, 7, 9, null, null, 3, 5], 0, 5], expected: 2}
+solutions:
+  python: |
+    class Solution:
+        def lowestCommonAncestor(self, root: Optional[TreeNode], p: int, q: int) -> int:
+            while True:
+                if p < root.val and q < root.val: root = root.left
+                elif p > root.val and q > root.val: root = root.right
+                else: return root.val
+  go: |
+    func lowestCommonAncestor(root *TreeNode, p int, q int) int {
+    	for {
+    		switch {
+    		case p < root.Val && q < root.Val:
+    			root = root.Left
+    		case p > root.Val && q > root.Val:
+    			root = root.Right
+    		default:
+    			return root.Val
+    		}
+    	}
+    }
+  java: |
+    class Solution {
+        public int lowestCommonAncestor(TreeNode root, int p, int q) {
+            while (true) {
+                if (p < root.val && q < root.val) root = root.left;
+                else if (p > root.val && q > root.val) root = root.right;
+                else return root.val;
+            }
+        }
+    }

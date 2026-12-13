@@ -1,0 +1,150 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: client
+      x: 0.0
+      y: 1.0
+      label: START
+    n1:
+      kind: service
+      x: 4.0
+      y: 2.6
+      label: node A
+    n2:
+      kind: service
+      x: 8.0
+      y: 1.0
+      label: node B
+    n3:
+      kind: client
+      x: 12.0
+      y: 2.6
+      label: END
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: State Graphs
+level: intermediate
+minutes: 35
+summary: 'State, nodes, edges and reducers: the core of LangGraph.'
+key_points:
+- Nodes receive state and return updates.
+- A reducer decides how an update combines with the existing value.
+- A compiled graph is runnable like a model.
+interview:
+- q: Why did my list get overwritten?
+  a: Without a reducer the last write wins. Annotate the field with one such as operator.add.
+  level: advanced
+- q: When choose a graph over a plain function?
+  a: When you need checkpoints, pauses, streaming of steps or complex routing.
+  level: advanced
+further_reading:
+- title: Graph API
+  url: https://docs.langchain.com/oss/python/langgraph/graph-api
+  source: LangChain docs
+goals:
+- text: Build and run a graph
+  step: 1
+- text: Explain what a reducer does
+  step: 2
+steps:
+- short: State
+  chapter: setup
+  title: A typed dict
+  body:
+  - Everything the graph knows.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: START
+    links: {}
+    flows: []
+- short: Nodes
+  chapter: technique
+  title: Functions
+  body:
+  - Each returns only the keys it changes.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: START
+      n1:
+        kind: service
+        x: 4.0
+        y: 2.6
+        label: node A
+        state: new
+      n2:
+        kind: service
+        x: 8.0
+        y: 1.0
+        label: node B
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Reducers
+  chapter: insight
+  title: Merging
+  body:
+  - '`Annotated[list, operator.add]` appends instead of replacing.'
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: START
+      n1:
+        kind: service
+        x: 4.0
+        y: 2.6
+        label: node A
+      n2:
+        kind: service
+        x: 8.0
+        y: 1.0
+        label: node B
+      n3:
+        kind: client
+        x: 12.0
+        y: 2.6
+        label: END
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

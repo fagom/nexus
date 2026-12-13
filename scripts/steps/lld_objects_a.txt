@@ -1,0 +1,388 @@
+@low-level-design/object-design/lld-interview
+title: Running a Low-Level Design Round
+level: intermediate
+minutes: 25
+summary: A repeatable way to go from a one-line prompt to classes, interfaces and working code in 45 minutes.
+goal: Pin down scope before naming a class
+goal: Derive classes from behaviour, not from nouns alone
+goal: Show how the design absorbs the follow-up
+kp: Agree on three to five use cases and write them down before designing.
+kp: Every class needs a sentence saying what it is responsible for.
+kp: Put an interface only where you can name the second implementation.
+kp: Walk one use case through your objects before writing code.
+qa: How much of a design should be code? || The core use case end to end, in real code. Signatures and a sentence are enough for the rest.
+qa: The interviewer adds a requirement late. What do you do? || Say which class changes and which do not. If many change, name the missing seam and add it.
+practice: parking-lot vending-machine
+e ask note 0 2.4 requirements
+e case note 3 2.4 use cases
+e model panel 6 0 Core classes
+size model 3.4 2
+line model Ticket
+line model Spot
+line model ParkingLot
+e seam panel 6 3 Seams
+size seam 3.4 1.6
+line seam PricingPolicy
+line seam SpotAllocator
+e code service 11 2.4 code | one use case
+e test note 11 0 walk-through
+l a ask case
+l b case model
+l c case seam
+l d model code
+l e code test
+> Scope | setup | Ask before you draw
+The prompt is deliberately thin. Ask who uses it, what the three main actions are, and what is out of scope.
+Write the answers where both of you can see them.
+= ask
+int: Scoping is graded. A candidate who starts typing classes at once usually builds the wrong thing.
+> Use cases | problem | Behaviour first
+List actions as sentences: a driver parks, a driver pays, an attendant closes a level.
+Verbs become methods; the objects that own the data for a verb become its home.
++ case
+f: a
+> Classes | technique | Name things and their one job
+Start from the nouns, then delete any that hold no data and make no decision.
+A ticket remembers when and where. A spot knows whether it is taken. The lot coordinates.
++ model
+f: a b
+ch: + core classes
+> Seams | solution | Interfaces where change is likely
+Pricing and spot choice are the rules a follow-up will change, so they sit behind interfaces.
+Everything else stays concrete until a second implementation exists.
++ seam
+f: c
+staff: Say out loud which abstractions you are choosing not to build, and what would make you add them.
+> Code | technique | Make one path work
+Write the parking use case fully: allocation, ticket creation and the failure when full.
++ code
+f: a b d
+> Verify | insight | Trace an example
+Run one scenario by hand, including the failing case. Most bugs surface here, not in review.
++ test
+f: d e
+> Extend | recap | Answer the follow-up
+Point at the class that changes. Then mention concurrency: which two calls could race, and which lock or atomic update prevents it.
+*
+f: a c; b d e
+
+@low-level-design/object-design/solid-principles
+title: SOLID and Composition
+level: intermediate
+minutes: 30
+summary: Five principles, what each one protects against, and when applying it makes the code worse.
+goal: Explain each principle through the change it makes cheap
+goal: Prefer composition to inheritance for varying behaviour
+goal: Recognise over-abstraction
+kp: A class should have one reason to change.
+kp: Add behaviour by adding code, not by editing a growing switch.
+kp: A subtype must keep every promise of its base type.
+kp: Depend on small interfaces owned by the caller.
+kp: Composition lets behaviour vary at run time without a class per combination.
+qa: When is a switch statement fine? || When the set of cases is closed and lives in one place. A switch repeated across many methods is the signal to use polymorphism.
+qa: What is wrong with Square extends Rectangle? || Code that sets width and expects height unchanged breaks. The subtype does not keep the base contract.
+e god panel 0 0 OrderService
+size god 3.4 2.4
+line god price()
+line god save()
+line god email()
+line god renderInvoice()
+e price panel 4.4 0 PriceRules
+size price 3.4 1.3
+line price total(order)
+e repo panel 4.4 2 OrderStore
+size repo 3.4 1.3
+line repo save(order)
+e note panel 4.4 4 Notifier
+size note 3.4 1.3
+line note send(order)
+e svc service 9 2 Checkout | coordinates
+e sms service 9 4.4 SmsNotifier
+l a god price ~dashed
+l b god repo ~dashed
+l c god note ~dashed
+l d svc price
+l e svc repo
+l f svc note
+l g sms note ~dashed implements
+> Smell | problem | One class, four reasons to change
+Tax rules, the database, the email wording and the invoice layout all live in one class.
+Four teams edit the same file and each change risks the other three.
+= god
+> Single job | solution | Split by reason to change
+Pricing, storage and notification become separate objects. The service that remains only coordinates them.
++ price repo note svc
+f: d; e; f
+ch: - one class doing everything
+ch: + three collaborators
+> Open to extension | technique | New channel, no edits
+Sending a text message means writing one new class that satisfies Notifier. Checkout does not change.
++ sms
+f: f
+tip: This is the open/closed principle. It is cheap only if the interface matched the variation that actually arrived.
+> Substitution | tradeoff | Keep the promises
+Any Notifier must be usable wherever one is expected: same meaning, no surprise exceptions, no stricter inputs.
+hot: sms note
+f: g
+warn: A subclass that throws "not supported" is a broken promise, not a specialisation.
+> Small interfaces | technique | Ask for what you use
+Checkout needs send, not a mail server's twenty methods. Small interfaces are easy to fake in tests.
+hot: note
+f: f
+> Inversion | solution | The policy does not import the detail
+Checkout depends on interfaces it defines; the database and mail classes depend on those interfaces.
+Swapping storage touches wiring code only.
+= svc price repo note sms
+f: d; e; f; g
+> Restraint | insight | Abstraction has a price
+Each indirection is one more file to read. Add it when the second case appears or is certain, not for symmetry.
+*
+staff: In review, the useful question is "which change does this make cheaper?" If nobody can name one, inline it.
+
+@low-level-design/object-design/creational-patterns
+title: Creational Patterns
+level: intermediate
+minutes: 25
+summary: Factory, builder, singleton and dependency injection — who is allowed to decide which object gets built.
+goal: Move construction decisions to one place
+goal: Use a builder for objects with many optional parts
+goal: Explain why singletons hurt tests
+kp: A factory hides which concrete class you got.
+kp: A builder validates once, then produces an immutable object.
+kp: A singleton is global state with a nicer name.
+kp: Passing dependencies in is the simplest pattern of all.
+qa: How do you make a lazy singleton thread-safe? || Let the language do it: a module-level value in Python, sync.Once in Go, a holder class or enum in Java. Hand-written double-checked locking needs volatile and is easy to get wrong.
+qa: Factory method or abstract factory? || A factory method picks one product. An abstract factory produces a matching family, such as a button and a menu for one platform.
+e caller client 0 2.4 caller
+e factory service 3.6 2.4 factory
+e card panel 7.6 0 CardGateway
+size card 3 1.2
+line card charge()
+e bank panel 7.6 2 BankGateway
+size bank 3 1.2
+line bank charge()
+e build service 3.6 0 builder
+e req doc 7.6 4.2 Request | immutable
+e once lock 0 4.4 single instance
+l a caller factory
+l b factory card
+l c factory bank
+l d caller build
+l e build req
+l f caller once ~dashed
+> Coupling | problem | "new" scattered everywhere
+Every caller that writes new CardGateway must change when you add bank transfers or a test double.
+= caller card
+> Factory | solution | Ask for a capability
+The factory reads the payment type and returns something with charge(). Callers never name a concrete class.
++ factory bank
+f: a b; a c
+ch: + one place that chooses
+> Builder | technique | Many optional fields
+A constructor with nine arguments is unreadable and easy to mis-order.
+A builder names each part and checks the combination once, in build().
++ build req
+f: d e
+tip: In Python use keyword arguments and a dataclass; in Go use an options struct or functional options.
+> Singleton | tradeoff | One instance, hidden dependency
+A connection pool or config object may truly be one per process. Reaching for it globally hides who depends on it.
++ once
+f: f
+warn: Tests share the instance and leak state into each other.
+> Injection | solution | Hand it in
+Construct the pool once at start-up and pass it to the objects that need it. You keep one instance without any global.
+*
+f: a b; d e
+> Choosing | recap | Smallest thing that works
+Plain constructor first. Factory when the type is decided at run time. Builder when construction has rules. Injection for anything shared.
+*
+
+@low-level-design/object-design/structural-patterns
+title: Structural Patterns
+level: intermediate
+minutes: 25
+summary: Adapter, decorator, proxy, facade and composite — ways to wrap and combine objects without rewriting them.
+goal: Tell the wrappers apart by intent
+goal: Stack behaviour with decorators
+goal: Model trees with composite
+kp: Adapter changes the interface; decorator keeps it and adds behaviour.
+kp: Proxy keeps the interface and controls access.
+kp: Facade gives one simple door to a subsystem.
+kp: Composite treats one item and a group the same way.
+qa: Decorator or proxy? Both wrap the same interface. || Intent. A decorator adds a feature the caller composes; a proxy decides whether, when or where the real call happens.
+qa: Where do you meet decorators in real services? || Middleware chains: logging, retries, authentication and metrics around one handler.
+e app client 0 2.4 caller
+e ret service 3 2.4 retry
+e log service 5.6 2.4 logging
+e adp service 8.2 2.4 adapter
+e sdk server 11 2.4 vendor SDK
+e prx lock 5.6 0 caching proxy
+e dir zone 0 4 composite
+size dir 4 1.8
+e folder doc 0.3 4.6 folder
+e file doc 2.4 4.6 file
+l a app ret
+l b ret log
+l c log adp
+l d adp sdk
+l e app prx
+l f prx adp
+l g folder file contains
+> Mismatch | problem | Their shape, not yours
+The vendor library has its own method names, errors and types. Calling it directly spreads them across your code.
+= app sdk
+> Adapter | solution | Translate at the border
+One class turns your interface into theirs and maps their errors to yours. Replacing the vendor means replacing one class.
++ adp
+f: d
+ch: + adapter at the boundary
+> Decorator | technique | Add behaviour in layers
+Retry wraps logging, which wraps the adapter. All share one interface, so any layer can be added or removed.
++ ret log
+f: a b c d
+warn: Order matters. Retry outside logging records every attempt; inside, only the final one.
+> Proxy | technique | Guard the real object
+A caching proxy answers from memory and only calls through on a miss. Lazy loading and permission checks take the same shape.
++ prx
+f: e f d
+> Composite | solution | Trees with one interface
+A folder and a file both answer size(). The folder sums its children, so callers never test which one they hold.
++ dir folder file
+f: g
+> Facade | insight | One front door
+When using a subsystem takes six calls in the right order, expose one method that does it. The pieces stay available for unusual needs.
+*
+f: a b c d
+
+@low-level-design/object-design/behavioral-patterns
+title: Behavioral Patterns
+level: intermediate
+minutes: 35
+summary: Strategy, observer, command, state and chain of responsibility — how objects divide work and react to change.
+goal: Replace conditionals with strategies and states
+goal: Decouple publishers from subscribers
+goal: Make actions undoable
+kp: Strategy swaps an algorithm; state changes behaviour as the object's situation changes.
+kp: Observer lets new listeners arrive without touching the publisher.
+kp: A command is an action stored as an object, so it can be queued, logged or undone.
+kp: A chain passes a request until a handler deals with it.
+qa: Strategy or state? Their diagrams match. || A strategy is chosen from outside and rarely changes. A state changes itself in response to events and decides the next state.
+qa: What can go wrong with observers? || Listeners that are never removed, one slow listener blocking the rest, and surprising cascades where a listener publishes again.
+practice: undo-redo-editor pub-sub-broker
+e ctx service 0 2.4 order
+e strat panel 3.8 0 Pricing
+size strat 3.4 1.3
+line strat price(order)
+e state panel 3.8 2.2 OrderState
+size state 3.4 1.6
+line state pay()
+line state cancel()
+e bus queue 3.8 4.6 events
+e mail service 8.4 3.8 email
+e stock service 8.4 5.2 inventory
+e cmd panel 8.4 0 Command
+size cmd 3.2 1.6
+line cmd do()
+line cmd undo()
+e hist queue 8.4 2.2 history
+l a ctx strat
+l b ctx state
+l c ctx bus
+l d bus mail
+l e bus stock
+l f ctx cmd
+l g cmd hist
+> Branches | problem | The same if, everywhere
+pay, cancel, ship and refund each begin with a ladder on the order's status. Adding a status means finding them all.
+= ctx
+> Strategy | solution | Swap the rule
+Pricing is an object passed in. A holiday discount is a new strategy, chosen by whoever builds the order.
++ strat
+f: a
+> State | solution | Behaviour follows situation
+Each status is a class that knows what is allowed from it and what comes next. Illegal moves fail in one obvious place.
++ state
+f: b
+ch: - status conditionals
+tip: A transition table is often clearer than classes when states have little behaviour.
+> Observer | technique | Announce, do not call
+The order publishes "paid". Email and inventory subscribe. A third listener needs no change to the order.
++ bus mail stock
+f: c d; c e
+warn: In one process this is synchronous unless you make it otherwise; across services it needs a durable log.
+> Command | technique | Actions as objects
+Wrap each edit with what is needed to reverse it, and keep a stack. Undo and redo fall out; so do queues and audit logs.
++ cmd hist
+f: f g
+> Chain | technique | Handlers in a line
+Authentication, rate limit and validation each either answer or pass on. Order is configuration, not code.
+= ctx bus mail stock
+f: c d
+> Judgment | insight | Name the pattern after the problem
+Start with the change you expect. If a function and a dictionary solve it, that is a strategy already.
+*
+staff: Interviewers reward the reason, not the pattern name.
+
+@low-level-design/object-design/parking-lot
+title: Design a Parking Lot
+level: intermediate
+minutes: 35
+summary: The classic object-design prompt — spots, vehicles, tickets, pricing, and the race between two entrances.
+goal: Separate allocation and pricing from the lot
+goal: Handle two entrances safely
+goal: Extend to new vehicle types without rewrites
+kp: The lot coordinates; spots, tickets and policies hold the details.
+kp: Allocation policy is its own object because it will change.
+kp: Claiming a spot must be atomic across entrances.
+kp: Store entry time on the ticket and compute the fee on exit.
+qa: Two cars arrive at the last spot at once. || The claim is one atomic step: a lock around choose-and-mark, or a conditional update in the database. Exactly one gets the spot.
+qa: How do you add electric charging spots? || A spot has a set of features and a vehicle states what it needs; the allocator matches them. No new subclass per combination.
+practice: parking-lot
+e gate client 0 2.4 entrance
+e lot service 3.6 2.4 ParkingLot
+e alloc panel 3.6 0 Allocator
+size alloc 3.4 1.3
+line alloc pick(vehicle)
+e price panel 3.6 4.4 Pricing
+size price 3.4 1.3
+line price fee(ticket)
+e spots db 8 1.2 spots by size
+e ticket doc 8 3.4 Ticket | time, spot
+e exit client 11 3.4 exit
+l a gate lot
+l b lot alloc
+l c alloc spots
+l d lot ticket
+l e exit ticket
+l f ticket price
+l g lot spots
+> Scope | setup | What must it do
+Park a vehicle, issue a ticket, charge on exit, report free spots. Several levels and entrances; payments themselves are out of scope.
+= gate lot exit
+> Model | technique | The nouns that earn a class
+A spot has a size and is free or taken. A ticket records the spot, the plate and the entry time. The lot coordinates.
++ spots ticket
+f: a d
+ch: + Spot, Ticket, ParkingLot
+> Allocate | solution | A policy of its own
+Nearest to the entrance, smallest fitting size, or filling one level first are all reasonable, so the choice lives behind one method.
++ alloc
+f: a b c
+tip: Keep a free set per size so allocation does not scan every spot.
+> Price | solution | Compute at exit
+Hourly, daily cap and weekend rates are another interchangeable rule. It reads the ticket and returns an amount in integer cents.
++ price
+f: e f
+> Race | problem | Two gates, one spot
+Choosing a free spot and marking it taken are two steps. Without a lock both gates can pick the same one.
+hot: spots
+f: a g
+warn: Checking free() first and then parking is the same bug in a longer form.
+> Scale | tradeoff | From one process to many
+One lot in one process needs a mutex. A chain with a central service needs a conditional update so only one request wins.
+*
+f: a b c
+> Extend | recap | Follow-ups
+Motorcycles, chargers and reservations change the matching rule and add fields; the gate-to-ticket flow stays.
+*
+staff: Offer the failure questions yourself: lost ticket, power cut mid-exit, a spot sensor that disagrees with the database.

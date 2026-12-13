@@ -1,0 +1,90 @@
+title: Focused — 12 weeks
+weeks: 12
+level: L6
+summary: 'Three months, both tracks: fundamentals fast, depth where interviews probe, then case studies and weekly mocks.'
+phases:
+- title: Fundamentals
+  weeks: 3
+  focus: Foundations, scaling, data and ML basics; easy and medium coding.
+  modules:
+  - system-design/foundations
+  - dsa/foundations
+  - system-design/scaling
+  - dsa/arrays-hashing
+  - system-design/data
+  - dsa/two-pointers
+  - ai-system-design/ml-foundations
+  - dsa/sliding-window
+  - ai-system-design/deep-learning
+  problem_lists:
+  - warm-up
+  - core-75
+  problems_per_week: 6
+- title: Depth
+  weeks: 4
+  focus: Communication, reliability, architecture; LLMs, RAG and inference.
+  modules:
+  - system-design/communication
+  - dsa/stacks-queues
+  - system-design/reliability
+  - dsa/binary-search
+  - system-design/architecture
+  - dsa/linked-lists
+  - ai-system-design/llms
+  - dsa/trees
+  - ai-system-design/rag
+  - dsa/heaps
+  - ai-system-design/inference
+  problem_lists:
+  - core-75
+  - design-problems
+  difficulties:
+  - medium
+  problems_per_week: 6
+  mocks_per_week: 1
+- title: Staff topics and case studies
+  weeks: 3
+  focus: Distributed systems, agents, evals; full case studies.
+  modules:
+  - system-design/distributed
+  - dsa/graphs
+  - ai-system-design/agents
+  - dsa/backtracking
+  - ai-system-design/evals-safety
+  - dsa/dynamic-programming
+  - system-design/case-studies
+  - ai-system-design/ai-case-studies
+  problem_lists:
+  - core-75
+  - hard-set
+  difficulties:
+  - medium
+  - hard
+  problems_per_week: 5
+  mocks_per_week: 2
+- title: Mock loop
+  weeks: 2
+  focus: Interview craft and full mock loops; revisit weak rubric areas.
+  modules:
+  - system-design/interview-craft
+  - dsa/greedy-intervals
+  - dsa/tries-bits
+  difficulties:
+  - medium
+  - hard
+  problems_per_week: 6
+  mocks_per_week: 3
+optional:
+- ai-system-design/deep-learning
+- ai-system-design/ml-foundations
+- dsa/tries-bits
+- dsa/greedy-intervals
+- dsa/backtracking
+- system-design/architecture
+- system-design/communication
+- dsa/dynamic-programming
+- ai-system-design/evals-safety
+- dsa/heaps
+- dsa/linked-lists
+- dsa/graphs
+- dsa/stacks-queues

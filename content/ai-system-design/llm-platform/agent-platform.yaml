@@ -1,0 +1,633 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    user:
+      kind: client
+      x: 0.0
+      y: 2.5
+      label: user
+    api:
+      kind: gateway
+      x: 3.0
+      y: 2.5
+      label: run API
+    orch:
+      kind: agent
+      x: 6.5
+      y: 2.5
+      label: orchestrator
+      sub: replay
+    hist:
+      kind: db
+      x: 6.5
+      y: 5.4
+      label: event history
+    llm:
+      kind: llm
+      x: 10.0
+      y: 0.3
+      label: model gateway
+    tool:
+      kind: tool
+      x: 10.0
+      y: 2.5
+      label: tool gateway
+      sub: policy
+    box:
+      kind: worker
+      x: 10.0
+      y: 4.8
+      label: sandbox
+    ext:
+      kind: service
+      x: 13.5
+      y: 2.5
+      label: external systems
+    human:
+      kind: client
+      x: 3.0
+      y: 5.4
+      label: approver
+  links:
+    a:
+      from: user
+      to: api
+      both: true
+    b:
+      from: api
+      to: orch
+    c:
+      from: orch
+      to: hist
+      both: true
+    d:
+      from: orch
+      to: llm
+      both: true
+    e:
+      from: orch
+      to: tool
+      both: true
+    f:
+      from: orch
+      to: box
+      both: true
+    g:
+      from: tool
+      to: ext
+      both: true
+    h:
+      from: human
+      to: orch
+      style: dashed
+      label: signal
+  flows: []
+title: Durable Agent Platform
+level: staff
+minutes: 45
+summary: Run long agent tasks reliably — event history and replay, idempotent tools, sandboxes, permissions and
+  budgets.
+key_points:
+- Record each step; replay history to resume.
+- Model and tool calls are recorded activities, not re-run.
+- Side effects need idempotency keys or approval.
+- Credentials stay outside the sandbox.
+- Budgets and loop detection are mandatory.
+interview:
+- q: The worker dies after a tool call. What happens on restart?
+  a: The recorded result is replayed; if it was never recorded the tool runs again, so it must be idempotent.
+  level: advanced
+- q: How does a run wait two days for approval?
+  a: It is persisted and woken by a signal; nothing stays running.
+  level: advanced
+further_reading:
+- title: Temporal Workflows
+  url: https://docs.temporal.io/workflows
+  source: Temporal
+goals:
+- text: Recover a run without repeating side effects
+  step: 2
+- text: Isolate execution and limit authority
+  step: 4
+- text: Bound cost and keep an audit trail
+  step: 5
+steps:
+- short: Task
+  chapter: setup
+  title: Work that takes hours
+  body:
+  - The agent calls models and tools many times and sometimes waits for a person.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: user
+      api:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: run API
+      orch:
+        kind: agent
+        x: 6.5
+        y: 2.5
+        label: orchestrator
+        sub: replay
+    links:
+      a:
+        from: user
+        to: api
+        both: true
+      b:
+        from: api
+        to: orch
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+- short: History
+  chapter: solution
+  title: Write down every step
+  body:
+  - State is rebuilt by replaying recorded results, so any worker can continue.
+  changes:
+  - + durable event history
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: user
+      api:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: run API
+      orch:
+        kind: agent
+        x: 6.5
+        y: 2.5
+        label: orchestrator
+        sub: replay
+      hist:
+        kind: db
+        x: 6.5
+        y: 5.4
+        label: event history
+        state: new
+      llm:
+        kind: llm
+        x: 10.0
+        y: 0.3
+        label: model gateway
+        state: new
+    links:
+      a:
+        from: user
+        to: api
+        both: true
+      b:
+        from: api
+        to: orch
+      c:
+        from: orch
+        to: hist
+        both: true
+      d:
+        from: orch
+        to: llm
+        both: true
+    flows:
+    - route:
+      - d
+      kind: data
+      bounce: true
+    - route:
+      - c
+      kind: data
+      bounce: true
+- short: Crash
+  chapter: problem
+  title: The worker dies mid-run
+  body:
+  - Another replays the history and carries on without calling the model again for finished steps.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: user
+      api:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: run API
+      orch:
+        kind: agent
+        x: 6.5
+        y: 2.5
+        label: orchestrator
+        sub: replay
+        state: dead
+      hist:
+        kind: db
+        x: 6.5
+        y: 5.4
+        label: event history
+      llm:
+        kind: llm
+        x: 10.0
+        y: 0.3
+        label: model gateway
+    links:
+      a:
+        from: user
+        to: api
+        both: true
+      b:
+        from: api
+        to: orch
+      c:
+        from: orch
+        to: hist
+        both: true
+      d:
+        from: orch
+        to: llm
+        both: true
+    flows: []
+- short: Effects
+  chapter: technique
+  title: Make actions safe to repeat
+  body:
+  - A tool gateway applies policy and passes an idempotency key derived from run and step.
+  callout:
+    kind: warning
+    text: A crash between acting and recording means the action may run twice.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: user
+      api:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: run API
+      orch:
+        kind: agent
+        x: 6.5
+        y: 2.5
+        label: orchestrator
+        sub: replay
+      hist:
+        kind: db
+        x: 6.5
+        y: 5.4
+        label: event history
+      llm:
+        kind: llm
+        x: 10.0
+        y: 0.3
+        label: model gateway
+      tool:
+        kind: tool
+        x: 10.0
+        y: 2.5
+        label: tool gateway
+        sub: policy
+        state: new
+      ext:
+        kind: service
+        x: 13.5
+        y: 2.5
+        label: external systems
+        state: new
+    links:
+      a:
+        from: user
+        to: api
+        both: true
+      b:
+        from: api
+        to: orch
+      c:
+        from: orch
+        to: hist
+        both: true
+      d:
+        from: orch
+        to: llm
+        both: true
+      e:
+        from: orch
+        to: tool
+        both: true
+      g:
+        from: tool
+        to: ext
+        both: true
+    flows:
+    - route:
+      - e
+      kind: req
+      bounce: true
+    - route:
+      - g
+      kind: req
+      bounce: true
+    - route:
+      - c
+      kind: req
+      bounce: true
+- short: Box
+  chapter: technique
+  title: Code runs in isolation
+  body:
+  - A disposable sandbox with limited network and no secrets.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: user
+      api:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: run API
+      orch:
+        kind: agent
+        x: 6.5
+        y: 2.5
+        label: orchestrator
+        sub: replay
+      hist:
+        kind: db
+        x: 6.5
+        y: 5.4
+        label: event history
+      llm:
+        kind: llm
+        x: 10.0
+        y: 0.3
+        label: model gateway
+      tool:
+        kind: tool
+        x: 10.0
+        y: 2.5
+        label: tool gateway
+        sub: policy
+      box:
+        kind: worker
+        x: 10.0
+        y: 4.8
+        label: sandbox
+        state: new
+      ext:
+        kind: service
+        x: 13.5
+        y: 2.5
+        label: external systems
+    links:
+      a:
+        from: user
+        to: api
+        both: true
+      b:
+        from: api
+        to: orch
+      c:
+        from: orch
+        to: hist
+        both: true
+      d:
+        from: orch
+        to: llm
+        both: true
+      e:
+        from: orch
+        to: tool
+        both: true
+      f:
+        from: orch
+        to: box
+        both: true
+      g:
+        from: tool
+        to: ext
+        both: true
+    flows:
+    - route:
+      - f
+      kind: req
+      bounce: true
+    - route:
+      - c
+      kind: req
+      bounce: true
+- short: Ask
+  chapter: tradeoff
+  title: A person approves the risky step
+  body:
+  - The run sleeps until the signal arrives.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: user
+      api:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: run API
+      orch:
+        kind: agent
+        x: 6.5
+        y: 2.5
+        label: orchestrator
+        sub: replay
+      hist:
+        kind: db
+        x: 6.5
+        y: 5.4
+        label: event history
+      llm:
+        kind: llm
+        x: 10.0
+        y: 0.3
+        label: model gateway
+      tool:
+        kind: tool
+        x: 10.0
+        y: 2.5
+        label: tool gateway
+        sub: policy
+      box:
+        kind: worker
+        x: 10.0
+        y: 4.8
+        label: sandbox
+      ext:
+        kind: service
+        x: 13.5
+        y: 2.5
+        label: external systems
+      human:
+        kind: client
+        x: 3.0
+        y: 5.4
+        label: approver
+        state: new
+    links:
+      a:
+        from: user
+        to: api
+        both: true
+      b:
+        from: api
+        to: orch
+      c:
+        from: orch
+        to: hist
+        both: true
+      d:
+        from: orch
+        to: llm
+        both: true
+      e:
+        from: orch
+        to: tool
+        both: true
+      f:
+        from: orch
+        to: box
+        both: true
+      g:
+        from: tool
+        to: ext
+        both: true
+      h:
+        from: human
+        to: orch
+        style: dashed
+        label: signal
+    flows:
+    - route:
+      - h
+      kind: ping
+    - route:
+      - e
+      - g
+      kind: req
+      bounce: true
+- short: Limits
+  chapter: insight
+  title: It must stop
+  body:
+  - Caps on steps, tokens, time and money, with loop detection and a final report.
+  callout:
+    kind: staff
+    text: Pin in-flight runs to their code version; replay breaks otherwise.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: user
+      api:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: run API
+      orch:
+        kind: agent
+        x: 6.5
+        y: 2.5
+        label: orchestrator
+        sub: replay
+        tags:
+        - text: budget 80%
+          tone: amber
+      hist:
+        kind: db
+        x: 6.5
+        y: 5.4
+        label: event history
+      llm:
+        kind: llm
+        x: 10.0
+        y: 0.3
+        label: model gateway
+      tool:
+        kind: tool
+        x: 10.0
+        y: 2.5
+        label: tool gateway
+        sub: policy
+      box:
+        kind: worker
+        x: 10.0
+        y: 4.8
+        label: sandbox
+      ext:
+        kind: service
+        x: 13.5
+        y: 2.5
+        label: external systems
+      human:
+        kind: client
+        x: 3.0
+        y: 5.4
+        label: approver
+    links:
+      a:
+        from: user
+        to: api
+        both: true
+      b:
+        from: api
+        to: orch
+      c:
+        from: orch
+        to: hist
+        both: true
+      d:
+        from: orch
+        to: llm
+        both: true
+      e:
+        from: orch
+        to: tool
+        both: true
+      f:
+        from: orch
+        to: box
+        both: true
+      g:
+        from: tool
+        to: ext
+        both: true
+      h:
+        from: human
+        to: orch
+        style: dashed
+        label: signal
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      kind: req
+      bounce: true

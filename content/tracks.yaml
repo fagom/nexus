@@ -1,0 +1,347 @@
+# The curriculum map: tracks → modules → lessons (in teaching order).
+# Each lesson lives in <track>/<module>/<slug>.yaml (a full step-through lesson) or, until it has
+# one, as an outline entry in <track>/<module>/_outline.yaml.
+
+- id: system-design
+  title: System Design
+  summary: From one server to planet scale — the building blocks, the trade-offs, and whole-system designs.
+  modules:
+    - slug: foundations
+      num: "01"
+      title: Foundations
+      color: sand
+      level: beginner
+      summary: What actually happens when a request travels, and the numbers every design starts from.
+      lessons: [request-lifecycle, latency-throughput, napkin-math, networking-protocols]
+
+    - slug: scaling
+      num: "02"
+      title: Scaling
+      color: green
+      level: beginner
+      summary: More traffic than one machine can take — scale out, spread the load, and stop recomputing.
+      lessons: [vertical-horizontal, load-balancing, stateless-services, caching, cdn]
+
+    - slug: data
+      num: "03"
+      title: Data & Storage
+      color: violet
+      level: intermediate
+      summary: Where state lives, how it is found fast, copied, split, and kept correct.
+      lessons: [sql-vs-nosql, indexes, storage-engines, replication, sharding, consistent-hashing, unique-ids,
+                cap-pacelc, consensus, transactions-isolation, blob-storage]
+
+    - slug: communication
+      num: "04"
+      title: Communication
+      color: orange
+      level: intermediate
+      summary: How services talk — synchronous APIs, queues, logs and real-time push.
+      lessons: [api-styles, message-queues, pubsub-kafka, realtime]
+
+    - slug: reliability
+      num: "05"
+      title: Reliability
+      color: blue
+      level: intermediate
+      summary: Things fail all the time. Design so users don't notice — and so you do.
+      lessons: [redundancy-failover, rate-limiting, timeouts-retries, observability-slos]
+
+    - slug: architecture
+      num: "06"
+      title: Architecture
+      color: teal
+      level: advanced
+      summary: Shaping a system of many services — boundaries, discovery, distributed workflows and data flow.
+      lessons: [monolith-microservices, service-discovery, sagas-outbox, batch-stream, cqrs-event-sourcing]
+
+    - slug: security
+      num: "07"
+      title: Security
+      color: rose
+      level: advanced
+      summary: Who are you, what may you do, and how secrets and data stay secret.
+      lessons: [authentication, authorization, encryption-secrets]
+
+    - slug: distributed
+      num: "08"
+      title: Advanced Distributed Systems
+      color: slate
+      level: staff
+      summary: Staff-level depth — multi-region, time and ordering, overload, blast radius, capacity and cost.
+      lessons: [multi-region, clocks-ordering, crdts, tail-latency, backpressure-load-shedding, cell-architecture,
+                capacity-cost]
+
+    - slug: case-studies
+      num: "09"
+      title: Whole Systems
+      color: olive
+      level: advanced
+      summary: Classic interview designs end to end, with the deep dives interviewers push on.
+      lessons: [url-shortener, news-feed, chat-system, rate-limiter-design, notification-system, web-crawler,
+                typeahead, video-streaming, file-sync, proximity-ride-hailing, payment-system, kv-store, ticketing,
+                metrics-monitoring, search-engine]
+
+    - slug: infrastructure-scale
+      num: "10"
+      title: Infrastructure at Scale
+      color: slate
+      level: staff
+      summary: The internal platforms big companies run — caches, graph stores, global databases, schedulers, config and storage.
+      lessons: [distributed-cache-at-scale, social-graph-store, globally-consistent-sql, authorization-service,
+                config-rollout, job-scheduler, cluster-manager, locks-and-leases, distributed-log, object-store,
+                progressive-delivery]
+
+    - slug: product-scale
+      num: "11"
+      title: Product Systems at Scale
+      color: orange
+      level: advanced
+      summary: The products big companies run and ask about — timelines, search, counters, live fan-out, editors, calls and maps.
+      lessons: [for-you-timeline, realtime-search, trending-top-k, distributed-counters, ad-click-aggregation,
+                live-comments, collaborative-editor, video-calls, maps-routing, leaderboard, stock-exchange]
+
+    - slug: interview-craft
+      num: "12"
+      title: Interview Craft
+      color: sand
+      level: beginner
+      summary: How to run the 45 minutes — structure, estimation, trade-off talk, and what staff+ interviewers look for.
+      lessons: [sd-framework, estimation-drill, communicating-tradeoffs, staff-signals]
+
+- id: ai-system-design
+  title: AI System Design
+  summary: From what a model is to serving LLMs, RAG, agents, evals and full ML systems in production.
+  modules:
+    - slug: ml-foundations
+      num: "01"
+      title: ML Foundations
+      color: sand
+      level: beginner
+      summary: What learning from data means, how models are trained, and how we know they work.
+      lessons: [what-is-ml, training-loop, generalization, eval-metrics]
+
+    - slug: deep-learning
+      num: "02"
+      title: Deep Learning & Transformers
+      color: violet
+      level: intermediate
+      summary: Neural networks, embeddings, attention and the transformer that powers modern AI.
+      lessons: [neural-networks, embeddings, attention, transformers, tokenization]
+
+    - slug: llms
+      num: "03"
+      title: Large Language Models
+      color: blue
+      level: intermediate
+      summary: How LLMs are pre-trained, post-trained, scaled and sampled — and how reasoning models differ.
+      lessons: [pretraining, post-training, scaling-laws, sampling-decoding, context-windows, reasoning-models]
+
+    - slug: inference
+      num: "04"
+      title: Inference & Serving
+      color: orange
+      level: advanced
+      summary: Making LLMs fast and affordable — prefill/decode, KV cache, batching, quantization, speculation.
+      lessons: [inference-basics, kv-cache, batching, quantization, speculative-decoding, gpu-memory-cost]
+
+    - slug: rag
+      num: "05"
+      title: Retrieval & RAG
+      color: green
+      level: intermediate
+      summary: Grounding models in your data — chunking, vector search, hybrid retrieval, reranking and RAG evals.
+      lessons: [why-rag, chunking, vector-search, hybrid-search, reranking, rag-evals]
+
+    - slug: agents
+      num: "06"
+      title: Agents & Tools
+      color: teal
+      level: advanced
+      summary: Models that act — tool calling, agent loops, MCP, memory, multi-agent systems and sandboxes.
+      lessons: [tool-calling, agent-loops, mcp, memory, multi-agent, sandboxing]
+
+    - slug: fine-tuning
+      num: "07"
+      title: Fine-tuning & Adaptation
+      color: rose
+      level: advanced
+      summary: When prompting and RAG aren't enough — fine-tuning, LoRA and distillation.
+      lessons: [when-to-fine-tune, lora-peft, distillation]
+
+    - slug: evals-safety
+      num: "08"
+      title: Evals, Safety & Guardrails
+      color: slate
+      level: advanced
+      summary: Measuring quality you can't unit-test, and keeping systems safe from misuse and injection.
+      lessons: [llm-evals, llm-as-judge, hallucination, prompt-injection, guardrails-monitoring]
+
+    - slug: ml-systems
+      num: "09"
+      title: Classical ML Systems
+      color: olive
+      level: advanced
+      summary: The ML system design interview — features, training pipelines, ranking, experiments and drift.
+      lessons: [ml-design-framework, feature-stores, training-pipelines, recommenders-ranking, ab-testing,
+                drift-monitoring]
+
+    - slug: ai-case-studies
+      num: "10"
+      title: AI Whole Systems
+      color: blue
+      level: staff
+      summary: End-to-end AI system designs — assistants, enterprise search, feeds, fraud, coding agents, gateways.
+      lessons: [chatgpt-assistant, enterprise-rag, recommendation-feed, ad-click-prediction, fraud-detection,
+                code-assistant, coding-agent, content-moderation, llm-gateway]
+
+    - slug: llm-platform
+      num: "11"
+      title: LLM Platform
+      color: violet
+      level: staff
+      summary: The infrastructure AI companies run — serving, scheduling, training, GPU clusters, evals and agent platforms.
+      lessons: [inference-platform, request-scheduling, moe-long-context, distributed-training, gpu-cluster-scheduling,
+                post-training-pipeline, eval-platform, agent-platform, context-engineering, vector-db-at-scale,
+                ai-answer-search]
+
+    - slug: ranking-scale
+      num: "12"
+      title: Ranking & Integrity at Scale
+      color: rose
+      level: staff
+      summary: The ML systems behind feeds and search — retrieval, multi-task ranking, features, abuse and experiments.
+      lessons: [two-tower-retrieval, multi-task-ranking, sequential-recommenders, realtime-features, search-ranking,
+                spam-bot-detection, people-you-may-know, large-embedding-training, experimentation-platform]
+
+- id: low-level-design
+  title: Low-Level Design
+  summary: Object design and concurrency — the machine-coding and class-design rounds, with exercises you run in Python, Go and Java.
+  modules:
+    - slug: object-design
+      num: "01"
+      title: Object Design & Patterns
+      color: sand
+      level: intermediate
+      summary: Turn a vague prompt into classes that survive the follow-up questions — principles, patterns and the classic exercises.
+      lessons: [lld-interview, solid-principles, creational-patterns, structural-patterns, behavioral-patterns, parking-lot,
+                elevator-system, vending-machine-design, splitwise-design, chess-game, cache-library, logging-library]
+
+    - slug: concurrency
+      num: "02"
+      title: Concurrency
+      color: blue
+      level: advanced
+      summary: Threads, locks, coordination and async — what goes wrong between two lines of code, and how to stop it.
+      lessons: [threads-and-memory, race-conditions, mutexes, condition-variables, semaphores-barriers, deadlocks,
+                producer-consumer, thread-pools, async-io, lock-free]
+
+- id: python
+  title: Python
+  summary: Python from the basics to data work and AI frameworks, every lesson with a runnable, checked practical.
+  modules:
+    - slug: basics
+      num: "01"
+      title: Python Basics
+      color: green
+      level: beginner
+      summary: The language itself — values, control flow, functions, containers, classes, errors and tests.
+      lessons: [values-and-types, control-flow, functions, collections, comprehensions, classes, errors-and-files,
+                modules-typing-testing]
+
+    - slug: deeper
+      num: "02"
+      title: Deeper Python
+      color: violet
+      level: intermediate
+      summary: Generators, decorators, context managers and async.
+      lessons: [iterators-and-generators, decorators, asyncio]
+
+    - slug: data
+      num: "03"
+      title: Data with NumPy and pandas
+      color: blue
+      level: intermediate
+      summary: Arrays, DataFrames, cleaning, grouping, joining, time series, plots and scikit-learn.
+      lessons: [numpy-arrays, numpy-broadcasting, dataframes, selecting-filtering, cleaning-data, groupby,
+                merging-reshaping, time-series, visualization, sklearn-workflow]
+
+    - slug: langchain
+      num: "04"
+      title: LangChain
+      color: teal
+      level: intermediate
+      summary: Models, prompts, structured output, tools, retrieval, agents and middleware.
+      lessons: [messages-and-models, prompts-and-structured-output, tools, retrieval, agents-and-middleware]
+
+    - slug: langgraph
+      num: "05"
+      title: LangGraph
+      color: orange
+      level: advanced
+      summary: State graphs, routing, memory, approval, multi-agent composition and streaming.
+      lessons: [state-graphs, routing-and-loops, checkpoints-and-memory, human-in-the-loop, subgraphs-and-multi-agent,
+                streaming-graphs]
+
+    - slug: deepagents
+      num: "06"
+      title: Deep Agents
+      color: rose
+      level: advanced
+      summary: A harness for long tasks — built-in tools, planning, files and subagents.
+      lessons: [deep-agent-basics, planning, virtual-file-system, subagents]
+
+    - slug: observability
+      num: "07"
+      title: Observability and Evals
+      color: slate
+      level: advanced
+      summary: Traces, Langfuse, cost and latency, evaluation datasets and prompt versions.
+      lessons: [tracing, langfuse, cost-and-latency, evals, prompt-management]
+
+- id: dsa
+  title: Data Structures & Algorithms
+  summary: The patterns behind coding interviews, each shown step by step and runnable in Python, Go and Java.
+  modules:
+    - {slug: foundations, num: "01", title: Foundations, color: sand, level: beginner,
+       summary: "Complexity, arrays in memory, recursion and sorting.",
+       lessons: [big-o, arrays-memory, recursion, sorting]}
+    - {slug: arrays-hashing, num: "02", title: Arrays & Hashing, color: green, level: beginner,
+       summary: "Lookups in constant time, prefix sums and grouping.",
+       lessons: [hash-maps, frequency-grouping, prefix-sums]}
+    - {slug: two-pointers, num: "03", title: Two Pointers, color: violet, level: beginner,
+       summary: "Walk two indices to replace a nested loop.",
+       lessons: [opposite-ends, read-write, k-sum]}
+    - {slug: sliding-window, num: "04", title: Sliding Window, color: orange, level: intermediate,
+       summary: "Subarray and substring questions in one pass.",
+       lessons: [fixed-window, variable-window, window-counts]}
+    - {slug: stacks-queues, num: "05", title: Stacks & Queues, color: blue, level: intermediate,
+       summary: "Most-recent-first and first-come-first-served, plus their monotonic forms.",
+       lessons: [stacks, monotonic-stack, queues-deques]}
+    - {slug: binary-search, num: "06", title: Binary Search, color: teal, level: intermediate,
+       summary: "Halve the search space: in arrays, and over the answer itself.",
+       lessons: [bounds, rotated-arrays, search-on-answer]}
+    - {slug: linked-lists, num: "07", title: Linked Lists, color: rose, level: beginner,
+       summary: "Pointer surgery, fast and slow pointers, merging.",
+       lessons: [reversal, fast-slow, merging]}
+    - {slug: trees, num: "08", title: Trees, color: olive, level: intermediate,
+       summary: "Traversals, search trees and answers built from subtrees.",
+       lessons: [traversals, level-order, bst, tree-dp]}
+    - {slug: heaps, num: "09", title: Heaps, color: slate, level: intermediate,
+       summary: "Priority queues, top-k and running medians.",
+       lessons: [heap-basics, top-k, two-heaps]}
+    - {slug: graphs, num: "10", title: Graphs, color: green, level: advanced,
+       summary: "Search, ordering, shortest paths and connectivity.",
+       lessons: [bfs-dfs, topological-sort, union-find, dijkstra]}
+    - {slug: backtracking, num: "11", title: Backtracking, color: orange, level: advanced,
+       summary: "Explore every option, undo, and prune.",
+       lessons: [subsets, permutations, constraint-search]}
+    - {slug: dynamic-programming, num: "12", title: Dynamic Programming, color: violet, level: advanced,
+       summary: "Reuse answers to smaller problems.",
+       lessons: [dp-intro, knapsack, two-sequence-dp, lis]}
+    - {slug: greedy-intervals, num: "13", title: Greedy & Intervals, color: blue, level: advanced,
+       summary: "Safe local choices, merging ranges and sweeping time.",
+       lessons: [greedy, merge-intervals, sweep-line]}
+    - {slug: tries-bits, num: "14", title: Tries & Bits, color: teal, level: advanced,
+       summary: "Prefix trees and bit tricks.",
+       lessons: [tries, bit-manipulation]}

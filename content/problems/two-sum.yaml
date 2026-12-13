@@ -1,0 +1,63 @@
+title: Two Sum
+difficulty: easy
+topics: [arrays, hashing]
+statement: |
+  You get an integer array `nums` and an integer `target`. Exactly one pair of **different** positions holds two
+  numbers that add up to `target`. Return those two indices, smaller one first.
+signature:
+  function: twoSum
+  params: [{name: nums, type: "int[]"}, {name: target, type: int}]
+  returns: "int[]"
+examples:
+  - {input: "nums = [2, 7, 11, 15], target = 9", output: "[0, 1]", explanation: "2 + 7 = 9"}
+  - {input: "nums = [3, 2, 4], target = 6", output: "[1, 2]"}
+constraints: ["2 ≤ len(nums) ≤ 10⁴", "-10⁹ ≤ nums[i], target ≤ 10⁹", "exactly one answer exists"]
+hints:
+  - Checking every pair is O(n²). What would you need to know, at index i, to finish in one pass?
+  - Remember each value's index as you go; at each step ask whether target − nums[i] has been seen.
+editorial: |
+  Walk the array once with a hash map from value → index. For each `x` at index `i`, if `target - x` is already in
+  the map you have the pair; otherwise store `x → i`. Storing *after* the check stops an element pairing with itself.
+complexity: "O(n) time, O(n) space"
+tests:
+  - {args: [[2, 7, 11, 15], 9], expected: [0, 1]}
+  - {args: [[3, 2, 4], 6], expected: [1, 2]}
+  - {args: [[3, 3], 6], expected: [0, 1]}
+hidden:
+  - {args: [[-1, -2, -3, -4, -5], -8], expected: [2, 4]}
+  - {args: [[0, 4, 3, 0], 0], expected: [0, 3]}
+  - {args: [[1000000000, 5, -999999990], 10], expected: [0, 2]}
+  - {args: [[5, 75, 25], 100], expected: [1, 2]}
+solutions:
+  python: |
+    class Solution:
+        def twoSum(self, nums: List[int], target: int) -> List[int]:
+            seen = {}
+            for i, x in enumerate(nums):
+                if target - x in seen:
+                    return [seen[target - x], i]
+                seen[x] = i
+            return []
+  go: |
+    func twoSum(nums []int, target int) []int {
+    	seen := map[int]int{}
+    	for i, x := range nums {
+    		if j, ok := seen[target-x]; ok {
+    			return []int{j, i}
+    		}
+    		seen[x] = i
+    	}
+    	return nil
+    }
+  java: |
+    class Solution {
+        public int[] twoSum(int[] nums, int target) {
+            Map<Integer, Integer> seen = new HashMap<>();
+            for (int i = 0; i < nums.length; i++) {
+                Integer j = seen.get(target - nums[i]);
+                if (j != null) return new int[]{j, i};
+                seen.put(nums[i], i);
+            }
+            return new int[0];
+        }
+    }

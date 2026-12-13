@@ -1,0 +1,690 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    col:
+      kind: gateway
+      x: 0.0
+      y: 2.5
+      label: collectors
+    log:
+      kind: stream
+      x: 3.0
+      y: 2.5
+      label: event log
+    job:
+      kind: worker
+      x: 6.5
+      y: 2.5
+      label: stream job
+      sub: dedupe · join · window
+    imp:
+      kind: cache
+      x: 6.5
+      y: 0.0
+      label: impression store
+    agg:
+      kind: db
+      x: 10.0
+      y: 2.5
+      label: aggregate store
+    dash:
+      kind: search
+      x: 13.0
+      y: 2.5
+      label: dashboards
+    raw:
+      kind: blob
+      x: 3.0
+      y: 5.4
+      label: raw events
+    batch:
+      kind: worker
+      x: 6.5
+      y: 5.4
+      label: batch recompute
+    bill:
+      kind: db
+      x: 10.0
+      y: 5.4
+      label: billing ledger
+  links:
+    a:
+      from: col
+      to: log
+    b:
+      from: log
+      to: job
+    c:
+      from: job
+      to: imp
+      both: true
+    d:
+      from: job
+      to: agg
+    e:
+      from: agg
+      to: dash
+    f:
+      from: log
+      to: raw
+    g:
+      from: raw
+      to: batch
+    h:
+      from: batch
+      to: bill
+    i:
+      from: batch
+      to: agg
+      style: dashed
+      label: compare
+  flows: []
+title: Ad Click Aggregation
+level: staff
+minutes: 45
+summary: Money-grade stream processing — deduplication, joining clicks to impressions, event time, hot ads and reconciliation.
+key_points:
+- Unique event ids plus idempotent, replace-style writes.
+- Join clicks to impressions with a retry window.
+- Watermarks close windows; corrections handle late data.
+- Split hot keys; counts are additive.
+- A batch recomputation is the billing truth and the correctness monitor.
+interview:
+- q: A click arrives before its impression. What then?
+  a: Hold it in a delay queue and retry within the attribution window.
+  level: advanced
+- q: How do you replay after a bug?
+  a: Recompute affected windows from raw events and overwrite by key.
+  level: advanced
+further_reading:
+- title: 'Photon: Fault-tolerant and Scalable Joining of Continuous Data Streams'
+  url: https://research.google/pubs/photon-fault-tolerant-and-scalable-joining-of-continuous-data-streams/
+  source: Google Research
+goals:
+- text: Get exactly-once results from at-least-once delivery
+  step: 2
+- text: Join and window by event time
+  step: 4
+- text: Reconcile fast and exact paths
+  step: 6
+steps:
+- short: Money
+  chapter: setup
+  title: Every click is worth something
+  body:
+  - Losing one costs revenue; counting one twice overcharges an advertiser.
+  scene:
+    entities:
+      col:
+        kind: gateway
+        x: 0.0
+        y: 2.5
+        label: collectors
+      log:
+        kind: stream
+        x: 3.0
+        y: 2.5
+        label: event log
+      agg:
+        kind: db
+        x: 10.0
+        y: 2.5
+        label: aggregate store
+    links:
+      a:
+        from: col
+        to: log
+    flows:
+    - route:
+      - a
+      kind: req
+- short: Stream
+  chapter: technique
+  title: Aggregate as events arrive
+  body:
+  - A job groups clicks by ad and minute for dashboards and budget pacing.
+  scene:
+    entities:
+      col:
+        kind: gateway
+        x: 0.0
+        y: 2.5
+        label: collectors
+      log:
+        kind: stream
+        x: 3.0
+        y: 2.5
+        label: event log
+      job:
+        kind: worker
+        x: 6.5
+        y: 2.5
+        label: stream job
+        sub: dedupe · join · window
+        state: new
+      agg:
+        kind: db
+        x: 10.0
+        y: 2.5
+        label: aggregate store
+      dash:
+        kind: search
+        x: 13.0
+        y: 2.5
+        label: dashboards
+        state: new
+    links:
+      a:
+        from: col
+        to: log
+      b:
+        from: log
+        to: job
+      d:
+        from: job
+        to: agg
+      e:
+        from: agg
+        to: dash
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      - e
+      kind: data
+- short: Dedupe
+  chapter: solution
+  title: Ids and replace-writes
+  body:
+  - Seen ids are held in checkpointed state; each window is written by key, so re-running it is safe.
+  changes:
+  - + exactly-once results
+  scene:
+    entities:
+      col:
+        kind: gateway
+        x: 0.0
+        y: 2.5
+        label: collectors
+      log:
+        kind: stream
+        x: 3.0
+        y: 2.5
+        label: event log
+      job:
+        kind: worker
+        x: 6.5
+        y: 2.5
+        label: stream job
+        sub: dedupe · join · window
+        tags:
+        - text: checkpointed
+          tone: green
+      agg:
+        kind: db
+        x: 10.0
+        y: 2.5
+        label: aggregate store
+      dash:
+        kind: search
+        x: 13.0
+        y: 2.5
+        label: dashboards
+    links:
+      a:
+        from: col
+        to: log
+      b:
+        from: log
+        to: job
+      d:
+        from: job
+        to: agg
+      e:
+        from: agg
+        to: dash
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      kind: req
+- short: Join
+  chapter: technique
+  title: Find the impression
+  body:
+  - Look it up by id; if it isn't there yet, retry shortly.
+  scene:
+    entities:
+      col:
+        kind: gateway
+        x: 0.0
+        y: 2.5
+        label: collectors
+      log:
+        kind: stream
+        x: 3.0
+        y: 2.5
+        label: event log
+      job:
+        kind: worker
+        x: 6.5
+        y: 2.5
+        label: stream job
+        sub: dedupe · join · window
+      imp:
+        kind: cache
+        x: 6.5
+        y: 0.0
+        label: impression store
+        state: new
+      agg:
+        kind: db
+        x: 10.0
+        y: 2.5
+        label: aggregate store
+      dash:
+        kind: search
+        x: 13.0
+        y: 2.5
+        label: dashboards
+    links:
+      a:
+        from: col
+        to: log
+      b:
+        from: log
+        to: job
+      c:
+        from: job
+        to: imp
+        both: true
+      d:
+        from: job
+        to: agg
+      e:
+        from: agg
+        to: dash
+    flows:
+    - route:
+      - b
+      - c
+      kind: ping
+      bounce: true
+    - route:
+      - d
+      kind: req
+- short: Late
+  chapter: problem
+  title: Events arrive out of order
+  body:
+  - Window on event time, close on a watermark, send corrections for stragglers.
+  callout:
+    kind: warning
+    text: Don't bill on the client's clock.
+  scene:
+    entities:
+      col:
+        kind: gateway
+        x: 0.0
+        y: 2.5
+        label: collectors
+      log:
+        kind: stream
+        x: 3.0
+        y: 2.5
+        label: event log
+      job:
+        kind: worker
+        x: 6.5
+        y: 2.5
+        label: stream job
+        sub: dedupe · join · window
+        state: hot
+      imp:
+        kind: cache
+        x: 6.5
+        y: 0.0
+        label: impression store
+      agg:
+        kind: db
+        x: 10.0
+        y: 2.5
+        label: aggregate store
+      dash:
+        kind: search
+        x: 13.0
+        y: 2.5
+        label: dashboards
+      raw:
+        kind: blob
+        x: 3.0
+        y: 5.4
+        label: raw events
+        state: new
+      batch:
+        kind: worker
+        x: 6.5
+        y: 5.4
+        label: batch recompute
+        state: new
+      bill:
+        kind: db
+        x: 10.0
+        y: 5.4
+        label: billing ledger
+        state: new
+    links:
+      a:
+        from: col
+        to: log
+      b:
+        from: log
+        to: job
+      c:
+        from: job
+        to: imp
+        both: true
+      d:
+        from: job
+        to: agg
+      e:
+        from: agg
+        to: dash
+      f:
+        from: log
+        to: raw
+      g:
+        from: raw
+        to: batch
+      h:
+        from: batch
+        to: bill
+      i:
+        from: batch
+        to: agg
+        style: dashed
+        label: compare
+    flows: []
+- short: Truth
+  chapter: solution
+  title: Recompute from raw events
+  body:
+  - A nightly batch produces billing figures and checks the stream's numbers.
+  callout:
+    kind: interview
+    text: The stream-versus-batch difference is your correctness alarm.
+  scene:
+    entities:
+      col:
+        kind: gateway
+        x: 0.0
+        y: 2.5
+        label: collectors
+      log:
+        kind: stream
+        x: 3.0
+        y: 2.5
+        label: event log
+      job:
+        kind: worker
+        x: 6.5
+        y: 2.5
+        label: stream job
+        sub: dedupe · join · window
+      imp:
+        kind: cache
+        x: 6.5
+        y: 0.0
+        label: impression store
+      agg:
+        kind: db
+        x: 10.0
+        y: 2.5
+        label: aggregate store
+      dash:
+        kind: search
+        x: 13.0
+        y: 2.5
+        label: dashboards
+      raw:
+        kind: blob
+        x: 3.0
+        y: 5.4
+        label: raw events
+      batch:
+        kind: worker
+        x: 6.5
+        y: 5.4
+        label: batch recompute
+      bill:
+        kind: db
+        x: 10.0
+        y: 5.4
+        label: billing ledger
+    links:
+      a:
+        from: col
+        to: log
+      b:
+        from: log
+        to: job
+      c:
+        from: job
+        to: imp
+        both: true
+      d:
+        from: job
+        to: agg
+      e:
+        from: agg
+        to: dash
+      f:
+        from: log
+        to: raw
+      g:
+        from: raw
+        to: batch
+      h:
+        from: batch
+        to: bill
+      i:
+        from: batch
+        to: agg
+        style: dashed
+        label: compare
+    flows:
+    - route:
+      - f
+      - g
+      - h
+      kind: data
+    - route:
+      - i
+      kind: ping
+- short: Hot ad
+  chapter: tradeoff
+  title: One campaign swamps a partition
+  body:
+  - Aggregate in sub-buckets, then combine.
+  scene:
+    entities:
+      col:
+        kind: gateway
+        x: 0.0
+        y: 2.5
+        label: collectors
+      log:
+        kind: stream
+        x: 3.0
+        y: 2.5
+        label: event log
+      job:
+        kind: worker
+        x: 6.5
+        y: 2.5
+        label: stream job
+        sub: dedupe · join · window
+        state: hot
+      imp:
+        kind: cache
+        x: 6.5
+        y: 0.0
+        label: impression store
+      agg:
+        kind: db
+        x: 10.0
+        y: 2.5
+        label: aggregate store
+      dash:
+        kind: search
+        x: 13.0
+        y: 2.5
+        label: dashboards
+      raw:
+        kind: blob
+        x: 3.0
+        y: 5.4
+        label: raw events
+      batch:
+        kind: worker
+        x: 6.5
+        y: 5.4
+        label: batch recompute
+      bill:
+        kind: db
+        x: 10.0
+        y: 5.4
+        label: billing ledger
+    links:
+      a:
+        from: col
+        to: log
+      b:
+        from: log
+        to: job
+      c:
+        from: job
+        to: imp
+        both: true
+      d:
+        from: job
+        to: agg
+      e:
+        from: agg
+        to: dash
+      f:
+        from: log
+        to: raw
+      g:
+        from: raw
+        to: batch
+      h:
+        from: batch
+        to: bill
+      i:
+        from: batch
+        to: agg
+        style: dashed
+        label: compare
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+    - route:
+      - a
+      - b
+      kind: req
+    - route:
+      - d
+      kind: req
+- short: Recover
+  chapter: insight
+  title: Fix history by replaying
+  body:
+  - Idempotent keys make recomputation safe.
+  callout:
+    kind: staff
+    text: Say what is allowed to be approximate and what an auditor will check.
+  scene:
+    entities:
+      col:
+        kind: gateway
+        x: 0.0
+        y: 2.5
+        label: collectors
+      log:
+        kind: stream
+        x: 3.0
+        y: 2.5
+        label: event log
+      job:
+        kind: worker
+        x: 6.5
+        y: 2.5
+        label: stream job
+        sub: dedupe · join · window
+      imp:
+        kind: cache
+        x: 6.5
+        y: 0.0
+        label: impression store
+      agg:
+        kind: db
+        x: 10.0
+        y: 2.5
+        label: aggregate store
+      dash:
+        kind: search
+        x: 13.0
+        y: 2.5
+        label: dashboards
+      raw:
+        kind: blob
+        x: 3.0
+        y: 5.4
+        label: raw events
+      batch:
+        kind: worker
+        x: 6.5
+        y: 5.4
+        label: batch recompute
+      bill:
+        kind: db
+        x: 10.0
+        y: 5.4
+        label: billing ledger
+    links:
+      a:
+        from: col
+        to: log
+      b:
+        from: log
+        to: job
+      c:
+        from: job
+        to: imp
+        both: true
+      d:
+        from: job
+        to: agg
+      e:
+        from: agg
+        to: dash
+      f:
+        from: log
+        to: raw
+      g:
+        from: raw
+        to: batch
+      h:
+        from: batch
+        to: bill
+      i:
+        from: batch
+        to: agg
+        style: dashed
+        label: compare
+    flows: []

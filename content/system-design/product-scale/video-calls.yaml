@@ -1,0 +1,628 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    a:
+      kind: client
+      x: 0.0
+      y: 0.8
+      label: Ana
+    b:
+      kind: client
+      x: 0.0
+      y: 4.2
+      label: Bo
+    sig:
+      kind: gateway
+      x: 3.5
+      y: 0.0
+      label: signalling
+    sfu1:
+      kind: server
+      x: 6.0
+      y: 2.5
+      label: SFU · Europe
+    sfu2:
+      kind: server
+      x: 10.0
+      y: 2.5
+      label: SFU · US
+    c:
+      kind: client
+      x: 13.5
+      y: 2.5
+      label: Chen
+    turn:
+      kind: gateway
+      x: 3.0
+      y: 5.4
+      label: TURN relay
+    rec:
+      kind: worker
+      x: 6.0
+      y: 5.6
+      label: recorder
+  links:
+    s:
+      from: a
+      to: sig
+      style: dashed
+      label: join
+    t:
+      from: b
+      to: sig
+      style: dashed
+      label: join
+    u:
+      from: sig
+      to: sfu1
+      style: dashed
+      label: assign
+    a:
+      from: a
+      to: sfu1
+      both: true
+    b:
+      from: b
+      to: sfu1
+      both: true
+    k:
+      from: sfu1
+      to: sfu2
+      both: true
+      label: cascade
+    d:
+      from: sfu2
+      to: c
+      both: true
+    f:
+      from: b
+      to: turn
+      style: dashed
+      label: blocked UDP
+    g:
+      from: turn
+      to: sfu1
+      style: dashed
+    h:
+      from: sfu1
+      to: rec
+      style: faint
+  flows: []
+title: Video Conferencing
+level: staff
+minutes: 40
+summary: Real-time media at scale — SFU topology, UDP and loss recovery, simulcast, cascading servers and placement.
+key_points:
+- An SFU forwards without transcoding; senders upload once.
+- Media uses UDP with its own recovery and jitter buffers.
+- Simulcast or layered coding lets each receiver get what fits.
+- Cascade servers so a stream crosses a long link once.
+- Media server state is soft; reconnect on failure.
+interview:
+- q: Why not TCP for media?
+  a: Retransmission and ordering stall everything behind a lost packet.
+  level: advanced
+- q: What limits a media server?
+  a: Egress bandwidth and packets per second.
+  level: advanced
+further_reading:
+- title: How Discord Handles Two and Half Million Concurrent Voice Users
+  url: https://discord.com/blog/how-discord-handles-two-and-half-million-concurrent-voice-users-using-webrtc
+  source: Discord
+goals:
+- text: Compare mesh, SFU and MCU with bandwidth numbers
+  step: 2
+- text: Adapt quality per receiver
+  step: 4
+- text: Scale to large meetings across regions
+  step: 6
+steps:
+- short: Call
+  chapter: setup
+  title: Delay is the enemy
+  body:
+  - Past a few hundred milliseconds people talk over each other.
+  scene:
+    entities:
+      a:
+        kind: client
+        x: 0.0
+        y: 0.8
+        label: Ana
+      b:
+        kind: client
+        x: 0.0
+        y: 4.2
+        label: Bo
+    links: {}
+    flows: []
+- short: Mesh
+  chapter: problem
+  title: Sending to everyone
+  body:
+  - With ten people each uploads nine copies. Home networks can't.
+  scene:
+    entities:
+      a:
+        kind: client
+        x: 0.0
+        y: 0.8
+        label: Ana
+        tags:
+        - text: 13.5 Mbps up
+          tone: red
+      b:
+        kind: client
+        x: 0.0
+        y: 4.2
+        label: Bo
+    links: {}
+    flows: []
+- short: SFU
+  chapter: solution
+  title: Upload once, server forwards
+  body:
+  - Signalling picks a nearby media server; it forwards packets without decoding.
+  changes:
+  - + selective forwarding unit
+  scene:
+    entities:
+      a:
+        kind: client
+        x: 0.0
+        y: 0.8
+        label: Ana
+      b:
+        kind: client
+        x: 0.0
+        y: 4.2
+        label: Bo
+      sig:
+        kind: gateway
+        x: 3.5
+        y: 0.0
+        label: signalling
+        state: new
+      sfu1:
+        kind: server
+        x: 6.0
+        y: 2.5
+        label: SFU · Europe
+        state: new
+    links:
+      s:
+        from: a
+        to: sig
+        style: dashed
+        label: join
+      t:
+        from: b
+        to: sig
+        style: dashed
+        label: join
+      u:
+        from: sig
+        to: sfu1
+        style: dashed
+        label: assign
+      a:
+        from: a
+        to: sfu1
+        both: true
+      b:
+        from: b
+        to: sfu1
+        both: true
+    flows:
+    - route:
+      - s
+      kind: ping
+    - route:
+      - t
+      kind: ping
+    - route:
+      - u
+      kind: ping
+    - route:
+      - a
+      kind: data
+      bounce: true
+    - route:
+      - b
+      kind: data
+      bounce: true
+- short: Layers
+  chapter: technique
+  title: Each receiver gets what fits
+  body:
+  - Senders offer several qualities; the server picks per receiver and skips hidden tiles.
+  scene:
+    entities:
+      a:
+        kind: client
+        x: 0.0
+        y: 0.8
+        label: Ana
+      b:
+        kind: client
+        x: 0.0
+        y: 4.2
+        label: Bo
+        tags:
+        - text: gets 180p
+          tone: amber
+      sig:
+        kind: gateway
+        x: 3.5
+        y: 0.0
+        label: signalling
+      sfu1:
+        kind: server
+        x: 6.0
+        y: 2.5
+        label: SFU · Europe
+    links:
+      s:
+        from: a
+        to: sig
+        style: dashed
+        label: join
+      t:
+        from: b
+        to: sig
+        style: dashed
+        label: join
+      u:
+        from: sig
+        to: sfu1
+        style: dashed
+        label: assign
+      a:
+        from: a
+        to: sfu1
+        both: true
+      b:
+        from: b
+        to: sfu1
+        both: true
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+- short: Loss
+  chapter: technique
+  title: UDP with repair
+  body:
+  - Error correction, selective retransmission and a jitter buffer. Audio is protected first.
+  scene:
+    entities:
+      a:
+        kind: client
+        x: 0.0
+        y: 0.8
+        label: Ana
+      b:
+        kind: client
+        x: 0.0
+        y: 4.2
+        label: Bo
+      sig:
+        kind: gateway
+        x: 3.5
+        y: 0.0
+        label: signalling
+      sfu1:
+        kind: server
+        x: 6.0
+        y: 2.5
+        label: SFU · Europe
+    links:
+      s:
+        from: a
+        to: sig
+        style: dashed
+        label: join
+      t:
+        from: b
+        to: sig
+        style: dashed
+        label: join
+      u:
+        from: sig
+        to: sfu1
+        style: dashed
+        label: assign
+      a:
+        from: a
+        to: sfu1
+        both: true
+      b:
+        from: b
+        to: sfu1
+        both: true
+    flows:
+    - route:
+      - a
+      kind: data
+      bounce: true
+    - route:
+      - b
+      kind: err
+      bounce: true
+- short: Firewalls
+  chapter: tradeoff
+  title: Relay when you must
+  body:
+  - TURN gets through restrictive networks and costs bandwidth.
+  scene:
+    entities:
+      a:
+        kind: client
+        x: 0.0
+        y: 0.8
+        label: Ana
+      b:
+        kind: client
+        x: 0.0
+        y: 4.2
+        label: Bo
+      sig:
+        kind: gateway
+        x: 3.5
+        y: 0.0
+        label: signalling
+      sfu1:
+        kind: server
+        x: 6.0
+        y: 2.5
+        label: SFU · Europe
+      turn:
+        kind: gateway
+        x: 3.0
+        y: 5.4
+        label: TURN relay
+        state: new
+    links:
+      s:
+        from: a
+        to: sig
+        style: dashed
+        label: join
+      t:
+        from: b
+        to: sig
+        style: dashed
+        label: join
+      u:
+        from: sig
+        to: sfu1
+        style: dashed
+        label: assign
+      a:
+        from: a
+        to: sfu1
+        both: true
+      b:
+        from: b
+        to: sfu1
+        both: true
+      f:
+        from: b
+        to: turn
+        style: dashed
+        label: blocked UDP
+      g:
+        from: turn
+        to: sfu1
+        style: dashed
+    flows:
+    - route:
+      - f
+      - g
+      kind: data
+- short: Regions
+  chapter: solution
+  title: Cascade between servers
+  body:
+  - Chen connects locally; one copy crosses the ocean.
+  callout:
+    kind: interview
+    text: 'Say what changes for 1,000 viewers: only speakers stay on the low-delay path.'
+  scene:
+    entities:
+      a:
+        kind: client
+        x: 0.0
+        y: 0.8
+        label: Ana
+      b:
+        kind: client
+        x: 0.0
+        y: 4.2
+        label: Bo
+      sig:
+        kind: gateway
+        x: 3.5
+        y: 0.0
+        label: signalling
+      sfu1:
+        kind: server
+        x: 6.0
+        y: 2.5
+        label: SFU · Europe
+      sfu2:
+        kind: server
+        x: 10.0
+        y: 2.5
+        label: SFU · US
+        state: new
+      c:
+        kind: client
+        x: 13.5
+        y: 2.5
+        label: Chen
+        state: new
+      turn:
+        kind: gateway
+        x: 3.0
+        y: 5.4
+        label: TURN relay
+    links:
+      s:
+        from: a
+        to: sig
+        style: dashed
+        label: join
+      t:
+        from: b
+        to: sig
+        style: dashed
+        label: join
+      u:
+        from: sig
+        to: sfu1
+        style: dashed
+        label: assign
+      a:
+        from: a
+        to: sfu1
+        both: true
+      b:
+        from: b
+        to: sfu1
+        both: true
+      k:
+        from: sfu1
+        to: sfu2
+        both: true
+        label: cascade
+      d:
+        from: sfu2
+        to: c
+        both: true
+      f:
+        from: b
+        to: turn
+        style: dashed
+        label: blocked UDP
+      g:
+        from: turn
+        to: sfu1
+        style: dashed
+    flows:
+    - route:
+      - a
+      - k
+      - d
+      kind: data
+- short: Failure
+  chapter: insight
+  title: A server dies
+  body:
+  - Clients reconnect and renegotiate; recording is a separate subscriber.
+  callout:
+    kind: warning
+    text: Drain servers before deploys.
+  scene:
+    entities:
+      a:
+        kind: client
+        x: 0.0
+        y: 0.8
+        label: Ana
+      b:
+        kind: client
+        x: 0.0
+        y: 4.2
+        label: Bo
+      sig:
+        kind: gateway
+        x: 3.5
+        y: 0.0
+        label: signalling
+      sfu1:
+        kind: server
+        x: 6.0
+        y: 2.5
+        label: SFU · Europe
+      sfu2:
+        kind: server
+        x: 10.0
+        y: 2.5
+        label: SFU · US
+        state: dead
+      c:
+        kind: client
+        x: 13.5
+        y: 2.5
+        label: Chen
+      turn:
+        kind: gateway
+        x: 3.0
+        y: 5.4
+        label: TURN relay
+      rec:
+        kind: worker
+        x: 6.0
+        y: 5.6
+        label: recorder
+        state: new
+    links:
+      s:
+        from: a
+        to: sig
+        style: dashed
+        label: join
+      t:
+        from: b
+        to: sig
+        style: dashed
+        label: join
+      u:
+        from: sig
+        to: sfu1
+        style: dashed
+        label: assign
+      a:
+        from: a
+        to: sfu1
+        both: true
+      b:
+        from: b
+        to: sfu1
+        both: true
+      k:
+        from: sfu1
+        to: sfu2
+        both: true
+        label: cascade
+      d:
+        from: sfu2
+        to: c
+        both: true
+      f:
+        from: b
+        to: turn
+        style: dashed
+        label: blocked UDP
+      g:
+        from: turn
+        to: sfu1
+        style: dashed
+      h:
+        from: sfu1
+        to: rec
+        style: faint
+    flows:
+    - route:
+      - a
+      kind: req
+      bounce: true
+    - route:
+      - b
+      kind: req
+      bounce: true
+    - route:
+      - h
+      kind: data

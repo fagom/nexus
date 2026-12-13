@@ -1,0 +1,349 @@
+# LangChain.
+=== messages-and-models
+title: Models and Messages
+level: intermediate
+minutes: 30
+summary: Chat models, message roles, invoke, batch and stream, and reading token usage.
+goal: Call a chat model with a list of messages
+goal: Read what comes back, including usage
+kp: A chat model maps a list of messages to one AI message.
+kp: System, human, AI and tool messages have different roles.
+kp: init_chat_model selects a provider by name.
+qa: Why pass the whole history on each call? || The model is stateless: it only knows what is in the request.
+qa: What is in usage_metadata? || Input, output and total token counts, which drive cost.
+ref: Models | https://docs.langchain.com/oss/python/langchain/models | LangChain docs
+flow: user:your code > doc:messages > llm:chat model > note:AI message
+> Messages | setup | Roles
+A conversation is a list: system instructions, human turns, AI replies and tool results.
+> Invoke | technique | One interface
+`invoke`, `batch` and `stream` work the same across providers.
+> Usage | insight | Tokens cost money
+Every reply reports tokens; log them.
+--- md
+## Choosing a model
+
+`init_chat_model("claude-sonnet-5-5", model_provider="anthropic")` returns a model object. In these labs `nexus_lab.model(...)` stands in: scripted for repeatable checks, or your real model with "Run with real model".
+
+## Statelessness
+
+Memory is something you build: keep the message list and send it again, trimming or summarising as it grows.
+--- lab
+# %% [lab] 20 | Talk to a model
+# The model is scripted unless you press "Run with real model".
+# %%
+import nexus_lab
+from langchain_core.messages import SystemMessage, HumanMessage
+
+model = nexus_lab.model(["A vector database stores embeddings and finds the nearest ones."])
+reply = model.invoke([SystemMessage("Answer in one sentence."), HumanMessage("What is a vector database?")])
+print(reply.content)
+reply.usage_metadata
+# %%
+for chunk in nexus_lab.model(["Streaming shows words as they arrive."]).stream("Why stream?"):
+    print(chunk.content, end="|")
+# %% [task] Keep the conversation
+# Write `Chat` with `ask(text) -> str`. It must send the **system message and the whole history** every
+# time, and remember both sides.
+# %% [starter]
+class Chat:
+    def __init__(self, model, system: str):
+        self.model = model
+        self.history = []
+
+    def ask(self, text: str) -> str:
+        return self.model.invoke(text).content
+# %% [solution]
+class Chat:
+    def __init__(self, model, system: str):
+        self.model = model
+        self.history = [SystemMessage(system)]
+
+    def ask(self, text: str) -> str:
+        self.history.append(HumanMessage(text))
+        reply = self.model.invoke(self.history)
+        self.history.append(reply)
+        return reply.content
+# %% [check]
+seen = []
+def answer(messages):
+    seen.append([m.type for m in messages])
+    return f"reply {len(seen)}"
+chat = Chat(nexus_lab.model(answer), "be brief")
+assert chat.ask("one") == "reply 1" and chat.ask("two") == "reply 2"
+assert seen[0] == ["system", "human"], seen
+assert seen[1] == ["system", "human", "ai", "human"], f"Send the history each time, got {seen[1]}"
+=== prompts-and-structured-output
+title: Prompts and Structured Output
+level: intermediate
+minutes: 35
+summary: Prompt templates, chaining with |, and getting typed data back with a Pydantic schema.
+goal: Build a reusable prompt
+goal: Get validated objects from a model
+kp: A template separates instructions from data.
+kp: with_structured_output returns an instance of your schema.
+kp: Validation failures are expected; handle them.
+qa: Why prefer structured output to parsing text? || The schema is sent to the model and the result is validated, so downstream code gets types instead of guesses.
+qa: What should go in field descriptions? || What the field means and its allowed values: the model reads them.
+ref: Structured output | https://docs.langchain.com/oss/python/langchain/structured-output | LangChain docs
+flow: doc:template > llm:model > service:validate > db:typed object
+> Template | setup | Variables in, messages out
+`ChatPromptTemplate.from_messages([...])`
+> Chain | technique | Pipe the pieces
+`prompt | model` is itself runnable.
+> Schema | insight | Ask for a shape
+`model.with_structured_output(Ticket)`
+--- md
+## Templates
+
+Keep user data in variables rather than formatting it into instructions, and mark untrusted content clearly.
+
+## Schemas
+
+Small, flat schemas with literals for choices are filled most reliably. Keep a path for "unknown" so the model need not invent.
+--- lab
+# %% [lab] 30 | From text to data
+# %%
+import nexus_lab
+from typing import Literal
+from pydantic import BaseModel, Field
+from langchain_core.prompts import ChatPromptTemplate
+
+prompt = ChatPromptTemplate.from_messages([("system", "You triage {product} tickets."), ("human", "{ticket}")])
+prompt.invoke({"product": "Nexus", "ticket": "Login fails"}).messages
+# %%
+class Ticket(BaseModel):
+    category: Literal["bug", "billing", "question"]
+    priority: int = Field(ge=1, le=3, description="1 is most urgent")
+
+model = nexus_lab.model([{"tool": "Ticket", "args": {"category": "bug", "priority": 1}}])
+model.with_structured_output(Ticket).invoke("Login fails for everyone")
+# %% [task] A triage chain
+# Write `triage(model, tickets)` that runs `prompt | model.with_structured_output(Ticket)` over all
+# tickets with `batch` and returns the tickets with priority 1, as `(text, category)` pairs.
+# %% [starter]
+def triage(model, tickets):
+    return []
+# %% [solution]
+def triage(model, tickets):
+    chain = prompt | model.with_structured_output(Ticket)
+    results = chain.batch([{"product": "Nexus", "ticket": t} for t in tickets])
+    return [(t, r.category) for t, r in zip(tickets, results) if r.priority == 1]
+# %% [check]
+def classify(messages):
+    text = messages[-1].content
+    urgent = "down" in text
+    return {"tool": "Ticket", "args": {"category": "bug" if urgent else "question", "priority": 1 if urgent else 3}}
+out = triage(nexus_lab.model(classify), ["site is down", "how do I export?", "api down"])
+assert out == [("site is down", "bug"), ("api down", "bug")], out
+=== tools
+title: Tools
+level: intermediate
+minutes: 30
+summary: Turn functions into tools, read the schema the model sees, and handle tool errors.
+goal: Define tools with clear descriptions
+goal: Execute tool calls yourself
+kp: A tool is a function plus a name, description and argument schema.
+kp: The model only proposes a call; your code runs it.
+kp: Return errors as results the model can act on.
+qa: What makes a tool description good? || Says when to use it and when not, what arguments mean and what comes back.
+qa: Who is responsible for authorisation? || Your code, using the real user's identity, never arguments chosen by the model.
+ref: Tools | https://docs.langchain.com/oss/python/langchain/tools | LangChain docs
+flow: llm:model > doc:tool call > tool:your function > note:tool message
+> Define | setup | @tool
+Type hints and the docstring become the schema.
+> Call | technique | The model asks
+The reply carries `tool_calls` with a name, arguments and an id.
+> Run | insight | You execute
+Answer each call with a `ToolMessage` carrying its id.
+--- md
+## Schemas
+
+Constrain arguments with types and `Literal`; the fewer ways to be wrong, the better.
+
+## Safety
+
+Treat arguments as untrusted input. Read-only tools are cheap to allow; anything that changes the world needs checks and perhaps approval.
+--- lab
+# %% [lab] 25 | Define and run tools
+# %%
+from typing import Literal
+from langchain_core.tools import tool
+
+@tool
+def convert(amount: float, to: Literal["usd", "eur"]) -> float:
+    """Convert an amount in INR to another currency at a fixed demo rate."""
+    return round(amount * {"usd": 0.012, "eur": 0.011}[to], 2)
+
+convert.name, convert.description, convert.args
+# %%
+convert.invoke({"amount": 1000, "to": "usd"})
+# %% [task] Run the calls safely
+# Write `run_calls(tools, calls)` returning a `ToolMessage` for every call. An unknown tool or invalid
+# arguments must produce a message with `status="error"` instead of raising.
+# %% [starter]
+from langchain_core.messages import ToolMessage
+
+def run_calls(tools, calls):
+    return []
+# %% [solution]
+from langchain_core.messages import ToolMessage
+
+def run_calls(tools, calls):
+    by_name = {t.name: t for t in tools}
+    out = []
+    for c in calls:
+        try:
+            out.append(ToolMessage(str(by_name[c["name"]].invoke(c["args"])), tool_call_id=c["id"]))
+        except Exception as e:
+            out.append(ToolMessage(f"{type(e).__name__}: {e}", tool_call_id=c["id"], status="error"))
+    return out
+# %% [check]
+out = run_calls([convert], [{"name": "convert", "args": {"amount": 100, "to": "usd"}, "id": "1"},
+                            {"name": "convert", "args": {"amount": 100, "to": "gbp"}, "id": "2"},
+                            {"name": "nope", "args": {}, "id": "3"}])
+assert [m.tool_call_id for m in out] == ["1", "2", "3"], "One message per call"
+assert out[0].content == "1.2" and out[0].status == "success"
+assert out[1].status == "error" and out[2].status == "error", "Bad calls become error messages"
+=== retrieval
+title: Retrieval-Augmented Generation
+level: intermediate
+minutes: 40
+summary: Split documents, embed, store, retrieve and answer with sources.
+goal: Build a small retriever
+goal: Ground an answer and cite it
+kp: Retrieval quality limits answer quality.
+kp: Chunks should be self-contained.
+kp: Show sources and allow "I don't know".
+qa: How do you debug a wrong RAG answer? || Check whether the right chunk was retrieved before blaming the model.
+qa: Why overlap chunks? || So a fact split at a boundary appears whole in one of them.
+ref: Retrieval | https://docs.langchain.com/oss/python/langchain/retrieval | LangChain docs
+flow: doc:documents > embedder:embed > vectordb:store > llm:answer
+> Index | setup | Split and embed
+Each chunk becomes a vector stored with its text and source.
+> Retrieve | technique | Nearest chunks
+The question is embedded the same way and compared.
+> Answer | insight | Only from context
+Instruct the model to use the passages and name them.
+--- md
+## Pieces
+
+Loader, splitter, embeddings, vector store, retriever, prompt. LangChain gives each an interface; `InMemoryVectorStore` is enough to learn with.
+
+## Labs and embeddings
+
+`nexus_lab.embeddings()` is a small hashing embedding: it matches shared words and fragments, not meaning. A real model would do better on paraphrases.
+--- lab
+# %% [lab] 35 | A tiny RAG pipeline
+# %%
+import nexus_lab
+from langchain_core.documents import Document
+from langchain_core.vectorstores import InMemoryVectorStore
+
+docs = [Document("Refunds are accepted within 30 days with a receipt.", metadata={"source": "refunds.md"}),
+        Document("Standard shipping takes five business days.", metadata={"source": "shipping.md"}),
+        Document("Passwords must be at least eight characters.", metadata={"source": "security.md"})]
+store = InMemoryVectorStore(nexus_lab.embeddings())
+store.add_documents(docs)
+[(d.metadata["source"], round(s, 2)) for d, s in store.similarity_search_with_score("how long does shipping take", k=2)]
+# %% [task] Answer with a citation
+# Write `ask(model, question)`: retrieve the best 2 documents, call the model with a system message that
+# contains each as `[source] text`, and return `(answer, sources)`. If the best score is below 0.15, return
+# `("I don't know.", [])` **without calling the model**.
+# %% [starter]
+def ask(model, question):
+    return model.invoke(question).content, []
+# %% [solution]
+from langchain_core.messages import SystemMessage, HumanMessage
+
+def ask(model, question):
+    hits = store.similarity_search_with_score(question, k=2)
+    if hits[0][1] < 0.15:
+        return "I don't know.", []
+    context = "\n".join(f"[{d.metadata['source']}] {d.page_content}" for d, _ in hits)
+    reply = model.invoke([SystemMessage(f"Answer only from these passages:\n{context}"), HumanMessage(question)])
+    return reply.content, [d.metadata["source"] for d, _ in hits]
+# %% [check]
+def grounded(messages):
+    assert "[refunds.md]" in messages[0].content, "Put the passages, with sources, in the system message"
+    return "Within 30 days."
+answer, sources = ask(nexus_lab.model(grounded), "are refunds accepted after 30 days with a receipt")
+assert answer == "Within 30 days." and sources[0] == "refunds.md", (answer, sources)
+m = nexus_lab.model([])
+assert ask(m, "zzz qqq xxv") == ("I don't know.", []) and m.calls == 0, "No evidence, no model call"
+=== agents-and-middleware
+title: Agents and Middleware
+level: advanced
+minutes: 40
+summary: create_agent, the agent loop, and middleware for limits, redaction and approval.
+goal: Build an agent with create_agent
+goal: Change its behaviour with middleware
+kp: create_agent runs the model and tools in a loop until there are no tool calls.
+kp: Middleware hooks run around model and tool calls.
+kp: Put limits and approvals in middleware, not in the prompt.
+qa: Why middleware rather than instructions? || Code enforces; a prompt only asks.
+qa: What would you always add in production? || Call limits, retries, logging, and approval for consequential tools.
+ref: Agents | https://docs.langchain.com/oss/python/langchain/agents | LangChain docs
+ref: Custom middleware | https://docs.langchain.com/oss/python/langchain/middleware/custom | LangChain docs
+flow: user:request > agent:agent > guardrail:middleware > tool:tools
+> Agent | setup | Model plus tools
+`create_agent(model, tools, system_prompt=...)`
+> Hooks | technique | Around each step
+`before_model`, `after_model`, `wrap_model_call`, `wrap_tool_call`.
+> Guard | insight | Enforce in code
+Limits and checks that a model cannot talk its way past.
+--- md
+## The loop
+
+The model replies with tool calls, the tools run, their results are appended, and it repeats.
+
+## Built-in middleware
+
+Human approval, call limits, retries, summarisation and redaction ship with LangChain. Write your own with the decorators when a rule is yours.
+--- lab
+# %% [lab] 35 | An agent with guardrails
+# %%
+import nexus_lab
+from langchain.agents import create_agent
+from langchain_core.tools import tool
+
+@tool
+def lookup(user: str) -> str:
+    """Return a user's email address."""
+    return f"{user}@example.com"
+
+model = nexus_lab.model([{"tool": "lookup", "args": {"user": "ada"}}, "Ada's address is ada@example.com."])
+state = create_agent(model, [lookup]).invoke({"messages": [{"role": "user", "content": "Ada's email?"}]})
+state["messages"][-1].content
+# %% [task] Block a forbidden tool
+# Write middleware with `@wrap_tool_call` that refuses the tool `delete_user`: return a `ToolMessage` with
+# content `"blocked"` instead of running it. Other tools run normally. Name the middleware `guard`.
+# %% [starter]
+from langchain.agents.middleware import wrap_tool_call
+from langchain_core.messages import ToolMessage
+
+@wrap_tool_call
+def guard(request, handler):
+    return handler(request)
+# %% [hint]
+# `request.tool_call` is a dict with `name`, `args` and `id`.
+# %% [solution]
+from langchain.agents.middleware import wrap_tool_call
+from langchain_core.messages import ToolMessage
+
+@wrap_tool_call
+def guard(request, handler):
+    if request.tool_call["name"] == "delete_user":
+        return ToolMessage("blocked", tool_call_id=request.tool_call["id"])
+    return handler(request)
+# %% [check]
+deleted = []
+@tool
+def delete_user(user: str) -> str:
+    """Delete a user."""
+    deleted.append(user)
+    return "deleted"
+m = nexus_lab.model([[{"tool": "delete_user", "args": {"user": "ada"}}, {"tool": "lookup", "args": {"user": "ada"}}], "done"])
+out = create_agent(m, [delete_user, lookup], middleware=[guard]).invoke({"messages": [{"role": "user", "content": "x"}]})
+results = [msg.content for msg in out["messages"] if msg.type == "tool"]
+assert not deleted, "delete_user must not run"
+assert results == ["blocked", "ada@example.com"], results

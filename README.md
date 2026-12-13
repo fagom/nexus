@@ -1,0 +1,134 @@
+# Nexus: interview preparation for system design, AI, DSA and Python
+
+[![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
+[![Conventional Commits](https://img.shields.io/badge/commits-conventional-fe5196.svg)](https://www.conventionalcommits.org)
+
+Nexus is an open-source, self-hosted **interview preparation hub** for software engineers, from junior to
+principal level. It puts visual lessons, coding practice with a sandboxed judge, runnable Python and AI
+labs, a study planner and AI mock interviews in one app that runs on your own machine.
+
+**[Website](https://fagom.github.io/nexus/)** ·
+**[Documentation](https://fagom.github.io/nexus/documentation.html)** ·
+**[Upcoming features](https://fagom.github.io/nexus/roadmap.html)** ·
+**[Contributing](CONTRIBUTING.md)**
+
+![Nexus dashboard with today's study items, streak and progress per track](docs/screenshots/dashboard.png)
+
+## What you get
+
+| | |
+|---|---|
+| **268 lessons** | System design (84), AI system design (76), low-level design (22), data structures and algorithms (45), Python (41). Each is a step-through diagram with a written explanation and interview questions. |
+| **164 coding problems** | Solve in Python, Go or Java. Tests run in throwaway Docker containers with no network. |
+| **129 hands-on labs** | Runnable cells and auto-checked tasks: NumPy, pandas, scikit-learn, LangChain, LangGraph, Deep Agents, and a practical for every AI system design lesson. |
+| **Study planner** | Your dates and hours become a day-by-day calendar with spaced reviews, `.ics` export and rebalancing. |
+| **Mock interviews** | An AI interviewer for system design and AI system design, graded against a rubric (needs an Anthropic or OpenAI API key). |
+| **Observability** | Optional self-hosted [Langfuse](https://langfuse.com) to see traces of your agents and of Nexus's own AI calls. |
+
+## Screenshots
+
+### Lessons you step through
+![A system design lesson showing a request travelling from browser to server, step by step](docs/screenshots/lesson.png)
+
+### Coding problems with a judge
+![The Two Sum problem with a Python editor and an accepted result](docs/screenshots/problem-editor.png)
+
+### Hands-on labs
+![A machine learning lab running a training loop and plotting loss curves](docs/screenshots/lab.png)
+
+### Study plan
+![A six month study plan laid out on a calendar](docs/screenshots/study-plan.png)
+
+### Python track
+![The Python track with modules from basics to LangChain](docs/screenshots/python-track.png)
+
+### Mock interviews
+![A list of system design and AI system design mock interview prompts](docs/screenshots/interviews.png)
+
+## Quick start
+
+You need [Docker](https://docs.docker.com/get-docker/), [uv](https://docs.astral.sh/uv/),
+[pnpm](https://pnpm.io) with Node.js 20.19 or newer, and the
+[Supabase CLI](https://supabase.com/docs/guides/cli). Nexus is developed on macOS. Linux should work;
+Windows (through WSL) has not been tried.
+
+```bash
+git clone https://github.com/fagom/nexus.git
+cd nexus
+./nexus runtimes   # once: download and build the code sandboxes
+./nexus start      # database, migrations, content, web build, app
+```
+
+Open http://127.0.0.1:8200. The first visit creates your account.
+
+To use mock interviews, AI code review and "Run with real model" in labs, add a key to
+`services/api/.env` and run `./nexus restart`:
+
+```bash
+ANTHROPIC_API_KEY=...
+# or
+OPENAI_API_KEY=...
+```
+
+Everything else works without a key. Calls made with your key are billed by the provider.
+
+## Using Nexus
+
+1. **Onboarding:** pick your level, interview date, study days and focus areas.
+2. **Study plan:** create a plan and work through "Today" on the dashboard. Missed days? Press *Rebalance*.
+3. **Learn:** step through lessons with the arrow keys, then answer the interview questions.
+4. **Practise:** solve problems, run the labs, and take mock interviews.
+5. **Review:** reviews come back after 3, 10 and 30 days. Keep notes, snippets and bookmarks as you go.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `./nexus start` / `stop` / `restart` | Run the app in the background (`stop --all` also stops the database) |
+| `./nexus dev` | Hot reload: API on :8200, web on http://127.0.0.1:5190 |
+| `./nexus status` / `logs` | Is it up, are the sandboxes ready |
+| `./nexus seed` | Reload `content/` into the database |
+| `./nexus test` | Content check, API tests, web tests and type check (`--full` also runs every solution and lab) |
+| `./nexus observability up` / `down` | Start or stop Langfuse |
+| `./nexus reset-password` | Set a new sign-in password |
+| `./nexus hooks` | Check commit messages on your clone |
+
+## Local development
+
+```bash
+./nexus dev          # API and web with hot reload
+./nexus test         # before you push
+```
+
+| Path | Contents |
+|---|---|
+| `apps/web` | React, TypeScript, Vite, Tailwind CSS |
+| `services/api` | FastAPI: curriculum, code runner, judge, labs, planner, AI interviewer (LangChain, LangGraph) |
+| `content` | Tracks, lessons, problems, labs, study plans, interview prompts |
+| `runner` | Sandbox languages and the data and AI image |
+| `scripts` | Sources for generated content |
+| `supabase` | Database migrations (Postgres through the Supabase CLI) |
+| `observability` | Docker Compose file for Langfuse |
+
+## Security
+
+Nexus is built to run on your own computer. It listens on `127.0.0.1` only, and code you run goes into a
+container with no network and limited memory, CPU and processes. It has a single account and has **not**
+been hardened as a public, multi-user service; do not expose it to the internet as it is.
+
+## Contributing
+
+Bug reports, lesson fixes, new problems and labs are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md);
+commit messages follow [Conventional Commits](https://www.conventionalcommits.org).
+
+## Licence
+
+Copyright (C) 2026 Subhashis Pradhan.
+
+Nexus is free software under the [GNU Affero General Public License v3.0](LICENSE). If you run a modified
+version as a network service, you must offer its source to the users of that service.
+
+Parts of the web app come from [Paperclip](https://github.com/paperclipai/paperclip) (MIT), and the
+bundled fonts are under the SIL Open Font License. See
+[THIRD_PARTY_NOTICES.md](apps/web/THIRD_PARTY_NOTICES.md). Linked videos and articles belong to their
+authors.

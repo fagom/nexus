@@ -1,0 +1,346 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    api:
+      kind: service
+      x: 0
+      y: 1.6
+      label: upload API
+      sub: returns 202
+    q:
+      kind: queue
+      x: 3.4
+      y: 1.6
+      label: transcode queue
+      count: 6
+    w:
+      kind: worker
+      x: 6.8
+      y: 1.6
+      label: workers
+      count: 8
+      sub: idempotent
+    store:
+      kind: blob
+      x: 9.6
+      y: 1.6
+      label: output bucket
+    dlq:
+      kind: queue
+      x: 6.8
+      y: 4.2
+      label: dead-letter queue
+      state: hot
+  links:
+    a:
+      from: api
+      to: q
+      label: enqueue id
+    b:
+      from: q
+      to: w
+      label: receive / ack
+    c:
+      from: w
+      to: store
+    d:
+      from: q
+      to: dlq
+      label: after 5 failures
+      style: dashed
+      via:
+      - - 3.4
+        - 4.2
+  flows:
+  - route:
+    - a
+    - b
+    - c
+    kind: data
+    rate: 1.2
+    count: 2
+  - route:
+    - d
+    kind: err
+    rate: 0.2
+goals:
+- text: Know when async work beats a synchronous call
+  step: 1
+- text: Explain at-least-once delivery and idempotent consumers
+  step: 2
+- text: Use dead-letter queues and back-pressure
+  step: 4
+steps:
+- short: Sync
+  chapter: problem
+  title: Transcoding inside the request
+  body:
+  - A transcode takes minutes. If the upload request waits for it, clients time out and a spike exhausts every API
+    thread.
+  scene:
+    entities:
+      api:
+        kind: service
+        x: 0
+        y: 1.6
+        label: upload API
+        sub: waits for transcode
+        state: hot
+      w:
+        kind: worker
+        x: 6.8
+        y: 1.6
+        label: workers
+        count: 8
+      store:
+        kind: blob
+        x: 9.6
+        y: 1.6
+        label: output bucket
+    links:
+      c:
+        from: w
+        to: store
+    flows: []
+- short: Queue
+  chapter: solution
+  title: Accept now, work later
+  body:
+  - The API stores a job and answers `202 Accepted` at once. Workers pull jobs at their own pace, so a spike becomes
+    a longer queue instead of an outage.
+  changes:
+  - + durable queue between API and workers
+  scene:
+    entities:
+      api:
+        kind: service
+        x: 0
+        y: 1.6
+        label: upload API
+        sub: returns 202
+      q:
+        kind: queue
+        x: 3.4
+        y: 1.6
+        label: transcode queue
+        count: 6
+        state: new
+      w:
+        kind: worker
+        x: 6.8
+        y: 1.6
+        label: workers
+        count: 8
+        sub: idempotent
+      store:
+        kind: blob
+        x: 9.6
+        y: 1.6
+        label: output bucket
+    links:
+      a:
+        from: api
+        to: q
+        label: enqueue id
+      b:
+        from: q
+        to: w
+        label: receive / ack
+      c:
+        from: w
+        to: store
+    flows:
+    - route:
+      - a
+      kind: data
+    - route:
+      - b
+      - c
+      kind: data
+- short: Acks
+  chapter: technique
+  title: At-least-once delivery
+  body:
+  - A worker acknowledges only after finishing. If it crashes, the visibility timeout expires and another worker
+    gets the job, so the same job **can run twice**.
+  callout:
+    kind: warning
+    text: 'Make the job idempotent: write to a deterministic output key, or record processed job ids.'
+  scene:
+    entities:
+      api:
+        kind: service
+        x: 0
+        y: 1.6
+        label: upload API
+        sub: returns 202
+      q:
+        kind: queue
+        x: 3.4
+        y: 1.6
+        label: transcode queue
+        count: 6
+      w:
+        kind: worker
+        x: 6.8
+        y: 1.6
+        label: workers
+        count: 8
+        sub: idempotent
+        state: hot
+      store:
+        kind: blob
+        x: 9.6
+        y: 1.6
+        label: output bucket
+    links:
+      a:
+        from: api
+        to: q
+        label: enqueue id
+      b:
+        from: q
+        to: w
+        label: receive / ack
+      c:
+        from: w
+        to: store
+    flows:
+    - route:
+      - b
+      kind: data
+- short: Poison
+  chapter: technique
+  title: Dead-letter the jobs that always fail
+  body:
+  - A corrupt file would be retried forever. After N attempts, move it to a dead-letter queue, alert, and inspect
+    it.
+  scene:
+    entities:
+      api:
+        kind: service
+        x: 0
+        y: 1.6
+        label: upload API
+        sub: returns 202
+      q:
+        kind: queue
+        x: 3.4
+        y: 1.6
+        label: transcode queue
+        count: 6
+      w:
+        kind: worker
+        x: 6.8
+        y: 1.6
+        label: workers
+        count: 8
+        sub: idempotent
+      store:
+        kind: blob
+        x: 9.6
+        y: 1.6
+        label: output bucket
+      dlq:
+        kind: queue
+        x: 6.8
+        y: 4.2
+        label: dead-letter queue
+        state: hot
+    links:
+      a:
+        from: api
+        to: q
+        label: enqueue id
+      b:
+        from: q
+        to: w
+        label: receive / ack
+      c:
+        from: w
+        to: store
+      d:
+        from: q
+        to: dlq
+        label: after 5 failures
+        style: dashed
+        via:
+        - - 3.4
+          - 4.2
+    flows:
+    - route:
+      - d
+      kind: err
+- short: Scale
+  chapter: insight
+  title: Scale on backlog age, not CPU
+  body:
+  - 'Watch how old the oldest message is. Add workers when it grows. Little''s law gives the fleet size: arrivals
+    per second × seconds per job.'
+  callout:
+    kind: interview
+    text: 'Say what happens when the queue grows without bound: limits, rejection or priority lanes.'
+  scene:
+    entities:
+      api:
+        kind: service
+        x: 0
+        y: 1.6
+        label: upload API
+        sub: returns 202
+      q:
+        kind: queue
+        x: 3.4
+        y: 1.6
+        label: transcode queue
+        count: 6
+      w:
+        kind: worker
+        x: 6.8
+        y: 1.6
+        label: workers
+        count: 8
+        sub: idempotent
+      store:
+        kind: blob
+        x: 9.6
+        y: 1.6
+        label: output bucket
+      dlq:
+        kind: queue
+        x: 6.8
+        y: 4.2
+        label: dead-letter queue
+        state: hot
+    links:
+      a:
+        from: api
+        to: q
+        label: enqueue id
+      b:
+        from: q
+        to: w
+        label: receive / ack
+      c:
+        from: w
+        to: store
+      d:
+        from: q
+        to: dlq
+        label: after 5 failures
+        style: dashed
+        via:
+        - - 3.4
+          - 4.2
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: data
+      rate: 1.2
+      count: 2
+    - route:
+      - d
+      kind: err
+      rate: 0.2

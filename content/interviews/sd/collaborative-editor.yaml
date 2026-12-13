@@ -1,0 +1,50 @@
+kind: system-design
+title: Design a collaborative editor
+level: L5–L7
+lesson: system-design/product-scale/collaborative-editor
+prompt: Design real-time collaborative editing of a document, including offline edits.
+scope_notes:
+- Up to a few hundred concurrent editors.
+- Edits appear within a fraction of a second.
+- No lost work.
+rubric:
+- id: model
+  title: Conflict resolution
+  weight: 1.5
+  must_mention:
+  - operational transform or CRDT
+  - server ordering
+  - convergence
+  staff_signals:
+  - why last-write-wins per property can be enough
+- id: transport
+  title: Sync protocol
+  weight: 1.25
+  must_mention:
+  - websocket
+  - optimistic local apply
+  - acknowledgement and replay
+- id: storage
+  title: Persistence
+  weight: 1.0
+  must_mention:
+  - snapshots plus operation log
+  - version history
+- id: presence
+  title: Presence and routing
+  weight: 0.75
+  must_mention:
+  - cursors are ephemeral
+  - one server per document
+- id: failure
+  title: Offline and failure
+  weight: 1.25
+  must_mention:
+  - offline queue
+  - server crash recovery
+  - permissions change mid-session
+  staff_signals:
+  - undo semantics
+reference_answer: Each open document is owned by one server that orders operations and broadcasts them; clients apply locally
+  first and reconcile. Operations are logged durably with periodic snapshots. Choose OT or CRDT according to the data model
+  and offline needs; presence is separate and not persisted.

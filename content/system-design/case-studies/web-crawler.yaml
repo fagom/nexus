@@ -1,0 +1,749 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    seeds:
+      kind: doc
+      x: 0
+      y: 2.4
+      label: seeds + sitemaps
+    front:
+      kind: panel
+      x: 2.2
+      y: 0.6
+      w: 3.2
+      h: 3.6
+      label: URL frontier
+      lines:
+      - priority queues
+      - → per-host queues
+      - 'heap: next allowed time'
+      - partitioned by host
+    fetch:
+      kind: worker
+      x: 7
+      y: 1
+      label: fetchers
+      count: 4
+      sub: robots · DNS cache
+    web:
+      kind: crowd
+      x: 10
+      y: 1
+      label: websites
+      count: 9
+    store:
+      kind: blob
+      x: 7
+      y: 4.2
+      label: page store
+      sub: compressed
+    parse:
+      kind: worker
+      x: 4
+      y: 5.4
+      label: parser + dedupe
+      sub: Bloom filter · SimHash
+    idx:
+      kind: stream
+      x: 10
+      y: 4.2
+      label: to indexing
+  links:
+    a:
+      from: seeds
+      to: front
+    b:
+      from: front
+      to: fetch
+    c:
+      from: fetch
+      to: web
+      both: true
+      label: polite
+    d:
+      from: fetch
+      to: store
+    e:
+      from: store
+      to: parse
+    f:
+      from: parse
+      to: front
+      label: new URLs
+      via:
+      - - 0.8
+        - 5.4
+      - - 0.8
+        - 4
+    g:
+      from: store
+      to: idx
+  flows:
+  - route:
+    - b
+    - c
+    kind: req
+    bounce: true
+    rate: 1
+  - route:
+    - d
+    - e
+    - f
+    kind: data
+    rate: 0.7
+goals:
+- text: Design the URL frontier with priorities and politeness
+  step: 3
+- text: Deduplicate URLs and content at scale
+  step: 5
+steps:
+- short: Scope
+  chapter: setup
+  title: Fetch a billion pages politely
+  body:
+  - Start from seed URLs, download, extract links and repeat.
+  scene:
+    entities:
+      seeds:
+        kind: doc
+        x: 0
+        y: 2.4
+        label: seeds + sitemaps
+      front:
+        kind: panel
+        x: 2.2
+        y: 0.6
+        w: 3.2
+        h: 3.6
+        label: URL frontier
+        lines:
+        - priority queues
+        - → per-host queues
+        - 'heap: next allowed time'
+        - partitioned by host
+      fetch:
+        kind: worker
+        x: 7
+        y: 1
+        label: fetchers
+        count: 4
+        sub: robots · DNS cache
+      web:
+        kind: crowd
+        x: 10
+        y: 1
+        label: websites
+        count: 9
+    links:
+      a:
+        from: seeds
+        to: front
+      b:
+        from: front
+        to: fetch
+      c:
+        from: fetch
+        to: web
+        both: true
+        label: polite
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: req
+      bounce: true
+- short: Frontier
+  chapter: technique
+  title: What to fetch next
+  body:
+  - The frontier holds URLs with priorities, and one queue per host.
+  scene:
+    entities:
+      seeds:
+        kind: doc
+        x: 0
+        y: 2.4
+        label: seeds + sitemaps
+      front:
+        kind: panel
+        x: 2.2
+        y: 0.6
+        w: 3.2
+        h: 3.6
+        label: URL frontier
+        lines:
+        - priority queues
+        - → per-host queues
+        - 'heap: next allowed time'
+        - partitioned by host
+        state: hot
+      fetch:
+        kind: worker
+        x: 7
+        y: 1
+        label: fetchers
+        count: 4
+        sub: robots · DNS cache
+      web:
+        kind: crowd
+        x: 10
+        y: 1
+        label: websites
+        count: 9
+    links:
+      a:
+        from: seeds
+        to: front
+      b:
+        from: front
+        to: fetch
+      c:
+        from: fetch
+        to: web
+        both: true
+        label: polite
+    flows:
+    - route:
+      - b
+      - c
+      kind: req
+      bounce: true
+      rate: 1
+- short: Polite
+  chapter: technique
+  title: One host at a time
+  body:
+  - Respect `robots.txt` and wait between requests to the same host. Partition the frontier by host so this is enforced
+    locally.
+  callout:
+    kind: tip
+    text: Cache DNS lookups; they are a surprising bottleneck.
+  scene:
+    entities:
+      seeds:
+        kind: doc
+        x: 0
+        y: 2.4
+        label: seeds + sitemaps
+      front:
+        kind: panel
+        x: 2.2
+        y: 0.6
+        w: 3.2
+        h: 3.6
+        label: URL frontier
+        lines:
+        - priority queues
+        - → per-host queues
+        - 'heap: next allowed time'
+        - partitioned by host
+      fetch:
+        kind: worker
+        x: 7
+        y: 1
+        label: fetchers
+        count: 4
+        sub: robots · DNS cache
+      web:
+        kind: crowd
+        x: 10
+        y: 1
+        label: websites
+        count: 9
+        tags:
+        - text: 1 req/s per host
+          tone: amber
+    links:
+      a:
+        from: seeds
+        to: front
+      b:
+        from: front
+        to: fetch
+      c:
+        from: fetch
+        to: web
+        both: true
+        label: polite
+    flows:
+    - route:
+      - b
+      - c
+      kind: req
+      bounce: true
+      rate: 1
+- short: Store
+  chapter: solution
+  title: Save and parse
+  body:
+  - Pages go to storage; parsers extract links and feed new ones back.
+  changes:
+  - + parse loop
+  scene:
+    entities:
+      seeds:
+        kind: doc
+        x: 0
+        y: 2.4
+        label: seeds + sitemaps
+      front:
+        kind: panel
+        x: 2.2
+        y: 0.6
+        w: 3.2
+        h: 3.6
+        label: URL frontier
+        lines:
+        - priority queues
+        - → per-host queues
+        - 'heap: next allowed time'
+        - partitioned by host
+      fetch:
+        kind: worker
+        x: 7
+        y: 1
+        label: fetchers
+        count: 4
+        sub: robots · DNS cache
+      web:
+        kind: crowd
+        x: 10
+        y: 1
+        label: websites
+        count: 9
+      store:
+        kind: blob
+        x: 7
+        y: 4.2
+        label: page store
+        sub: compressed
+        state: new
+      parse:
+        kind: worker
+        x: 4
+        y: 5.4
+        label: parser + dedupe
+        sub: Bloom filter · SimHash
+        state: new
+    links:
+      a:
+        from: seeds
+        to: front
+      b:
+        from: front
+        to: fetch
+      c:
+        from: fetch
+        to: web
+        both: true
+        label: polite
+      d:
+        from: fetch
+        to: store
+      e:
+        from: store
+        to: parse
+      f:
+        from: parse
+        to: front
+        label: new URLs
+        via:
+        - - 0.8
+          - 5.4
+        - - 0.8
+          - 4
+    flows:
+    - route:
+      - c
+      kind: req
+      bounce: true
+    - route:
+      - d
+      - e
+      - f
+      kind: data
+- short: Dedupe
+  chapter: technique
+  title: Don't fetch twice
+  body:
+  - Normalise URLs and check a seen set (a Bloom filter in front of a store). Detect near-identical pages with content
+    fingerprints.
+  scene:
+    entities:
+      seeds:
+        kind: doc
+        x: 0
+        y: 2.4
+        label: seeds + sitemaps
+      front:
+        kind: panel
+        x: 2.2
+        y: 0.6
+        w: 3.2
+        h: 3.6
+        label: URL frontier
+        lines:
+        - priority queues
+        - → per-host queues
+        - 'heap: next allowed time'
+        - partitioned by host
+      fetch:
+        kind: worker
+        x: 7
+        y: 1
+        label: fetchers
+        count: 4
+        sub: robots · DNS cache
+      web:
+        kind: crowd
+        x: 10
+        y: 1
+        label: websites
+        count: 9
+      store:
+        kind: blob
+        x: 7
+        y: 4.2
+        label: page store
+        sub: compressed
+      parse:
+        kind: worker
+        x: 4
+        y: 5.4
+        label: parser + dedupe
+        sub: Bloom filter · SimHash
+        state: hot
+    links:
+      a:
+        from: seeds
+        to: front
+      b:
+        from: front
+        to: fetch
+      c:
+        from: fetch
+        to: web
+        both: true
+        label: polite
+      d:
+        from: fetch
+        to: store
+      e:
+        from: store
+        to: parse
+      f:
+        from: parse
+        to: front
+        label: new URLs
+        via:
+        - - 0.8
+          - 5.4
+        - - 0.8
+          - 4
+    flows:
+    - route:
+      - b
+      - c
+      kind: req
+      bounce: true
+      rate: 1
+    - route:
+      - d
+      - e
+      - f
+      kind: data
+      rate: 0.7
+- short: Traps
+  chapter: tradeoff
+  title: The web fights back
+  body:
+  - Infinite calendars and generated links need depth and per-host limits. Recrawl pages according to how often
+    they change.
+  callout:
+    kind: interview
+    text: 'Show the arithmetic: a billion pages a month is about 400 per second.'
+  scene:
+    entities:
+      seeds:
+        kind: doc
+        x: 0
+        y: 2.4
+        label: seeds + sitemaps
+      front:
+        kind: panel
+        x: 2.2
+        y: 0.6
+        w: 3.2
+        h: 3.6
+        label: URL frontier
+        lines:
+        - priority queues
+        - → per-host queues
+        - 'heap: next allowed time'
+        - partitioned by host
+      fetch:
+        kind: worker
+        x: 7
+        y: 1
+        label: fetchers
+        count: 4
+        sub: robots · DNS cache
+      web:
+        kind: crowd
+        x: 10
+        y: 1
+        label: websites
+        count: 9
+      store:
+        kind: blob
+        x: 7
+        y: 4.2
+        label: page store
+        sub: compressed
+      parse:
+        kind: worker
+        x: 4
+        y: 5.4
+        label: parser + dedupe
+        sub: Bloom filter · SimHash
+      idx:
+        kind: stream
+        x: 10
+        y: 4.2
+        label: to indexing
+        state: new
+    links:
+      a:
+        from: seeds
+        to: front
+      b:
+        from: front
+        to: fetch
+      c:
+        from: fetch
+        to: web
+        both: true
+        label: polite
+      d:
+        from: fetch
+        to: store
+      e:
+        from: store
+        to: parse
+      f:
+        from: parse
+        to: front
+        label: new URLs
+        via:
+        - - 0.8
+          - 5.4
+        - - 0.8
+          - 4
+      g:
+        from: store
+        to: idx
+    flows:
+    - route:
+      - b
+      - c
+      kind: req
+      bounce: true
+      rate: 1
+    - route:
+      - d
+      - e
+      - f
+      kind: data
+      rate: 0.7
+- short: Rules
+  chapter: technique
+  title: Ask before fetching
+  body:
+  - robots.txt is fetched and cached per host; errors mean slow down, not go ahead.
+  callout:
+    kind: tip
+    text: Never let a page redirect the crawler into private addresses.
+  scene:
+    entities:
+      seeds:
+        kind: doc
+        x: 0
+        y: 2.4
+        label: seeds + sitemaps
+      front:
+        kind: panel
+        x: 2.2
+        y: 0.6
+        w: 3.2
+        h: 3.6
+        label: URL frontier
+        lines:
+        - priority queues
+        - → per-host queues
+        - 'heap: next allowed time'
+        - partitioned by host
+      fetch:
+        kind: worker
+        x: 7
+        y: 1
+        label: fetchers
+        count: 4
+        sub: robots · DNS cache
+      web:
+        kind: crowd
+        x: 10
+        y: 1
+        label: websites
+        count: 9
+      store:
+        kind: blob
+        x: 7
+        y: 4.2
+        label: page store
+        sub: compressed
+      parse:
+        kind: worker
+        x: 4
+        y: 5.4
+        label: parser + dedupe
+        sub: Bloom filter · SimHash
+      idx:
+        kind: stream
+        x: 10
+        y: 4.2
+        label: to indexing
+    links:
+      a:
+        from: seeds
+        to: front
+      b:
+        from: front
+        to: fetch
+      c:
+        from: fetch
+        to: web
+        both: true
+        label: polite
+      d:
+        from: fetch
+        to: store
+      e:
+        from: store
+        to: parse
+      f:
+        from: parse
+        to: front
+        label: new URLs
+        via:
+        - - 0.8
+          - 5.4
+        - - 0.8
+          - 4
+      g:
+        from: store
+        to: idx
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: req
+      bounce: true
+- short: Scale out
+  chapter: insight
+  title: One machine owns a host
+  body:
+  - Hash hosts to crawlers so the rate limit lives in one place and needs no coordination.
+  callout:
+    kind: staff
+    text: Politeness limits throughput; add hosts, not requests per host.
+  scene:
+    entities:
+      seeds:
+        kind: doc
+        x: 0
+        y: 2.4
+        label: seeds + sitemaps
+      front:
+        kind: panel
+        x: 2.2
+        y: 0.6
+        w: 3.2
+        h: 3.6
+        label: URL frontier
+        lines:
+        - priority queues
+        - → per-host queues
+        - 'heap: next allowed time'
+        - partitioned by host
+      fetch:
+        kind: worker
+        x: 7
+        y: 1
+        label: fetchers
+        count: 4
+        sub: robots · DNS cache
+      web:
+        kind: crowd
+        x: 10
+        y: 1
+        label: websites
+        count: 9
+      store:
+        kind: blob
+        x: 7
+        y: 4.2
+        label: page store
+        sub: compressed
+      parse:
+        kind: worker
+        x: 4
+        y: 5.4
+        label: parser + dedupe
+        sub: Bloom filter · SimHash
+      idx:
+        kind: stream
+        x: 10
+        y: 4.2
+        label: to indexing
+    links:
+      a:
+        from: seeds
+        to: front
+      b:
+        from: front
+        to: fetch
+      c:
+        from: fetch
+        to: web
+        both: true
+        label: polite
+      d:
+        from: fetch
+        to: store
+      e:
+        from: store
+        to: parse
+      f:
+        from: parse
+        to: front
+        label: new URLs
+        via:
+        - - 0.8
+          - 5.4
+        - - 0.8
+          - 4
+      g:
+        from: store
+        to: idx
+    flows:
+    - route:
+      - c
+      kind: req
+      bounce: true
+    - route:
+      - d
+      - e
+      - f
+      kind: data

@@ -1,0 +1,703 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    app:
+      kind: client
+      x: 0
+      y: 2.4
+      label: viewer
+    ret:
+      kind: panel
+      x: 2.4
+      y: 0.6
+      w: 3.2
+      h: 3.6
+      label: retrieval sources
+      lines:
+      - two-tower ANN
+      - followed
+      - similar recent
+      - fresh pool
+      - → 1,500
+    pre:
+      kind: model
+      x: 7
+      y: 2.4
+      label: pre-rank
+      sub: → 500
+    rank:
+      kind: gpu
+      x: 9.4
+      y: 2.4
+      label: multi-task ranker
+      sub: value function
+    re:
+      kind: guardrail
+      x: 12
+      y: 2.4
+      label: re-rank
+      sub: diversity · explore
+    fs:
+      kind: featurestore
+      x: 9.4
+      y: 4.8
+      label: features
+      sub: seconds fresh
+    log:
+      kind: stream
+      x: 4
+      y: 5.4
+      label: impression + watch events
+    train:
+      kind: worker
+      x: 12
+      y: 4.8
+      label: training
+  links:
+    a:
+      from: app
+      to: ret
+    b:
+      from: ret
+      to: pre
+    c:
+      from: pre
+      to: rank
+    d:
+      from: rank
+      to: re
+    e:
+      from: fs
+      to: rank
+      style: dashed
+    f:
+      from: app
+      to: log
+      style: dashed
+      via:
+      - - 0
+        - 5.4
+    g:
+      from: log
+      to: fs
+    h:
+      from: log
+      to: train
+      style: faint
+      via:
+      - - 4
+        - 6.4
+      - - 12
+        - 6.4
+  flows:
+  - route:
+    - a
+    - b
+    - c
+    - d
+    kind: req
+    rate: 1.2
+  - route:
+    - f
+    - g
+    kind: data
+    rate: 1
+goals:
+- text: Design candidate generation and ranking at scale
+  step: 3
+- text: Choose objectives and handle cold start
+  step: 5
+steps:
+- short: Scope
+  chapter: setup
+  title: A personalised video feed
+  body:
+  - Ten videos in 200 ms, optimising long-term satisfaction.
+  scene:
+    entities:
+      app:
+        kind: client
+        x: 0
+        y: 2.4
+        label: viewer
+    links: {}
+    flows: []
+- short: Retrieve
+  chapter: technique
+  title: Several candidate sources
+  body:
+  - Embeddings, follows, trends and a fresh pool give about 1,500.
+  scene:
+    entities:
+      app:
+        kind: client
+        x: 0
+        y: 2.4
+        label: viewer
+      ret:
+        kind: panel
+        x: 2.4
+        y: 0.6
+        w: 3.2
+        h: 3.6
+        label: retrieval sources
+        lines:
+        - two-tower ANN
+        - followed
+        - similar recent
+        - fresh pool
+        - → 1,500
+        state: new
+    links:
+      a:
+        from: app
+        to: ret
+    flows:
+    - route:
+      - a
+      kind: req
+- short: Rank
+  chapter: solution
+  title: A funnel
+  body:
+  - A light model, then a multi-task model with a value function.
+  scene:
+    entities:
+      app:
+        kind: client
+        x: 0
+        y: 2.4
+        label: viewer
+      ret:
+        kind: panel
+        x: 2.4
+        y: 0.6
+        w: 3.2
+        h: 3.6
+        label: retrieval sources
+        lines:
+        - two-tower ANN
+        - followed
+        - similar recent
+        - fresh pool
+        - → 1,500
+      pre:
+        kind: model
+        x: 7
+        y: 2.4
+        label: pre-rank
+        sub: → 500
+        state: new
+      rank:
+        kind: gpu
+        x: 9.4
+        y: 2.4
+        label: multi-task ranker
+        sub: value function
+        state: new
+      fs:
+        kind: featurestore
+        x: 9.4
+        y: 4.8
+        label: features
+        sub: seconds fresh
+        state: new
+    links:
+      a:
+        from: app
+        to: ret
+      b:
+        from: ret
+        to: pre
+      c:
+        from: pre
+        to: rank
+      e:
+        from: fs
+        to: rank
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: req
+    - route:
+      - e
+      kind: data
+- short: Rerank
+  chapter: technique
+  title: Variety and exploration
+  body:
+  - New creators get guaranteed exposure.
+  scene:
+    entities:
+      app:
+        kind: client
+        x: 0
+        y: 2.4
+        label: viewer
+      ret:
+        kind: panel
+        x: 2.4
+        y: 0.6
+        w: 3.2
+        h: 3.6
+        label: retrieval sources
+        lines:
+        - two-tower ANN
+        - followed
+        - similar recent
+        - fresh pool
+        - → 1,500
+      pre:
+        kind: model
+        x: 7
+        y: 2.4
+        label: pre-rank
+        sub: → 500
+      rank:
+        kind: gpu
+        x: 9.4
+        y: 2.4
+        label: multi-task ranker
+        sub: value function
+      re:
+        kind: guardrail
+        x: 12
+        y: 2.4
+        label: re-rank
+        sub: diversity · explore
+        state: new
+      fs:
+        kind: featurestore
+        x: 9.4
+        y: 4.8
+        label: features
+        sub: seconds fresh
+    links:
+      a:
+        from: app
+        to: ret
+      b:
+        from: ret
+        to: pre
+      c:
+        from: pre
+        to: rank
+      d:
+        from: rank
+        to: re
+      e:
+        from: fs
+        to: rank
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      - d
+      kind: req
+- short: Signals
+  chapter: technique
+  title: Learn from this session
+  body:
+  - Watch events update features within seconds.
+  scene:
+    entities:
+      app:
+        kind: client
+        x: 0
+        y: 2.4
+        label: viewer
+      ret:
+        kind: panel
+        x: 2.4
+        y: 0.6
+        w: 3.2
+        h: 3.6
+        label: retrieval sources
+        lines:
+        - two-tower ANN
+        - followed
+        - similar recent
+        - fresh pool
+        - → 1,500
+      pre:
+        kind: model
+        x: 7
+        y: 2.4
+        label: pre-rank
+        sub: → 500
+      rank:
+        kind: gpu
+        x: 9.4
+        y: 2.4
+        label: multi-task ranker
+        sub: value function
+      re:
+        kind: guardrail
+        x: 12
+        y: 2.4
+        label: re-rank
+        sub: diversity · explore
+      fs:
+        kind: featurestore
+        x: 9.4
+        y: 4.8
+        label: features
+        sub: seconds fresh
+      log:
+        kind: stream
+        x: 4
+        y: 5.4
+        label: impression + watch events
+        state: new
+    links:
+      a:
+        from: app
+        to: ret
+      b:
+        from: ret
+        to: pre
+      c:
+        from: pre
+        to: rank
+      d:
+        from: rank
+        to: re
+      e:
+        from: fs
+        to: rank
+        style: dashed
+      f:
+        from: app
+        to: log
+        style: dashed
+        via:
+        - - 0
+          - 5.4
+      g:
+        from: log
+        to: fs
+    flows:
+    - route:
+      - f
+      - g
+      kind: data
+- short: Train
+  chapter: tradeoff
+  title: Feedback loops
+  body:
+  - The model learns from what it showed. Correct for position and keep some exploration.
+  callout:
+    kind: interview
+    text: Say which long-term metric the A/B test holds.
+  scene:
+    entities:
+      app:
+        kind: client
+        x: 0
+        y: 2.4
+        label: viewer
+      ret:
+        kind: panel
+        x: 2.4
+        y: 0.6
+        w: 3.2
+        h: 3.6
+        label: retrieval sources
+        lines:
+        - two-tower ANN
+        - followed
+        - similar recent
+        - fresh pool
+        - → 1,500
+      pre:
+        kind: model
+        x: 7
+        y: 2.4
+        label: pre-rank
+        sub: → 500
+      rank:
+        kind: gpu
+        x: 9.4
+        y: 2.4
+        label: multi-task ranker
+        sub: value function
+      re:
+        kind: guardrail
+        x: 12
+        y: 2.4
+        label: re-rank
+        sub: diversity · explore
+      fs:
+        kind: featurestore
+        x: 9.4
+        y: 4.8
+        label: features
+        sub: seconds fresh
+      log:
+        kind: stream
+        x: 4
+        y: 5.4
+        label: impression + watch events
+      train:
+        kind: worker
+        x: 12
+        y: 4.8
+        label: training
+        state: new
+    links:
+      a:
+        from: app
+        to: ret
+      b:
+        from: ret
+        to: pre
+      c:
+        from: pre
+        to: rank
+      d:
+        from: rank
+        to: re
+      e:
+        from: fs
+        to: rank
+        style: dashed
+      f:
+        from: app
+        to: log
+        style: dashed
+        via:
+        - - 0
+          - 5.4
+      g:
+        from: log
+        to: fs
+      h:
+        from: log
+        to: train
+        style: faint
+        via:
+        - - 4
+          - 6.4
+        - - 12
+          - 6.4
+    flows:
+    - route:
+      - h
+      kind: data
+- short: Session
+  chapter: insight
+  title: Three skips should change the next page
+  body:
+  - Events update the user sequence in seconds and the next request reads it.
+  callout:
+    kind: interview
+    text: Say how many videos you prefetch, and why not more.
+  scene:
+    entities:
+      app:
+        kind: client
+        x: 0
+        y: 2.4
+        label: viewer
+      ret:
+        kind: panel
+        x: 2.4
+        y: 0.6
+        w: 3.2
+        h: 3.6
+        label: retrieval sources
+        lines:
+        - two-tower ANN
+        - followed
+        - similar recent
+        - fresh pool
+        - → 1,500
+      pre:
+        kind: model
+        x: 7
+        y: 2.4
+        label: pre-rank
+        sub: → 500
+      rank:
+        kind: gpu
+        x: 9.4
+        y: 2.4
+        label: multi-task ranker
+        sub: value function
+      re:
+        kind: guardrail
+        x: 12
+        y: 2.4
+        label: re-rank
+        sub: diversity · explore
+      fs:
+        kind: featurestore
+        x: 9.4
+        y: 4.8
+        label: features
+        sub: seconds fresh
+      log:
+        kind: stream
+        x: 4
+        y: 5.4
+        label: impression + watch events
+      train:
+        kind: worker
+        x: 12
+        y: 4.8
+        label: training
+    links:
+      a:
+        from: app
+        to: ret
+      b:
+        from: ret
+        to: pre
+      c:
+        from: pre
+        to: rank
+      d:
+        from: rank
+        to: re
+      e:
+        from: fs
+        to: rank
+        style: dashed
+      f:
+        from: app
+        to: log
+        style: dashed
+        via:
+        - - 0
+          - 5.4
+      g:
+        from: log
+        to: fs
+      h:
+        from: log
+        to: train
+        style: faint
+        via:
+        - - 4
+          - 6.4
+        - - 12
+          - 6.4
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: req
+    - route:
+      - e
+      kind: data
+- short: Explore
+  chapter: tradeoff
+  title: Don't narrow the world
+  body:
+  - Cap repeats by creator and topic and spend a little on new things.
+  callout:
+    kind: staff
+    text: Name the metric that would tell you the feed is harming people.
+  scene:
+    entities:
+      app:
+        kind: client
+        x: 0
+        y: 2.4
+        label: viewer
+      ret:
+        kind: panel
+        x: 2.4
+        y: 0.6
+        w: 3.2
+        h: 3.6
+        label: retrieval sources
+        lines:
+        - two-tower ANN
+        - followed
+        - similar recent
+        - fresh pool
+        - → 1,500
+      pre:
+        kind: model
+        x: 7
+        y: 2.4
+        label: pre-rank
+        sub: → 500
+      rank:
+        kind: gpu
+        x: 9.4
+        y: 2.4
+        label: multi-task ranker
+        sub: value function
+      re:
+        kind: guardrail
+        x: 12
+        y: 2.4
+        label: re-rank
+        sub: diversity · explore
+      fs:
+        kind: featurestore
+        x: 9.4
+        y: 4.8
+        label: features
+        sub: seconds fresh
+      log:
+        kind: stream
+        x: 4
+        y: 5.4
+        label: impression + watch events
+      train:
+        kind: worker
+        x: 12
+        y: 4.8
+        label: training
+    links:
+      a:
+        from: app
+        to: ret
+      b:
+        from: ret
+        to: pre
+      c:
+        from: pre
+        to: rank
+      d:
+        from: rank
+        to: re
+      e:
+        from: fs
+        to: rank
+        style: dashed
+      f:
+        from: app
+        to: log
+        style: dashed
+        via:
+        - - 0
+          - 5.4
+      g:
+        from: log
+        to: fs
+      h:
+        from: log
+        to: train
+        style: faint
+        via:
+        - - 4
+          - 6.4
+        - - 12
+          - 6.4
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      - d
+      kind: req

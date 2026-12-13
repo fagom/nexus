@@ -1,0 +1,98 @@
+title: Versioned Key-Value Store
+difficulty: medium
+topics:
+- design
+- binary-search
+- hashing
+statement: |
+  Build a key-value store that keeps every version of a value.
+
+  - `set(key, value, timestamp)` stores `value` for `key` at `timestamp`. Timestamps for a key are strictly increasing across calls.
+  - `get(key, timestamp)` returns the value with the largest timestamp `≤ timestamp`, or `""` if none.
+
+  Tests are a sequence of operations; the expected output lists each call's return (`null` for the constructor and `set`).
+signature:
+  class: TimeMap
+  constructor: []
+  methods:
+  - name: set
+    params:
+    - name: key
+      type: string
+    - name: value
+      type: string
+    - name: timestamp
+      type: int
+    returns: void
+  - name: get
+    params:
+    - name: key
+      type: string
+    - name: timestamp
+      type: int
+    returns: string
+examples:
+- input: ops = ["TimeMap","set","get","get","set","get","get"], args = [[],["cfg","v1",1],["cfg",1],["cfg",3],["cfg","v2",4],["cfg",4],["cfg",5]]
+  output: '[null,null,"v1","v1",null,"v2","v2"]'
+constraints:
+- ≤ 2·10⁵ calls
+hints:
+- Appends arrive in timestamp order, so each key's history is already sorted — binary search it.
+editorial: Map each key to parallel lists of timestamps and values. `set` appends; `get` binary-searches for the rightmost
+  timestamp ≤ the query. This is how MVCC databases and config systems answer "as of" reads.
+complexity: set O(1), get O(log n)
+tests:
+  - {args: [[], [cfg, v1, 1], [cfg, 1], [cfg, 3], [cfg, v2, 4], [cfg, 4], [cfg, 5]], expected: [null, null, v1, v1, null, v2, v2], ops: [TimeMap, set, get, get, set, get, get]}
+  - {args: [[], [a, 5], [a, x, 10], [a, 9]], expected: [null, '', null, ''], ops: [TimeMap, get, set, get]}
+hidden:
+  - {args: [[], [k, a, 10], [k, b, 20], [j, c, 15], [k, 15], [k, 25], [j, 14], [j, 15], [z, 100]], expected: [null, null, null, null, a, b, '', c, ''], ops: [TimeMap, set, set, set, get, get, get, get, get]}
+  - {args: [[], [love, high, 10], [love, low, 20], [love, mid, 30], [love, 5], [love, 20], [love, 29]], expected: [null, null, null, null, '', low, low], ops: [TimeMap, set, set, set, get, get, get]}
+solutions:
+  python: |
+    class TimeMap:
+        def __init__(self):
+            self.ts, self.vals = defaultdict(list), defaultdict(list)
+
+        def set(self, key: str, value: str, timestamp: int) -> None:
+            self.ts[key].append(timestamp); self.vals[key].append(value)
+
+        def get(self, key: str, timestamp: int) -> str:
+            i = bisect_right(self.ts[key], timestamp)
+            return self.vals[key][i - 1] if i else ""
+  go: |
+    import "sort"
+
+    type TimeMap struct {
+    	ts   map[string][]int
+    	vals map[string][]string
+    }
+
+    func Constructor() TimeMap {
+    	return TimeMap{ts: map[string][]int{}, vals: map[string][]string{}}
+    }
+
+    func (m *TimeMap) Set(key string, value string, timestamp int) {
+    	m.ts[key] = append(m.ts[key], timestamp)
+    	m.vals[key] = append(m.vals[key], value)
+    }
+
+    func (m *TimeMap) Get(key string, timestamp int) string {
+    	ts := m.ts[key]
+    	i := sort.Search(len(ts), func(i int) bool { return ts[i] > timestamp })
+    	if i == 0 {
+    		return ""
+    	}
+    	return m.vals[key][i-1]
+    }
+  java: |
+    class TimeMap {
+        private final Map<String, TreeMap<Integer, String>> m = new HashMap<>();
+        public TimeMap() {}
+        public void set(String key, String value, int timestamp) { m.computeIfAbsent(key, k -> new TreeMap<>()).put(timestamp, value); }
+        public String get(String key, int timestamp) {
+            TreeMap<Integer, String> t = m.get(key);
+            if (t == null) return "";
+            Map.Entry<Integer, String> e = t.floorEntry(timestamp);
+            return e == null ? "" : e.getValue();
+        }
+    }

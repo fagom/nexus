@@ -1,0 +1,647 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    req:
+      kind: client
+      x: 0
+      y: 2.4
+      label: ad request
+    target:
+      kind: service
+      x: 2.8
+      y: 2.4
+      label: targeting
+      sub: millions → 1,000s
+    ctr:
+      kind: gpu
+      x: 6
+      y: 2.4
+      label: CTR model
+      sub: calibrated · 20 ms
+    auction:
+      kind: service
+      x: 9.2
+      y: 2.4
+      label: auction
+      sub: bid × p(click) · pacing
+    fs:
+      kind: featurestore
+      x: 6
+      y: 0
+      label: features + counters
+    events:
+      kind: stream
+      x: 9.2
+      y: 4.8
+      label: impressions + clicks
+    join:
+      kind: worker
+      x: 6
+      y: 4.8
+      label: label join
+      sub: 30 min window
+    train:
+      kind: worker
+      x: 2.8
+      y: 4.8
+      label: incremental training
+      sub: recalibrate
+  links:
+    a:
+      from: req
+      to: target
+    b:
+      from: target
+      to: ctr
+    c:
+      from: ctr
+      to: auction
+    d:
+      from: fs
+      to: ctr
+      style: dashed
+    e:
+      from: auction
+      to: events
+    f:
+      from: events
+      to: join
+    g:
+      from: join
+      to: train
+    h:
+      from: train
+      to: ctr
+      label: new weights
+  flows:
+  - route:
+    - a
+    - b
+    - c
+    kind: req
+    rate: 1.4
+    count: 2
+  - route:
+    - e
+    - f
+    - g
+    - h
+    kind: data
+    rate: 0.7
+goals:
+- text: Design features and models for CTR prediction
+  step: 3
+- text: Explain why calibration matters in auctions
+  step: 5
+steps:
+- short: Scope
+  chapter: setup
+  title: Predict clicks for an auction
+  body:
+  - 20 ms for scoring, and probabilities must be accurate because money multiplies them.
+  scene:
+    entities:
+      req:
+        kind: client
+        x: 0
+        y: 2.4
+        label: ad request
+      auction:
+        kind: service
+        x: 9.2
+        y: 2.4
+        label: auction
+        sub: bid × p(click) · pacing
+    links: {}
+    flows: []
+- short: Narrow
+  chapter: technique
+  title: Targeting first
+  body:
+  - Millions of ads become thousands, then hundreds.
+  scene:
+    entities:
+      req:
+        kind: client
+        x: 0
+        y: 2.4
+        label: ad request
+      target:
+        kind: service
+        x: 2.8
+        y: 2.4
+        label: targeting
+        sub: millions → 1,000s
+        state: new
+      auction:
+        kind: service
+        x: 9.2
+        y: 2.4
+        label: auction
+        sub: bid × p(click) · pacing
+    links:
+      a:
+        from: req
+        to: target
+    flows:
+    - route:
+      - a
+      kind: req
+- short: Score
+  chapter: solution
+  title: A calibrated model
+  body:
+  - Ranked by bid × probability of click.
+  scene:
+    entities:
+      req:
+        kind: client
+        x: 0
+        y: 2.4
+        label: ad request
+      target:
+        kind: service
+        x: 2.8
+        y: 2.4
+        label: targeting
+        sub: millions → 1,000s
+      ctr:
+        kind: gpu
+        x: 6
+        y: 2.4
+        label: CTR model
+        sub: calibrated · 20 ms
+        state: new
+      auction:
+        kind: service
+        x: 9.2
+        y: 2.4
+        label: auction
+        sub: bid × p(click) · pacing
+      fs:
+        kind: featurestore
+        x: 6
+        y: 0
+        label: features + counters
+        state: new
+    links:
+      a:
+        from: req
+        to: target
+      b:
+        from: target
+        to: ctr
+      c:
+        from: ctr
+        to: auction
+      d:
+        from: fs
+        to: ctr
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: req
+    - route:
+      - d
+      kind: data
+- short: Labels
+  chapter: technique
+  title: Join clicks to impressions
+  body:
+  - No click within the window is a negative.
+  scene:
+    entities:
+      req:
+        kind: client
+        x: 0
+        y: 2.4
+        label: ad request
+      target:
+        kind: service
+        x: 2.8
+        y: 2.4
+        label: targeting
+        sub: millions → 1,000s
+      ctr:
+        kind: gpu
+        x: 6
+        y: 2.4
+        label: CTR model
+        sub: calibrated · 20 ms
+      auction:
+        kind: service
+        x: 9.2
+        y: 2.4
+        label: auction
+        sub: bid × p(click) · pacing
+      fs:
+        kind: featurestore
+        x: 6
+        y: 0
+        label: features + counters
+      events:
+        kind: stream
+        x: 9.2
+        y: 4.8
+        label: impressions + clicks
+        state: new
+      join:
+        kind: worker
+        x: 6
+        y: 4.8
+        label: label join
+        sub: 30 min window
+        state: new
+    links:
+      a:
+        from: req
+        to: target
+      b:
+        from: target
+        to: ctr
+      c:
+        from: ctr
+        to: auction
+      d:
+        from: fs
+        to: ctr
+        style: dashed
+      e:
+        from: auction
+        to: events
+      f:
+        from: events
+        to: join
+    flows:
+    - route:
+      - e
+      - f
+      kind: data
+- short: Retrain
+  chapter: technique
+  title: Keep up with change
+  body:
+  - Down-sample negatives, then recalibrate.
+  changes:
+  - + incremental training
+  scene:
+    entities:
+      req:
+        kind: client
+        x: 0
+        y: 2.4
+        label: ad request
+      target:
+        kind: service
+        x: 2.8
+        y: 2.4
+        label: targeting
+        sub: millions → 1,000s
+      ctr:
+        kind: gpu
+        x: 6
+        y: 2.4
+        label: CTR model
+        sub: calibrated · 20 ms
+      auction:
+        kind: service
+        x: 9.2
+        y: 2.4
+        label: auction
+        sub: bid × p(click) · pacing
+      fs:
+        kind: featurestore
+        x: 6
+        y: 0
+        label: features + counters
+      events:
+        kind: stream
+        x: 9.2
+        y: 4.8
+        label: impressions + clicks
+      join:
+        kind: worker
+        x: 6
+        y: 4.8
+        label: label join
+        sub: 30 min window
+      train:
+        kind: worker
+        x: 2.8
+        y: 4.8
+        label: incremental training
+        sub: recalibrate
+        state: new
+    links:
+      a:
+        from: req
+        to: target
+      b:
+        from: target
+        to: ctr
+      c:
+        from: ctr
+        to: auction
+      d:
+        from: fs
+        to: ctr
+        style: dashed
+      e:
+        from: auction
+        to: events
+      f:
+        from: events
+        to: join
+      g:
+        from: join
+        to: train
+      h:
+        from: train
+        to: ctr
+        label: new weights
+    flows:
+    - route:
+      - e
+      - f
+      - g
+      - h
+      kind: data
+- short: Watch
+  chapter: tradeoff
+  title: Calibration and revenue
+  body:
+  - Monitor predicted against observed by segment, and roll back automatically.
+  callout:
+    kind: interview
+    text: AUC can stay flat while calibration breaks the auction.
+  scene:
+    entities:
+      req:
+        kind: client
+        x: 0
+        y: 2.4
+        label: ad request
+      target:
+        kind: service
+        x: 2.8
+        y: 2.4
+        label: targeting
+        sub: millions → 1,000s
+      ctr:
+        kind: gpu
+        x: 6
+        y: 2.4
+        label: CTR model
+        sub: calibrated · 20 ms
+      auction:
+        kind: service
+        x: 9.2
+        y: 2.4
+        label: auction
+        sub: bid × p(click) · pacing
+      fs:
+        kind: featurestore
+        x: 6
+        y: 0
+        label: features + counters
+      events:
+        kind: stream
+        x: 9.2
+        y: 4.8
+        label: impressions + clicks
+      join:
+        kind: worker
+        x: 6
+        y: 4.8
+        label: label join
+        sub: 30 min window
+      train:
+        kind: worker
+        x: 2.8
+        y: 4.8
+        label: incremental training
+        sub: recalibrate
+    links:
+      a:
+        from: req
+        to: target
+      b:
+        from: target
+        to: ctr
+      c:
+        from: ctr
+        to: auction
+      d:
+        from: fs
+        to: ctr
+        style: dashed
+      e:
+        from: auction
+        to: events
+      f:
+        from: events
+        to: join
+      g:
+        from: join
+        to: train
+      h:
+        from: train
+        to: ctr
+        label: new weights
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: req
+      rate: 1.4
+      count: 2
+    - route:
+      - e
+      - f
+      - g
+      - h
+      kind: data
+      rate: 0.7
+- short: Delay
+  chapter: problem
+  title: The click has not arrived yet
+  body:
+  - Wait a window, or train now and correct when the positive lands.
+  callout:
+    kind: warning
+    text: A stalled click stream looks exactly like a bad ad.
+  scene:
+    entities:
+      req:
+        kind: client
+        x: 0
+        y: 2.4
+        label: ad request
+      target:
+        kind: service
+        x: 2.8
+        y: 2.4
+        label: targeting
+        sub: millions → 1,000s
+      ctr:
+        kind: gpu
+        x: 6
+        y: 2.4
+        label: CTR model
+        sub: calibrated · 20 ms
+      auction:
+        kind: service
+        x: 9.2
+        y: 2.4
+        label: auction
+        sub: bid × p(click) · pacing
+      fs:
+        kind: featurestore
+        x: 6
+        y: 0
+        label: features + counters
+      events:
+        kind: stream
+        x: 9.2
+        y: 4.8
+        label: impressions + clicks
+      join:
+        kind: worker
+        x: 6
+        y: 4.8
+        label: label join
+        sub: 30 min window
+      train:
+        kind: worker
+        x: 2.8
+        y: 4.8
+        label: incremental training
+        sub: recalibrate
+    links:
+      a:
+        from: req
+        to: target
+      b:
+        from: target
+        to: ctr
+      c:
+        from: ctr
+        to: auction
+      d:
+        from: fs
+        to: ctr
+        style: dashed
+      e:
+        from: auction
+        to: events
+      f:
+        from: events
+        to: join
+      g:
+        from: join
+        to: train
+      h:
+        from: train
+        to: ctr
+        label: new weights
+    flows:
+    - route:
+      - e
+      - f
+      kind: data
+- short: Calibrate
+  chapter: technique
+  title: Undo the sampling
+  body:
+  - Correct the probability and watch predicted against observed by segment.
+  callout:
+    kind: staff
+    text: Tie calibration error to money in the interview.
+  scene:
+    entities:
+      req:
+        kind: client
+        x: 0
+        y: 2.4
+        label: ad request
+      target:
+        kind: service
+        x: 2.8
+        y: 2.4
+        label: targeting
+        sub: millions → 1,000s
+      ctr:
+        kind: gpu
+        x: 6
+        y: 2.4
+        label: CTR model
+        sub: calibrated · 20 ms
+        state: hot
+      auction:
+        kind: service
+        x: 9.2
+        y: 2.4
+        label: auction
+        sub: bid × p(click) · pacing
+      fs:
+        kind: featurestore
+        x: 6
+        y: 0
+        label: features + counters
+      events:
+        kind: stream
+        x: 9.2
+        y: 4.8
+        label: impressions + clicks
+      join:
+        kind: worker
+        x: 6
+        y: 4.8
+        label: label join
+        sub: 30 min window
+      train:
+        kind: worker
+        x: 2.8
+        y: 4.8
+        label: incremental training
+        sub: recalibrate
+    links:
+      a:
+        from: req
+        to: target
+      b:
+        from: target
+        to: ctr
+      c:
+        from: ctr
+        to: auction
+      d:
+        from: fs
+        to: ctr
+        style: dashed
+      e:
+        from: auction
+        to: events
+      f:
+        from: events
+        to: join
+      g:
+        from: join
+        to: train
+      h:
+        from: train
+        to: ctr
+        label: new weights
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: req
+    - route:
+      - d
+      kind: data

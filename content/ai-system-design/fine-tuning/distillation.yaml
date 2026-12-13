@@ -1,0 +1,310 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    inputs:
+      kind: dataset
+      x: 0
+      y: 2.2
+      label: real + synthetic inputs
+      sub: 150k
+    teacher:
+      kind: llm
+      x: 3
+      y: 0.4
+      label: teacher
+      sub: big · reasoning · slow
+    filt:
+      kind: guardrail
+      x: 6
+      y: 0.4
+      label: filter
+      sub: schema · checks · judge
+    data:
+      kind: dataset
+      x: 6
+      y: 2.6
+      label: training pairs
+      sub: 128k kept
+    student:
+      kind: model
+      x: 9
+      y: 2.6
+      label: student 8B
+      sub: LoRA · 10× cheaper
+    cascade:
+      kind: gateway
+      x: 9
+      y: 4.8
+      label: cascade
+      sub: low confidence → teacher
+  links:
+    a:
+      from: inputs
+      to: teacher
+    b:
+      from: teacher
+      to: filt
+    c:
+      from: filt
+      to: data
+    d:
+      from: data
+      to: student
+    e:
+      from: student
+      to: cascade
+    f:
+      from: cascade
+      to: teacher
+      style: dashed
+      via:
+      - - 3
+        - 4.8
+  flows:
+  - route:
+    - a
+    - b
+    - c
+    - d
+    kind: data
+    rate: 0.9
+  - route:
+    - e
+    kind: req
+    rate: 0.6
+goals:
+- text: Explain knowledge distillation and synthetic data
+  step: 2
+- text: Plan a distillation project with evaluation
+  step: 3
+steps:
+- short: Expensive
+  chapter: problem
+  title: The big model is good and slow
+  body:
+  - You want its quality at a fraction of the price.
+  scene:
+    entities:
+      teacher:
+        kind: llm
+        x: 3
+        y: 0.4
+        label: teacher
+        sub: big · reasoning · slow
+        state: hot
+    links: {}
+    flows: []
+- short: Generate
+  chapter: technique
+  title: Ask the teacher
+  body:
+  - Run real and synthetic inputs through it to produce examples.
+  scene:
+    entities:
+      inputs:
+        kind: dataset
+        x: 0
+        y: 2.2
+        label: real + synthetic inputs
+        sub: 150k
+        state: new
+      teacher:
+        kind: llm
+        x: 3
+        y: 0.4
+        label: teacher
+        sub: big · reasoning · slow
+    links:
+      a:
+        from: inputs
+        to: teacher
+    flows:
+    - route:
+      - a
+      kind: data
+- short: Filter
+  chapter: technique
+  title: Keep only good examples
+  body:
+  - 'Check and deduplicate: the student copies mistakes too.'
+  scene:
+    entities:
+      inputs:
+        kind: dataset
+        x: 0
+        y: 2.2
+        label: real + synthetic inputs
+        sub: 150k
+      teacher:
+        kind: llm
+        x: 3
+        y: 0.4
+        label: teacher
+        sub: big · reasoning · slow
+      filt:
+        kind: guardrail
+        x: 6
+        y: 0.4
+        label: filter
+        sub: schema · checks · judge
+        state: new
+      data:
+        kind: dataset
+        x: 6
+        y: 2.6
+        label: training pairs
+        sub: 128k kept
+        state: new
+    links:
+      a:
+        from: inputs
+        to: teacher
+      b:
+        from: teacher
+        to: filt
+      c:
+        from: filt
+        to: data
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: data
+- short: Train
+  chapter: solution
+  title: The student learns to imitate
+  body:
+  - A small model trained on these pairs often matches the teacher on the narrow task.
+  changes:
+  - + 8B student
+  scene:
+    entities:
+      inputs:
+        kind: dataset
+        x: 0
+        y: 2.2
+        label: real + synthetic inputs
+        sub: 150k
+      teacher:
+        kind: llm
+        x: 3
+        y: 0.4
+        label: teacher
+        sub: big · reasoning · slow
+      filt:
+        kind: guardrail
+        x: 6
+        y: 0.4
+        label: filter
+        sub: schema · checks · judge
+      data:
+        kind: dataset
+        x: 6
+        y: 2.6
+        label: training pairs
+        sub: 128k kept
+      student:
+        kind: model
+        x: 9
+        y: 2.6
+        label: student 8B
+        sub: LoRA · 10× cheaper
+        state: new
+    links:
+      a:
+        from: inputs
+        to: teacher
+      b:
+        from: teacher
+        to: filt
+      c:
+        from: filt
+        to: data
+      d:
+        from: data
+        to: student
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      - d
+      kind: data
+- short: Cascade
+  chapter: tradeoff
+  title: Keep the teacher for hard cases
+  body:
+  - Answer with the student, escalate when unsure, and log those cases for the next round.
+  callout:
+    kind: interview
+    text: Check the provider's terms before training on model outputs.
+  scene:
+    entities:
+      inputs:
+        kind: dataset
+        x: 0
+        y: 2.2
+        label: real + synthetic inputs
+        sub: 150k
+      teacher:
+        kind: llm
+        x: 3
+        y: 0.4
+        label: teacher
+        sub: big · reasoning · slow
+      filt:
+        kind: guardrail
+        x: 6
+        y: 0.4
+        label: filter
+        sub: schema · checks · judge
+      data:
+        kind: dataset
+        x: 6
+        y: 2.6
+        label: training pairs
+        sub: 128k kept
+      student:
+        kind: model
+        x: 9
+        y: 2.6
+        label: student 8B
+        sub: LoRA · 10× cheaper
+      cascade:
+        kind: gateway
+        x: 9
+        y: 4.8
+        label: cascade
+        sub: low confidence → teacher
+        state: new
+    links:
+      a:
+        from: inputs
+        to: teacher
+      b:
+        from: teacher
+        to: filt
+      c:
+        from: filt
+        to: data
+      d:
+        from: data
+        to: student
+      e:
+        from: student
+        to: cascade
+      f:
+        from: cascade
+        to: teacher
+        style: dashed
+        via:
+        - - 3
+          - 4.8
+    flows:
+    - route:
+      - e
+      kind: req
+    - route:
+      - f
+      kind: req

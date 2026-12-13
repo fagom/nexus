@@ -1,0 +1,150 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: author
+    n1:
+      kind: db
+      x: 4.0
+      y: 2.6
+      label: prompt registry
+    n2:
+      kind: agent
+      x: 8.0
+      y: 1.0
+      label: app
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: traces by version
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Prompt Management
+level: intermediate
+minutes: 25
+summary: Version prompts, release them deliberately, roll back, and tie each trace to the version used.
+key_points:
+- 'A prompt change is a code change: version and test it.'
+- Labels such as production move; versions never change.
+- Put the version on the trace so results can be compared.
+interview:
+- q: How do you roll back a bad prompt?
+  a: Move the production label to the previous version, without redeploying.
+  level: advanced
+- q: What should be reviewed with a prompt change?
+  a: The eval results against the current version.
+  level: advanced
+further_reading:
+- title: Prompt management
+  url: https://langfuse.com/docs/prompt-management/overview
+  source: Langfuse docs
+goals:
+- text: Keep versioned prompts with labels
+  step: 1
+- text: Record which version produced an answer
+  step: 2
+steps:
+- short: Version
+  chapter: setup
+  title: Immutable
+  body:
+  - Every edit is a new version.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: author
+    links: {}
+    flows: []
+- short: Label
+  chapter: technique
+  title: Release by pointer
+  body:
+  - The app asks for `production`.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: author
+      n1:
+        kind: db
+        x: 4.0
+        y: 2.6
+        label: prompt registry
+        state: new
+      n2:
+        kind: agent
+        x: 8.0
+        y: 1.0
+        label: app
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Trace
+  chapter: insight
+  title: Close the loop
+  body:
+  - Compare quality and cost by version.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: author
+      n1:
+        kind: db
+        x: 4.0
+        y: 2.6
+        label: prompt registry
+      n2:
+        kind: agent
+        x: 8.0
+        y: 1.0
+        label: app
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: traces by version
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

@@ -1,0 +1,44 @@
+kind: system-design
+title: Design a distributed rate limiter
+level: L5–L7
+lesson: system-design/reliability/rate-limiting
+prompt: Design a rate-limiting service that an API gateway uses to cap how many requests each client may make.
+scope_notes:
+  - About 1 million requests per second across the gateway fleet, in three regions.
+  - Limits are per API key and per endpoint, e.g. 100 requests per minute; some customers get custom limits.
+  - Added latency must stay under a couple of milliseconds; being slightly over the limit briefly is acceptable.
+  - If the limiter is down, the API should keep serving (fail open).
+rubric:
+  - id: requirements
+    title: Requirements and scope
+    must_mention: ["where it runs (gateway / sidecar)", "limit dimensions", "accuracy vs latency", "fail-open"]
+  - id: algorithms
+    title: Algorithms
+    weight: 1.25
+    must_mention: ["token bucket or sliding window", "trade-offs vs fixed window (burst at boundaries)"]
+  - id: distributed_state
+    title: Shared counters
+    weight: 1.5
+    must_mention: ["central store such as Redis with atomic ops / Lua", "key design", "TTLs"]
+    staff_signals: ["local token caches with periodic sync to cut round trips", "per-region budgets", "hot-key handling"]
+  - id: response
+    title: Client contract
+    weight: 0.75
+    must_mention: ["HTTP 429", "Retry-After / rate-limit headers"]
+  - id: tradeoffs
+    title: Failure modes and trade-offs
+    must_mention: ["limiter outage behaviour", "clock skew", "consistency across regions"]
+    staff_signals: ["config rollout and limit changes", "cost", "observability of drops"]
+reference_answer: |
+  Put the check in the gateway via a small client library; state lives in a Redis cluster per region,
+  sharded by key `rl:{apiKey}:{endpoint}`. Use a token bucket (rate + burst) implemented as one Lua script
+  (read tokens & timestamp, refill, decrement, return) so the check is atomic and one round trip (~0.5 ms
+  in-region). Return 429 with `Retry-After` and `X-RateLimit-Remaining`.
+
+  To cut latency and Redis load at 1M rps, gateways can lease small batches of tokens locally and refill
+  them from Redis, trading a little accuracy. Global limits across regions: split the budget per region
+  and rebalance periodically, rather than synchronous cross-region counters. Hot keys get their own shards.
+
+  Failure: timeouts of ~5 ms on the Redis call, then fail open with a local, coarse fallback limiter.
+  Limits come from a config service and are cached; changes roll out gradually. Emit metrics on allowed
+  vs rejected per key to spot abusive clients and misconfigured limits.

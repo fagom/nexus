@@ -1,0 +1,83 @@
+title: Rebuild a Tree From Two Walks
+difficulty: medium
+topics:
+- trees
+- divide-and-conquer
+- hashing
+statement: Given the pre-order and in-order traversals of a binary tree with distinct values, rebuild the tree and return
+  its root.
+signature:
+  function: buildTree
+  params:
+  - name: preorder
+    type: int[]
+  - name: inorder
+    type: int[]
+  returns: TreeNode
+examples:
+- input: preorder = [3, 9, 20, 15, 7], inorder = [9, 3, 15, 20, 7]
+  output: '[3, 9, 20, null, null, 15, 7]'
+constraints:
+- 1 ≤ n ≤ 3000
+- values distinct
+hints:
+- Pre-order's first value is the root; its position in the in-order list splits left from right.
+editorial: Map each value to its in-order index. Recurse with an in-order range, consuming pre-order values left to right
+  as roots; build the left subtree before the right.
+complexity: O(n) time and space
+tests:
+  - {args: [[3, 9, 20, 15, 7], [9, 3, 15, 20, 7]], expected: [3, 9, 20, null, null, 15, 7]}
+  - {args: [[-1], [-1]], expected: [-1]}
+  - {args: [[1, 2], [2, 1]], expected: [1, 2]}
+hidden:
+  - {args: [[1, 2], [1, 2]], expected: [1, null, 2]}
+  - {args: [[8, 4, 2, 1, 3, 6, 5, 7, 12, 10, 14], [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 14]], expected: [8, 4, 12, 2, 6, 10, 14, 1, 3, 5, 7]}
+solutions:
+  python: |
+    class Solution:
+        def buildTree(self, preorder: List[int], inorder: List[int]) -> Optional[TreeNode]:
+            pos = {v: i for i, v in enumerate(inorder)}
+            it = iter(preorder)
+            def build(lo, hi):
+                if lo > hi: return None
+                v = next(it); node = TreeNode(v)
+                node.left = build(lo, pos[v] - 1)
+                node.right = build(pos[v] + 1, hi)
+                return node
+            return build(0, len(inorder) - 1)
+  go: |
+    func buildTree(preorder []int, inorder []int) *TreeNode {
+    	pos := map[int]int{}
+    	for i, v := range inorder {
+    		pos[v] = i
+    	}
+    	k := 0
+    	var build func(lo, hi int) *TreeNode
+    	build = func(lo, hi int) *TreeNode {
+    		if lo > hi {
+    			return nil
+    		}
+    		v := preorder[k]
+    		k++
+    		n := &TreeNode{Val: v}
+    		n.Left = build(lo, pos[v]-1)
+    		n.Right = build(pos[v]+1, hi)
+    		return n
+    	}
+    	return build(0, len(inorder)-1)
+    }
+  java: |
+    class Solution {
+        private Map<Integer, Integer> pos = new HashMap<>(); private int k; private int[] pre;
+        public TreeNode buildTree(int[] preorder, int[] inorder) {
+            pre = preorder; k = 0;
+            for (int i = 0; i < inorder.length; i++) pos.put(inorder[i], i);
+            return build(0, inorder.length - 1);
+        }
+        private TreeNode build(int lo, int hi) {
+            if (lo > hi) return null;
+            int v = pre[k++]; TreeNode n = new TreeNode(v);
+            n.left = build(lo, pos.get(v) - 1); n.right = build(pos.get(v) + 1, hi);
+            return n;
+        }
+    }

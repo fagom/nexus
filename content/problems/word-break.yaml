@@ -1,0 +1,71 @@
+title: Split Into Words
+difficulty: medium
+topics:
+- dynamic-programming
+- strings
+- hashing
+statement: Return `true` if `s` can be split into a sequence of one or more words from `words` (words may be reused).
+signature:
+  function: wordBreak
+  params:
+  - name: s
+    type: string
+  - name: words
+    type: string[]
+  returns: bool
+examples:
+- input: s = "applepenapple", words = ["apple", "pen"]
+  output: 'true'
+constraints:
+- 1 ≤ len(s) ≤ 300
+- 1 ≤ len(words) ≤ 1000
+hints:
+- ok[i] = can the first i characters be split?
+editorial: '`ok[0] = true`; `ok[i]` is true if some word ends at `i` and `ok[i − len(word)]` is true. Checking only word lengths
+  that exist keeps it fast.'
+complexity: O(n · W) time where W is the number of distinct word lengths × compare cost
+tests:
+  - {args: [leetcode, [leet, code]], expected: true}
+  - {args: [applepenapple, [apple, pen]], expected: true}
+  - {args: [catsandog, [cats, dog, sand, and, cat]], expected: false}
+hidden:
+  - {args: [a, [b]], expected: false}
+  - {args: [aaaaaaaaaaaaaaaaaaaaaaaaaaaaab, [a, aa, aaa, aaaa]], expected: false}
+  - {args: [cars, [car, ca, rs]], expected: true}
+solutions:
+  python: |
+    class Solution:
+        def wordBreak(self, s: str, words: List[str]) -> bool:
+            ws = set(words); lens = {len(w) for w in ws}
+            ok = [True] + [False] * len(s)
+            for i in range(1, len(s) + 1):
+                ok[i] = any(L <= i and ok[i - L] and s[i - L:i] in ws for L in lens)
+            return ok[-1]
+  go: |
+    func wordBreak(s string, words []string) bool {
+    	ws := map[string]bool{}
+    	for _, w := range words {
+    		ws[w] = true
+    	}
+    	ok := make([]bool, len(s)+1)
+    	ok[0] = true
+    	for i := 1; i <= len(s); i++ {
+    		for w := range ws {
+    			if L := len(w); L <= i && ok[i-L] && s[i-L:i] == w {
+    				ok[i] = true
+    				break
+    			}
+    		}
+    	}
+    	return ok[len(s)]
+    }
+  java: |
+    class Solution {
+        public boolean wordBreak(String s, String[] words) {
+            Set<String> ws = new HashSet<>(Arrays.asList(words));
+            boolean[] ok = new boolean[s.length() + 1]; ok[0] = true;
+            for (int i = 1; i <= s.length(); i++)
+                for (String w : ws) { int L = w.length(); if (L <= i && ok[i - L] && s.startsWith(w, i - L)) { ok[i] = true; break; } }
+            return ok[s.length()];
+        }
+    }

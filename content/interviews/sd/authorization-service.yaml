@@ -1,0 +1,56 @@
+kind: system-design
+title: Design a central permissions service
+level: L5–L7
+lesson: system-design/infrastructure-scale/authorization-service
+prompt: Design an authorization service that answers "can this user view this document?" for many products, with sharing through
+  groups and folders.
+scope_notes:
+- Millions of checks per second.
+- Groups nest several levels deep.
+- Revoked access must not be visible to newly written content.
+rubric:
+- id: model
+  title: Data model
+  weight: 1.25
+  must_mention:
+  - relation tuples
+  - nested groups
+  - rules for inheritance
+- id: api
+  title: API
+  weight: 0.75
+  must_mention:
+  - check
+  - write
+  - expand or list objects
+- id: consistency
+  title: Correctness under change
+  weight: 1.5
+  must_mention:
+  - new-enemy problem
+  - consistency token stored with content
+  - snapshot reads
+  staff_signals:
+  - external consistency
+- id: performance
+  title: Latency at scale
+  weight: 1.25
+  must_mention:
+  - caching subproblems
+  - request deduplication
+  - precomputed group index
+  - hot spots
+  staff_signals:
+  - tail latency hedging
+- id: reliability
+  title: Availability and safety
+  weight: 1.0
+  must_mention:
+  - fail closed
+  - regional replicas
+  - audit log
+  staff_signals:
+  - blast radius of a bad policy
+reference_answer: Store relationships as tuples object#relation@subject and evaluate check as graph reachability. Replicate
+  globally; each content version keeps a token so checks run at a snapshot at least that fresh. Cache intermediate results,
+  deduplicate in-flight work and maintain a flattened index for deep groups. Fail closed and log every decision path.

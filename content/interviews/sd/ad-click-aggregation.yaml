@@ -1,0 +1,50 @@
+kind: system-design
+title: Design ad click aggregation
+level: L5–L7
+lesson: system-design/product-scale/ad-click-aggregation
+prompt: Design the pipeline that turns billions of ad clicks into per-campaign counts used for dashboards and billing.
+scope_notes:
+- Dashboards within a minute.
+- Billing must be exact.
+- Events arrive late and duplicated.
+rubric:
+- id: requirements
+  title: Requirements and numbers
+  weight: 1.0
+  must_mention:
+  - two consumers with different accuracy
+  - late data bound
+- id: stream
+  title: Stream processing
+  weight: 1.25
+  must_mention:
+  - event time windows
+  - watermarks
+  - checkpoints
+- id: exact
+  title: Exactness
+  weight: 1.5
+  must_mention:
+  - deduplication by click id
+  - idempotent sink
+  - batch reconciliation from raw logs
+  staff_signals:
+  - exactly-once effect not delivery
+- id: skew
+  title: Skew and storage
+  weight: 1.0
+  must_mention:
+  - hot campaign splitting
+  - columnar store
+  - rollups
+- id: trust
+  title: Fraud and audit
+  weight: 1.0
+  must_mention:
+  - invalid click filtering
+  - immutable raw data
+  - corrections
+  staff_signals:
+  - backfill procedure
+reference_answer: Raw events are stored immutably and streamed; processors deduplicate and aggregate by event time with watermarks
+  into an analytics store for near-real-time views, while a batch job recomputes from raw data for billing and records corrections.

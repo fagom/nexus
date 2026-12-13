@@ -1,0 +1,807 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    pay:
+      kind: service
+      x: 0
+      y: 2.4
+      label: payment service
+    score:
+      kind: service
+      x: 3.2
+      y: 2.4
+      label: scoring
+      sub: < 100 ms
+    fs:
+      kind: featurestore
+      x: 3.2
+      y: 0
+      label: velocity features
+    rules:
+      kind: guardrail
+      x: 6.4
+      y: 0.8
+      label: rules
+    model:
+      kind: model
+      x: 6.4
+      y: 4
+      label: boosted trees
+    decide:
+      kind: service
+      x: 9.4
+      y: 2.4
+      label: decision
+      sub: approve · challenge · block
+    review:
+      kind: user
+      x: 12.2
+      y: 2.4
+      label: analyst review
+    stream:
+      kind: stream
+      x: 0
+      y: 4.8
+      label: transaction events
+    agg:
+      kind: worker
+      x: 0
+      y: 0
+      label: stream aggregator
+  links:
+    a:
+      from: pay
+      to: score
+      both: true
+    b:
+      from: fs
+      to: score
+      style: dashed
+    c:
+      from: score
+      to: rules
+    d:
+      from: score
+      to: model
+    e:
+      from: rules
+      to: decide
+    f:
+      from: model
+      to: decide
+    g:
+      from: decide
+      to: review
+      label: unsure
+    h:
+      from: pay
+      to: stream
+    i:
+      from: stream
+      to: agg
+      style: faint
+      via:
+      - - -1.6
+        - 4.8
+      - - -1.6
+        - 0
+    j:
+      from: agg
+      to: fs
+  flows:
+  - route:
+    - a
+    - d
+    - f
+    kind: req
+    rate: 1
+  - route:
+    - c
+    - e
+    kind: req
+    rate: 0.6
+  - route:
+    - h
+    kind: data
+    rate: 0.8
+goals:
+- text: Design the real-time scoring path
+  step: 3
+- text: Handle delayed labels and adversarial drift
+  step: 5
+steps:
+- short: Scope
+  chapter: setup
+  title: Decide within 100 ms
+  body:
+  - Approve, challenge or block each payment, with very few fraud examples.
+  scene:
+    entities:
+      pay:
+        kind: service
+        x: 0
+        y: 2.4
+        label: payment service
+      score:
+        kind: service
+        x: 3.2
+        y: 2.4
+        label: scoring
+        sub: < 100 ms
+    links:
+      a:
+        from: pay
+        to: score
+        both: true
+    flows:
+    - route:
+      - a
+      kind: req
+      bounce: true
+- short: Features
+  chapter: technique
+  title: Velocity and history
+  body:
+  - A stream aggregator keeps counts per card, device and account.
+  scene:
+    entities:
+      pay:
+        kind: service
+        x: 0
+        y: 2.4
+        label: payment service
+      score:
+        kind: service
+        x: 3.2
+        y: 2.4
+        label: scoring
+        sub: < 100 ms
+      fs:
+        kind: featurestore
+        x: 3.2
+        y: 0
+        label: velocity features
+        state: new
+      stream:
+        kind: stream
+        x: 0
+        y: 4.8
+        label: transaction events
+        state: new
+      agg:
+        kind: worker
+        x: 0
+        y: 0
+        label: stream aggregator
+        state: new
+    links:
+      a:
+        from: pay
+        to: score
+        both: true
+      b:
+        from: fs
+        to: score
+        style: dashed
+      h:
+        from: pay
+        to: stream
+      i:
+        from: stream
+        to: agg
+        style: faint
+        via:
+        - - -1.6
+          - 4.8
+        - - -1.6
+          - 0
+      j:
+        from: agg
+        to: fs
+    flows:
+    - route:
+      - h
+      - i
+      - j
+      kind: data
+    - route:
+      - b
+      kind: data
+- short: Two
+  chapter: solution
+  title: Rules and a model
+  body:
+  - Rules catch known patterns at once; the model generalises.
+  scene:
+    entities:
+      pay:
+        kind: service
+        x: 0
+        y: 2.4
+        label: payment service
+      score:
+        kind: service
+        x: 3.2
+        y: 2.4
+        label: scoring
+        sub: < 100 ms
+      fs:
+        kind: featurestore
+        x: 3.2
+        y: 0
+        label: velocity features
+      rules:
+        kind: guardrail
+        x: 6.4
+        y: 0.8
+        label: rules
+        state: new
+      model:
+        kind: model
+        x: 6.4
+        y: 4
+        label: boosted trees
+        state: new
+      stream:
+        kind: stream
+        x: 0
+        y: 4.8
+        label: transaction events
+      agg:
+        kind: worker
+        x: 0
+        y: 0
+        label: stream aggregator
+    links:
+      a:
+        from: pay
+        to: score
+        both: true
+      b:
+        from: fs
+        to: score
+        style: dashed
+      c:
+        from: score
+        to: rules
+      d:
+        from: score
+        to: model
+      h:
+        from: pay
+        to: stream
+      i:
+        from: stream
+        to: agg
+        style: faint
+        via:
+        - - -1.6
+          - 4.8
+        - - -1.6
+          - 0
+      j:
+        from: agg
+        to: fs
+    flows:
+    - route:
+      - a
+      - c
+      kind: req
+    - route:
+      - a
+      - d
+      kind: req
+- short: Decide
+  chapter: technique
+  title: Thresholds by expected cost
+  body:
+  - A false block loses a customer; a miss loses money.
+  scene:
+    entities:
+      pay:
+        kind: service
+        x: 0
+        y: 2.4
+        label: payment service
+      score:
+        kind: service
+        x: 3.2
+        y: 2.4
+        label: scoring
+        sub: < 100 ms
+      fs:
+        kind: featurestore
+        x: 3.2
+        y: 0
+        label: velocity features
+      rules:
+        kind: guardrail
+        x: 6.4
+        y: 0.8
+        label: rules
+      model:
+        kind: model
+        x: 6.4
+        y: 4
+        label: boosted trees
+      decide:
+        kind: service
+        x: 9.4
+        y: 2.4
+        label: decision
+        sub: approve · challenge · block
+        state: new
+      stream:
+        kind: stream
+        x: 0
+        y: 4.8
+        label: transaction events
+      agg:
+        kind: worker
+        x: 0
+        y: 0
+        label: stream aggregator
+    links:
+      a:
+        from: pay
+        to: score
+        both: true
+      b:
+        from: fs
+        to: score
+        style: dashed
+      c:
+        from: score
+        to: rules
+      d:
+        from: score
+        to: model
+      e:
+        from: rules
+        to: decide
+      f:
+        from: model
+        to: decide
+      h:
+        from: pay
+        to: stream
+      i:
+        from: stream
+        to: agg
+        style: faint
+        via:
+        - - -1.6
+          - 4.8
+        - - -1.6
+          - 0
+      j:
+        from: agg
+        to: fs
+    flows:
+    - route:
+      - a
+      - c
+      - e
+      kind: req
+    - route:
+      - a
+      - d
+      - f
+      kind: req
+- short: Review
+  chapter: tradeoff
+  title: People for the unsure
+  body:
+  - Their verdicts become labels.
+  scene:
+    entities:
+      pay:
+        kind: service
+        x: 0
+        y: 2.4
+        label: payment service
+      score:
+        kind: service
+        x: 3.2
+        y: 2.4
+        label: scoring
+        sub: < 100 ms
+      fs:
+        kind: featurestore
+        x: 3.2
+        y: 0
+        label: velocity features
+      rules:
+        kind: guardrail
+        x: 6.4
+        y: 0.8
+        label: rules
+      model:
+        kind: model
+        x: 6.4
+        y: 4
+        label: boosted trees
+      decide:
+        kind: service
+        x: 9.4
+        y: 2.4
+        label: decision
+        sub: approve · challenge · block
+      review:
+        kind: user
+        x: 12.2
+        y: 2.4
+        label: analyst review
+        state: new
+      stream:
+        kind: stream
+        x: 0
+        y: 4.8
+        label: transaction events
+      agg:
+        kind: worker
+        x: 0
+        y: 0
+        label: stream aggregator
+    links:
+      a:
+        from: pay
+        to: score
+        both: true
+      b:
+        from: fs
+        to: score
+        style: dashed
+      c:
+        from: score
+        to: rules
+      d:
+        from: score
+        to: model
+      e:
+        from: rules
+        to: decide
+      f:
+        from: model
+        to: decide
+      g:
+        from: decide
+        to: review
+        label: unsure
+      h:
+        from: pay
+        to: stream
+      i:
+        from: stream
+        to: agg
+        style: faint
+        via:
+        - - -1.6
+          - 4.8
+        - - -1.6
+          - 0
+      j:
+        from: agg
+        to: fs
+    flows:
+    - route:
+      - g
+      kind: req
+- short: Fail
+  chapter: insight
+  title: If scoring times out
+  body:
+  - Fall back to rules with conservative limits.
+  callout:
+    kind: interview
+    text: Blocked payments never get a true label. Say how you measure that bias.
+  scene:
+    entities:
+      pay:
+        kind: service
+        x: 0
+        y: 2.4
+        label: payment service
+      score:
+        kind: service
+        x: 3.2
+        y: 2.4
+        label: scoring
+        sub: < 100 ms
+      fs:
+        kind: featurestore
+        x: 3.2
+        y: 0
+        label: velocity features
+      rules:
+        kind: guardrail
+        x: 6.4
+        y: 0.8
+        label: rules
+      model:
+        kind: model
+        x: 6.4
+        y: 4
+        label: boosted trees
+        state: dead
+      decide:
+        kind: service
+        x: 9.4
+        y: 2.4
+        label: decision
+        sub: approve · challenge · block
+      review:
+        kind: user
+        x: 12.2
+        y: 2.4
+        label: analyst review
+      stream:
+        kind: stream
+        x: 0
+        y: 4.8
+        label: transaction events
+      agg:
+        kind: worker
+        x: 0
+        y: 0
+        label: stream aggregator
+    links:
+      a:
+        from: pay
+        to: score
+        both: true
+      b:
+        from: fs
+        to: score
+        style: dashed
+      c:
+        from: score
+        to: rules
+      d:
+        from: score
+        to: model
+      e:
+        from: rules
+        to: decide
+      f:
+        from: model
+        to: decide
+      g:
+        from: decide
+        to: review
+        label: unsure
+      h:
+        from: pay
+        to: stream
+      i:
+        from: stream
+        to: agg
+        style: faint
+        via:
+        - - -1.6
+          - 4.8
+        - - -1.6
+          - 0
+      j:
+        from: agg
+        to: fs
+    flows:
+    - route:
+      - a
+      - c
+      - e
+      kind: req
+- short: Threshold
+  chapter: technique
+  title: Price both mistakes
+  body:
+  - Compare expected fraud loss with the cost of friction, by amount.
+  callout:
+    kind: interview
+    text: '"Accuracy" is the wrong metric here, and say why.'
+  scene:
+    entities:
+      pay:
+        kind: service
+        x: 0
+        y: 2.4
+        label: payment service
+      score:
+        kind: service
+        x: 3.2
+        y: 2.4
+        label: scoring
+        sub: < 100 ms
+      fs:
+        kind: featurestore
+        x: 3.2
+        y: 0
+        label: velocity features
+      rules:
+        kind: guardrail
+        x: 6.4
+        y: 0.8
+        label: rules
+      model:
+        kind: model
+        x: 6.4
+        y: 4
+        label: boosted trees
+      decide:
+        kind: service
+        x: 9.4
+        y: 2.4
+        label: decision
+        sub: approve · challenge · block
+      review:
+        kind: user
+        x: 12.2
+        y: 2.4
+        label: analyst review
+      stream:
+        kind: stream
+        x: 0
+        y: 4.8
+        label: transaction events
+      agg:
+        kind: worker
+        x: 0
+        y: 0
+        label: stream aggregator
+    links:
+      a:
+        from: pay
+        to: score
+        both: true
+      b:
+        from: fs
+        to: score
+        style: dashed
+      c:
+        from: score
+        to: rules
+      d:
+        from: score
+        to: model
+      e:
+        from: rules
+        to: decide
+      f:
+        from: model
+        to: decide
+      g:
+        from: decide
+        to: review
+        label: unsure
+      h:
+        from: pay
+        to: stream
+      i:
+        from: stream
+        to: agg
+        style: faint
+        via:
+        - - -1.6
+          - 4.8
+        - - -1.6
+          - 0
+      j:
+        from: agg
+        to: fs
+    flows:
+    - route:
+      - a
+      - c
+      - e
+      kind: req
+    - route:
+      - a
+      - d
+      - f
+      kind: req
+- short: Shadow
+  chapter: insight
+  title: Try before you decline
+  body:
+  - Score live traffic without acting and review the disagreements.
+  callout:
+    kind: staff
+    text: A small random holdout is what keeps the labels honest.
+  scene:
+    entities:
+      pay:
+        kind: service
+        x: 0
+        y: 2.4
+        label: payment service
+      score:
+        kind: service
+        x: 3.2
+        y: 2.4
+        label: scoring
+        sub: < 100 ms
+      fs:
+        kind: featurestore
+        x: 3.2
+        y: 0
+        label: velocity features
+      rules:
+        kind: guardrail
+        x: 6.4
+        y: 0.8
+        label: rules
+      model:
+        kind: model
+        x: 6.4
+        y: 4
+        label: boosted trees
+      decide:
+        kind: service
+        x: 9.4
+        y: 2.4
+        label: decision
+        sub: approve · challenge · block
+      review:
+        kind: user
+        x: 12.2
+        y: 2.4
+        label: analyst review
+      stream:
+        kind: stream
+        x: 0
+        y: 4.8
+        label: transaction events
+      agg:
+        kind: worker
+        x: 0
+        y: 0
+        label: stream aggregator
+    links:
+      a:
+        from: pay
+        to: score
+        both: true
+      b:
+        from: fs
+        to: score
+        style: dashed
+      c:
+        from: score
+        to: rules
+      d:
+        from: score
+        to: model
+      e:
+        from: rules
+        to: decide
+      f:
+        from: model
+        to: decide
+      g:
+        from: decide
+        to: review
+        label: unsure
+      h:
+        from: pay
+        to: stream
+      i:
+        from: stream
+        to: agg
+        style: faint
+        via:
+        - - -1.6
+          - 4.8
+        - - -1.6
+          - 0
+      j:
+        from: agg
+        to: fs
+    flows:
+    - route:
+      - a
+      - c
+      kind: req
+    - route:
+      - a
+      - d
+      kind: req

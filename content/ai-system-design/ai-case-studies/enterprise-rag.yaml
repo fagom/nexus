@@ -1,0 +1,733 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    src:
+      kind: doc
+      x: 0
+      y: 4.6
+      label: wiki · drive · tickets
+      sub: 20M docs
+    ing:
+      kind: worker
+      x: 3
+      y: 4.6
+      label: connectors + chunker
+      sub: with ACLs
+    idx:
+      kind: vectordb
+      x: 6.4
+      y: 4.6
+      label: hybrid index
+      sub: 160M chunks
+    user:
+      kind: user
+      x: 0
+      y: 1.4
+      label: employee
+    q:
+      kind: service
+      x: 3
+      y: 1.4
+      label: query service
+      sub: rewrite · groups
+    ret:
+      kind: search
+      x: 6.4
+      y: 1.4
+      label: retrieve
+      sub: permission pre-filter
+    rr:
+      kind: reranker
+      x: 9.4
+      y: 1.4
+      label: rerank
+      sub: 50 → 8
+    llm:
+      kind: llm
+      x: 12.2
+      y: 1.4
+      label: answer + cite
+    dir:
+      kind: lock
+      x: 3
+      y: -0.8
+      label: identity groups
+  links:
+    a:
+      from: src
+      to: ing
+    b:
+      from: ing
+      to: idx
+    c:
+      from: user
+      to: q
+    d:
+      from: q
+      to: ret
+    e:
+      from: ret
+      to: idx
+      both: true
+    f:
+      from: ret
+      to: rr
+    g:
+      from: rr
+      to: llm
+    h:
+      from: dir
+      to: q
+      style: dashed
+  flows:
+  - route:
+    - a
+    - b
+    kind: data
+    rate: 0.7
+  - route:
+    - c
+    - d
+    - f
+    - g
+    kind: req
+    rate: 0.8
+goals:
+- text: Design permission-aware ingestion and retrieval
+  step: 3
+- text: Ground and evaluate answers
+  step: 5
+steps:
+- short: Scope
+  chapter: setup
+  title: Answer from company documents
+  body:
+  - With citations, and never showing what a user may not see.
+  scene:
+    entities:
+      user:
+        kind: user
+        x: 0
+        y: 1.4
+        label: employee
+      q:
+        kind: service
+        x: 3
+        y: 1.4
+        label: query service
+        sub: rewrite · groups
+    links:
+      c:
+        from: user
+        to: q
+    flows:
+    - route:
+      - c
+      kind: req
+- short: Ingest
+  chapter: technique
+  title: Chunk and index with permissions
+  body:
+  - Connectors parse documents and store each chunk with its access list.
+  scene:
+    entities:
+      src:
+        kind: doc
+        x: 0
+        y: 4.6
+        label: wiki · drive · tickets
+        sub: 20M docs
+        state: new
+      ing:
+        kind: worker
+        x: 3
+        y: 4.6
+        label: connectors + chunker
+        sub: with ACLs
+        state: new
+      idx:
+        kind: vectordb
+        x: 6.4
+        y: 4.6
+        label: hybrid index
+        sub: 160M chunks
+        state: new
+      user:
+        kind: user
+        x: 0
+        y: 1.4
+        label: employee
+      q:
+        kind: service
+        x: 3
+        y: 1.4
+        label: query service
+        sub: rewrite · groups
+    links:
+      a:
+        from: src
+        to: ing
+      b:
+        from: ing
+        to: idx
+      c:
+        from: user
+        to: q
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+- short: Retrieve
+  chapter: solution
+  title: Filter by the user's groups first
+  body:
+  - The model must never see a forbidden passage.
+  changes:
+  - + permission pre-filter
+  scene:
+    entities:
+      src:
+        kind: doc
+        x: 0
+        y: 4.6
+        label: wiki · drive · tickets
+        sub: 20M docs
+      ing:
+        kind: worker
+        x: 3
+        y: 4.6
+        label: connectors + chunker
+        sub: with ACLs
+      idx:
+        kind: vectordb
+        x: 6.4
+        y: 4.6
+        label: hybrid index
+        sub: 160M chunks
+      user:
+        kind: user
+        x: 0
+        y: 1.4
+        label: employee
+      q:
+        kind: service
+        x: 3
+        y: 1.4
+        label: query service
+        sub: rewrite · groups
+      ret:
+        kind: search
+        x: 6.4
+        y: 1.4
+        label: retrieve
+        sub: permission pre-filter
+        state: new
+      dir:
+        kind: lock
+        x: 3
+        y: -0.8
+        label: identity groups
+        state: new
+    links:
+      a:
+        from: src
+        to: ing
+      b:
+        from: ing
+        to: idx
+      c:
+        from: user
+        to: q
+      d:
+        from: q
+        to: ret
+      e:
+        from: ret
+        to: idx
+        both: true
+      h:
+        from: dir
+        to: q
+        style: dashed
+    flows:
+    - route:
+      - h
+      kind: ping
+    - route:
+      - c
+      - d
+      kind: req
+    - route:
+      - e
+      kind: req
+      bounce: true
+- short: Rank
+  chapter: technique
+  title: Rerank the shortlist
+  body:
+  - Fifty candidates become eight.
+  scene:
+    entities:
+      src:
+        kind: doc
+        x: 0
+        y: 4.6
+        label: wiki · drive · tickets
+        sub: 20M docs
+      ing:
+        kind: worker
+        x: 3
+        y: 4.6
+        label: connectors + chunker
+        sub: with ACLs
+      idx:
+        kind: vectordb
+        x: 6.4
+        y: 4.6
+        label: hybrid index
+        sub: 160M chunks
+      user:
+        kind: user
+        x: 0
+        y: 1.4
+        label: employee
+      q:
+        kind: service
+        x: 3
+        y: 1.4
+        label: query service
+        sub: rewrite · groups
+      ret:
+        kind: search
+        x: 6.4
+        y: 1.4
+        label: retrieve
+        sub: permission pre-filter
+      rr:
+        kind: reranker
+        x: 9.4
+        y: 1.4
+        label: rerank
+        sub: 50 → 8
+        state: new
+      dir:
+        kind: lock
+        x: 3
+        y: -0.8
+        label: identity groups
+    links:
+      a:
+        from: src
+        to: ing
+      b:
+        from: ing
+        to: idx
+      c:
+        from: user
+        to: q
+      d:
+        from: q
+        to: ret
+      e:
+        from: ret
+        to: idx
+        both: true
+      f:
+        from: ret
+        to: rr
+      h:
+        from: dir
+        to: q
+        style: dashed
+    flows:
+    - route:
+      - c
+      - d
+      - f
+      kind: req
+- short: Answer
+  chapter: technique
+  title: Cite, or say you don't know
+  body:
+  - The model answers only from the retrieved passages, cites them, and says when they don't contain the answer.
+  scene:
+    entities:
+      src:
+        kind: doc
+        x: 0
+        y: 4.6
+        label: wiki · drive · tickets
+        sub: 20M docs
+      ing:
+        kind: worker
+        x: 3
+        y: 4.6
+        label: connectors + chunker
+        sub: with ACLs
+      idx:
+        kind: vectordb
+        x: 6.4
+        y: 4.6
+        label: hybrid index
+        sub: 160M chunks
+      user:
+        kind: user
+        x: 0
+        y: 1.4
+        label: employee
+      q:
+        kind: service
+        x: 3
+        y: 1.4
+        label: query service
+        sub: rewrite · groups
+      ret:
+        kind: search
+        x: 6.4
+        y: 1.4
+        label: retrieve
+        sub: permission pre-filter
+      rr:
+        kind: reranker
+        x: 9.4
+        y: 1.4
+        label: rerank
+        sub: 50 → 8
+      llm:
+        kind: llm
+        x: 12.2
+        y: 1.4
+        label: answer + cite
+        state: new
+      dir:
+        kind: lock
+        x: 3
+        y: -0.8
+        label: identity groups
+    links:
+      a:
+        from: src
+        to: ing
+      b:
+        from: ing
+        to: idx
+      c:
+        from: user
+        to: q
+      d:
+        from: q
+        to: ret
+      e:
+        from: ret
+        to: idx
+        both: true
+      f:
+        from: ret
+        to: rr
+      g:
+        from: rr
+        to: llm
+      h:
+        from: dir
+        to: q
+        style: dashed
+    flows:
+    - route:
+      - c
+      - d
+      - f
+      - g
+      kind: req
+- short: Fresh
+  chapter: tradeoff
+  title: Deletions and permission changes
+  body:
+  - 'They must reach the index quickly: it is a security property, not housekeeping.'
+  callout:
+    kind: interview
+    text: Keep permission tests in the eval set and require them to pass.
+  scene:
+    entities:
+      src:
+        kind: doc
+        x: 0
+        y: 4.6
+        label: wiki · drive · tickets
+        sub: 20M docs
+      ing:
+        kind: worker
+        x: 3
+        y: 4.6
+        label: connectors + chunker
+        sub: with ACLs
+      idx:
+        kind: vectordb
+        x: 6.4
+        y: 4.6
+        label: hybrid index
+        sub: 160M chunks
+        state: hot
+      user:
+        kind: user
+        x: 0
+        y: 1.4
+        label: employee
+      q:
+        kind: service
+        x: 3
+        y: 1.4
+        label: query service
+        sub: rewrite · groups
+      ret:
+        kind: search
+        x: 6.4
+        y: 1.4
+        label: retrieve
+        sub: permission pre-filter
+      rr:
+        kind: reranker
+        x: 9.4
+        y: 1.4
+        label: rerank
+        sub: 50 → 8
+      llm:
+        kind: llm
+        x: 12.2
+        y: 1.4
+        label: answer + cite
+      dir:
+        kind: lock
+        x: 3
+        y: -0.8
+        label: identity groups
+    links:
+      a:
+        from: src
+        to: ing
+      b:
+        from: ing
+        to: idx
+      c:
+        from: user
+        to: q
+      d:
+        from: q
+        to: ret
+      e:
+        from: ret
+        to: idx
+        both: true
+      f:
+        from: ret
+        to: rr
+      g:
+        from: rr
+        to: llm
+      h:
+        from: dir
+        to: q
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+      rate: 0.7
+    - route:
+      - c
+      - d
+      - f
+      - g
+      kind: req
+      rate: 0.8
+- short: Revoke
+  chapter: problem
+  title: Access removed a minute ago
+  body:
+  - Copied permissions lag, so re-check the few passages you are about to use.
+  callout:
+    kind: warning
+    text: A leaked document is the failure that ends the project.
+  scene:
+    entities:
+      src:
+        kind: doc
+        x: 0
+        y: 4.6
+        label: wiki · drive · tickets
+        sub: 20M docs
+      ing:
+        kind: worker
+        x: 3
+        y: 4.6
+        label: connectors + chunker
+        sub: with ACLs
+      idx:
+        kind: vectordb
+        x: 6.4
+        y: 4.6
+        label: hybrid index
+        sub: 160M chunks
+      user:
+        kind: user
+        x: 0
+        y: 1.4
+        label: employee
+      q:
+        kind: service
+        x: 3
+        y: 1.4
+        label: query service
+        sub: rewrite · groups
+      ret:
+        kind: search
+        x: 6.4
+        y: 1.4
+        label: retrieve
+        sub: permission pre-filter
+      rr:
+        kind: reranker
+        x: 9.4
+        y: 1.4
+        label: rerank
+        sub: 50 → 8
+      llm:
+        kind: llm
+        x: 12.2
+        y: 1.4
+        label: answer + cite
+      dir:
+        kind: lock
+        x: 3
+        y: -0.8
+        label: identity groups
+    links:
+      a:
+        from: src
+        to: ing
+      b:
+        from: ing
+        to: idx
+      c:
+        from: user
+        to: q
+      d:
+        from: q
+        to: ret
+      e:
+        from: ret
+        to: idx
+        both: true
+      f:
+        from: ret
+        to: rr
+      g:
+        from: rr
+        to: llm
+      h:
+        from: dir
+        to: q
+        style: dashed
+    flows:
+    - route:
+      - h
+      kind: ping
+    - route:
+      - c
+      - d
+      kind: req
+- short: Parse
+  chapter: insight
+  title: Bad text in, bad answers out
+  body:
+  - Tables, headings and scans need care, and samples need eyes.
+  callout:
+    kind: staff
+    text: Measure retrieval and generation separately.
+  scene:
+    entities:
+      src:
+        kind: doc
+        x: 0
+        y: 4.6
+        label: wiki · drive · tickets
+        sub: 20M docs
+      ing:
+        kind: worker
+        x: 3
+        y: 4.6
+        label: connectors + chunker
+        sub: with ACLs
+        state: hot
+      idx:
+        kind: vectordb
+        x: 6.4
+        y: 4.6
+        label: hybrid index
+        sub: 160M chunks
+      user:
+        kind: user
+        x: 0
+        y: 1.4
+        label: employee
+      q:
+        kind: service
+        x: 3
+        y: 1.4
+        label: query service
+        sub: rewrite · groups
+      ret:
+        kind: search
+        x: 6.4
+        y: 1.4
+        label: retrieve
+        sub: permission pre-filter
+      rr:
+        kind: reranker
+        x: 9.4
+        y: 1.4
+        label: rerank
+        sub: 50 → 8
+      llm:
+        kind: llm
+        x: 12.2
+        y: 1.4
+        label: answer + cite
+      dir:
+        kind: lock
+        x: 3
+        y: -0.8
+        label: identity groups
+    links:
+      a:
+        from: src
+        to: ing
+      b:
+        from: ing
+        to: idx
+      c:
+        from: user
+        to: q
+      d:
+        from: q
+        to: ret
+      e:
+        from: ret
+        to: idx
+        both: true
+      f:
+        from: ret
+        to: rr
+      g:
+        from: rr
+        to: llm
+      h:
+        from: dir
+        to: q
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      kind: data

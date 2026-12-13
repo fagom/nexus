@@ -1,0 +1,464 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    demand:
+      kind: panel
+      x: 0
+      y: 0
+      w: 3.4
+      h: 2.4
+      label: demand
+      lines:
+      - 2M DAU × 30 req
+      - avg 700 req/s
+      - peak ×4 → 2.8k
+      - growth 3× / 18 mo
+    fleet:
+      kind: panel
+      x: 4.2
+      y: 0
+      w: 3.4
+      h: 2.4
+      label: fleet
+      lines:
+      - 800 req/s per box
+      - ÷ 70% target
+      - × 1.5 zone loss
+      - → 8 boxes
+    cost:
+      kind: panel
+      x: 8.4
+      y: 0
+      w: 3.4
+      h: 2.4
+      label: unit cost
+      lines:
+      - compute 18%
+      - egress 61% ← lever
+      - storage 21%
+      - $0.42 / user-month
+    lb:
+      kind: lb
+      x: 4.2
+      y: 3.6
+      label: LB
+    z1:
+      kind: server
+      x: 6.4
+      y: 3.6
+      label: zone a ×3
+    z2:
+      kind: server
+      x: 8.6
+      y: 3.6
+      label: zone b ×3
+    z3:
+      kind: server
+      x: 10.8
+      y: 3.6
+      label: zone c ×2
+  links:
+    a:
+      from: demand
+      to: fleet
+    b:
+      from: fleet
+      to: cost
+    c:
+      from: lb
+      to: z1
+    d:
+      from: lb
+      to: z2
+      via:
+      - - 6.4
+        - 4.6
+      - - 8.6
+        - 4.6
+    e:
+      from: lb
+      to: z3
+      via:
+      - - 6.4
+        - 5
+      - - 10.8
+        - 5
+  flows:
+  - route:
+    - a
+    - b
+    kind: data
+    rate: 0.5
+  - route:
+    - c
+    kind: req
+    rate: 1
+goals:
+- text: Build a capacity model from load tests and growth
+  step: 2
+- text: Identify the main cost drivers and levers in a design
+  step: 3
+steps:
+- short: Demand
+  chapter: setup
+  title: Start from the load
+  body:
+  - Estimate peak requests per second from users and behaviour, not the daily average.
+  scene:
+    entities:
+      demand:
+        kind: panel
+        x: 0
+        y: 0
+        w: 3.4
+        h: 2.4
+        label: demand
+        lines:
+        - 2M DAU × 30 req
+        - avg 700 req/s
+        - peak ×4 → 2.8k
+        - growth 3× / 18 mo
+      fleet:
+        kind: panel
+        x: 4.2
+        y: 0
+        w: 3.4
+        h: 2.4
+        label: fleet
+        lines:
+        - 800 req/s per box
+        - ÷ 70% target
+        - × 1.5 zone loss
+        - → 8 boxes
+    links:
+      a:
+        from: demand
+        to: fleet
+    flows:
+    - route:
+      - a
+      kind: data
+- short: Unit
+  chapter: technique
+  title: Measure what one server can do
+  body:
+  - Load-test one instance until latency breaks the target. Fleet size is peak ÷ per-instance rate, divided by a
+    target utilisation such as 60%.
+  scene:
+    entities:
+      demand:
+        kind: panel
+        x: 0
+        y: 0
+        w: 3.4
+        h: 2.4
+        label: demand
+        lines:
+        - 2M DAU × 30 req
+        - avg 700 req/s
+        - peak ×4 → 2.8k
+        - growth 3× / 18 mo
+      fleet:
+        kind: panel
+        x: 4.2
+        y: 0
+        w: 3.4
+        h: 2.4
+        label: fleet
+        lines:
+        - 800 req/s per box
+        - ÷ 70% target
+        - × 1.5 zone loss
+        - → 8 boxes
+        state: hot
+    links:
+      a:
+        from: demand
+        to: fleet
+    flows: []
+- short: Redundancy
+  chapter: solution
+  title: Add room for a lost zone
+  body:
+  - With three zones, two must carry the whole peak, so provision 1.5 times what you need.
+  scene:
+    entities:
+      demand:
+        kind: panel
+        x: 0
+        y: 0
+        w: 3.4
+        h: 2.4
+        label: demand
+        lines:
+        - 2M DAU × 30 req
+        - avg 700 req/s
+        - peak ×4 → 2.8k
+        - growth 3× / 18 mo
+      fleet:
+        kind: panel
+        x: 4.2
+        y: 0
+        w: 3.4
+        h: 2.4
+        label: fleet
+        lines:
+        - 800 req/s per box
+        - ÷ 70% target
+        - × 1.5 zone loss
+        - → 8 boxes
+      lb:
+        kind: lb
+        x: 4.2
+        y: 3.6
+        label: LB
+        state: new
+      z1:
+        kind: server
+        x: 6.4
+        y: 3.6
+        label: zone a ×3
+        state: new
+      z2:
+        kind: server
+        x: 8.6
+        y: 3.6
+        label: zone b ×3
+        state: new
+      z3:
+        kind: server
+        x: 10.8
+        y: 3.6
+        label: zone c ×2
+        state: dead
+    links:
+      a:
+        from: demand
+        to: fleet
+      c:
+        from: lb
+        to: z1
+      d:
+        from: lb
+        to: z2
+        via:
+        - - 6.4
+          - 4.6
+        - - 8.6
+          - 4.6
+      e:
+        from: lb
+        to: z3
+        via:
+        - - 6.4
+          - 5
+        - - 10.8
+          - 5
+    flows:
+    - route:
+      - c
+      kind: req
+    - route:
+      - d
+      kind: req
+    - route:
+      - e
+      kind: req
+- short: Cost
+  chapter: technique
+  title: Cost per unit of business
+  body:
+  - Track cost per order or per thousand requests. It shows whether growth is getting cheaper or more expensive.
+  scene:
+    entities:
+      demand:
+        kind: panel
+        x: 0
+        y: 0
+        w: 3.4
+        h: 2.4
+        label: demand
+        lines:
+        - 2M DAU × 30 req
+        - avg 700 req/s
+        - peak ×4 → 2.8k
+        - growth 3× / 18 mo
+      fleet:
+        kind: panel
+        x: 4.2
+        y: 0
+        w: 3.4
+        h: 2.4
+        label: fleet
+        lines:
+        - 800 req/s per box
+        - ÷ 70% target
+        - × 1.5 zone loss
+        - → 8 boxes
+      cost:
+        kind: panel
+        x: 8.4
+        y: 0
+        w: 3.4
+        h: 2.4
+        label: unit cost
+        lines:
+        - compute 18%
+        - egress 61% ← lever
+        - storage 21%
+        - $0.42 / user-month
+        state: new
+      lb:
+        kind: lb
+        x: 4.2
+        y: 3.6
+        label: LB
+      z1:
+        kind: server
+        x: 6.4
+        y: 3.6
+        label: zone a ×3
+      z2:
+        kind: server
+        x: 8.6
+        y: 3.6
+        label: zone b ×3
+      z3:
+        kind: server
+        x: 10.8
+        y: 3.6
+        label: zone c ×2
+    links:
+      a:
+        from: demand
+        to: fleet
+      b:
+        from: fleet
+        to: cost
+      c:
+        from: lb
+        to: z1
+      d:
+        from: lb
+        to: z2
+        via:
+        - - 6.4
+          - 4.6
+        - - 8.6
+          - 4.6
+      e:
+        from: lb
+        to: z3
+        via:
+        - - 6.4
+          - 5
+        - - 10.8
+          - 5
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+- short: Levers
+  chapter: tradeoff
+  title: Where the money goes
+  body:
+  - Right-size, autoscale the daily curve, commit to a baseline, use spot for retryable work, and check data transfer
+    and storage tiers.
+  callout:
+    kind: staff
+    text: 'Bring a number and a lever: what it costs, what halves it, what risk that adds.'
+  scene:
+    entities:
+      demand:
+        kind: panel
+        x: 0
+        y: 0
+        w: 3.4
+        h: 2.4
+        label: demand
+        lines:
+        - 2M DAU × 30 req
+        - avg 700 req/s
+        - peak ×4 → 2.8k
+        - growth 3× / 18 mo
+      fleet:
+        kind: panel
+        x: 4.2
+        y: 0
+        w: 3.4
+        h: 2.4
+        label: fleet
+        lines:
+        - 800 req/s per box
+        - ÷ 70% target
+        - × 1.5 zone loss
+        - → 8 boxes
+      cost:
+        kind: panel
+        x: 8.4
+        y: 0
+        w: 3.4
+        h: 2.4
+        label: unit cost
+        lines:
+        - compute 18%
+        - egress 61% ← lever
+        - storage 21%
+        - $0.42 / user-month
+      lb:
+        kind: lb
+        x: 4.2
+        y: 3.6
+        label: LB
+      z1:
+        kind: server
+        x: 6.4
+        y: 3.6
+        label: zone a ×3
+      z2:
+        kind: server
+        x: 8.6
+        y: 3.6
+        label: zone b ×3
+      z3:
+        kind: server
+        x: 10.8
+        y: 3.6
+        label: zone c ×2
+    links:
+      a:
+        from: demand
+        to: fleet
+      b:
+        from: fleet
+        to: cost
+      c:
+        from: lb
+        to: z1
+      d:
+        from: lb
+        to: z2
+        via:
+        - - 6.4
+          - 4.6
+        - - 8.6
+          - 4.6
+      e:
+        from: lb
+        to: z3
+        via:
+        - - 6.4
+          - 5
+        - - 10.8
+          - 5
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+      rate: 0.5
+    - route:
+      - c
+      kind: req
+      rate: 1

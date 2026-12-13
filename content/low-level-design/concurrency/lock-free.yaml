@@ -1,0 +1,512 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    t1:
+      kind: worker
+      x: 0.0
+      y: 1.0
+      label: thread 1
+    t2:
+      kind: worker
+      x: 0.0
+      y: 4.0
+      label: thread 2
+    head:
+      kind: db
+      x: 5.0
+      y: 2.4
+      label: head
+    na:
+      kind: doc
+      x: 9.0
+      y: 0.6
+      label: node A
+    nb:
+      kind: doc
+      x: 9.0
+      y: 2.4
+      label: node B
+    nc:
+      kind: doc
+      x: 9.0
+      y: 4.2
+      label: node C
+    ver:
+      kind: note
+      x: 5.0
+      y: 5.0
+      label: version 42
+  links:
+    a:
+      from: t1
+      to: head
+      label: CAS
+    b:
+      from: t2
+      to: head
+      label: CAS
+    c:
+      from: head
+      to: na
+    d:
+      from: na
+      to: nb
+    e:
+      from: nb
+      to: nc
+  flows: []
+title: Compare-and-Swap and Concurrent Collections
+level: staff
+minutes: 35
+summary: Optimistic updates, lock-free structures, the ABA problem, and which library collection to reach for.
+key_points:
+- CAS changes a value only if it is still what you read.
+- Lock-free means some thread always progresses, not that yours will.
+- 'ABA: the value returns to A although the world changed.'
+- Use library structures before writing your own.
+interview:
+- q: Is lock-free always faster?
+  a: No. Under heavy contention retries waste work; measure against a lock.
+  level: advanced
+- q: How is ABA avoided?
+  a: Version the reference, or rely on garbage collection so a node in use cannot be reused.
+  level: advanced
+code:
+- title: A compare-and-swap loop
+  note: A simulated CAS in Python, real ones in Go and Java.
+  python: |
+    import threading
+
+    class AtomicInt:
+        """CPython has no public compare-and-swap, so this simulates the hardware instruction."""
+        def __init__(self):
+            self.value = 0
+            self._hw = threading.Lock()
+
+        def compare_and_set(self, expected, new):
+            with self._hw:
+                if self.value != expected:
+                    return False
+                self.value = new
+                return True
+
+    counter, retries = AtomicInt(), []
+
+    def add():
+        for _ in range(300):
+            while True:                       # the lock-free pattern: read, compute, try, retry
+                seen = counter.value
+                if counter.compare_and_set(seen, seen + 1):
+                    break
+                retries.append(1)
+
+    threads = [threading.Thread(target=add) for _ in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    print("count", counter.value, "of 2400; retried", len(retries), "times")
+  go: "package main\n\nimport (\n\t\"fmt\"\n\t\"sync\"\n\t\"sync/atomic\"\n)\n\ntype node struct {\n\tvalue int\n\
+    \tnext  *node\n}\n\n// Stack is a Treiber stack: push and pop swing the head pointer with compare-and-swap.\n\
+    type Stack struct{ head atomic.Pointer[node] }\n\nfunc (s *Stack) Push(v int) {\n\tn := &node{value: v}\n\t\
+    for {\n\t\tn.next = s.head.Load()\n\t\tif s.head.CompareAndSwap(n.next, n) {\n\t\t\treturn\n\t\t}\n\t}\n}\n\n\
+    func (s *Stack) Pop() (int, bool) {\n\tfor {\n\t\th := s.head.Load()\n\t\tif h == nil {\n\t\t\treturn 0, false\n\
+    \t\t}\n\t\tif s.head.CompareAndSwap(h, h.next) {\n\t\t\treturn h.value, true\n\t\t}\n\t}\n}\n\nfunc main() {\n\
+    \tvar s Stack\n\tvar wg sync.WaitGroup\n\tfor i := range 1000 {\n\t\twg.Add(1)\n\t\tgo func() { defer wg.Done();\
+    \ s.Push(i) }()\n\t}\n\twg.Wait()\n\tsum, count := 0, 0\n\tfor v, ok := s.Pop(); ok; v, ok = s.Pop() {\n\t\t\
+    sum, count = sum+v, count+1\n\t}\n\tfmt.Println(count, \"items popped, sum\", sum)\n}\n"
+  java: |
+    import java.util.concurrent.*;
+    import java.util.concurrent.atomic.*;
+
+    public class Main {
+        public static void main(String[] args) throws Exception {
+            var max = new AtomicInteger();
+            var hits = new LongAdder();                         // many cells: less contention than one atomic
+            var seen = new ConcurrentHashMap<String, Integer>();
+            try (var pool = Executors.newFixedThreadPool(8)) {
+                for (int i = 0; i < 8000; i++) {
+                    int v = i;
+                    pool.submit(() -> {
+                        int cur;
+                        do { cur = max.get(); } while (v > cur && !max.compareAndSet(cur, v));
+                        hits.increment();
+                        seen.merge("key" + (v % 4), 1, Integer::sum);   // atomic per key
+                    });
+                }
+            }
+            System.out.println("max " + max.get() + ", hits " + hits.sum() + ", per key " + new java.util.TreeMap<>(seen));
+        }
+    }
+goals:
+- text: Write a compare-and-swap retry loop
+  step: 2
+- text: Know the progress guarantees and their limits
+  step: 4
+- text: Pick the right concurrent collection
+  step: 5
+steps:
+- short: Optimism
+  chapter: setup
+  title: Try, do not lock
+  body:
+  - Read the current value, compute the new one, and swap only if nothing changed.
+  scene:
+    entities:
+      t1:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: thread 1
+      head:
+        kind: db
+        x: 5.0
+        y: 2.4
+        label: head
+    links:
+      a:
+        from: t1
+        to: head
+        label: CAS
+    flows:
+    - route:
+      - a
+      kind: req
+- short: Retry
+  chapter: technique
+  title: Losing is fine
+  body:
+  - A thread whose swap fails reads again and repeats. No thread ever holds anything.
+  changes:
+  - + CAS loop
+  scene:
+    entities:
+      t1:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: thread 1
+      t2:
+        kind: worker
+        x: 0.0
+        y: 4.0
+        label: thread 2
+        state: new
+      head:
+        kind: db
+        x: 5.0
+        y: 2.4
+        label: head
+    links:
+      a:
+        from: t1
+        to: head
+        label: CAS
+      b:
+        from: t2
+        to: head
+        label: CAS
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - b
+      kind: err
+- short: Stack
+  chapter: solution
+  title: Swing one pointer
+  body:
+  - Push sets the new node's next to the head, then swaps head. Pop swaps head to its next.
+  scene:
+    entities:
+      t1:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: thread 1
+      t2:
+        kind: worker
+        x: 0.0
+        y: 4.0
+        label: thread 2
+      head:
+        kind: db
+        x: 5.0
+        y: 2.4
+        label: head
+      na:
+        kind: doc
+        x: 9.0
+        y: 0.6
+        label: node A
+        state: new
+      nb:
+        kind: doc
+        x: 9.0
+        y: 2.4
+        label: node B
+        state: new
+      nc:
+        kind: doc
+        x: 9.0
+        y: 4.2
+        label: node C
+        state: new
+    links:
+      a:
+        from: t1
+        to: head
+        label: CAS
+      b:
+        from: t2
+        to: head
+        label: CAS
+      c:
+        from: head
+        to: na
+      d:
+        from: na
+        to: nb
+      e:
+        from: nb
+        to: nc
+    flows:
+    - route:
+      - a
+      - c
+      - d
+      - e
+      kind: req
+- short: ABA
+  chapter: problem
+  title: Same value, different world
+  body:
+  - Head was A, became B, then A again. The swap succeeds on stale assumptions.
+  callout:
+    kind: warning
+    text: This bites hardest where memory is reused manually.
+  scene:
+    entities:
+      t1:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: thread 1
+      t2:
+        kind: worker
+        x: 0.0
+        y: 4.0
+        label: thread 2
+      head:
+        kind: db
+        x: 5.0
+        y: 2.4
+        label: head
+        state: hot
+      na:
+        kind: doc
+        x: 9.0
+        y: 0.6
+        label: node A
+        state: hot
+      nb:
+        kind: doc
+        x: 9.0
+        y: 2.4
+        label: node B
+      nc:
+        kind: doc
+        x: 9.0
+        y: 4.2
+        label: node C
+    links:
+      a:
+        from: t1
+        to: head
+        label: CAS
+      b:
+        from: t2
+        to: head
+        label: CAS
+      c:
+        from: head
+        to: na
+      d:
+        from: na
+        to: nb
+      e:
+        from: nb
+        to: nc
+    flows: []
+- short: Versions
+  chapter: technique
+  title: Count changes
+  body:
+  - Swap the pointer together with a counter so old readers fail.
+  scene:
+    entities:
+      t1:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: thread 1
+      t2:
+        kind: worker
+        x: 0.0
+        y: 4.0
+        label: thread 2
+      head:
+        kind: db
+        x: 5.0
+        y: 2.4
+        label: head
+        tags:
+        - text: v42
+          tone: amber
+      na:
+        kind: doc
+        x: 9.0
+        y: 0.6
+        label: node A
+      nb:
+        kind: doc
+        x: 9.0
+        y: 2.4
+        label: node B
+      nc:
+        kind: doc
+        x: 9.0
+        y: 4.2
+        label: node C
+      ver:
+        kind: note
+        x: 5.0
+        y: 5.0
+        label: version 42
+        state: new
+    links:
+      a:
+        from: t1
+        to: head
+        label: CAS
+      b:
+        from: t2
+        to: head
+        label: CAS
+      c:
+        from: head
+        to: na
+      d:
+        from: na
+        to: nb
+      e:
+        from: nb
+        to: nc
+    flows: []
+- short: Library
+  chapter: recap
+  title: Reach for these
+  body:
+  - Concurrent maps, blocking queues, adders and atomics are written by people who test them for a living.
+  scene:
+    entities:
+      t1:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: thread 1
+      t2:
+        kind: worker
+        x: 0.0
+        y: 4.0
+        label: thread 2
+      head:
+        kind: db
+        x: 5.0
+        y: 2.4
+        label: head
+    links:
+      a:
+        from: t1
+        to: head
+        label: CAS
+      b:
+        from: t2
+        to: head
+        label: CAS
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - b
+      kind: req
+- short: Limits
+  chapter: tradeoff
+  title: One word at a time
+  body:
+  - An invariant over several locations is very hard without locks. That is usually the reason to use one.
+  callout:
+    kind: staff
+    text: Say "I would use a mutex here and measure" unless the interviewer asks for the lock-free version.
+  scene:
+    entities:
+      t1:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: thread 1
+      t2:
+        kind: worker
+        x: 0.0
+        y: 4.0
+        label: thread 2
+      head:
+        kind: db
+        x: 5.0
+        y: 2.4
+        label: head
+      na:
+        kind: doc
+        x: 9.0
+        y: 0.6
+        label: node A
+        state: new
+      nb:
+        kind: doc
+        x: 9.0
+        y: 2.4
+        label: node B
+        state: new
+      nc:
+        kind: doc
+        x: 9.0
+        y: 4.2
+        label: node C
+        state: new
+      ver:
+        kind: note
+        x: 5.0
+        y: 5.0
+        label: version 42
+        state: new
+    links:
+      a:
+        from: t1
+        to: head
+        label: CAS
+      b:
+        from: t2
+        to: head
+        label: CAS
+      c:
+        from: head
+        to: na
+      d:
+        from: na
+        to: nb
+      e:
+        from: nb
+        to: nc
+    flows: []

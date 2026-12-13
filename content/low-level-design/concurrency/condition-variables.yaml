@@ -1,0 +1,574 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    c:
+      kind: worker
+      x: 0.0
+      y: 2.4
+      label: consumer
+    p:
+      kind: worker
+      x: 11.0
+      y: 2.4
+      label: producer
+    lk:
+      kind: lock
+      x: 5.5
+      y: 2.4
+      label: lock
+    q:
+      kind: queue
+      x: 5.5
+      y: 4.6
+      label: items
+    cv:
+      kind: note
+      x: 5.5
+      y: 0.0
+      label: waiting room
+  links:
+    a:
+      from: c
+      to: lk
+    b:
+      from: c
+      to: cv
+      style: dashed
+      label: wait
+    c:
+      from: p
+      to: lk
+    d:
+      from: p
+      to: q
+    e:
+      from: p
+      to: cv
+      style: dashed
+      label: notify
+    f:
+      from: cv
+      to: c
+      style: dashed
+      label: wake
+    g:
+      from: c
+      to: q
+  flows: []
+title: Condition Variables and Monitors
+level: advanced
+minutes: 30
+summary: Sleeping until something becomes true — wait, notify, the while loop, and lost wake-ups.
+key_points:
+- A condition variable always belongs with a lock and a predicate.
+- wait releases the lock and reacquires it before returning.
+- Always wait in a while loop.
+- Change the state under the lock, then notify.
+interview:
+- q: What is a lost wake-up?
+  a: A notification sent before the other thread started waiting. Holding the lock while checking and waiting prevents
+    it.
+  level: advanced
+- q: notify or notifyAll?
+  a: notifyAll unless every waiter waits for the same thing and only one can proceed.
+  level: advanced
+code:
+- title: A latch built from a condition
+  note: Start the waiter first and the workers after.
+  python: |
+    import threading
+
+    class Latch:
+        """Wait until `count` events have happened."""
+        def __init__(self, count):
+            self.count = count
+            self.cond = threading.Condition()
+
+        def done(self):
+            with self.cond:
+                self.count -= 1
+                if self.count == 0:
+                    self.cond.notify_all()
+
+        def wait(self):
+            with self.cond:
+                while self.count > 0:       # always re-check: wake-ups can be spurious
+                    self.cond.wait()        # releases the lock while asleep
+
+    latch, log = Latch(3), []
+
+    def worker(i):
+        log.append(f"worker {i} ready")
+        latch.done()
+
+    def starter():
+        latch.wait()
+        log.append("all ready, starting")
+
+    threads = [threading.Thread(target=starter)] + [threading.Thread(target=worker, args=(i,)) for i in range(3)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    print(*log, sep="\n")
+  go: "package main\n\nimport (\n\t\"fmt\"\n\t\"sync\"\n)\n\ntype Latch struct {\n\tmu    sync.Mutex\n\tcond  *sync.Cond\n\
+    \tcount int\n}\n\nfunc NewLatch(n int) *Latch {\n\tl := &Latch{count: n}\n\tl.cond = sync.NewCond(&l.mu)\n\t\
+    return l\n}\n\nfunc (l *Latch) Done() {\n\tl.mu.Lock()\n\tdefer l.mu.Unlock()\n\tl.count--\n\tif l.count ==\
+    \ 0 {\n\t\tl.cond.Broadcast()\n\t}\n}\n\nfunc (l *Latch) Wait() {\n\tl.mu.Lock()\n\tdefer l.mu.Unlock()\n\t\
+    for l.count > 0 {\n\t\tl.cond.Wait() // unlocks while asleep, locks again on waking\n\t}\n}\n\nfunc main() {\n\
+    \tlatch := NewLatch(3)\n\tdone := make(chan struct{})\n\tgo func() {\n\t\tlatch.Wait()\n\t\tfmt.Println(\"all\
+    \ ready, starting\")\n\t\tclose(done)\n\t}()\n\tfor i := range 3 {\n\t\tgo func() {\n\t\t\tfmt.Println(\"worker\"\
+    , i, \"ready\")\n\t\t\tlatch.Done()\n\t\t}()\n\t}\n\t<-done\n}\n"
+  java: |
+    public class Main {
+        static class Latch {
+            private int count;
+            Latch(int count) { this.count = count; }
+            synchronized void done() { if (--count == 0) notifyAll(); }
+            synchronized void await() throws InterruptedException {
+                while (count > 0) wait();   // releases the monitor while asleep
+            }
+        }
+
+        public static void main(String[] args) throws Exception {
+            Latch latch = new Latch(3);
+            Thread starter = new Thread(() -> {
+                try {
+                    latch.await();
+                    System.out.println("all ready, starting");
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+            starter.start();
+            for (int i = 0; i < 3; i++) {
+                int id = i;
+                new Thread(() -> { System.out.println("worker " + id + " ready"); latch.done(); }).start();
+            }
+            starter.join();
+        }
+    }
+practice:
+- bounded-blocking-queue
+goals:
+- text: Use wait and notify correctly
+  step: 2
+- text: Explain why the condition is re-checked in a loop
+  step: 4
+- text: Choose between notify one and notify all
+  step: 5
+steps:
+- short: Problem
+  chapter: problem
+  title: Nothing to take yet
+  body:
+  - A consumer finds the queue empty. Looping and checking burns a core; sleeping a fixed time adds delay.
+  scene:
+    entities:
+      c:
+        kind: worker
+        x: 0.0
+        y: 2.4
+        label: consumer
+      lk:
+        kind: lock
+        x: 5.5
+        y: 2.4
+        label: lock
+      q:
+        kind: queue
+        x: 5.5
+        y: 4.6
+        label: items
+    links:
+      a:
+        from: c
+        to: lk
+      g:
+        from: c
+        to: q
+    flows:
+    - route:
+      - a
+      kind: req
+- short: Wait
+  chapter: technique
+  title: Release and sleep, atomically
+  body:
+  - wait gives up the lock and parks in one step, so no notification can slip between checking and sleeping.
+  scene:
+    entities:
+      c:
+        kind: worker
+        x: 0.0
+        y: 2.4
+        label: consumer
+      lk:
+        kind: lock
+        x: 5.5
+        y: 2.4
+        label: lock
+      q:
+        kind: queue
+        x: 5.5
+        y: 4.6
+        label: items
+      cv:
+        kind: note
+        x: 5.5
+        y: 0.0
+        label: waiting room
+        state: new
+    links:
+      a:
+        from: c
+        to: lk
+      b:
+        from: c
+        to: cv
+        style: dashed
+        label: wait
+      f:
+        from: cv
+        to: c
+        style: dashed
+        label: wake
+      g:
+        from: c
+        to: q
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+- short: Signal
+  chapter: solution
+  title: Change, then notify
+  body:
+  - The producer takes the lock, adds an item and notifies the condition.
+  changes:
+  - + notify after changing state
+  scene:
+    entities:
+      c:
+        kind: worker
+        x: 0.0
+        y: 2.4
+        label: consumer
+      p:
+        kind: worker
+        x: 11.0
+        y: 2.4
+        label: producer
+        state: new
+      lk:
+        kind: lock
+        x: 5.5
+        y: 2.4
+        label: lock
+      q:
+        kind: queue
+        x: 5.5
+        y: 4.6
+        label: items
+      cv:
+        kind: note
+        x: 5.5
+        y: 0.0
+        label: waiting room
+    links:
+      a:
+        from: c
+        to: lk
+      b:
+        from: c
+        to: cv
+        style: dashed
+        label: wait
+      c:
+        from: p
+        to: lk
+      d:
+        from: p
+        to: q
+      e:
+        from: p
+        to: cv
+        style: dashed
+        label: notify
+      f:
+        from: cv
+        to: c
+        style: dashed
+        label: wake
+      g:
+        from: c
+        to: q
+    flows:
+    - route:
+      - c
+      - d
+      - e
+      kind: req
+- short: Wake
+  chapter: technique
+  title: Reacquire before returning
+  body:
+  - The woken consumer competes for the lock again and returns from wait holding it.
+  scene:
+    entities:
+      c:
+        kind: worker
+        x: 0.0
+        y: 2.4
+        label: consumer
+      p:
+        kind: worker
+        x: 11.0
+        y: 2.4
+        label: producer
+      lk:
+        kind: lock
+        x: 5.5
+        y: 2.4
+        label: lock
+      q:
+        kind: queue
+        x: 5.5
+        y: 4.6
+        label: items
+      cv:
+        kind: note
+        x: 5.5
+        y: 0.0
+        label: waiting room
+    links:
+      a:
+        from: c
+        to: lk
+      b:
+        from: c
+        to: cv
+        style: dashed
+        label: wait
+      c:
+        from: p
+        to: lk
+      d:
+        from: p
+        to: q
+      e:
+        from: p
+        to: cv
+        style: dashed
+        label: notify
+      f:
+        from: cv
+        to: c
+        style: dashed
+        label: wake
+      g:
+        from: c
+        to: q
+    flows:
+    - route:
+      - f
+      - a
+      - g
+      kind: req
+- short: Loop
+  chapter: problem
+  title: Do not trust the wake-up
+  body:
+  - Another consumer may have taken the item first, and some platforms wake threads for no reason.
+  callout:
+    kind: warning
+    text: 'if not ready: wait() is a bug. It must be while.'
+  scene:
+    entities:
+      c:
+        kind: worker
+        x: 0.0
+        y: 2.4
+        label: consumer
+        state: hot
+      p:
+        kind: worker
+        x: 11.0
+        y: 2.4
+        label: producer
+      lk:
+        kind: lock
+        x: 5.5
+        y: 2.4
+        label: lock
+      q:
+        kind: queue
+        x: 5.5
+        y: 4.6
+        label: items
+      cv:
+        kind: note
+        x: 5.5
+        y: 0.0
+        label: waiting room
+    links:
+      a:
+        from: c
+        to: lk
+      b:
+        from: c
+        to: cv
+        style: dashed
+        label: wait
+      c:
+        from: p
+        to: lk
+      d:
+        from: p
+        to: q
+      e:
+        from: p
+        to: cv
+        style: dashed
+        label: notify
+      f:
+        from: cv
+        to: c
+        style: dashed
+        label: wake
+      g:
+        from: c
+        to: q
+    flows: []
+- short: Broadcast
+  chapter: tradeoff
+  title: One or all
+  body:
+  - Waking all is safe and can cause a stampede. Waking one is efficient and can wake the wrong kind of waiter.
+  scene:
+    entities:
+      c:
+        kind: worker
+        x: 0.0
+        y: 2.4
+        label: consumer
+      p:
+        kind: worker
+        x: 11.0
+        y: 2.4
+        label: producer
+      lk:
+        kind: lock
+        x: 5.5
+        y: 2.4
+        label: lock
+      q:
+        kind: queue
+        x: 5.5
+        y: 4.6
+        label: items
+      cv:
+        kind: note
+        x: 5.5
+        y: 0.0
+        label: waiting room
+    links:
+      a:
+        from: c
+        to: lk
+      b:
+        from: c
+        to: cv
+        style: dashed
+        label: wait
+      c:
+        from: p
+        to: lk
+      d:
+        from: p
+        to: q
+      e:
+        from: p
+        to: cv
+        style: dashed
+        label: notify
+      f:
+        from: cv
+        to: c
+        style: dashed
+        label: wake
+      g:
+        from: c
+        to: q
+    flows:
+    - route:
+      - e
+      kind: req
+    - route:
+      - f
+      kind: req
+- short: Higher level
+  chapter: recap
+  title: Prefer the ready-made
+  body:
+  - Blocking queues, latches, barriers and Go channels are built on this and are harder to misuse.
+  callout:
+    kind: staff
+    text: Separate conditions for not-full and not-empty avoid waking threads that cannot proceed.
+  scene:
+    entities:
+      c:
+        kind: worker
+        x: 0.0
+        y: 2.4
+        label: consumer
+      p:
+        kind: worker
+        x: 11.0
+        y: 2.4
+        label: producer
+      lk:
+        kind: lock
+        x: 5.5
+        y: 2.4
+        label: lock
+      q:
+        kind: queue
+        x: 5.5
+        y: 4.6
+        label: items
+      cv:
+        kind: note
+        x: 5.5
+        y: 0.0
+        label: waiting room
+    links:
+      a:
+        from: c
+        to: lk
+      b:
+        from: c
+        to: cv
+        style: dashed
+        label: wait
+      c:
+        from: p
+        to: lk
+      d:
+        from: p
+        to: q
+      e:
+        from: p
+        to: cv
+        style: dashed
+        label: notify
+      f:
+        from: cv
+        to: c
+        style: dashed
+        label: wake
+      g:
+        from: c
+        to: q
+    flows: []

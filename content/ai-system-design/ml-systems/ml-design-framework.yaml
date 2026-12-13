@@ -1,0 +1,385 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    f:
+      kind: note
+      x: 0
+      y: 0
+      label: 1 · frame
+      sub: objective → task → label
+    m:
+      kind: note
+      x: 3
+      y: 0
+      label: 2 · metrics
+      sub: offline · online · guardrail
+    d:
+      kind: note
+      x: 6
+      y: 0
+      label: 3 · data
+      sub: labels · delays · bias
+    fe:
+      kind: note
+      x: 9
+      y: 0
+      label: 4 · features
+      sub: point-in-time
+    mo:
+      kind: note
+      x: 9
+      y: 3
+      label: 5 · model
+      sub: baseline first
+    s:
+      kind: note
+      x: 6
+      y: 3
+      label: 6 · serving
+      sub: latency · fallback · logging
+    e:
+      kind: note
+      x: 3
+      y: 3
+      label: 7 · evaluate + iterate
+      sub: A/B · monitor · retrain
+  links:
+    a:
+      from: f
+      to: m
+    b:
+      from: m
+      to: d
+    c:
+      from: d
+      to: fe
+    g:
+      from: fe
+      to: mo
+    h:
+      from: mo
+      to: s
+    i:
+      from: s
+      to: e
+    j:
+      from: e
+      to: f
+      style: dashed
+      label: feedback
+  flows:
+  - route:
+    - a
+    - b
+    - c
+    - g
+    - h
+    - i
+    kind: req
+    rate: 0.6
+goals:
+- text: Run an ML design interview in clear phases
+  step: 2
+- text: Tie model choices to business metrics
+  step: 4
+steps:
+- short: Frame
+  chapter: setup
+  title: From business goal to ML task
+  body:
+  - What decision is made, what is predicted, and what is the label?
+  scene:
+    entities:
+      f:
+        kind: note
+        x: 0
+        y: 0
+        label: 1 · frame
+        sub: objective → task → label
+    links: {}
+    flows: []
+- short: Metrics
+  chapter: technique
+  title: Offline and online
+  body:
+  - Pick a model metric and the business metric it should move, plus guardrails.
+  scene:
+    entities:
+      f:
+        kind: note
+        x: 0
+        y: 0
+        label: 1 · frame
+        sub: objective → task → label
+      m:
+        kind: note
+        x: 3
+        y: 0
+        label: 2 · metrics
+        sub: offline · online · guardrail
+        state: new
+    links:
+      a:
+        from: f
+        to: m
+    flows:
+    - route:
+      - a
+      kind: req
+- short: Data
+  chapter: technique
+  title: Labels and features
+  body:
+  - Where labels come from, their delay and bias, and what is known at prediction time.
+  scene:
+    entities:
+      f:
+        kind: note
+        x: 0
+        y: 0
+        label: 1 · frame
+        sub: objective → task → label
+      m:
+        kind: note
+        x: 3
+        y: 0
+        label: 2 · metrics
+        sub: offline · online · guardrail
+      d:
+        kind: note
+        x: 6
+        y: 0
+        label: 3 · data
+        sub: labels · delays · bias
+        state: new
+      fe:
+        kind: note
+        x: 9
+        y: 0
+        label: 4 · features
+        sub: point-in-time
+        state: new
+    links:
+      a:
+        from: f
+        to: m
+      b:
+        from: m
+        to: d
+      c:
+        from: d
+        to: fe
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: req
+- short: Model
+  chapter: solution
+  title: Start simple
+  body:
+  - A baseline first, then justify each step up.
+  scene:
+    entities:
+      f:
+        kind: note
+        x: 0
+        y: 0
+        label: 1 · frame
+        sub: objective → task → label
+      m:
+        kind: note
+        x: 3
+        y: 0
+        label: 2 · metrics
+        sub: offline · online · guardrail
+      d:
+        kind: note
+        x: 6
+        y: 0
+        label: 3 · data
+        sub: labels · delays · bias
+      fe:
+        kind: note
+        x: 9
+        y: 0
+        label: 4 · features
+        sub: point-in-time
+      mo:
+        kind: note
+        x: 9
+        y: 3
+        label: 5 · model
+        sub: baseline first
+        state: new
+    links:
+      a:
+        from: f
+        to: m
+      b:
+        from: m
+        to: d
+      c:
+        from: d
+        to: fe
+      g:
+        from: fe
+        to: mo
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      - g
+      kind: req
+- short: Serve
+  chapter: technique
+  title: Batch or online, within a budget
+  body:
+  - Latency, throughput and feature freshness decide the design.
+  scene:
+    entities:
+      f:
+        kind: note
+        x: 0
+        y: 0
+        label: 1 · frame
+        sub: objective → task → label
+      m:
+        kind: note
+        x: 3
+        y: 0
+        label: 2 · metrics
+        sub: offline · online · guardrail
+      d:
+        kind: note
+        x: 6
+        y: 0
+        label: 3 · data
+        sub: labels · delays · bias
+      fe:
+        kind: note
+        x: 9
+        y: 0
+        label: 4 · features
+        sub: point-in-time
+      mo:
+        kind: note
+        x: 9
+        y: 3
+        label: 5 · model
+        sub: baseline first
+      s:
+        kind: note
+        x: 6
+        y: 3
+        label: 6 · serving
+        sub: latency · fallback · logging
+        state: new
+    links:
+      a:
+        from: f
+        to: m
+      b:
+        from: m
+        to: d
+      c:
+        from: d
+        to: fe
+      g:
+        from: fe
+        to: mo
+      h:
+        from: mo
+        to: s
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      - g
+      - h
+      kind: req
+- short: Loop
+  chapter: insight
+  title: Evaluate, launch, monitor, retrain
+  body:
+  - Test offline, launch behind an experiment, watch for drift, and feed what you learn back into the framing.
+  callout:
+    kind: interview
+    text: The data and the label are where senior answers differ.
+  scene:
+    entities:
+      f:
+        kind: note
+        x: 0
+        y: 0
+        label: 1 · frame
+        sub: objective → task → label
+      m:
+        kind: note
+        x: 3
+        y: 0
+        label: 2 · metrics
+        sub: offline · online · guardrail
+      d:
+        kind: note
+        x: 6
+        y: 0
+        label: 3 · data
+        sub: labels · delays · bias
+      fe:
+        kind: note
+        x: 9
+        y: 0
+        label: 4 · features
+        sub: point-in-time
+      mo:
+        kind: note
+        x: 9
+        y: 3
+        label: 5 · model
+        sub: baseline first
+      s:
+        kind: note
+        x: 6
+        y: 3
+        label: 6 · serving
+        sub: latency · fallback · logging
+      e:
+        kind: note
+        x: 3
+        y: 3
+        label: 7 · evaluate + iterate
+        sub: A/B · monitor · retrain
+        state: new
+    links:
+      a:
+        from: f
+        to: m
+      b:
+        from: m
+        to: d
+      c:
+        from: d
+        to: fe
+      g:
+        from: fe
+        to: mo
+      h:
+        from: mo
+        to: s
+      i:
+        from: s
+        to: e
+      j:
+        from: e
+        to: f
+        style: dashed
+        label: feedback
+    flows:
+    - route:
+      - i
+      - j
+      kind: req

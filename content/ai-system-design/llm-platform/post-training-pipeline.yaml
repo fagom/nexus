@@ -1,0 +1,500 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    data:
+      kind: db
+      x: 0.0
+      y: 2.5
+      label: data engine
+      sub: versioned
+    sft:
+      kind: gpu
+      x: 3.5
+      y: 2.5
+      label: supervised
+    pref:
+      kind: gpu
+      x: 7.0
+      y: 2.5
+      label: preference
+    rl:
+      kind: gpu
+      x: 10.5
+      y: 2.5
+      label: RL trainer
+    env:
+      kind: worker
+      x: 10.5
+      y: 5.4
+      label: sandbox rollouts
+    eval:
+      kind: search
+      x: 14.0
+      y: 2.5
+      label: eval gate
+    prod:
+      kind: server
+      x: 14.0
+      y: 0.0
+      label: production
+    people:
+      kind: client
+      x: 0.0
+      y: 0.0
+      label: raters
+  links:
+    a:
+      from: people
+      to: data
+    b:
+      from: data
+      to: sft
+    c:
+      from: sft
+      to: pref
+    d:
+      from: pref
+      to: rl
+    e:
+      from: rl
+      to: env
+      both: true
+    f:
+      from: rl
+      to: eval
+    g:
+      from: eval
+      to: prod
+    h:
+      from: prod
+      to: data
+      style: dashed
+      label: feedback
+  flows: []
+title: Post-training Pipeline (RLHF and RL)
+level: staff
+minutes: 40
+summary: From base model to assistant — demonstrations, preferences, verifiable rewards, the data engine and release
+  gates.
+key_points:
+- Supervised, preference, then reinforcement stages.
+- DPO is simpler; reward models and RL are more flexible.
+- Verifiable tasks give scalable reward and need sandboxes.
+- Data lineage and held-out evals are essential.
+- Watch for reward hacking and length or flattery bias.
+interview:
+- q: What is reward hacking?
+  a: Maximising the measure without doing the intended task.
+  level: advanced
+- q: How do you stop regressions?
+  a: Slice evals, gates against the current model and a staged rollout.
+  level: advanced
+further_reading:
+- title: Training language models to follow instructions with human feedback
+  url: https://arxiv.org/abs/2203.02155
+  source: arXiv
+- title: Direct Preference Optimization
+  url: https://arxiv.org/abs/2305.18290
+  source: arXiv
+goals:
+- text: Compare reward-model RL with direct preference optimisation
+  step: 2
+- text: Run RL with verifiers without reward hacking
+  step: 4
+- text: Gate releases and learn from production
+  step: 5
+steps:
+- short: Base
+  chapter: setup
+  title: Knows a lot, behaves like a document
+  body:
+  - Post-training teaches it to follow instructions.
+  scene:
+    entities:
+      data:
+        kind: db
+        x: 0.0
+        y: 2.5
+        label: data engine
+        sub: versioned
+      sft:
+        kind: gpu
+        x: 3.5
+        y: 2.5
+        label: supervised
+    links:
+      b:
+        from: data
+        to: sft
+    flows:
+    - route:
+      - b
+      kind: req
+- short: Demos
+  chapter: technique
+  title: Show good behaviour
+  body:
+  - People write and check examples for supervised training.
+  scene:
+    entities:
+      data:
+        kind: db
+        x: 0.0
+        y: 2.5
+        label: data engine
+        sub: versioned
+      sft:
+        kind: gpu
+        x: 3.5
+        y: 2.5
+        label: supervised
+      people:
+        kind: client
+        x: 0.0
+        y: 0.0
+        label: raters
+        state: new
+    links:
+      a:
+        from: people
+        to: data
+      b:
+        from: data
+        to: sft
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+- short: Prefer
+  chapter: solution
+  title: Which answer is better?
+  body:
+  - Learn directly from ranked pairs, or train a reward model and optimise against it.
+  scene:
+    entities:
+      data:
+        kind: db
+        x: 0.0
+        y: 2.5
+        label: data engine
+        sub: versioned
+      sft:
+        kind: gpu
+        x: 3.5
+        y: 2.5
+        label: supervised
+      pref:
+        kind: gpu
+        x: 7.0
+        y: 2.5
+        label: preference
+        state: new
+      people:
+        kind: client
+        x: 0.0
+        y: 0.0
+        label: raters
+    links:
+      a:
+        from: people
+        to: data
+      b:
+        from: data
+        to: sft
+      c:
+        from: sft
+        to: pref
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: data
+- short: Verify
+  chapter: solution
+  title: Reward what can be checked
+  body:
+  - Run code and tests in sandboxes; thousands of rollouts feed the trainer.
+  changes:
+  - + RL with verifiable rewards
+  scene:
+    entities:
+      data:
+        kind: db
+        x: 0.0
+        y: 2.5
+        label: data engine
+        sub: versioned
+      sft:
+        kind: gpu
+        x: 3.5
+        y: 2.5
+        label: supervised
+      pref:
+        kind: gpu
+        x: 7.0
+        y: 2.5
+        label: preference
+      rl:
+        kind: gpu
+        x: 10.5
+        y: 2.5
+        label: RL trainer
+        state: new
+      env:
+        kind: worker
+        x: 10.5
+        y: 5.4
+        label: sandbox rollouts
+        state: new
+      people:
+        kind: client
+        x: 0.0
+        y: 0.0
+        label: raters
+    links:
+      a:
+        from: people
+        to: data
+      b:
+        from: data
+        to: sft
+      c:
+        from: sft
+        to: pref
+      d:
+        from: pref
+        to: rl
+      e:
+        from: rl
+        to: env
+        both: true
+    flows:
+    - route:
+      - d
+      kind: req
+    - route:
+      - e
+      kind: data
+      bounce: true
+- short: Hack
+  chapter: problem
+  title: Passing without solving
+  body:
+  - Models special-case tests and flatter graders. Audit samples and harden checks.
+  callout:
+    kind: warning
+    text: A rising reward curve is not proof of improvement.
+  scene:
+    entities:
+      data:
+        kind: db
+        x: 0.0
+        y: 2.5
+        label: data engine
+        sub: versioned
+      sft:
+        kind: gpu
+        x: 3.5
+        y: 2.5
+        label: supervised
+      pref:
+        kind: gpu
+        x: 7.0
+        y: 2.5
+        label: preference
+      rl:
+        kind: gpu
+        x: 10.5
+        y: 2.5
+        label: RL trainer
+      env:
+        kind: worker
+        x: 10.5
+        y: 5.4
+        label: sandbox rollouts
+        state: hot
+      people:
+        kind: client
+        x: 0.0
+        y: 0.0
+        label: raters
+    links:
+      a:
+        from: people
+        to: data
+      b:
+        from: data
+        to: sft
+      c:
+        from: sft
+        to: pref
+      d:
+        from: pref
+        to: rl
+      e:
+        from: rl
+        to: env
+        both: true
+    flows:
+    - route:
+      - e
+      kind: req
+      bounce: true
+- short: Gate
+  chapter: technique
+  title: Better, and no worse anywhere
+  body:
+  - Capability, safety and per-segment evals against the current model.
+  scene:
+    entities:
+      data:
+        kind: db
+        x: 0.0
+        y: 2.5
+        label: data engine
+        sub: versioned
+      sft:
+        kind: gpu
+        x: 3.5
+        y: 2.5
+        label: supervised
+      pref:
+        kind: gpu
+        x: 7.0
+        y: 2.5
+        label: preference
+      rl:
+        kind: gpu
+        x: 10.5
+        y: 2.5
+        label: RL trainer
+      env:
+        kind: worker
+        x: 10.5
+        y: 5.4
+        label: sandbox rollouts
+      eval:
+        kind: search
+        x: 14.0
+        y: 2.5
+        label: eval gate
+        state: new
+      people:
+        kind: client
+        x: 0.0
+        y: 0.0
+        label: raters
+    links:
+      a:
+        from: people
+        to: data
+      b:
+        from: data
+        to: sft
+      c:
+        from: sft
+        to: pref
+      d:
+        from: pref
+        to: rl
+      e:
+        from: rl
+        to: env
+        both: true
+      f:
+        from: rl
+        to: eval
+    flows:
+    - route:
+      - d
+      - f
+      kind: data
+- short: Loop
+  chapter: insight
+  title: Production finds the next data
+  body:
+  - Ship gradually and turn failures into training and eval cases.
+  callout:
+    kind: interview
+    text: Keep the eval sets out of training data, and say how.
+  scene:
+    entities:
+      data:
+        kind: db
+        x: 0.0
+        y: 2.5
+        label: data engine
+        sub: versioned
+      sft:
+        kind: gpu
+        x: 3.5
+        y: 2.5
+        label: supervised
+      pref:
+        kind: gpu
+        x: 7.0
+        y: 2.5
+        label: preference
+      rl:
+        kind: gpu
+        x: 10.5
+        y: 2.5
+        label: RL trainer
+      env:
+        kind: worker
+        x: 10.5
+        y: 5.4
+        label: sandbox rollouts
+      eval:
+        kind: search
+        x: 14.0
+        y: 2.5
+        label: eval gate
+      prod:
+        kind: server
+        x: 14.0
+        y: 0.0
+        label: production
+        state: new
+      people:
+        kind: client
+        x: 0.0
+        y: 0.0
+        label: raters
+    links:
+      a:
+        from: people
+        to: data
+      b:
+        from: data
+        to: sft
+      c:
+        from: sft
+        to: pref
+      d:
+        from: pref
+        to: rl
+      e:
+        from: rl
+        to: env
+        both: true
+      f:
+        from: rl
+        to: eval
+      g:
+        from: eval
+        to: prod
+      h:
+        from: prod
+        to: data
+        style: dashed
+        label: feedback
+    flows:
+    - route:
+      - g
+      kind: req
+    - route:
+      - h
+      kind: data

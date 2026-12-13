@@ -1,0 +1,77 @@
+title: Interleave Front and Back
+difficulty: medium
+topics:
+- linked-list
+- two-pointers
+statement: Reorder `L0 → L1 → … → Ln` into `L0 → Ln → L1 → Ln-1 → …` **in place** by relinking nodes. The judge reads the
+  list from `head` after your function returns.
+signature:
+  function: reorderList
+  params:
+  - name: head
+    type: ListNode
+  returns: void
+  output_param: head
+examples:
+- input: head = [1, 2, 3, 4, 5]
+  output: '[1, 5, 2, 4, 3]'
+constraints:
+- 1 ≤ length ≤ 5·10⁴
+hints:
+- 'Three classic steps: find the middle, reverse the second half, merge the halves.'
+editorial: Use slow/fast pointers to find the middle, cut the list there, reverse the second half, then alternately splice
+  nodes from each half. No extra memory beyond pointers.
+complexity: O(n) time, O(1) space
+tests:
+  - {args: [[1, 2, 3, 4]], expected: [1, 4, 2, 3]}
+  - {args: [[1, 2, 3, 4, 5]], expected: [1, 5, 2, 4, 3]}
+  - {args: [[1]], expected: [1]}
+hidden:
+  - {args: [[1, 2]], expected: [1, 2]}
+  - {args: [[10, 20, 30, 40, 50, 60, 70, 80]], expected: [10, 80, 20, 70, 30, 60, 40, 50]}
+solutions:
+  python: |
+    class Solution:
+        def reorderList(self, head: Optional[ListNode]) -> None:
+            slow = fast = head
+            while fast and fast.next: slow, fast = slow.next, fast.next.next
+            prev, cur = None, slow.next
+            slow.next = None
+            while cur: cur.next, prev, cur = prev, cur, cur.next
+            a, b = head, prev
+            while b:
+                an, bn = a.next, b.next
+                a.next, b.next = b, an
+                a, b = an, bn
+  go: |
+    func reorderList(head *ListNode) {
+    	slow, fast := head, head
+    	for fast != nil && fast.Next != nil {
+    		slow, fast = slow.Next, fast.Next.Next
+    	}
+    	var prev *ListNode
+    	cur := slow.Next
+    	slow.Next = nil
+    	for cur != nil {
+    		next := cur.Next
+    		cur.Next = prev
+    		prev, cur = cur, next
+    	}
+    	a, b := head, prev
+    	for b != nil {
+    		an, bn := a.Next, b.Next
+    		a.Next, b.Next = b, an
+    		a, b = an, bn
+    	}
+    }
+  java: |
+    class Solution {
+        public void reorderList(ListNode head) {
+            ListNode slow = head, fast = head;
+            while (fast != null && fast.next != null) { slow = slow.next; fast = fast.next.next; }
+            ListNode prev = null, cur = slow.next; slow.next = null;
+            while (cur != null) { ListNode nx = cur.next; cur.next = prev; prev = cur; cur = nx; }
+            ListNode a = head, b = prev;
+            while (b != null) { ListNode an = a.next, bn = b.next; a.next = b; b.next = an; a = an; b = bn; }
+        }
+    }

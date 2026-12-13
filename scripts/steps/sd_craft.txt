@@ -1,0 +1,86 @@
+@system-design/interview-craft/sd-framework
+> Scope | setup | Start with requirements
+Spend about five minutes agreeing what it must do, what it need not, and the targets for scale, latency and availability.
+= r
+f:
+> Numbers | technique | Estimate only what decides something
+Peak requests, storage growth, bandwidth. Say what each number implies.
++ e
+f: l1
+> Contract | technique | API and data model
+A few endpoints and the main records with their access patterns. This pins down the design.
++ a d
+f: l1 l2 l3
+> Boxes | solution | High-level design
+Draw the path of a write and of a read, end to end, before optimising anything.
++ h
+f: l1 l2 l3 l4
+> Depth | insight | Where the interview is decided
+Pick the riskiest parts and go deep: bottlenecks, failure, consistency. At senior levels you choose them.
++ dd
+hot: dd
+f: l5
+> Wrap | recap | Summarise and be honest
+Restate the trade-offs, what you would do next and what could break.
+*
+int: Keep checking in: "I'd go deeper on fan-out next, unless you prefer storage."
+
+@system-design/interview-craft/estimation-drill
+> Assume | setup | State assumptions out loud
+10 million daily users, 20 reads and 2 writes each, 1 KB per item. Round generously and let the interviewer correct you.
+= a
+f:
+> Compute | technique | A day is about 100,000 seconds
+200 million reads a day is about 2,000 a second, peak perhaps 6,000. 20 million writes is 20 GB a day, about 7 TB a year before replication.
++ b
+f: x ~data
+> Decide | solution | Always finish with "so…"
+So one primary database handles the writes, reads want a cache and replicas, and storage needs no sharding for a while.
++ c
+f: x y ~data
+tip: A number that changes no decision was not worth computing.
+
+@system-design/interview-craft/communicating-tradeoffs
+> Options | setup | Offer at least two
+"We could fan out on write or on read."
+= o
+f:
+> Criteria | technique | Say what you are judging by
+Read latency, write cost, freshness, operational effort. Tie them to the requirements you agreed.
++ c
+f: a
+> Decide | solution | Pick one and own it
+"I'll fan out on write, because reads dominate a hundred to one."
++ d
+f: a b
+warn: Listing options without choosing reads as indecision.
+> Revisit | insight | Say what would change your mind
+"If many accounts had millions of followers, I'd switch to a hybrid."
++ r
+f: a b e
+
+@system-design/interview-craft/staff-signals
+> Baseline | setup | What senior already does
+A sound design, sensible estimates and reasonable trade-offs.
+= core
+f:
+> Frame | technique | Shape the problem
+Question the premise, find the real constraint and cut scope with a reason.
++ f
+f: a
+> Drive | technique | Run the conversation
+Set the agenda, watch the clock and pick what deserves depth.
++ d r
+f: a; b; g
+> Operate | solution | Design for the people running it
+SLOs, rollout, failure drills and on-call load.
++ o
+f: h
+> Money | technique | Cost as a design input
+Say what it costs per request and which lever halves it.
++ c
+f: i
+> Evolve | insight | The second year
+How you migrate without downtime, and what you deliberately leave for later.
+*
+staff: Simpler is a staff signal: show what you chose not to build.

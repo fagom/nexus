@@ -1,0 +1,95 @@
+# Step-through lesson; summary, key points, code, videos and Q&A come from _outline.yaml.
+metrics:
+  - {id: temp, label: "Temperature"}
+  - {id: topp, label: "Top-p"}
+  - {id: diversity, label: "Variety"}
+  - {id: valid, label: "Valid JSON", unit: "%"}
+goals:
+  - {text: "Explain greedy decoding and its failure modes", step: 0}
+  - {text: "Use temperature, top-k and top-p", step: 1}
+  - {text: "Force valid output with constrained decoding", step: 3}
+steps:
+  - short: Greedy
+    chapter: setup
+    title: Picking the next token
+    body:
+      - At each step the model produces a probability for every token in the vocabulary. **Greedy decoding** always picks the most likely one. It's deterministic, but on open-ended text it tends to be bland and can loop ("the the the…").
+      - Sampling picks randomly according to the probabilities, which gives more variety but sometimes an unlikely, off-track token.
+    metrics: {temp: 0, topp: null, diversity: none, valid: null}
+    scene:
+      entities:
+        p: {kind: panel, x: 0.5, y: 0.2, w: 5.4, h: 4.4, label: "next-token distribution", lines: ["' cache'  0.46", "' queue'  0.21", "' shard'  0.12", "' replica' 0.08", "… 100k others  0.13"]}
+        g: {kind: note, x: 7.6, y: 2.2, label: "greedy → ' cache'"}
+
+  - short: Temperature
+    chapter: technique
+    title: Temperature, top-k, top-p
+    body:
+      - "**Temperature** divides the logits before softmax. Below 1 it sharpens the distribution (more predictable); above 1 it flattens it (more creative and more errors)."
+      - "**Top-k** samples only from the k most likely tokens. **Top-p (nucleus)** samples from the smallest set whose probabilities add up to p (e.g. 0.9), so the set adapts to how confident the model is."
+    callout: {kind: tip, text: "Typical settings are temperature 0–0.3 for extraction, classification and code, and 0.7–1.0 with top-p 0.9 for brainstorming and writing."}
+    changes: ["~ temperature 0 → 0.7", "+ top-p 0.9"]
+    metrics: {temp: 0.7, topp: 0.9, diversity: medium, valid: null}
+    scene:
+      entities:
+        lo: {kind: panel, x: 0, y: 0.4, w: 3, h: 3.6, label: "T = 0.2", lines: ["cache 0.83", "queue 0.10", "focused"]}
+        mid: {kind: panel, x: 3.4, y: 0.4, w: 3, h: 3.6, label: "T = 0.7", lines: ["cache 0.52", "queue 0.20", "balanced"]}
+        hi: {kind: panel, x: 6.8, y: 0.4, w: 3, h: 3.6, label: "T = 1.5", lines: ["cache 0.28", "queue 0.18", "long tail grows"]}
+
+  - short: Structure
+    chapter: problem
+    title: The downstream parser breaks
+    body:
+      - 'An extraction service asks the model to return `{"vendor": str, "total": number}`. One response in 50 adds a friendly sentence first, uses a trailing comma, or invents a field, and the parser throws.'
+      - Retrying helps, but it adds latency and cost and isn't a guarantee.
+    metrics: {temp: 0.2, topp: 1, diversity: low, valid: 98}
+    scene:
+      entities:
+        llm: {kind: llm, x: 0.5, y: 2.2, label: "model"}
+        out: {kind: doc, x: 4.4, y: 2.2, label: 'Sure! {"vendor": …,}', state: hot}
+        parse: {kind: service, x: 8.2, y: 2.2, label: "JSON parser", tags: [{text: "error", tone: red}]}
+      links:
+        a: {from: llm, to: out}
+        b: {from: out, to: parse}
+      flows:
+        - {route: [a, b], kind: err, rate: 0.6}
+
+  - short: Constrained
+    chapter: solution
+    title: Constrained decoding
+    body:
+      - "At each step, **mask out every token that would make the output invalid** according to a JSON schema or grammar, and sample only from what's left. The output is guaranteed to parse."
+      - "Most model APIs offer this as *structured outputs*, *JSON mode* or tool calling with a schema. Self-hosted engines (vLLM, llama.cpp) support grammars."
+    callout: {kind: warning, text: "Valid JSON can still contain wrong values. Validate the meaning (totals add up, dates are real) as well as the syntax."}
+    changes: ["+ schema-constrained decoding"]
+    metrics: {temp: 0.2, topp: 1, diversity: low, valid: 100}
+    scene:
+      entities:
+        llm: {kind: llm, x: 0.5, y: 2.2, label: "model"}
+        mask: {kind: guardrail, x: 3.6, y: 2.2, label: "grammar mask", sub: "only valid tokens"}
+        out: {kind: doc, x: 6.6, y: 2.2, label: '{"vendor":"Acme","total":42.5}'}
+        parse: {kind: service, x: 9.2, y: 2.2, label: "parser", tags: [{text: "ok", tone: green}]}
+      links:
+        a: {from: llm, to: mask}
+        b: {from: mask, to: out}
+        c: {from: out, to: parse}
+      flows:
+        - {route: [a, b, c], kind: req, rate: 0.9}
+
+  - short: Speed
+    chapter: insight
+    title: Decoding strategies change latency too
+    body:
+      - "Generation is sequential, one token per forward pass. **Speculative decoding** lets a small draft model propose several tokens, and the big model checks them all in one pass. You get the same output distribution 2–3× faster."
+      - "Sampling *n* answers (for voting or best-of-n) multiplies cost. Beam search is mostly gone from chat models, but it's still used in translation and speech."
+    metrics: {temp: 0.7, topp: 0.9, diversity: medium, valid: null}
+    scene:
+      entities:
+        draft: {kind: llm, x: 0.5, y: 2.2, label: "draft model", sub: "small, fast"}
+        big: {kind: llm, x: 4.6, y: 2.2, label: "target model", sub: "verifies 5 at once"}
+        out: {kind: note, x: 8.6, y: 2.2, label: "4 of 5 accepted"}
+      links:
+        a: {from: draft, to: big, label: "5 proposed tokens"}
+        b: {from: big, to: out}
+      flows:
+        - {route: [a, b], kind: data, rate: 1.2}

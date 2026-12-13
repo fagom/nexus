@@ -1,0 +1,594 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    users:
+      kind: crowd
+      x: 0
+      y: 2.2
+      label: users
+      count: 9
+    lb:
+      kind: lb
+      x: 2.6
+      y: 2.2
+      label: regional LB
+    za:
+      kind: zone
+      x: 4.4
+      y: 0
+      w: 1.9
+      h: 4.6
+      label: zone A
+    zb:
+      kind: zone
+      x: 6.5
+      y: 0
+      w: 1.9
+      h: 4.6
+      label: zone B
+    zc:
+      kind: zone
+      x: 8.6
+      y: 0
+      w: 1.9
+      h: 4.6
+      label: zone C
+    a1:
+      kind: server
+      x: 5.35
+      y: 1
+      label: api ×3
+    b1:
+      kind: server
+      x: 7.45
+      y: 1
+      label: api ×3
+    c1:
+      kind: server
+      x: 9.55
+      y: 1
+      label: api ×3
+      state: dead
+    dba:
+      kind: db
+      x: 5.35
+      y: 3.4
+      label: primary
+    dbb:
+      kind: db
+      x: 7.45
+      y: 3.4
+      label: sync standby
+    dbc:
+      kind: db
+      x: 9.55
+      y: 3.4
+      label: async replica
+  links:
+    u:
+      from: users
+      to: lb
+    l1:
+      from: lb
+      to: a1
+    l2:
+      from: lb
+      to: b1
+    l3:
+      from: lb
+      to: c1
+      style: dashed
+    r1:
+      from: dba
+      to: dbb
+      label: sync
+      both: true
+    r2:
+      from: dbb
+      to: dbc
+      style: dashed
+  flows:
+  - route:
+    - u
+    - l1
+    kind: req
+    rate: 1
+  - route:
+    - u
+    - l2
+    kind: req
+    rate: 1
+goals:
+- text: Translate "nines" into downtime budgets
+  step: 2
+- text: Compare active-active and active-passive designs
+  step: 3
+steps:
+- short: Zones
+  chapter: setup
+  title: Run everything in three zones
+  body:
+  - A zone is a data centre with its own power and network. A load balancer spreads traffic over identical API servers
+    in each.
+  scene:
+    entities:
+      users:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: users
+        count: 9
+      lb:
+        kind: lb
+        x: 2.6
+        y: 2.2
+        label: regional LB
+      za:
+        kind: zone
+        x: 4.4
+        y: 0
+        w: 1.9
+        h: 4.6
+        label: zone A
+      zb:
+        kind: zone
+        x: 6.5
+        y: 0
+        w: 1.9
+        h: 4.6
+        label: zone B
+      zc:
+        kind: zone
+        x: 8.6
+        y: 0
+        w: 1.9
+        h: 4.6
+        label: zone C
+      a1:
+        kind: server
+        x: 5.35
+        y: 1
+        label: api ×3
+      b1:
+        kind: server
+        x: 7.45
+        y: 1
+        label: api ×3
+      c1:
+        kind: server
+        x: 9.55
+        y: 1
+        label: api ×3
+        state: dead
+    links:
+      u:
+        from: users
+        to: lb
+      l1:
+        from: lb
+        to: a1
+      l2:
+        from: lb
+        to: b1
+      l3:
+        from: lb
+        to: c1
+        style: dashed
+    flows:
+    - route:
+      - u
+      - l1
+      kind: req
+    - route:
+      - u
+      - l2
+      kind: req
+    - route:
+      - u
+      - l3
+      kind: req
+- short: Failure
+  chapter: problem
+  title: Zone A goes dark
+  body:
+  - Health checks fail and the load balancer stops sending traffic there within seconds. The other two zones absorb
+    it, **if they had spare capacity**.
+  callout:
+    kind: tip
+    text: With three zones, run each at or below about 60% so two can carry everything.
+  scene:
+    entities:
+      users:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: users
+        count: 9
+      lb:
+        kind: lb
+        x: 2.6
+        y: 2.2
+        label: regional LB
+      za:
+        kind: zone
+        x: 4.4
+        y: 0
+        w: 1.9
+        h: 4.6
+        label: zone A
+      zb:
+        kind: zone
+        x: 6.5
+        y: 0
+        w: 1.9
+        h: 4.6
+        label: zone B
+      zc:
+        kind: zone
+        x: 8.6
+        y: 0
+        w: 1.9
+        h: 4.6
+        label: zone C
+      a1:
+        kind: server
+        x: 5.35
+        y: 1
+        label: api ×3
+        state: dead
+      b1:
+        kind: server
+        x: 7.45
+        y: 1
+        label: api ×3
+        state: hot
+      c1:
+        kind: server
+        x: 9.55
+        y: 1
+        label: api ×3
+        state: hot
+    links:
+      u:
+        from: users
+        to: lb
+      l1:
+        from: lb
+        to: a1
+      l2:
+        from: lb
+        to: b1
+      l3:
+        from: lb
+        to: c1
+        style: dashed
+    flows:
+    - route:
+      - u
+      - l2
+      kind: req
+    - route:
+      - u
+      - l3
+      kind: req
+- short: Data
+  chapter: technique
+  title: The database needs a plan too
+  body:
+  - A synchronous standby in another zone has every committed write. An async replica is cheaper and may lag.
+  scene:
+    entities:
+      users:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: users
+        count: 9
+      lb:
+        kind: lb
+        x: 2.6
+        y: 2.2
+        label: regional LB
+      za:
+        kind: zone
+        x: 4.4
+        y: 0
+        w: 1.9
+        h: 4.6
+        label: zone A
+      zb:
+        kind: zone
+        x: 6.5
+        y: 0
+        w: 1.9
+        h: 4.6
+        label: zone B
+      zc:
+        kind: zone
+        x: 8.6
+        y: 0
+        w: 1.9
+        h: 4.6
+        label: zone C
+      a1:
+        kind: server
+        x: 5.35
+        y: 1
+        label: api ×3
+      b1:
+        kind: server
+        x: 7.45
+        y: 1
+        label: api ×3
+      c1:
+        kind: server
+        x: 9.55
+        y: 1
+        label: api ×3
+        state: dead
+      dba:
+        kind: db
+        x: 5.35
+        y: 3.4
+        label: primary
+        state: new
+      dbb:
+        kind: db
+        x: 7.45
+        y: 3.4
+        label: sync standby
+        state: new
+      dbc:
+        kind: db
+        x: 9.55
+        y: 3.4
+        label: async replica
+        state: new
+    links:
+      u:
+        from: users
+        to: lb
+      l1:
+        from: lb
+        to: a1
+      l2:
+        from: lb
+        to: b1
+      l3:
+        from: lb
+        to: c1
+        style: dashed
+      r1:
+        from: dba
+        to: dbb
+        label: sync
+        both: true
+      r2:
+        from: dbb
+        to: dbc
+        style: dashed
+    flows:
+    - route:
+      - r1
+      kind: data
+    - route:
+      - r2
+      kind: data
+- short: Failover
+  chapter: solution
+  title: Promote the standby
+  body:
+  - Detect the failure, confirm it, fence the old primary so it cannot accept writes, promote the standby and repoint
+    clients.
+  callout:
+    kind: warning
+    text: Without fencing, a primary that was only unreachable comes back and you have two writers.
+  scene:
+    entities:
+      users:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: users
+        count: 9
+      lb:
+        kind: lb
+        x: 2.6
+        y: 2.2
+        label: regional LB
+      za:
+        kind: zone
+        x: 4.4
+        y: 0
+        w: 1.9
+        h: 4.6
+        label: zone A
+      zb:
+        kind: zone
+        x: 6.5
+        y: 0
+        w: 1.9
+        h: 4.6
+        label: zone B
+      zc:
+        kind: zone
+        x: 8.6
+        y: 0
+        w: 1.9
+        h: 4.6
+        label: zone C
+      a1:
+        kind: server
+        x: 5.35
+        y: 1
+        label: api ×3
+        state: dead
+      b1:
+        kind: server
+        x: 7.45
+        y: 1
+        label: api ×3
+      c1:
+        kind: server
+        x: 9.55
+        y: 1
+        label: api ×3
+        state: dead
+      dba:
+        kind: db
+        x: 5.35
+        y: 3.4
+        label: primary
+        state: dead
+      dbb:
+        kind: db
+        x: 7.45
+        y: 3.4
+        label: sync standby
+        tags:
+        - text: promoted
+          tone: green
+      dbc:
+        kind: db
+        x: 9.55
+        y: 3.4
+        label: async replica
+    links:
+      u:
+        from: users
+        to: lb
+      l1:
+        from: lb
+        to: a1
+      l2:
+        from: lb
+        to: b1
+      l3:
+        from: lb
+        to: c1
+        style: dashed
+      r1:
+        from: dba
+        to: dbb
+        label: sync
+        both: true
+      r2:
+        from: dbb
+        to: dbc
+        style: dashed
+    flows:
+    - route:
+      - u
+      - l2
+      kind: req
+    - route:
+      - r2
+      kind: data
+- short: Objectives
+  chapter: insight
+  title: RTO and RPO drive the design
+  body:
+  - Recovery time is how long you are down; recovery point is how much data you may lose. Synchronous replication
+    buys RPO 0 at the price of write latency.
+  callout:
+    kind: interview
+    text: An untested failover doesn't count. Say how often you rehearse it.
+  scene:
+    entities:
+      users:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: users
+        count: 9
+      lb:
+        kind: lb
+        x: 2.6
+        y: 2.2
+        label: regional LB
+      za:
+        kind: zone
+        x: 4.4
+        y: 0
+        w: 1.9
+        h: 4.6
+        label: zone A
+      zb:
+        kind: zone
+        x: 6.5
+        y: 0
+        w: 1.9
+        h: 4.6
+        label: zone B
+      zc:
+        kind: zone
+        x: 8.6
+        y: 0
+        w: 1.9
+        h: 4.6
+        label: zone C
+      a1:
+        kind: server
+        x: 5.35
+        y: 1
+        label: api ×3
+      b1:
+        kind: server
+        x: 7.45
+        y: 1
+        label: api ×3
+      c1:
+        kind: server
+        x: 9.55
+        y: 1
+        label: api ×3
+        state: dead
+      dba:
+        kind: db
+        x: 5.35
+        y: 3.4
+        label: primary
+      dbb:
+        kind: db
+        x: 7.45
+        y: 3.4
+        label: sync standby
+      dbc:
+        kind: db
+        x: 9.55
+        y: 3.4
+        label: async replica
+    links:
+      u:
+        from: users
+        to: lb
+      l1:
+        from: lb
+        to: a1
+      l2:
+        from: lb
+        to: b1
+      l3:
+        from: lb
+        to: c1
+        style: dashed
+      r1:
+        from: dba
+        to: dbb
+        label: sync
+        both: true
+      r2:
+        from: dbb
+        to: dbc
+        style: dashed
+    flows:
+    - route:
+      - u
+      - l1
+      kind: req
+      rate: 1
+    - route:
+      - u
+      - l2
+      kind: req
+      rate: 1

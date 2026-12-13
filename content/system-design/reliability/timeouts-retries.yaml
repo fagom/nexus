@@ -1,0 +1,328 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    page:
+      kind: service
+      x: 0
+      y: 2.2
+      label: product page
+      sub: 800 ms budget
+    price:
+      kind: service
+      x: 4.4
+      y: 0.2
+      label: pricing
+      sub: timeout 250 ms · 1 retry
+    inv:
+      kind: service
+      x: 4.4
+      y: 2.2
+      label: inventory
+      sub: timeout 200 ms
+    cb:
+      kind: guardrail
+      x: 4.4
+      y: 4.4
+      label: circuit breaker
+      sub: open
+      state: hot
+    recs:
+      kind: service
+      x: 8.2
+      y: 4.4
+      label: recommendations
+      state: dead
+      sub: p50 2 s
+  links:
+    a:
+      from: page
+      to: price
+    b:
+      from: page
+      to: inv
+    c:
+      from: page
+      to: cb
+      label: fail fast → hide widget
+    d:
+      from: cb
+      to: recs
+      style: dashed
+  flows:
+  - route:
+    - a
+    kind: req
+    bounce: true
+    rate: 1
+  - route:
+    - b
+    kind: req
+    bounce: true
+    rate: 1
+  - route:
+    - c
+    kind: err
+    rate: 0.6
+goals:
+- text: Choose timeouts from latency percentiles and deadlines
+  step: 1
+- text: Retry with backoff, jitter and budgets
+  step: 2
+- text: Explain circuit breakers and bulkheads
+  step: 4
+steps:
+- short: Chain
+  chapter: setup
+  title: A page that calls three services
+  body:
+  - The product page needs price, inventory and recommendations. Its latency and availability depend on all of them.
+  scene:
+    entities:
+      page:
+        kind: service
+        x: 0
+        y: 2.2
+        label: product page
+        sub: 800 ms budget
+      price:
+        kind: service
+        x: 4.4
+        y: 0.2
+        label: pricing
+      inv:
+        kind: service
+        x: 4.4
+        y: 2.2
+        label: inventory
+      recs:
+        kind: service
+        x: 8.2
+        y: 4.4
+        label: recommendations
+        state: dead
+    links:
+      a:
+        from: page
+        to: price
+      b:
+        from: page
+        to: inv
+    flows: []
+- short: Hang
+  chapter: problem
+  title: One slow dependency holds everything
+  body:
+  - Recommendations stops answering. With no timeout, request threads pile up waiting, and soon the page can't serve
+    anything.
+  scene:
+    entities:
+      page:
+        kind: service
+        x: 0
+        y: 2.2
+        label: product page
+        sub: 800 ms budget
+        state: hot
+      price:
+        kind: service
+        x: 4.4
+        y: 0.2
+        label: pricing
+      inv:
+        kind: service
+        x: 4.4
+        y: 2.2
+        label: inventory
+      recs:
+        kind: service
+        x: 8.2
+        y: 4.4
+        label: recommendations
+        state: hot
+        sub: p50 2 s
+    links:
+      a:
+        from: page
+        to: price
+      b:
+        from: page
+        to: inv
+    flows:
+    - route:
+      - a
+      kind: req
+      bounce: true
+      rate: 1
+    - route:
+      - b
+      kind: req
+      bounce: true
+      rate: 1
+- short: Timeouts
+  chapter: technique
+  title: Every call has a deadline
+  body:
+  - Set each timeout from the dependency's p99, and pass the remaining budget downstream so nobody works on an answer
+    that is already too late.
+  scene:
+    entities:
+      page:
+        kind: service
+        x: 0
+        y: 2.2
+        label: product page
+        sub: 800 ms budget
+      price:
+        kind: service
+        x: 4.4
+        y: 0.2
+        label: pricing
+        sub: timeout 250 ms · 1 retry
+      inv:
+        kind: service
+        x: 4.4
+        y: 2.2
+        label: inventory
+        sub: timeout 200 ms
+      recs:
+        kind: service
+        x: 8.2
+        y: 4.4
+        label: recommendations
+        state: dead
+        sub: p50 2 s
+    links:
+      a:
+        from: page
+        to: price
+      b:
+        from: page
+        to: inv
+    flows:
+    - route:
+      - a
+      kind: req
+      bounce: true
+    - route:
+      - b
+      kind: req
+      bounce: true
+- short: Retries
+  chapter: tradeoff
+  title: Retries can finish off a struggling service
+  body:
+  - Retry only idempotent calls, with exponential backoff and jitter, and cap retries as a share of traffic. Three
+    layers each retrying three times is 27× load.
+  callout:
+    kind: warning
+    text: Retry at one layer only.
+  scene:
+    entities:
+      page:
+        kind: service
+        x: 0
+        y: 2.2
+        label: product page
+        sub: 800 ms budget
+      price:
+        kind: service
+        x: 4.4
+        y: 0.2
+        label: pricing
+        sub: timeout 250 ms · 1 retry
+      inv:
+        kind: service
+        x: 4.4
+        y: 2.2
+        label: inventory
+        sub: timeout 200 ms
+        state: hot
+      recs:
+        kind: service
+        x: 8.2
+        y: 4.4
+        label: recommendations
+        state: dead
+        sub: p50 2 s
+    links:
+      a:
+        from: page
+        to: price
+      b:
+        from: page
+        to: inv
+    flows:
+    - route:
+      - b
+      kind: err
+- short: Breaker
+  chapter: solution
+  title: Stop calling what is broken
+  body:
+  - After many failures the circuit opens and calls fail immediately. Later a few probes test whether it has recovered.
+    The page renders without recommendations.
+  callout:
+    kind: interview
+    text: Name the fallback for each dependency. Optional features should never take down the core path.
+  scene:
+    entities:
+      page:
+        kind: service
+        x: 0
+        y: 2.2
+        label: product page
+        sub: 800 ms budget
+      price:
+        kind: service
+        x: 4.4
+        y: 0.2
+        label: pricing
+        sub: timeout 250 ms · 1 retry
+      inv:
+        kind: service
+        x: 4.4
+        y: 2.2
+        label: inventory
+        sub: timeout 200 ms
+      cb:
+        kind: guardrail
+        x: 4.4
+        y: 4.4
+        label: circuit breaker
+        sub: open
+        state: hot
+      recs:
+        kind: service
+        x: 8.2
+        y: 4.4
+        label: recommendations
+        state: dead
+        sub: p50 2 s
+    links:
+      a:
+        from: page
+        to: price
+      b:
+        from: page
+        to: inv
+      c:
+        from: page
+        to: cb
+        label: fail fast → hide widget
+      d:
+        from: cb
+        to: recs
+        style: dashed
+    flows:
+    - route:
+      - a
+      kind: req
+      bounce: true
+    - route:
+      - b
+      kind: req
+      bounce: true
+    - route:
+      - c
+      - d
+      kind: err

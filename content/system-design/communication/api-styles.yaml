@@ -1,0 +1,402 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    partner:
+      kind: client
+      x: 0
+      y: 0.4
+      label: partner POS
+    mobile:
+      kind: client
+      x: 0
+      y: 3.6
+      label: mobile app
+    gw:
+      kind: gateway
+      x: 3
+      y: 0.4
+      label: public REST API
+    bff:
+      kind: gateway
+      x: 3
+      y: 3.6
+      label: GraphQL BFF
+    orders:
+      kind: service
+      x: 6.4
+      y: 0.4
+      label: orders
+    pricing:
+      kind: service
+      x: 6.4
+      y: 2
+      label: pricing
+    courier:
+      kind: service
+      x: 6.4
+      y: 3.6
+      label: courier location
+  links:
+    a:
+      from: partner
+      to: gw
+      label: REST + JSON
+    b:
+      from: mobile
+      to: bff
+      label: one query
+    c:
+      from: gw
+      to: orders
+      label: gRPC
+    d:
+      from: bff
+      to: orders
+      label: gRPC
+      style: dashed
+    e:
+      from: bff
+      to: pricing
+      label: gRPC
+    f:
+      from: bff
+      to: courier
+      label: gRPC stream
+  flows:
+  - route:
+    - a
+    - c
+    kind: req
+    rate: 0.7
+  - route:
+    - b
+    - e
+    kind: req
+    rate: 0.9
+  - route:
+    - f
+    kind: data
+    rate: 1.4
+goals:
+- text: Compare REST, gRPC and GraphQL on fit and cost
+  step: 2
+- text: Design resources, pagination and idempotent writes
+  step: 3
+steps:
+- short: Callers
+  chapter: problem
+  title: One backend, very different callers
+  body:
+  - A partner's point-of-sale system and our own mobile app both need order data. The partner wants a stable, documented
+    contract. The app wants one fast round trip shaped to each screen.
+  scene:
+    entities:
+      partner:
+        kind: client
+        x: 0
+        y: 0.4
+        label: partner POS
+      mobile:
+        kind: client
+        x: 0
+        y: 3.6
+        label: mobile app
+      orders:
+        kind: service
+        x: 6.4
+        y: 0.4
+        label: orders
+      pricing:
+        kind: service
+        x: 6.4
+        y: 2
+        label: pricing
+      courier:
+        kind: service
+        x: 6.4
+        y: 3.6
+        label: courier location
+    links: {}
+    flows: []
+- short: REST
+  chapter: technique
+  title: Resources over HTTP for the public API
+  body:
+  - '`GET /orders/42` is easy to understand, cache and debug with any HTTP tool. Versioning and stable fields matter
+    because you can''t upgrade your partners.'
+  callout:
+    kind: tip
+    text: Use an Idempotency-Key header on POSTs so a partner can retry safely.
+  scene:
+    entities:
+      partner:
+        kind: client
+        x: 0
+        y: 0.4
+        label: partner POS
+      mobile:
+        kind: client
+        x: 0
+        y: 3.6
+        label: mobile app
+      gw:
+        kind: gateway
+        x: 3
+        y: 0.4
+        label: public REST API
+        state: new
+      orders:
+        kind: service
+        x: 6.4
+        y: 0.4
+        label: orders
+      pricing:
+        kind: service
+        x: 6.4
+        y: 2
+        label: pricing
+      courier:
+        kind: service
+        x: 6.4
+        y: 3.6
+        label: courier location
+    links:
+      a:
+        from: partner
+        to: gw
+        label: REST + JSON
+      c:
+        from: gw
+        to: orders
+        label: gRPC
+    flows:
+    - route:
+      - a
+      - c
+      kind: req
+      bounce: true
+- short: Chattiness
+  chapter: problem
+  title: The app makes five calls per screen
+  body:
+  - With plain REST a screen fetches the order, then prices, then the courier position. On a mobile network each
+    round trip costs 100 ms or more.
+  scene:
+    entities:
+      partner:
+        kind: client
+        x: 0
+        y: 0.4
+        label: partner POS
+      mobile:
+        kind: client
+        x: 0
+        y: 3.6
+        label: mobile app
+        state: hot
+      gw:
+        kind: gateway
+        x: 3
+        y: 0.4
+        label: public REST API
+      orders:
+        kind: service
+        x: 6.4
+        y: 0.4
+        label: orders
+      pricing:
+        kind: service
+        x: 6.4
+        y: 2
+        label: pricing
+      courier:
+        kind: service
+        x: 6.4
+        y: 3.6
+        label: courier location
+    links:
+      a:
+        from: partner
+        to: gw
+        label: REST + JSON
+      c:
+        from: gw
+        to: orders
+        label: gRPC
+    flows: []
+- short: GraphQL
+  chapter: solution
+  title: One query, shaped by the client
+  body:
+  - A GraphQL backend-for-frontend lets the app ask for exactly the fields it needs. The BFF fans out to the services
+    inside the data centre, where calls are cheap.
+  callout:
+    kind: warning
+    text: Watch for N+1 queries and unbounded query depth. Batch with a dataloader and set cost limits.
+  scene:
+    entities:
+      partner:
+        kind: client
+        x: 0
+        y: 0.4
+        label: partner POS
+      mobile:
+        kind: client
+        x: 0
+        y: 3.6
+        label: mobile app
+      gw:
+        kind: gateway
+        x: 3
+        y: 0.4
+        label: public REST API
+      bff:
+        kind: gateway
+        x: 3
+        y: 3.6
+        label: GraphQL BFF
+        state: new
+      orders:
+        kind: service
+        x: 6.4
+        y: 0.4
+        label: orders
+      pricing:
+        kind: service
+        x: 6.4
+        y: 2
+        label: pricing
+      courier:
+        kind: service
+        x: 6.4
+        y: 3.6
+        label: courier location
+    links:
+      a:
+        from: partner
+        to: gw
+        label: REST + JSON
+      b:
+        from: mobile
+        to: bff
+        label: one query
+      c:
+        from: gw
+        to: orders
+        label: gRPC
+      d:
+        from: bff
+        to: orders
+        label: gRPC
+        style: dashed
+      e:
+        from: bff
+        to: pricing
+        label: gRPC
+      f:
+        from: bff
+        to: courier
+        label: gRPC stream
+    flows:
+    - route:
+      - b
+      - d
+      kind: req
+      bounce: true
+    - route:
+      - b
+      - e
+      kind: req
+      bounce: true
+    - route:
+      - b
+      - f
+      kind: req
+      bounce: true
+- short: gRPC
+  chapter: tradeoff
+  title: Typed, binary calls between services
+  body:
+  - Inside the backend, gRPC with protobuf gives small payloads, code generation, streaming and deadlines. Browsers
+    need a proxy, so it rarely faces the public.
+  callout:
+    kind: interview
+    text: 'Choose per boundary: public REST, client-shaped GraphQL, internal gRPC. Say why for each.'
+  scene:
+    entities:
+      partner:
+        kind: client
+        x: 0
+        y: 0.4
+        label: partner POS
+      mobile:
+        kind: client
+        x: 0
+        y: 3.6
+        label: mobile app
+      gw:
+        kind: gateway
+        x: 3
+        y: 0.4
+        label: public REST API
+      bff:
+        kind: gateway
+        x: 3
+        y: 3.6
+        label: GraphQL BFF
+      orders:
+        kind: service
+        x: 6.4
+        y: 0.4
+        label: orders
+      pricing:
+        kind: service
+        x: 6.4
+        y: 2
+        label: pricing
+      courier:
+        kind: service
+        x: 6.4
+        y: 3.6
+        label: courier location
+    links:
+      a:
+        from: partner
+        to: gw
+        label: REST + JSON
+      b:
+        from: mobile
+        to: bff
+        label: one query
+      c:
+        from: gw
+        to: orders
+        label: gRPC
+      d:
+        from: bff
+        to: orders
+        label: gRPC
+        style: dashed
+      e:
+        from: bff
+        to: pricing
+        label: gRPC
+      f:
+        from: bff
+        to: courier
+        label: gRPC stream
+    flows:
+    - route:
+      - a
+      - c
+      kind: req
+      rate: 0.7
+    - route:
+      - b
+      - e
+      kind: req
+      rate: 0.9
+    - route:
+      - f
+      kind: data
+      rate: 1.4

@@ -1,0 +1,484 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    user:
+      kind: client
+      x: 0.0
+      y: 2.5
+      label: user actions
+    ev:
+      kind: stream
+      x: 3.5
+      y: 2.5
+      label: event stream
+    seq:
+      kind: db
+      x: 7.0
+      y: 2.5
+      label: sequence store
+    enc:
+      kind: llm
+      x: 10.5
+      y: 2.5
+      label: sequence encoder
+    ann:
+      kind: vectordb
+      x: 14.0
+      y: 0.8
+      label: vector search
+    gen:
+      kind: llm
+      x: 14.0
+      y: 4.2
+      label: ID generator
+    train:
+      kind: worker
+      x: 7.0
+      y: 5.4
+      label: training
+  links:
+    a:
+      from: user
+      to: ev
+    b:
+      from: ev
+      to: seq
+    c:
+      from: seq
+      to: enc
+    d:
+      from: enc
+      to: ann
+    e:
+      from: enc
+      to: gen
+    f:
+      from: seq
+      to: train
+      style: dashed
+      label: point-in-time
+    g:
+      from: train
+      to: enc
+      style: dashed
+  flows: []
+title: Sequential and Generative Recommenders
+level: staff
+minutes: 35
+summary: Model what the user just did — attention over action sequences and generating item codes directly.
+key_points:
+- Order and recency carry strong signal.
+- Self-attention over actions beats pooling.
+- Precompute and update user state incrementally.
+- Semantic IDs let a model generate the next item.
+- Join sequences as of each moment to avoid leakage.
+interview:
+- q: What can go wrong with generated IDs?
+  a: They may match no item or several; validate and map codes.
+  level: advanced
+- q: How do you serve 1,000-event histories?
+  a: Truncate, summarise old history or update state incrementally.
+  level: advanced
+further_reading:
+- title: Self-Attentive Sequential Recommendation
+  url: https://arxiv.org/abs/1808.09781
+  source: arXiv
+- title: Recommender Systems with Generative Retrieval
+  url: https://arxiv.org/abs/2305.05065
+  source: arXiv
+goals:
+- text: Use attention over behaviour sequences
+  step: 2
+- text: Serve long sequences within budget
+  step: 4
+- text: Explain generative retrieval and its problems
+  step: 5
+steps:
+- short: Now
+  chapter: setup
+  title: What you just did matters most
+  body:
+  - A user who watched three recipes wants something different from their monthly average.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: user actions
+      enc:
+        kind: llm
+        x: 10.5
+        y: 2.5
+        label: sequence encoder
+    links: {}
+    flows: []
+- short: Stream
+  chapter: technique
+  title: Actions arrive in seconds
+  body:
+  - Events flow into a per-user sequence, skips included.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: user actions
+      ev:
+        kind: stream
+        x: 3.5
+        y: 2.5
+        label: event stream
+        state: new
+      seq:
+        kind: db
+        x: 7.0
+        y: 2.5
+        label: sequence store
+        state: new
+      enc:
+        kind: llm
+        x: 10.5
+        y: 2.5
+        label: sequence encoder
+    links:
+      a:
+        from: user
+        to: ev
+      b:
+        from: ev
+        to: seq
+      c:
+        from: seq
+        to: enc
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+    - route:
+      - c
+      kind: req
+- short: Attend
+  chapter: solution
+  title: Weigh the relevant past
+  body:
+  - Self-attention picks which earlier actions matter for the next one.
+  changes:
+  - + sequence encoder
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: user actions
+      ev:
+        kind: stream
+        x: 3.5
+        y: 2.5
+        label: event stream
+      seq:
+        kind: db
+        x: 7.0
+        y: 2.5
+        label: sequence store
+      enc:
+        kind: llm
+        x: 10.5
+        y: 2.5
+        label: sequence encoder
+        tags:
+        - text: attention
+          tone: blue
+    links:
+      a:
+        from: user
+        to: ev
+      b:
+        from: ev
+        to: seq
+      c:
+        from: seq
+        to: enc
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: req
+- short: Use
+  chapter: technique
+  title: A vector or a ranking feature
+  body:
+  - Search with the final state, or compare each candidate with history.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: user actions
+      ev:
+        kind: stream
+        x: 3.5
+        y: 2.5
+        label: event stream
+      seq:
+        kind: db
+        x: 7.0
+        y: 2.5
+        label: sequence store
+      enc:
+        kind: llm
+        x: 10.5
+        y: 2.5
+        label: sequence encoder
+      ann:
+        kind: vectordb
+        x: 14.0
+        y: 0.8
+        label: vector search
+        state: new
+    links:
+      a:
+        from: user
+        to: ev
+      b:
+        from: ev
+        to: seq
+      c:
+        from: seq
+        to: enc
+      d:
+        from: enc
+        to: ann
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      - d
+      kind: req
+- short: Generate
+  chapter: insight
+  title: Predict the item's code
+  body:
+  - Items get short content-based codes and the model writes the next one.
+  callout:
+    kind: warning
+    text: Generated codes must be checked against the live catalogue.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: user actions
+      ev:
+        kind: stream
+        x: 3.5
+        y: 2.5
+        label: event stream
+      seq:
+        kind: db
+        x: 7.0
+        y: 2.5
+        label: sequence store
+      enc:
+        kind: llm
+        x: 10.5
+        y: 2.5
+        label: sequence encoder
+      ann:
+        kind: vectordb
+        x: 14.0
+        y: 0.8
+        label: vector search
+      gen:
+        kind: llm
+        x: 14.0
+        y: 4.2
+        label: ID generator
+        state: new
+    links:
+      a:
+        from: user
+        to: ev
+      b:
+        from: ev
+        to: seq
+      c:
+        from: seq
+        to: enc
+      d:
+        from: enc
+        to: ann
+      e:
+        from: enc
+        to: gen
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      - e
+      kind: data
+- short: Leak
+  chapter: tradeoff
+  title: Don't train on the future
+  body:
+  - Rebuild each sequence as it stood at that moment.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: user actions
+      ev:
+        kind: stream
+        x: 3.5
+        y: 2.5
+        label: event stream
+      seq:
+        kind: db
+        x: 7.0
+        y: 2.5
+        label: sequence store
+      enc:
+        kind: llm
+        x: 10.5
+        y: 2.5
+        label: sequence encoder
+      ann:
+        kind: vectordb
+        x: 14.0
+        y: 0.8
+        label: vector search
+      gen:
+        kind: llm
+        x: 14.0
+        y: 4.2
+        label: ID generator
+      train:
+        kind: worker
+        x: 7.0
+        y: 5.4
+        label: training
+        state: new
+    links:
+      a:
+        from: user
+        to: ev
+      b:
+        from: ev
+        to: seq
+      c:
+        from: seq
+        to: enc
+      d:
+        from: enc
+        to: ann
+      e:
+        from: enc
+        to: gen
+      f:
+        from: seq
+        to: train
+        style: dashed
+        label: point-in-time
+      g:
+        from: train
+        to: enc
+        style: dashed
+    flows:
+    - route:
+      - f
+      - g
+      kind: data
+- short: Cost
+  chapter: recap
+  title: Long histories are expensive
+  body:
+  - Truncate, summarise and update incrementally.
+  callout:
+    kind: interview
+    text: Say what a skip tells you.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: user actions
+      ev:
+        kind: stream
+        x: 3.5
+        y: 2.5
+        label: event stream
+      seq:
+        kind: db
+        x: 7.0
+        y: 2.5
+        label: sequence store
+      enc:
+        kind: llm
+        x: 10.5
+        y: 2.5
+        label: sequence encoder
+        state: hot
+      ann:
+        kind: vectordb
+        x: 14.0
+        y: 0.8
+        label: vector search
+      gen:
+        kind: llm
+        x: 14.0
+        y: 4.2
+        label: ID generator
+      train:
+        kind: worker
+        x: 7.0
+        y: 5.4
+        label: training
+    links:
+      a:
+        from: user
+        to: ev
+      b:
+        from: ev
+        to: seq
+      c:
+        from: seq
+        to: enc
+      d:
+        from: enc
+        to: ann
+      e:
+        from: enc
+        to: gen
+      f:
+        from: seq
+        to: train
+        style: dashed
+        label: point-in-time
+      g:
+        from: train
+        to: enc
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      - d
+      kind: req
+    - route:
+      - a
+      - b
+      - c
+      - e
+      kind: req

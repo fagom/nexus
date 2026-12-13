@@ -1,0 +1,56 @@
+title: Days Until Warmer
+difficulty: medium
+topics: [stack, monotonic-stack]
+statement: For each day in `temps`, return how many days you must wait for a warmer temperature, or `0` if none comes.
+signature: {function: dailyTemperatures, params: [{name: temps, type: "int[]"}], returns: "int[]"}
+examples:
+  - {input: "temps = [73, 74, 75, 71, 69, 72, 76, 73]", output: "[1, 1, 4, 2, 1, 1, 0, 0]"}
+constraints: ["1 ≤ len(temps) ≤ 10⁵"]
+hints: ["Keep a stack of days still waiting for a warmer day; their temperatures are decreasing."]
+editorial: Scan forward; while today is warmer than the day on top of the stack, pop it and record the distance. Push today. Each index is pushed and popped once.
+complexity: "O(n) time, O(n) space"
+tests:
+  - {args: [[73, 74, 75, 71, 69, 72, 76, 73]], expected: [1, 1, 4, 2, 1, 1, 0, 0]}
+  - {args: [[30, 40, 50, 60]], expected: [1, 1, 1, 0]}
+  - {args: [[30, 60, 90]], expected: [1, 1, 0]}
+hidden:
+  - {args: [[90, 80, 70]], expected: [0, 0, 0]}
+  - {args: [[50]], expected: [0]}
+  - {args: [[55, 38, 53, 81, 61, 93, 97, 32, 43, 78]], expected: [3, 1, 1, 2, 1, 1, 0, 1, 1, 0]}
+solutions:
+  python: |
+    class Solution:
+        def dailyTemperatures(self, temps: List[int]) -> List[int]:
+            out, st = [0] * len(temps), []
+            for i, t in enumerate(temps):
+                while st and temps[st[-1]] < t:
+                    j = st.pop()
+                    out[j] = i - j
+                st.append(i)
+            return out
+  go: |
+    func dailyTemperatures(temps []int) []int {
+    	out := make([]int, len(temps))
+    	st := []int{}
+    	for i, t := range temps {
+    		for len(st) > 0 && temps[st[len(st)-1]] < t {
+    			j := st[len(st)-1]
+    			st = st[:len(st)-1]
+    			out[j] = i - j
+    		}
+    		st = append(st, i)
+    	}
+    	return out
+    }
+  java: |
+    class Solution {
+        public int[] dailyTemperatures(int[] temps) {
+            int[] out = new int[temps.length];
+            Deque<Integer> st = new ArrayDeque<>();
+            for (int i = 0; i < temps.length; i++) {
+                while (!st.isEmpty() && temps[st.peek()] < temps[i]) { int j = st.pop(); out[j] = i - j; }
+                st.push(i);
+            }
+            return out;
+        }
+    }

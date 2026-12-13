@@ -1,0 +1,364 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    a:
+      kind: llm
+      x: 0
+      y: 0.6
+      label: system A
+      sub: current prompt
+    b:
+      kind: llm
+      x: 0
+      y: 3.8
+      label: system B
+      sub: new prompt
+    judge:
+      kind: llm
+      x: 4
+      y: 2.2
+      label: judge
+      sub: other family · both orders
+    rub:
+      kind: doc
+      x: 4
+      y: 4.8
+      label: rubric
+      sub: decomposed criteria
+    humans:
+      kind: user
+      x: 7.6
+      y: 4.2
+      label: human labels
+      sub: 150 pairs
+    res:
+      kind: panel
+      x: 7.6
+      y: 0
+      w: 3.6
+      h: 2.8
+      label: result
+      lines:
+      - B 33% · A 25% · tie 42%
+      - judge–human 79%
+      - human–human 82%
+      - → trust, ship B
+  links:
+    x:
+      from: a
+      to: judge
+    y:
+      from: b
+      to: judge
+    z:
+      from: rub
+      to: judge
+      style: dashed
+    w:
+      from: judge
+      to: res
+    v:
+      from: humans
+      to: res
+      style: dashed
+      label: calibrate
+  flows:
+  - route:
+    - x
+    - w
+    kind: data
+    rate: 0.7
+  - route:
+    - y
+    kind: data
+    rate: 0.7
+goals:
+- text: Write reliable judge prompts and rubrics
+  step: 2
+- text: Measure and reduce judge bias
+  step: 3
+steps:
+- short: Compare
+  chapter: setup
+  title: Two systems, open-ended answers
+  body:
+  - No exact string to match.
+  scene:
+    entities:
+      a:
+        kind: llm
+        x: 0
+        y: 0.6
+        label: system A
+        sub: current prompt
+      b:
+        kind: llm
+        x: 0
+        y: 3.8
+        label: system B
+        sub: new prompt
+    links: {}
+    flows: []
+- short: Judge
+  chapter: technique
+  title: Ask a model to decide
+  body:
+  - Give it both answers and a specific rubric.
+  scene:
+    entities:
+      a:
+        kind: llm
+        x: 0
+        y: 0.6
+        label: system A
+        sub: current prompt
+      b:
+        kind: llm
+        x: 0
+        y: 3.8
+        label: system B
+        sub: new prompt
+      judge:
+        kind: llm
+        x: 4
+        y: 2.2
+        label: judge
+        sub: other family · both orders
+        state: new
+      rub:
+        kind: doc
+        x: 4
+        y: 4.8
+        label: rubric
+        sub: decomposed criteria
+        state: new
+    links:
+      x:
+        from: a
+        to: judge
+      y:
+        from: b
+        to: judge
+      z:
+        from: rub
+        to: judge
+        style: dashed
+    flows:
+    - route:
+      - x
+      kind: req
+    - route:
+      - y
+      kind: req
+    - route:
+      - z
+      kind: req
+- short: Bias
+  chapter: problem
+  title: Judges have habits
+  body:
+  - They favour the first position, longer answers and their own style.
+  callout:
+    kind: warning
+    text: Swap the order and run twice.
+  scene:
+    entities:
+      a:
+        kind: llm
+        x: 0
+        y: 0.6
+        label: system A
+        sub: current prompt
+      b:
+        kind: llm
+        x: 0
+        y: 3.8
+        label: system B
+        sub: new prompt
+      judge:
+        kind: llm
+        x: 4
+        y: 2.2
+        label: judge
+        sub: other family · both orders
+        state: hot
+      rub:
+        kind: doc
+        x: 4
+        y: 4.8
+        label: rubric
+        sub: decomposed criteria
+    links:
+      x:
+        from: a
+        to: judge
+      y:
+        from: b
+        to: judge
+      z:
+        from: rub
+        to: judge
+        style: dashed
+    flows:
+    - route:
+      - y
+      kind: data
+      rate: 0.7
+- short: Calibrate
+  chapter: solution
+  title: Check against people
+  body:
+  - Label a sample by hand and measure agreement before trusting the judge.
+  scene:
+    entities:
+      a:
+        kind: llm
+        x: 0
+        y: 0.6
+        label: system A
+        sub: current prompt
+      b:
+        kind: llm
+        x: 0
+        y: 3.8
+        label: system B
+        sub: new prompt
+      judge:
+        kind: llm
+        x: 4
+        y: 2.2
+        label: judge
+        sub: other family · both orders
+      rub:
+        kind: doc
+        x: 4
+        y: 4.8
+        label: rubric
+        sub: decomposed criteria
+      humans:
+        kind: user
+        x: 7.6
+        y: 4.2
+        label: human labels
+        sub: 150 pairs
+        state: new
+      res:
+        kind: panel
+        x: 7.6
+        y: 0
+        w: 3.6
+        h: 2.8
+        label: result
+        lines:
+        - B 33% · A 25% · tie 42%
+        - judge–human 79%
+        - human–human 82%
+        - → trust, ship B
+        state: new
+    links:
+      x:
+        from: a
+        to: judge
+      y:
+        from: b
+        to: judge
+      z:
+        from: rub
+        to: judge
+        style: dashed
+      w:
+        from: judge
+        to: res
+      v:
+        from: humans
+        to: res
+        style: dashed
+        label: calibrate
+    flows:
+    - route:
+      - x
+      - w
+      kind: req
+    - route:
+      - v
+      kind: data
+- short: Report
+  chapter: tradeoff
+  title: A proxy, not the truth
+  body:
+  - Re-calibrate when the judge model or the rubric changes.
+  callout:
+    kind: interview
+    text: Ask for one criterion at a time.
+  scene:
+    entities:
+      a:
+        kind: llm
+        x: 0
+        y: 0.6
+        label: system A
+        sub: current prompt
+      b:
+        kind: llm
+        x: 0
+        y: 3.8
+        label: system B
+        sub: new prompt
+      judge:
+        kind: llm
+        x: 4
+        y: 2.2
+        label: judge
+        sub: other family · both orders
+      rub:
+        kind: doc
+        x: 4
+        y: 4.8
+        label: rubric
+        sub: decomposed criteria
+      humans:
+        kind: user
+        x: 7.6
+        y: 4.2
+        label: human labels
+        sub: 150 pairs
+      res:
+        kind: panel
+        x: 7.6
+        y: 0
+        w: 3.6
+        h: 2.8
+        label: result
+        lines:
+        - B 33% · A 25% · tie 42%
+        - judge–human 79%
+        - human–human 82%
+        - → trust, ship B
+    links:
+      x:
+        from: a
+        to: judge
+      y:
+        from: b
+        to: judge
+      z:
+        from: rub
+        to: judge
+        style: dashed
+      w:
+        from: judge
+        to: res
+      v:
+        from: humans
+        to: res
+        style: dashed
+        label: calibrate
+    flows:
+    - route:
+      - x
+      - w
+      kind: req
+    - route:
+      - y
+      - w
+      kind: req

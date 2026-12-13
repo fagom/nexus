@@ -1,0 +1,64 @@
+title: Drop the k-th From the End
+difficulty: medium
+topics:
+- linked-list
+- two-pointers
+statement: Remove the `n`-th node from the end of the list and return the head. `n` is always valid.
+signature:
+  function: removeNthFromEnd
+  params:
+  - name: head
+    type: ListNode
+  - name: n
+    type: int
+  returns: ListNode
+examples:
+- input: head = [1, 2, 3, 4, 5], n = 2
+  output: '[1, 2, 3, 5]'
+constraints:
+- 1 ≤ n ≤ length ≤ 30
+hints:
+- Advance a lead pointer n steps first, then move both until the lead reaches the end.
+editorial: Start both pointers at a dummy node before the head. Move `fast` n+1 steps, then both together until `fast` is
+  null; `slow.next` is the node to unlink. The dummy handles removing the head.
+complexity: O(L) time, one pass, O(1) space
+tests:
+  - {args: [[1, 2, 3, 4, 5], 2], expected: [1, 2, 3, 5]}
+  - {args: [[1], 1], expected: []}
+  - {args: [[1, 2], 1], expected: [1]}
+hidden:
+  - {args: [[1, 2], 2], expected: [2]}
+  - {args: [[10, 20, 30, 40], 4], expected: [20, 30, 40]}
+  - {args: [[7, 8, 9], 2], expected: [7, 9]}
+solutions:
+  python: |
+    class Solution:
+        def removeNthFromEnd(self, head: Optional[ListNode], n: int) -> Optional[ListNode]:
+            dummy = ListNode(0, head); fast = slow = dummy
+            for _ in range(n + 1): fast = fast.next
+            while fast: fast, slow = fast.next, slow.next
+            slow.next = slow.next.next
+            return dummy.next
+  go: |
+    func removeNthFromEnd(head *ListNode, n int) *ListNode {
+    	dummy := &ListNode{Next: head}
+    	fast, slow := dummy, dummy
+    	for i := 0; i <= n; i++ {
+    		fast = fast.Next
+    	}
+    	for fast != nil {
+    		fast, slow = fast.Next, slow.Next
+    	}
+    	slow.Next = slow.Next.Next
+    	return dummy.Next
+    }
+  java: |
+    class Solution {
+        public ListNode removeNthFromEnd(ListNode head, int n) {
+            ListNode dummy = new ListNode(0, head), fast = dummy, slow = dummy;
+            for (int i = 0; i <= n; i++) fast = fast.next;
+            while (fast != null) { fast = fast.next; slow = slow.next; }
+            slow.next = slow.next.next;
+            return dummy.next;
+        }
+    }

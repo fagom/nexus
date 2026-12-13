@@ -1,0 +1,105 @@
+title: Sliding-Window Hit Counter
+difficulty: medium
+topics:
+- design
+- queue
+statement: |
+  Count hits in the last 5 minutes — the building block of rate limiters and live dashboards.
+
+  - `hit(timestamp)` records a hit at `timestamp` (seconds).
+  - `getHits(timestamp)` returns the hits in the window `(timestamp − 300, timestamp]`.
+
+  Timestamps never decrease across calls; several hits may share a timestamp.
+signature:
+  class: HitCounter
+  constructor: []
+  methods:
+  - name: hit
+    params:
+    - name: timestamp
+      type: int
+    returns: void
+  - name: getHits
+    params:
+    - name: timestamp
+      type: int
+    returns: int
+examples:
+- input: ops = ["HitCounter","hit","hit","hit","getHits","hit","getHits","getHits"], args = [[],[1],[2],[3],[4],[300],[300],[301]]
+  output: '[null,null,null,null,3,null,4,3]'
+constraints:
+- 1 ≤ timestamp ≤ 2·10⁹
+- ≤ 300 calls per test here, but design for millions of hits per second
+hints:
+- A queue of timestamps works; drop from the front anything older than the window.
+- For huge hit rates, use 300 buckets of (second, count) — constant memory.
+editorial: 'Keep a deque of `[timestamp, count]`, merging hits that share a second. On each call, pop entries with `ts ≤ now
+  − 300` and adjust a running total. The fixed 300-bucket ring is the production version: memory is bounded no matter the
+  traffic.'
+complexity: Amortised O(1) per call
+tests:
+  - {args: [[], [1], [2], [3], [4], [300], [300], [301]], expected: [null, null, null, null, 3, null, 4, 3], ops: [HitCounter, hit, hit, hit, getHits, hit, getHits, getHits]}
+  - {args: [[], [1], [10], [10], [10]], expected: [null, 0, null, null, 2], ops: [HitCounter, getHits, hit, hit, getHits]}
+hidden:
+  - {args: [[], [1], [1], [1], [300], [301], [302]], expected: [null, null, null, null, 3, 0, 0], ops: [HitCounter, hit, hit, hit, getHits, getHits, getHits]}
+  - {args: [[], [100], [200], [300], [400], [500], [599], [700], [1000]], expected: [null, null, null, null, null, 2, 2, null, 0], ops: [HitCounter, hit, hit, hit, hit, getHits, getHits, hit, getHits]}
+solutions:
+  python: |
+    class HitCounter:
+        def __init__(self):
+            self.q, self.total = deque(), 0
+
+        def _trim(self, now):
+            while self.q and self.q[0][0] <= now - 300:
+                self.total -= self.q.popleft()[1]
+
+        def hit(self, timestamp: int) -> None:
+            self._trim(timestamp)
+            if self.q and self.q[-1][0] == timestamp: self.q[-1][1] += 1
+            else: self.q.append([timestamp, 1])
+            self.total += 1
+
+        def getHits(self, timestamp: int) -> int:
+            self._trim(timestamp)
+            return self.total
+  go: |
+    type HitCounter struct {
+    	q     [][2]int
+    	total int
+    }
+
+    func Constructor() HitCounter { return HitCounter{} }
+
+    func (h *HitCounter) trim(now int) {
+    	for len(h.q) > 0 && h.q[0][0] <= now-300 {
+    		h.total -= h.q[0][1]
+    		h.q = h.q[1:]
+    	}
+    }
+
+    func (h *HitCounter) Hit(timestamp int) {
+    	h.trim(timestamp)
+    	if n := len(h.q); n > 0 && h.q[n-1][0] == timestamp {
+    		h.q[n-1][1]++
+    	} else {
+    		h.q = append(h.q, [2]int{timestamp, 1})
+    	}
+    	h.total++
+    }
+
+    func (h *HitCounter) GetHits(timestamp int) int {
+    	h.trim(timestamp)
+    	return h.total
+    }
+  java: |
+    class HitCounter {
+        private final Deque<int[]> q = new ArrayDeque<>(); private int total = 0;
+        public HitCounter() {}
+        private void trim(int now) { while (!q.isEmpty() && q.peekFirst()[0] <= now - 300) total -= q.pollFirst()[1]; }
+        public void hit(int timestamp) {
+            trim(timestamp);
+            if (!q.isEmpty() && q.peekLast()[0] == timestamp) q.peekLast()[1]++; else q.addLast(new int[]{timestamp, 1});
+            total++;
+        }
+        public int getHits(int timestamp) { trim(timestamp); return total; }
+    }

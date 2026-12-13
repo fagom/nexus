@@ -1,0 +1,102 @@
+# Step-through lesson; summary, key points, code, videos and Q&A come from _outline.yaml.
+metrics:
+  - {id: dims, label: "Dimensions"}
+  - {id: items, label: "Items indexed"}
+  - {id: sim, label: "Top similarity"}
+goals:
+  - {text: "Explain what an embedding is and how it's trained", step: 1}
+  - {text: "Use cosine similarity for search and recommendations", step: 3}
+steps:
+  - short: Keywords fail
+    chapter: problem
+    title: Keyword search misses meaning
+    body:
+      - A user searches the help centre for **"I can't log in"**. The best article is titled *"Resetting your password"*, and it doesn't share a single word with the query.
+      - Keyword matching can't see that these mean the same thing. We need a representation of *meaning*.
+    metrics: {dims: null, items: 3000, sim: null}
+    scene:
+      entities:
+        q: {kind: user, x: 0, y: 2, label: "\"I can't log in\""}
+        search: {kind: search, x: 4, y: 2, label: "keyword search", tags: [{text: "0 matches", tone: red}]}
+        doc: {kind: doc, x: 8, y: 2, label: "Resetting your password", state: faded}
+      links:
+        a: {from: q, to: search}
+        b: {from: search, to: doc, style: dashed, label: "no shared words"}
+      flows:
+        - {route: [a], kind: req, rate: 0.8}
+
+  - short: Embed
+    chapter: technique
+    title: Turn text into a vector
+    body:
+      - An <span class="term">embedding model</span> maps any text to a fixed-length list of numbers, say 768 of them. It is trained so that texts with similar meaning land close together.
+      - Training is contrastive. Pairs that belong together (a question and its answer, two paraphrases) are pulled together, and unrelated pairs are pushed apart.
+    changes: ["+ embedding model"]
+    metrics: {dims: 768, items: 3000, sim: null}
+    scene:
+      entities:
+        t1: {kind: doc, x: 0, y: 0.6, label: "I can't log in"}
+        t2: {kind: doc, x: 0, y: 3.4, label: "Resetting your password"}
+        emb: {kind: embedder, x: 4, y: 2, label: "embedding model", state: new}
+        v1: {kind: note, x: 8, y: 0.6, label: "[0.12, −0.48, 0.91, …]"}
+        v2: {kind: note, x: 8, y: 3.4, label: "[0.10, −0.51, 0.88, …]"}
+      links:
+        a: {from: t1, to: emb}
+        b: {from: t2, to: emb}
+        c: {from: emb, to: v1}
+        d: {from: emb, to: v2}
+      flows:
+        - {route: [a, c], kind: data, rate: 0.8}
+        - {route: [b, d], kind: data, rate: 0.8}
+
+  - short: Space
+    chapter: insight
+    title: Meaning becomes distance
+    body:
+      - In this vector space, the login question and the password article are neighbours, while *"Shipping times to Canada"* is far away.
+      - Closeness is usually measured with <span class="term">cosine similarity</span>, the cosine of the angle between two vectors. 1 means the same direction, and 0 means unrelated.
+    metrics: {dims: 768, items: 3000, sim: 0.91}
+    scene:
+      entities:
+        space: {kind: zone, x: 0.4, y: 0, w: 9.2, h: 5, label: "embedding space (projected to 2-D)"}
+        p1: {kind: note, x: 2.2, y: 1.2, label: "\"I can't log in\""}
+        p2: {kind: note, x: 3.6, y: 2, label: "Resetting your password"}
+        p3: {kind: note, x: 2, y: 2.9, label: "Two-factor codes not arriving"}
+        p4: {kind: note, x: 7.2, y: 3.8, label: "Shipping times to Canada"}
+      links:
+        n1: {from: p1, to: p2, label: "cos 0.91"}
+        n2: {from: p1, to: p4, label: "cos 0.08", style: faint}
+
+  - short: Search
+    chapter: solution
+    title: Semantic search
+    body:
+      - Embed all 3,000 articles once and store the vectors. At query time, embed the query and find the nearest article vectors (top-k by cosine).
+      - The password article now comes first. The same machinery powers RAG retrieval, "more like this" recommendations, duplicate detection and clustering.
+    callout: {kind: warning, text: "Vectors from different models (or model versions) live in different spaces. Changing the model means re-embedding everything."}
+    changes: ["+ vector index", "+ query embedding at request time"]
+    metrics: {dims: 768, items: 3000, sim: 0.91}
+    scene:
+      entities:
+        q: {kind: user, x: 0, y: 2, label: "\"I can't log in\""}
+        emb: {kind: embedder, x: 2.8, y: 2, label: "embed query"}
+        vdb: {kind: vectordb, x: 5.6, y: 2, label: "vector index", sub: "3,000 articles"}
+        doc: {kind: doc, x: 8.6, y: 2, label: "Resetting your password", tags: [{text: "0.91", tone: green}]}
+      links:
+        a: {from: q, to: emb}
+        b: {from: emb, to: vdb, label: "nearest k"}
+        c: {from: vdb, to: doc}
+      flows:
+        - {route: [a, b, c], kind: req, rate: 0.8}
+
+  - short: Limits
+    chapter: tradeoff
+    title: Where embeddings struggle
+    body:
+      - Embeddings blur exact details. Error codes, product SKUs, names and numbers may not land near each other, so keyword search still wins there. That is why production search is often hybrid.
+      - Bigger vectors capture more nuance but cost more memory and search time. A billion 1,536-dimension float vectors is about 6 TB before compression.
+    metrics: {dims: 1536, items: 1000000000, sim: null}
+    scene:
+      entities:
+        a: {kind: panel, x: 0, y: 0.4, w: 4.4, h: 3, label: "embeddings win", lines: ["paraphrases", "synonyms", "cross-language queries"]}
+        b: {kind: panel, x: 5.2, y: 0.4, w: 4.4, h: 3, label: "keywords win", lines: ["ERR_4021", "SKU-88-1290", "exact names and numbers"]}

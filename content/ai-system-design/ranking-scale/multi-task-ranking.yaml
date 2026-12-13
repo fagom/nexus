@@ -1,0 +1,638 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    cand:
+      kind: service
+      x: 0.0
+      y: 2.5
+      label: 500 candidates
+    feat:
+      kind: featurestore
+      x: 3.5
+      y: 0.0
+      label: features
+    pre:
+      kind: worker
+      x: 3.5
+      y: 2.5
+      label: pre-ranker
+    exp:
+      kind: llm
+      x: 7.0
+      y: 2.5
+      label: shared experts
+    h1:
+      kind: reranker
+      x: 10.5
+      y: 0.3
+      label: P(like)
+    h2:
+      kind: reranker
+      x: 10.5
+      y: 2.5
+      label: P(share)
+    h3:
+      kind: reranker
+      x: 10.5
+      y: 4.7
+      label: P(hide)
+    val:
+      kind: service
+      x: 14.0
+      y: 2.5
+      label: value + rerank
+    log:
+      kind: stream
+      x: 7.0
+      y: 5.6
+      label: impression log
+  links:
+    a:
+      from: cand
+      to: pre
+    b:
+      from: feat
+      to: pre
+    c:
+      from: pre
+      to: exp
+    d:
+      from: exp
+      to: h1
+    e:
+      from: exp
+      to: h2
+    f:
+      from: exp
+      to: h3
+    g:
+      from: h1
+      to: val
+    h:
+      from: h2
+      to: val
+    i:
+      from: h3
+      to: val
+    j:
+      from: val
+      to: log
+      style: dashed
+  flows: []
+title: Multi-task Ranking and Value Models
+level: staff
+minutes: 40
+summary: Predict many outcomes, combine them into value, keep them calibrated and remove position bias.
+key_points:
+- One head per action, shared experts with per-task gates.
+- Value is a weighted sum, negatives included.
+- Down-sampled negatives need calibration correction.
+- Model position in training, remove it at serving.
+- Compute the user side once per request.
+interview:
+- q: Offline AUC rose but online metrics fell. Why?
+  a: Calibration, feature skew, or the offline target differs from what matters.
+  level: advanced
+- q: Who sets the weights?
+  a: Product policy, tuned by experiments against long-term metrics.
+  level: advanced
+further_reading:
+- title: Modeling Task Relationships in Multi-task Learning with Multi-gate Mixture-of-Experts
+  url: https://research.google/pubs/modeling-task-relationships-in-multi-task-learning-with-multi-gate-mixture-of-experts/
+  source: Google Research
+goals:
+- text: Design a multi-task ranker
+  step: 2
+- text: Turn predictions into a value score
+  step: 4
+- text: Keep probabilities calibrated and unbiased
+  step: 5
+steps:
+- short: Value
+  chapter: setup
+  title: Clicks alone reward clickbait
+  body:
+  - The goal is long-term value, which no single label captures.
+  scene:
+    entities:
+      cand:
+        kind: service
+        x: 0.0
+        y: 2.5
+        label: 500 candidates
+      val:
+        kind: service
+        x: 14.0
+        y: 2.5
+        label: value + rerank
+    links: {}
+    flows: []
+- short: Prune
+  chapter: technique
+  title: A light model first
+  body:
+  - Cut hundreds to a shortlist the heavy model can afford.
+  scene:
+    entities:
+      cand:
+        kind: service
+        x: 0.0
+        y: 2.5
+        label: 500 candidates
+      feat:
+        kind: featurestore
+        x: 3.5
+        y: 0.0
+        label: features
+        state: new
+      pre:
+        kind: worker
+        x: 3.5
+        y: 2.5
+        label: pre-ranker
+        state: new
+      val:
+        kind: service
+        x: 14.0
+        y: 2.5
+        label: value + rerank
+    links:
+      a:
+        from: cand
+        to: pre
+      b:
+        from: feat
+        to: pre
+    flows:
+    - route:
+      - a
+      kind: data
+    - route:
+      - b
+      kind: data
+- short: Heads
+  chapter: solution
+  title: Predict several actions
+  body:
+  - Shared experts feed one head per outcome, each with its own gate.
+  callout:
+    kind: interview
+    text: Explain negative transfer and why separate gates help.
+  changes:
+  - + multi-task model with gates
+  scene:
+    entities:
+      cand:
+        kind: service
+        x: 0.0
+        y: 2.5
+        label: 500 candidates
+      feat:
+        kind: featurestore
+        x: 3.5
+        y: 0.0
+        label: features
+      pre:
+        kind: worker
+        x: 3.5
+        y: 2.5
+        label: pre-ranker
+      exp:
+        kind: llm
+        x: 7.0
+        y: 2.5
+        label: shared experts
+        state: new
+      h1:
+        kind: reranker
+        x: 10.5
+        y: 0.3
+        label: P(like)
+        state: new
+      h2:
+        kind: reranker
+        x: 10.5
+        y: 2.5
+        label: P(share)
+        state: new
+      h3:
+        kind: reranker
+        x: 10.5
+        y: 4.7
+        label: P(hide)
+        state: new
+      val:
+        kind: service
+        x: 14.0
+        y: 2.5
+        label: value + rerank
+    links:
+      a:
+        from: cand
+        to: pre
+      b:
+        from: feat
+        to: pre
+      c:
+        from: pre
+        to: exp
+      d:
+        from: exp
+        to: h1
+      e:
+        from: exp
+        to: h2
+      f:
+        from: exp
+        to: h3
+      g:
+        from: h1
+        to: val
+      h:
+        from: h2
+        to: val
+      i:
+        from: h3
+        to: val
+    flows:
+    - route:
+      - a
+      - c
+      - d
+      - g
+      kind: req
+    - route:
+      - a
+      - c
+      - e
+      - h
+      kind: req
+    - route:
+      - a
+      - c
+      - f
+      - i
+      kind: req
+- short: Combine
+  chapter: technique
+  title: Weights express policy
+  body:
+  - Positive actions add, harmful ones subtract.
+  scene:
+    entities:
+      cand:
+        kind: service
+        x: 0.0
+        y: 2.5
+        label: 500 candidates
+      feat:
+        kind: featurestore
+        x: 3.5
+        y: 0.0
+        label: features
+      pre:
+        kind: worker
+        x: 3.5
+        y: 2.5
+        label: pre-ranker
+      exp:
+        kind: llm
+        x: 7.0
+        y: 2.5
+        label: shared experts
+      h1:
+        kind: reranker
+        x: 10.5
+        y: 0.3
+        label: P(like)
+      h2:
+        kind: reranker
+        x: 10.5
+        y: 2.5
+        label: P(share)
+      h3:
+        kind: reranker
+        x: 10.5
+        y: 4.7
+        label: P(hide)
+      val:
+        kind: service
+        x: 14.0
+        y: 2.5
+        label: value + rerank
+        tags:
+        - text: w·p sum
+          tone: green
+    links:
+      a:
+        from: cand
+        to: pre
+      b:
+        from: feat
+        to: pre
+      c:
+        from: pre
+        to: exp
+      d:
+        from: exp
+        to: h1
+      e:
+        from: exp
+        to: h2
+      f:
+        from: exp
+        to: h3
+      g:
+        from: h1
+        to: val
+      h:
+        from: h2
+        to: val
+      i:
+        from: h3
+        to: val
+    flows:
+    - route:
+      - g
+      kind: req
+    - route:
+      - h
+      kind: req
+    - route:
+      - i
+      kind: req
+- short: Calibrate
+  chapter: problem
+  title: 0.1 must mean 10%
+  body:
+  - Sampling and drift skew probabilities; correct and monitor by segment.
+  scene:
+    entities:
+      cand:
+        kind: service
+        x: 0.0
+        y: 2.5
+        label: 500 candidates
+      feat:
+        kind: featurestore
+        x: 3.5
+        y: 0.0
+        label: features
+      pre:
+        kind: worker
+        x: 3.5
+        y: 2.5
+        label: pre-ranker
+      exp:
+        kind: llm
+        x: 7.0
+        y: 2.5
+        label: shared experts
+      h1:
+        kind: reranker
+        x: 10.5
+        y: 0.3
+        label: P(like)
+        state: hot
+      h2:
+        kind: reranker
+        x: 10.5
+        y: 2.5
+        label: P(share)
+      h3:
+        kind: reranker
+        x: 10.5
+        y: 4.7
+        label: P(hide)
+      val:
+        kind: service
+        x: 14.0
+        y: 2.5
+        label: value + rerank
+      log:
+        kind: stream
+        x: 7.0
+        y: 5.6
+        label: impression log
+        state: new
+    links:
+      a:
+        from: cand
+        to: pre
+      b:
+        from: feat
+        to: pre
+      c:
+        from: pre
+        to: exp
+      d:
+        from: exp
+        to: h1
+      e:
+        from: exp
+        to: h2
+      f:
+        from: exp
+        to: h3
+      g:
+        from: h1
+        to: val
+      h:
+        from: h2
+        to: val
+      i:
+        from: h3
+        to: val
+      j:
+        from: val
+        to: log
+        style: dashed
+    flows:
+    - route:
+      - a
+      - c
+      - d
+      - g
+      kind: req
+- short: Bias
+  chapter: tradeoff
+  title: Top items get clicked anyway
+  body:
+  - Feed position in training only, and log it.
+  scene:
+    entities:
+      cand:
+        kind: service
+        x: 0.0
+        y: 2.5
+        label: 500 candidates
+      feat:
+        kind: featurestore
+        x: 3.5
+        y: 0.0
+        label: features
+      pre:
+        kind: worker
+        x: 3.5
+        y: 2.5
+        label: pre-ranker
+      exp:
+        kind: llm
+        x: 7.0
+        y: 2.5
+        label: shared experts
+      h1:
+        kind: reranker
+        x: 10.5
+        y: 0.3
+        label: P(like)
+      h2:
+        kind: reranker
+        x: 10.5
+        y: 2.5
+        label: P(share)
+      h3:
+        kind: reranker
+        x: 10.5
+        y: 4.7
+        label: P(hide)
+      val:
+        kind: service
+        x: 14.0
+        y: 2.5
+        label: value + rerank
+      log:
+        kind: stream
+        x: 7.0
+        y: 5.6
+        label: impression log
+    links:
+      a:
+        from: cand
+        to: pre
+      b:
+        from: feat
+        to: pre
+      c:
+        from: pre
+        to: exp
+      d:
+        from: exp
+        to: h1
+      e:
+        from: exp
+        to: h2
+      f:
+        from: exp
+        to: h3
+      g:
+        from: h1
+        to: val
+      h:
+        from: h2
+        to: val
+      i:
+        from: h3
+        to: val
+      j:
+        from: val
+        to: log
+        style: dashed
+    flows:
+    - route:
+      - j
+      kind: data
+    - route:
+      - a
+      - c
+      - d
+      - g
+      kind: req
+- short: Guard
+  chapter: insight
+  title: Diversity and safety after the score
+  body:
+  - Explicit rules re-rank; experiments watch guardrails.
+  callout:
+    kind: staff
+    text: Reuse the user-side computation across candidates; it is often the biggest saving.
+  scene:
+    entities:
+      cand:
+        kind: service
+        x: 0.0
+        y: 2.5
+        label: 500 candidates
+      feat:
+        kind: featurestore
+        x: 3.5
+        y: 0.0
+        label: features
+      pre:
+        kind: worker
+        x: 3.5
+        y: 2.5
+        label: pre-ranker
+      exp:
+        kind: llm
+        x: 7.0
+        y: 2.5
+        label: shared experts
+      h1:
+        kind: reranker
+        x: 10.5
+        y: 0.3
+        label: P(like)
+      h2:
+        kind: reranker
+        x: 10.5
+        y: 2.5
+        label: P(share)
+      h3:
+        kind: reranker
+        x: 10.5
+        y: 4.7
+        label: P(hide)
+      val:
+        kind: service
+        x: 14.0
+        y: 2.5
+        label: value + rerank
+      log:
+        kind: stream
+        x: 7.0
+        y: 5.6
+        label: impression log
+    links:
+      a:
+        from: cand
+        to: pre
+      b:
+        from: feat
+        to: pre
+      c:
+        from: pre
+        to: exp
+      d:
+        from: exp
+        to: h1
+      e:
+        from: exp
+        to: h2
+      f:
+        from: exp
+        to: h3
+      g:
+        from: h1
+        to: val
+      h:
+        from: h2
+        to: val
+      i:
+        from: h3
+        to: val
+      j:
+        from: val
+        to: log
+        style: dashed
+    flows: []

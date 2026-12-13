@@ -1,0 +1,54 @@
+kind: system-design
+title: Design a distributed job scheduler
+level: L5–L7
+lesson: system-design/infrastructure-scale/job-scheduler
+prompt: Design a service that runs millions of scheduled and delayed jobs reliably.
+scope_notes:
+- Jobs are cron-style or one-off at a time.
+- A job should not be lost.
+- Peaks at the top of the hour.
+rubric:
+- id: api
+  title: API and model
+  weight: 0.75
+  must_mention:
+  - schedule, job run and state
+  - idempotency key
+- id: dispatch
+  title: Finding due jobs
+  weight: 1.25
+  must_mention:
+  - time-bucketed index
+  - partitioned schedulers
+  - queue between scheduler and workers
+- id: exactly
+  title: Delivery semantics
+  weight: 1.5
+  must_mention:
+  - at-least-once
+  - leases and heartbeats
+  - idempotent jobs
+  - fencing token
+  staff_signals:
+  - why exactly-once is not available
+- id: ha
+  title: Leadership and recovery
+  weight: 1.0
+  must_mention:
+  - failover
+  - missed runs policy
+  staff_signals:
+  - clock skew
+- id: fairness
+  title: Load and isolation
+  weight: 1.0
+  must_mention:
+  - jitter
+  - per-tenant limits
+  - priorities
+  - retries with backoff
+  staff_signals:
+  - dead-letter handling
+reference_answer: Store definitions and next-run times in a partitioned store indexed by time bucket. A scheduler owning a
+  partition under a lease enqueues due runs with a unique run id. Workers heartbeat; expired leases are requeued, so jobs
+  must be idempotent. Spread top-of-hour peaks with jitter and isolate tenants.

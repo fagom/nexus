@@ -1,0 +1,297 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    a:
+      kind: client
+      x: 0
+      y: 0.4
+      label: replica A
+      sub: likes {A:5, B:3}
+    b:
+      kind: client
+      x: 0
+      y: 4
+      label: replica B
+      sub: likes {A:4, B:6}
+    relay:
+      kind: service
+      x: 4
+      y: 2.2
+      label: relay + persistence
+      sub: optional
+    m:
+      kind: panel
+      x: 7
+      y: 0.6
+      w: 3.8
+      h: 3.2
+      label: merge = element-wise max
+      lines:
+      - '{A:5, B:6}'
+      - value = 11 on every replica
+      - any order · any duplicates
+  links:
+    x:
+      from: a
+      to: relay
+      both: true
+    y:
+      from: b
+      to: relay
+      both: true
+    z:
+      from: a
+      to: b
+      label: peer sync
+      style: dashed
+    w:
+      from: relay
+      to: m
+      style: faint
+  flows:
+  - route:
+    - x
+    kind: data
+    bounce: true
+    rate: 0.8
+  - route:
+    - y
+    kind: data
+    bounce: true
+    rate: 0.8
+goals:
+- text: Explain state-based and operation-based CRDTs
+  step: 2
+- text: Compare CRDTs with operational transformation
+  step: 3
+steps:
+- short: Offline
+  chapter: setup
+  title: Two replicas, no coordinator
+  body:
+  - Both accept changes while disconnected and must end up identical.
+  scene:
+    entities:
+      a:
+        kind: client
+        x: 0
+        y: 0.4
+        label: replica A
+        sub: likes {A:5, B:3}
+      b:
+        kind: client
+        x: 0
+        y: 4
+        label: replica B
+        sub: likes {A:4, B:6}
+    links:
+      z:
+        from: a
+        to: b
+        label: peer sync
+        style: dashed
+    flows: []
+- short: Naive
+  chapter: problem
+  title: Overwriting loses work
+  body:
+  - Sending whole values and keeping the last one drops the other person's edit.
+  scene:
+    entities:
+      a:
+        kind: client
+        x: 0
+        y: 0.4
+        label: replica A
+        sub: likes {A:5, B:3}
+        state: hot
+      b:
+        kind: client
+        x: 0
+        y: 4
+        label: replica B
+        sub: likes {A:4, B:6}
+        state: hot
+    links:
+      z:
+        from: a
+        to: b
+        label: peer sync
+        style: dashed
+    flows: []
+- short: Merge
+  chapter: solution
+  title: Design the data so merging is safe
+  body:
+  - 'A CRDT''s merge is commutative, associative and idempotent: order and duplicates don''t matter.'
+  scene:
+    entities:
+      a:
+        kind: client
+        x: 0
+        y: 0.4
+        label: replica A
+        sub: likes {A:5, B:3}
+      b:
+        kind: client
+        x: 0
+        y: 4
+        label: replica B
+        sub: likes {A:4, B:6}
+      m:
+        kind: panel
+        x: 7
+        y: 0.6
+        w: 3.8
+        h: 3.2
+        label: merge = element-wise max
+        lines:
+        - '{A:5, B:6}'
+        - value = 11 on every replica
+        - any order · any duplicates
+        state: new
+    links:
+      z:
+        from: a
+        to: b
+        label: peer sync
+        style: dashed
+    flows:
+    - route:
+      - z
+      kind: data
+      bounce: true
+- short: Counter
+  chapter: technique
+  title: A grow-only counter
+  body:
+  - Each replica increments only its own slot. Merge takes the maximum per slot; the value is the sum.
+  scene:
+    entities:
+      a:
+        kind: client
+        x: 0
+        y: 0.4
+        label: replica A
+        sub: likes {A:5, B:3}
+      b:
+        kind: client
+        x: 0
+        y: 4
+        label: replica B
+        sub: likes {A:4, B:6}
+      relay:
+        kind: service
+        x: 4
+        y: 2.2
+        label: relay + persistence
+        sub: optional
+        state: new
+      m:
+        kind: panel
+        x: 7
+        y: 0.6
+        w: 3.8
+        h: 3.2
+        label: merge = element-wise max
+        lines:
+        - '{A:5, B:6}'
+        - value = 11 on every replica
+        - any order · any duplicates
+    links:
+      x:
+        from: a
+        to: relay
+        both: true
+      y:
+        from: b
+        to: relay
+        both: true
+      z:
+        from: a
+        to: b
+        label: peer sync
+        style: dashed
+      w:
+        from: relay
+        to: m
+        style: faint
+    flows:
+    - route:
+      - x
+      kind: data
+    - route:
+      - y
+      kind: data
+    - route:
+      - w
+      kind: data
+- short: Cost
+  chapter: tradeoff
+  title: Metadata and meaning
+  body:
+  - Sets and text CRDTs keep identifiers and tombstones that grow. They guarantee convergence, not that the result
+    is what the user intended.
+  callout:
+    kind: interview
+    text: Invariants such as "balance never negative" can't be kept by a CRDT alone.
+  scene:
+    entities:
+      a:
+        kind: client
+        x: 0
+        y: 0.4
+        label: replica A
+        sub: likes {A:5, B:3}
+      b:
+        kind: client
+        x: 0
+        y: 4
+        label: replica B
+        sub: likes {A:4, B:6}
+      relay:
+        kind: service
+        x: 4
+        y: 2.2
+        label: relay + persistence
+        sub: optional
+      m:
+        kind: panel
+        x: 7
+        y: 0.6
+        w: 3.8
+        h: 3.2
+        label: merge = element-wise max
+        lines:
+        - '{A:5, B:6}'
+        - value = 11 on every replica
+        - any order · any duplicates
+    links:
+      x:
+        from: a
+        to: relay
+        both: true
+      y:
+        from: b
+        to: relay
+        both: true
+      z:
+        from: a
+        to: b
+        label: peer sync
+        style: dashed
+      w:
+        from: relay
+        to: m
+        style: faint
+    flows:
+    - route:
+      - x
+      kind: data
+      bounce: true
+      rate: 0.8
+    - route:
+      - y
+      kind: data
+      bounce: true
+      rate: 0.8

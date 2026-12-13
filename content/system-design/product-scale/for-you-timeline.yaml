@@ -1,0 +1,701 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    user:
+      kind: client
+      x: 0.0
+      y: 3.0
+      label: app
+    mix:
+      kind: gateway
+      x: 3.0
+      y: 3.0
+      label: home mixer
+      sub: pipeline
+    thunder:
+      kind: cache
+      x: 6.5
+      y: 0.6
+      label: recent posts
+      sub: in memory, by author
+    retr:
+      kind: search
+      x: 6.5
+      y: 3.0
+      label: retrieval
+      sub: two-tower
+    graph:
+      kind: db
+      x: 3.0
+      y: 5.6
+      label: follows + history
+    rank:
+      kind: gpu
+      x: 10.0
+      y: 3.0
+      label: ranker
+      sub: multi-action
+    filt:
+      kind: guardrail
+      x: 10.0
+      y: 5.6
+      label: filters + visibility
+    ing:
+      kind: stream
+      x: 10.0
+      y: 0.6
+      label: new posts
+  links:
+    a:
+      from: user
+      to: mix
+      both: true
+    b:
+      from: mix
+      to: thunder
+      both: true
+      label: in-network
+    c:
+      from: mix
+      to: retr
+      both: true
+      label: out-of-network
+    d:
+      from: mix
+      to: graph
+      both: true
+      label: hydrate
+    e:
+      from: mix
+      to: rank
+      both: true
+      label: score
+    f:
+      from: mix
+      to: filt
+      both: true
+    g:
+      from: ing
+      to: thunder
+    h:
+      from: ing
+      to: retr
+      style: dashed
+      label: embed
+  flows: []
+title: For You Timeline (X)
+level: staff
+minutes: 45
+summary: A ranked feed as a multi-stage pipeline — in-network and out-of-network candidates, a multi-action ranker
+  and safe degradation.
+key_points:
+- 'Pipeline: hydrate, source, filter, score, select, check, record.'
+- Recent posts in memory by author avoid fan-out writes and the celebrity problem.
+- Two-tower retrieval finds posts from accounts you don't follow.
+- Score = weighted sum of predicted actions, negatives included.
+- Every stage has a deadline and a fallback.
+interview:
+- q: Why predict many actions instead of one engagement score?
+  a: Weights can then express product policy and change without retraining.
+  level: advanced
+- q: The ranker is down. What do users see?
+  a: Recent in-network posts in time order, filtered for safety.
+  level: advanced
+further_reading:
+- title: xai-org/x-algorithm
+  url: https://github.com/xai-org/x-algorithm
+  source: GitHub
+goals:
+- text: Design the stages from candidates to served page
+  step: 2
+- text: Choose between fan-out and an in-memory recent-post store
+  step: 4
+- text: Explain multi-action ranking and degradation
+  step: 6
+steps:
+- short: Ask
+  chapter: setup
+  title: A feed from everyone, not just follows
+  body:
+  - Ranked, fresh and personal, in a few hundred milliseconds for hundreds of millions of people.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 3.0
+        label: app
+      mix:
+        kind: gateway
+        x: 3.0
+        y: 3.0
+        label: home mixer
+        sub: pipeline
+    links:
+      a:
+        from: user
+        to: mix
+        both: true
+    flows:
+    - route:
+      - a
+      kind: req
+      bounce: true
+- short: Context
+  chapter: technique
+  title: Who is asking
+  body:
+  - The mixer loads follows, recent actions and what was already shown.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 3.0
+        label: app
+      mix:
+        kind: gateway
+        x: 3.0
+        y: 3.0
+        label: home mixer
+        sub: pipeline
+      graph:
+        kind: db
+        x: 3.0
+        y: 5.6
+        label: follows + history
+        state: new
+    links:
+      a:
+        from: user
+        to: mix
+        both: true
+      d:
+        from: mix
+        to: graph
+        both: true
+        label: hydrate
+    flows:
+    - route:
+      - d
+      kind: ping
+      bounce: true
+- short: In-network
+  chapter: solution
+  title: Recent posts kept in memory
+  body:
+  - New posts stream into a store indexed by author. Requests gather the newest from each followed account, with
+    no fan-out writes.
+  changes:
+  - + in-memory in-network store
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 3.0
+        label: app
+      mix:
+        kind: gateway
+        x: 3.0
+        y: 3.0
+        label: home mixer
+        sub: pipeline
+      thunder:
+        kind: cache
+        x: 6.5
+        y: 0.6
+        label: recent posts
+        sub: in memory, by author
+        state: new
+      graph:
+        kind: db
+        x: 3.0
+        y: 5.6
+        label: follows + history
+      ing:
+        kind: stream
+        x: 10.0
+        y: 0.6
+        label: new posts
+        state: new
+    links:
+      a:
+        from: user
+        to: mix
+        both: true
+      b:
+        from: mix
+        to: thunder
+        both: true
+        label: in-network
+      d:
+        from: mix
+        to: graph
+        both: true
+        label: hydrate
+      g:
+        from: ing
+        to: thunder
+    flows:
+    - route:
+      - g
+      kind: data
+    - route:
+      - b
+      kind: req
+      bounce: true
+- short: Discovery
+  chapter: technique
+  title: Posts you didn't ask for
+  body:
+  - User and post embeddings; nearest neighbours give candidates from strangers.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 3.0
+        label: app
+      mix:
+        kind: gateway
+        x: 3.0
+        y: 3.0
+        label: home mixer
+        sub: pipeline
+      thunder:
+        kind: cache
+        x: 6.5
+        y: 0.6
+        label: recent posts
+        sub: in memory, by author
+      retr:
+        kind: search
+        x: 6.5
+        y: 3.0
+        label: retrieval
+        sub: two-tower
+        state: new
+      graph:
+        kind: db
+        x: 3.0
+        y: 5.6
+        label: follows + history
+      ing:
+        kind: stream
+        x: 10.0
+        y: 0.6
+        label: new posts
+    links:
+      a:
+        from: user
+        to: mix
+        both: true
+      b:
+        from: mix
+        to: thunder
+        both: true
+        label: in-network
+      c:
+        from: mix
+        to: retr
+        both: true
+        label: out-of-network
+      d:
+        from: mix
+        to: graph
+        both: true
+        label: hydrate
+      g:
+        from: ing
+        to: thunder
+      h:
+        from: ing
+        to: retr
+        style: dashed
+        label: embed
+    flows:
+    - route:
+      - h
+      kind: data
+    - route:
+      - c
+      kind: req
+      bounce: true
+- short: Rank
+  chapter: solution
+  title: Many predictions, one score
+  body:
+  - The model predicts like, reply, dwell, block and more. A weighted sum orders candidates, then diversity rules
+    adjust.
+  callout:
+    kind: interview
+    text: Say how many candidates each stage sees. It is the cost argument.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 3.0
+        label: app
+      mix:
+        kind: gateway
+        x: 3.0
+        y: 3.0
+        label: home mixer
+        sub: pipeline
+      thunder:
+        kind: cache
+        x: 6.5
+        y: 0.6
+        label: recent posts
+        sub: in memory, by author
+      retr:
+        kind: search
+        x: 6.5
+        y: 3.0
+        label: retrieval
+        sub: two-tower
+      graph:
+        kind: db
+        x: 3.0
+        y: 5.6
+        label: follows + history
+      rank:
+        kind: gpu
+        x: 10.0
+        y: 3.0
+        label: ranker
+        sub: multi-action
+        state: new
+      ing:
+        kind: stream
+        x: 10.0
+        y: 0.6
+        label: new posts
+    links:
+      a:
+        from: user
+        to: mix
+        both: true
+      b:
+        from: mix
+        to: thunder
+        both: true
+        label: in-network
+      c:
+        from: mix
+        to: retr
+        both: true
+        label: out-of-network
+      d:
+        from: mix
+        to: graph
+        both: true
+        label: hydrate
+      e:
+        from: mix
+        to: rank
+        both: true
+        label: score
+      g:
+        from: ing
+        to: thunder
+      h:
+        from: ing
+        to: retr
+        style: dashed
+        label: embed
+    flows:
+    - route:
+      - e
+      kind: req
+      bounce: true
+- short: Safety
+  chapter: technique
+  title: Filter before and after
+  body:
+  - Cheap filters remove old, seen and blocked posts before scoring; visibility rules run on the final list.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 3.0
+        label: app
+      mix:
+        kind: gateway
+        x: 3.0
+        y: 3.0
+        label: home mixer
+        sub: pipeline
+      thunder:
+        kind: cache
+        x: 6.5
+        y: 0.6
+        label: recent posts
+        sub: in memory, by author
+      retr:
+        kind: search
+        x: 6.5
+        y: 3.0
+        label: retrieval
+        sub: two-tower
+      graph:
+        kind: db
+        x: 3.0
+        y: 5.6
+        label: follows + history
+      rank:
+        kind: gpu
+        x: 10.0
+        y: 3.0
+        label: ranker
+        sub: multi-action
+      filt:
+        kind: guardrail
+        x: 10.0
+        y: 5.6
+        label: filters + visibility
+        state: new
+      ing:
+        kind: stream
+        x: 10.0
+        y: 0.6
+        label: new posts
+    links:
+      a:
+        from: user
+        to: mix
+        both: true
+      b:
+        from: mix
+        to: thunder
+        both: true
+        label: in-network
+      c:
+        from: mix
+        to: retr
+        both: true
+        label: out-of-network
+      d:
+        from: mix
+        to: graph
+        both: true
+        label: hydrate
+      e:
+        from: mix
+        to: rank
+        both: true
+        label: score
+      f:
+        from: mix
+        to: filt
+        both: true
+      g:
+        from: ing
+        to: thunder
+      h:
+        from: ing
+        to: retr
+        style: dashed
+        label: embed
+    flows:
+    - route:
+      - f
+      kind: req
+      bounce: true
+- short: Degrade
+  chapter: tradeoff
+  title: A stage is slow or down
+  body:
+  - Sources have deadlines, the ranker has a light fallback, and the last resort is recent in-network posts.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 3.0
+        label: app
+      mix:
+        kind: gateway
+        x: 3.0
+        y: 3.0
+        label: home mixer
+        sub: pipeline
+      thunder:
+        kind: cache
+        x: 6.5
+        y: 0.6
+        label: recent posts
+        sub: in memory, by author
+      retr:
+        kind: search
+        x: 6.5
+        y: 3.0
+        label: retrieval
+        sub: two-tower
+      graph:
+        kind: db
+        x: 3.0
+        y: 5.6
+        label: follows + history
+      rank:
+        kind: gpu
+        x: 10.0
+        y: 3.0
+        label: ranker
+        sub: multi-action
+        state: dead
+      filt:
+        kind: guardrail
+        x: 10.0
+        y: 5.6
+        label: filters + visibility
+      ing:
+        kind: stream
+        x: 10.0
+        y: 0.6
+        label: new posts
+    links:
+      a:
+        from: user
+        to: mix
+        both: true
+      b:
+        from: mix
+        to: thunder
+        both: true
+        label: in-network
+      c:
+        from: mix
+        to: retr
+        both: true
+        label: out-of-network
+      d:
+        from: mix
+        to: graph
+        both: true
+        label: hydrate
+      e:
+        from: mix
+        to: rank
+        both: true
+        label: score
+      f:
+        from: mix
+        to: filt
+        both: true
+      g:
+        from: ing
+        to: thunder
+      h:
+        from: ing
+        to: retr
+        style: dashed
+        label: embed
+    flows:
+    - route:
+      - b
+      kind: req
+      bounce: true
+    - route:
+      - c
+      kind: req
+      bounce: true
+    - route:
+      - f
+      kind: req
+      bounce: true
+- short: Change
+  chapter: insight
+  title: Every tweak is an experiment
+  body:
+  - Guard long-term and negative signals, not only engagement, and keep a holdout.
+  callout:
+    kind: staff
+    text: Weights are product policy. Say who is allowed to change them and how that is reviewed.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 3.0
+        label: app
+      mix:
+        kind: gateway
+        x: 3.0
+        y: 3.0
+        label: home mixer
+        sub: pipeline
+      thunder:
+        kind: cache
+        x: 6.5
+        y: 0.6
+        label: recent posts
+        sub: in memory, by author
+      retr:
+        kind: search
+        x: 6.5
+        y: 3.0
+        label: retrieval
+        sub: two-tower
+      graph:
+        kind: db
+        x: 3.0
+        y: 5.6
+        label: follows + history
+      rank:
+        kind: gpu
+        x: 10.0
+        y: 3.0
+        label: ranker
+        sub: multi-action
+      filt:
+        kind: guardrail
+        x: 10.0
+        y: 5.6
+        label: filters + visibility
+      ing:
+        kind: stream
+        x: 10.0
+        y: 0.6
+        label: new posts
+    links:
+      a:
+        from: user
+        to: mix
+        both: true
+      b:
+        from: mix
+        to: thunder
+        both: true
+        label: in-network
+      c:
+        from: mix
+        to: retr
+        both: true
+        label: out-of-network
+      d:
+        from: mix
+        to: graph
+        both: true
+        label: hydrate
+      e:
+        from: mix
+        to: rank
+        both: true
+        label: score
+      f:
+        from: mix
+        to: filt
+        both: true
+      g:
+        from: ing
+        to: thunder
+      h:
+        from: ing
+        to: retr
+        style: dashed
+        label: embed
+    flows: []

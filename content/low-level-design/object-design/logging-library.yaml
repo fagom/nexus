@@ -1,0 +1,503 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    app:
+      kind: client
+      x: 0.0
+      y: 2.4
+      label: code
+    lg:
+      kind: service
+      x: 3.2
+      y: 2.4
+      label: Logger
+      sub: level filter
+    q:
+      kind: queue
+      x: 6.4
+      y: 2.4
+      label: bounded queue
+    w:
+      kind: worker
+      x: 9.4
+      y: 2.4
+      label: writer
+    fmt:
+      kind: panel
+      x: 9.4
+      y: 0.0
+      label: Formatter
+      w: 3.2
+      h: 1.3
+      lines:
+      - format(record)
+    file:
+      kind: db
+      x: 13.0
+      y: 1.2
+      label: file sink
+    net:
+      kind: service
+      x: 13.0
+      y: 3.8
+      label: network sink
+    drop:
+      kind: note
+      x: 6.4
+      y: 4.8
+      label: dropped count
+  links:
+    a:
+      from: app
+      to: lg
+    b:
+      from: lg
+      to: q
+    c:
+      from: q
+      to: w
+    d:
+      from: w
+      to: fmt
+    e:
+      from: w
+      to: file
+    f:
+      from: w
+      to: net
+    g:
+      from: q
+      to: drop
+      style: dashed
+  flows: []
+title: Design a Logging Library
+level: advanced
+minutes: 30
+summary: Loggers, levels, formatters and sinks — and keeping logging from slowing or crashing the program it observes.
+key_points:
+- A record is data; formatting and writing come later.
+- Level checks must be nearly free when disabled.
+- Writing happens off the calling thread through a bounded queue.
+- A full queue forces a choice between blocking and dropping.
+interview:
+- q: Should a logging failure fail the request?
+  a: No. Count and report it out of band. Audit logs are the exception and belong in a durable path.
+  level: advanced
+- q: How do you add a request id to every line?
+  a: Carry it in context (contextvars, context.Context, a mapped diagnostic context) and let the logger attach it.
+  level: advanced
+goals:
+- text: Separate creating a record from writing it
+  step: 2
+- text: Add destinations without touching callers
+  step: 4
+- text: Choose what to do when logs arrive faster than they drain
+  step: 5
+steps:
+- short: Scope
+  chapter: setup
+  title: What a logger does
+  body:
+  - Levels, named loggers, several destinations, structured fields, and no surprises under load.
+  scene:
+    entities:
+      app:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: code
+      lg:
+        kind: service
+        x: 3.2
+        y: 2.4
+        label: Logger
+        sub: level filter
+    links:
+      a:
+        from: app
+        to: lg
+    flows: []
+- short: Records
+  chapter: technique
+  title: Capture, then format
+  body:
+  - The call creates a record of level, time, message and fields. A disabled level returns before any string is
+    built.
+  scene:
+    entities:
+      app:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: code
+      lg:
+        kind: service
+        x: 3.2
+        y: 2.4
+        label: Logger
+        sub: level filter
+    links:
+      a:
+        from: app
+        to: lg
+    flows:
+    - route:
+      - a
+      kind: req
+- short: Sinks
+  chapter: solution
+  title: Destinations as objects
+  body:
+  - File, console and network implement write(). Adding one is a configuration change.
+  changes:
+  - + Sink interface
+  scene:
+    entities:
+      app:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: code
+      lg:
+        kind: service
+        x: 3.2
+        y: 2.4
+        label: Logger
+        sub: level filter
+      w:
+        kind: worker
+        x: 9.4
+        y: 2.4
+        label: writer
+        state: new
+      file:
+        kind: db
+        x: 13.0
+        y: 1.2
+        label: file sink
+        state: new
+      net:
+        kind: service
+        x: 13.0
+        y: 3.8
+        label: network sink
+        state: new
+    links:
+      a:
+        from: app
+        to: lg
+      e:
+        from: w
+        to: file
+      f:
+        from: w
+        to: net
+    flows:
+    - route:
+      - e
+      kind: req
+    - route:
+      - f
+      kind: req
+- short: Format
+  chapter: technique
+  title: One record, many shapes
+  body:
+  - Text for people, JSON for machines. Each sink chooses its formatter.
+  scene:
+    entities:
+      app:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: code
+      lg:
+        kind: service
+        x: 3.2
+        y: 2.4
+        label: Logger
+        sub: level filter
+      w:
+        kind: worker
+        x: 9.4
+        y: 2.4
+        label: writer
+      fmt:
+        kind: panel
+        x: 9.4
+        y: 0.0
+        label: Formatter
+        w: 3.2
+        h: 1.3
+        lines:
+        - format(record)
+        state: new
+      file:
+        kind: db
+        x: 13.0
+        y: 1.2
+        label: file sink
+      net:
+        kind: service
+        x: 13.0
+        y: 3.8
+        label: network sink
+    links:
+      a:
+        from: app
+        to: lg
+      d:
+        from: w
+        to: fmt
+      e:
+        from: w
+        to: file
+      f:
+        from: w
+        to: net
+    flows:
+    - route:
+      - d
+      - e
+      kind: req
+- short: Async
+  chapter: solution
+  title: Get off the request path
+  body:
+  - The caller enqueues and returns; one writer drains in batches.
+  callout:
+    kind: tip
+    text: One writer also keeps lines from interleaving.
+  scene:
+    entities:
+      app:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: code
+      lg:
+        kind: service
+        x: 3.2
+        y: 2.4
+        label: Logger
+        sub: level filter
+      q:
+        kind: queue
+        x: 6.4
+        y: 2.4
+        label: bounded queue
+        state: new
+      w:
+        kind: worker
+        x: 9.4
+        y: 2.4
+        label: writer
+      fmt:
+        kind: panel
+        x: 9.4
+        y: 0.0
+        label: Formatter
+        w: 3.2
+        h: 1.3
+        lines:
+        - format(record)
+      file:
+        kind: db
+        x: 13.0
+        y: 1.2
+        label: file sink
+      net:
+        kind: service
+        x: 13.0
+        y: 3.8
+        label: network sink
+    links:
+      a:
+        from: app
+        to: lg
+      b:
+        from: lg
+        to: q
+      c:
+        from: q
+        to: w
+      d:
+        from: w
+        to: fmt
+      e:
+        from: w
+        to: file
+      f:
+        from: w
+        to: net
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      - e
+      kind: req
+- short: Overload
+  chapter: tradeoff
+  title: Full queue
+  body:
+  - Block and slow the service, or drop and lose lines. Drop low levels first and count what was dropped.
+  scene:
+    entities:
+      app:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: code
+      lg:
+        kind: service
+        x: 3.2
+        y: 2.4
+        label: Logger
+        sub: level filter
+      q:
+        kind: queue
+        x: 6.4
+        y: 2.4
+        label: bounded queue
+        state: hot
+      w:
+        kind: worker
+        x: 9.4
+        y: 2.4
+        label: writer
+      fmt:
+        kind: panel
+        x: 9.4
+        y: 0.0
+        label: Formatter
+        w: 3.2
+        h: 1.3
+        lines:
+        - format(record)
+      file:
+        kind: db
+        x: 13.0
+        y: 1.2
+        label: file sink
+      net:
+        kind: service
+        x: 13.0
+        y: 3.8
+        label: network sink
+      drop:
+        kind: note
+        x: 6.4
+        y: 4.8
+        label: dropped count
+        state: new
+    links:
+      a:
+        from: app
+        to: lg
+      b:
+        from: lg
+        to: q
+      c:
+        from: q
+        to: w
+      d:
+        from: w
+        to: fmt
+      e:
+        from: w
+        to: file
+      f:
+        from: w
+        to: net
+      g:
+        from: q
+        to: drop
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+    - route:
+      - g
+      kind: req
+- short: Shutdown
+  chapter: insight
+  title: Flush on the way out
+  body:
+  - Drain the queue with a deadline at exit, or the last, most useful lines vanish.
+  callout:
+    kind: staff
+    text: Secrets and personal data need redaction before the record leaves the process, not in the log store.
+  scene:
+    entities:
+      app:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: code
+      lg:
+        kind: service
+        x: 3.2
+        y: 2.4
+        label: Logger
+        sub: level filter
+      q:
+        kind: queue
+        x: 6.4
+        y: 2.4
+        label: bounded queue
+      w:
+        kind: worker
+        x: 9.4
+        y: 2.4
+        label: writer
+      fmt:
+        kind: panel
+        x: 9.4
+        y: 0.0
+        label: Formatter
+        w: 3.2
+        h: 1.3
+        lines:
+        - format(record)
+      file:
+        kind: db
+        x: 13.0
+        y: 1.2
+        label: file sink
+      net:
+        kind: service
+        x: 13.0
+        y: 3.8
+        label: network sink
+      drop:
+        kind: note
+        x: 6.4
+        y: 4.8
+        label: dropped count
+    links:
+      a:
+        from: app
+        to: lg
+      b:
+        from: lg
+        to: q
+      c:
+        from: q
+        to: w
+      d:
+        from: w
+        to: fmt
+      e:
+        from: w
+        to: file
+      f:
+        from: w
+        to: net
+      g:
+        from: q
+        to: drop
+        style: dashed
+    flows: []

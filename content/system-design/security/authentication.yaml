@@ -1,0 +1,400 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    user:
+      kind: user
+      x: 0
+      y: 2.2
+      label: user
+      sub: passkey / MFA
+    app:
+      kind: service
+      x: 3
+      y: 2.2
+      label: app backend
+      sub: session cookie
+    idp:
+      kind: gateway
+      x: 3
+      y: 0
+      label: identity provider
+      sub: OIDC
+    sess:
+      kind: cache
+      x: 3
+      y: 4.6
+      label: session store
+    api:
+      kind: service
+      x: 7
+      y: 2.2
+      label: internal services
+      count: 3
+      sub: verify JWT via JWKS
+    kms:
+      kind: lock
+      x: 7
+      y: 0
+      label: signing keys
+      sub: KMS · rotated
+  links:
+    a:
+      from: user
+      to: idp
+      label: 1 sign in
+      style: dashed
+    b:
+      from: idp
+      to: app
+      label: 2 code → tokens
+    c:
+      from: user
+      to: app
+      label: requests
+    d:
+      from: app
+      to: sess
+      both: true
+    e:
+      from: app
+      to: api
+      label: 10-min JWT
+    f:
+      from: kms
+      to: api
+      style: faint
+  flows:
+  - route:
+    - a
+    - b
+    kind: ping
+    rate: 0.5
+  - route:
+    - c
+    - e
+    kind: req
+    rate: 1
+goals:
+- text: Store passwords safely and add second factors
+  step: 1
+- text: Compare server sessions and JWTs
+  step: 2
+- text: Explain OAuth 2.0 and OpenID Connect flows
+  step: 4
+steps:
+- short: Who
+  chapter: setup
+  title: Prove who you are once
+  body:
+  - Every request needs an identity, but you don't want to send a password with each one or build password storage
+    yourself.
+  scene:
+    entities:
+      user:
+        kind: user
+        x: 0
+        y: 2.2
+        label: user
+        sub: passkey / MFA
+      app:
+        kind: service
+        x: 3
+        y: 2.2
+        label: app backend
+        sub: session cookie
+      idp:
+        kind: gateway
+        x: 3
+        y: 0
+        label: identity provider
+        sub: OIDC
+    links:
+      a:
+        from: user
+        to: idp
+        label: 1 sign in
+        style: dashed
+      b:
+        from: idp
+        to: app
+        label: 2 code → tokens
+      c:
+        from: user
+        to: app
+        label: requests
+    flows: []
+- short: Login
+  chapter: solution
+  title: Let an identity provider do it
+  body:
+  - The user signs in at the provider (OIDC), which checks the password and a second factor or passkey, then sends
+    the app a short-lived code to exchange for tokens.
+  callout:
+    kind: tip
+    text: Use the authorisation code flow with PKCE.
+  scene:
+    entities:
+      user:
+        kind: user
+        x: 0
+        y: 2.2
+        label: user
+        sub: passkey / MFA
+      app:
+        kind: service
+        x: 3
+        y: 2.2
+        label: app backend
+        sub: session cookie
+      idp:
+        kind: gateway
+        x: 3
+        y: 0
+        label: identity provider
+        sub: OIDC
+    links:
+      a:
+        from: user
+        to: idp
+        label: 1 sign in
+        style: dashed
+      b:
+        from: idp
+        to: app
+        label: 2 code → tokens
+      c:
+        from: user
+        to: app
+        label: requests
+    flows:
+    - route:
+      - a
+      kind: req
+      bounce: true
+    - route:
+      - b
+      kind: res
+- short: Session
+  chapter: technique
+  title: A server-side session for browsers
+  body:
+  - The app sets an `HttpOnly`, `Secure`, `SameSite` cookie holding a random id. Logout deletes the session, effective
+    immediately.
+  scene:
+    entities:
+      user:
+        kind: user
+        x: 0
+        y: 2.2
+        label: user
+        sub: passkey / MFA
+      app:
+        kind: service
+        x: 3
+        y: 2.2
+        label: app backend
+        sub: session cookie
+      idp:
+        kind: gateway
+        x: 3
+        y: 0
+        label: identity provider
+        sub: OIDC
+      sess:
+        kind: cache
+        x: 3
+        y: 4.6
+        label: session store
+        state: new
+    links:
+      a:
+        from: user
+        to: idp
+        label: 1 sign in
+        style: dashed
+      b:
+        from: idp
+        to: app
+        label: 2 code → tokens
+      c:
+        from: user
+        to: app
+        label: requests
+      d:
+        from: app
+        to: sess
+        both: true
+    flows:
+    - route:
+      - c
+      kind: req
+      bounce: true
+    - route:
+      - d
+      kind: data
+      bounce: true
+- short: Tokens
+  chapter: technique
+  title: Signed tokens between services
+  body:
+  - Services verify a short-lived JWT with the public key, with no central lookup on each call.
+  callout:
+    kind: warning
+    text: 'Check signature, issuer, audience and expiry. Never accept `alg: none`.'
+  scene:
+    entities:
+      user:
+        kind: user
+        x: 0
+        y: 2.2
+        label: user
+        sub: passkey / MFA
+      app:
+        kind: service
+        x: 3
+        y: 2.2
+        label: app backend
+        sub: session cookie
+      idp:
+        kind: gateway
+        x: 3
+        y: 0
+        label: identity provider
+        sub: OIDC
+      sess:
+        kind: cache
+        x: 3
+        y: 4.6
+        label: session store
+      api:
+        kind: service
+        x: 7
+        y: 2.2
+        label: internal services
+        count: 3
+        sub: verify JWT via JWKS
+        state: new
+      kms:
+        kind: lock
+        x: 7
+        y: 0
+        label: signing keys
+        sub: KMS · rotated
+        state: new
+    links:
+      a:
+        from: user
+        to: idp
+        label: 1 sign in
+        style: dashed
+      b:
+        from: idp
+        to: app
+        label: 2 code → tokens
+      c:
+        from: user
+        to: app
+        label: requests
+      d:
+        from: app
+        to: sess
+        both: true
+      e:
+        from: app
+        to: api
+        label: 10-min JWT
+      f:
+        from: kms
+        to: api
+        style: faint
+    flows:
+    - route:
+      - c
+      - e
+      kind: req
+    - route:
+      - f
+      kind: data
+- short: Revoke
+  chapter: tradeoff
+  title: Stateless tokens are hard to cancel
+  body:
+  - Keep access tokens short (minutes) and revoke at the refresh step, or keep a denylist for emergencies.
+  callout:
+    kind: interview
+    text: Separate authentication (who) from authorisation (what you may do).
+  scene:
+    entities:
+      user:
+        kind: user
+        x: 0
+        y: 2.2
+        label: user
+        sub: passkey / MFA
+      app:
+        kind: service
+        x: 3
+        y: 2.2
+        label: app backend
+        sub: session cookie
+      idp:
+        kind: gateway
+        x: 3
+        y: 0
+        label: identity provider
+        sub: OIDC
+      sess:
+        kind: cache
+        x: 3
+        y: 4.6
+        label: session store
+      api:
+        kind: service
+        x: 7
+        y: 2.2
+        label: internal services
+        count: 3
+        sub: verify JWT via JWKS
+      kms:
+        kind: lock
+        x: 7
+        y: 0
+        label: signing keys
+        sub: KMS · rotated
+    links:
+      a:
+        from: user
+        to: idp
+        label: 1 sign in
+        style: dashed
+      b:
+        from: idp
+        to: app
+        label: 2 code → tokens
+      c:
+        from: user
+        to: app
+        label: requests
+      d:
+        from: app
+        to: sess
+        both: true
+      e:
+        from: app
+        to: api
+        label: 10-min JWT
+      f:
+        from: kms
+        to: api
+        style: faint
+    flows:
+    - route:
+      - a
+      - b
+      kind: ping
+      rate: 0.5
+    - route:
+      - c
+      - e
+      kind: req
+      rate: 1

@@ -1,0 +1,405 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    svc:
+      kind: service
+      x: 0
+      y: 2.2
+      label: services
+      count: 4
+      sub: OpenTelemetry
+    metrics:
+      kind: db
+      x: 4
+      y: 0.2
+      label: metrics
+      sub: RED · histograms
+    logs:
+      kind: search
+      x: 4
+      y: 2.2
+      label: logs
+      sub: structured JSON
+    traces:
+      kind: stream
+      x: 4
+      y: 4.2
+      label: traces
+      sub: sampled spans
+    slo:
+      kind: panel
+      x: 6.8
+      y: 0
+      w: 3.2
+      h: 2.2
+      label: checkout SLO
+      lines:
+      - 99.9% < 1 s / 30 d
+      - 'budget left: 77%'
+      - burn rate 0.4×
+    oncall:
+      kind: user
+      x: 8.4
+      y: 3.8
+      label: on-call
+      sub: paged on fast burn
+  links:
+    a:
+      from: svc
+      to: metrics
+    b:
+      from: svc
+      to: logs
+    c:
+      from: svc
+      to: traces
+    d:
+      from: metrics
+      to: slo
+    e:
+      from: slo
+      to: oncall
+      style: dashed
+      label: alert
+  flows:
+  - route:
+    - a
+    - d
+    kind: data
+    rate: 1
+  - route:
+    - b
+    kind: data
+    rate: 0.8
+  - route:
+    - c
+    kind: data
+    rate: 0.6
+goals:
+- text: Use metrics, logs and traces for different questions
+  step: 2
+- text: Define SLIs and SLOs and use error budgets
+  step: 3
+steps:
+- short: Blind
+  chapter: problem
+  title: '"Checkout feels slow"'
+  body:
+  - Hundreds of services, one complaint. You need to see what the system is doing without adding new code during
+    the incident.
+  scene:
+    entities:
+      svc:
+        kind: service
+        x: 0
+        y: 2.2
+        label: services
+        count: 4
+        sub: OpenTelemetry
+      oncall:
+        kind: user
+        x: 8.4
+        y: 3.8
+        label: on-call
+        sub: paged on fast burn
+    links: {}
+    flows: []
+- short: Signals
+  chapter: technique
+  title: Metrics, logs and traces
+  body:
+  - Metrics are cheap numbers over time and tell you **that** something is wrong. Traces follow one request across
+    services and show **where**. Logs explain **why**.
+  scene:
+    entities:
+      svc:
+        kind: service
+        x: 0
+        y: 2.2
+        label: services
+        count: 4
+        sub: OpenTelemetry
+      metrics:
+        kind: db
+        x: 4
+        y: 0.2
+        label: metrics
+        sub: RED · histograms
+        state: new
+      logs:
+        kind: search
+        x: 4
+        y: 2.2
+        label: logs
+        sub: structured JSON
+        state: new
+      traces:
+        kind: stream
+        x: 4
+        y: 4.2
+        label: traces
+        sub: sampled spans
+        state: new
+      oncall:
+        kind: user
+        x: 8.4
+        y: 3.8
+        label: on-call
+        sub: paged on fast burn
+    links:
+      a:
+        from: svc
+        to: metrics
+      b:
+        from: svc
+        to: logs
+      c:
+        from: svc
+        to: traces
+    flows:
+    - route:
+      - a
+      kind: data
+    - route:
+      - b
+      kind: data
+    - route:
+      - c
+      kind: data
+- short: SLO
+  chapter: solution
+  title: Agree what good means
+  body:
+  - 'For example: 99.9% of checkouts succeed under 1 s over 30 days. The 0.1% left over is the error budget, about
+    43 minutes a month.'
+  scene:
+    entities:
+      svc:
+        kind: service
+        x: 0
+        y: 2.2
+        label: services
+        count: 4
+        sub: OpenTelemetry
+      metrics:
+        kind: db
+        x: 4
+        y: 0.2
+        label: metrics
+        sub: RED · histograms
+      logs:
+        kind: search
+        x: 4
+        y: 2.2
+        label: logs
+        sub: structured JSON
+      traces:
+        kind: stream
+        x: 4
+        y: 4.2
+        label: traces
+        sub: sampled spans
+      slo:
+        kind: panel
+        x: 6.8
+        y: 0
+        w: 3.2
+        h: 2.2
+        label: checkout SLO
+        lines:
+        - 99.9% < 1 s / 30 d
+        - 'budget left: 77%'
+        - burn rate 0.4×
+        state: new
+      oncall:
+        kind: user
+        x: 8.4
+        y: 3.8
+        label: on-call
+        sub: paged on fast burn
+    links:
+      a:
+        from: svc
+        to: metrics
+      b:
+        from: svc
+        to: logs
+      c:
+        from: svc
+        to: traces
+      d:
+        from: metrics
+        to: slo
+      e:
+        from: slo
+        to: oncall
+        style: dashed
+        label: alert
+    flows:
+    - route:
+      - a
+      - d
+      kind: data
+- short: Alert
+  chapter: technique
+  title: Page on burn rate
+  body:
+  - Alert when the budget is being spent fast enough to matter, not when one machine's CPU is high.
+  callout:
+    kind: tip
+    text: A page should be urgent, actionable and about something users feel.
+  scene:
+    entities:
+      svc:
+        kind: service
+        x: 0
+        y: 2.2
+        label: services
+        count: 4
+        sub: OpenTelemetry
+      metrics:
+        kind: db
+        x: 4
+        y: 0.2
+        label: metrics
+        sub: RED · histograms
+      logs:
+        kind: search
+        x: 4
+        y: 2.2
+        label: logs
+        sub: structured JSON
+      traces:
+        kind: stream
+        x: 4
+        y: 4.2
+        label: traces
+        sub: sampled spans
+      slo:
+        kind: panel
+        x: 6.8
+        y: 0
+        w: 3.2
+        h: 2.2
+        label: checkout SLO
+        lines:
+        - 99.9% < 1 s / 30 d
+        - 'budget left: 77%'
+        - burn rate 0.4×
+      oncall:
+        kind: user
+        x: 8.4
+        y: 3.8
+        label: on-call
+        sub: paged on fast burn
+    links:
+      a:
+        from: svc
+        to: metrics
+      b:
+        from: svc
+        to: logs
+      c:
+        from: svc
+        to: traces
+      d:
+        from: metrics
+        to: slo
+      e:
+        from: slo
+        to: oncall
+        style: dashed
+        label: alert
+    flows:
+    - route:
+      - a
+      - d
+      kind: data
+    - route:
+      - e
+      kind: ping
+- short: Budget
+  chapter: insight
+  title: The budget settles arguments
+  body:
+  - 'Budget left: ship features. Budget spent: fix reliability. It turns an argument into a number both sides agreed
+    on.'
+  callout:
+    kind: interview
+    text: Start with the user journey and its SLI, then work back to the instrumentation.
+  scene:
+    entities:
+      svc:
+        kind: service
+        x: 0
+        y: 2.2
+        label: services
+        count: 4
+        sub: OpenTelemetry
+      metrics:
+        kind: db
+        x: 4
+        y: 0.2
+        label: metrics
+        sub: RED · histograms
+      logs:
+        kind: search
+        x: 4
+        y: 2.2
+        label: logs
+        sub: structured JSON
+      traces:
+        kind: stream
+        x: 4
+        y: 4.2
+        label: traces
+        sub: sampled spans
+      slo:
+        kind: panel
+        x: 6.8
+        y: 0
+        w: 3.2
+        h: 2.2
+        label: checkout SLO
+        lines:
+        - 99.9% < 1 s / 30 d
+        - 'budget left: 77%'
+        - burn rate 0.4×
+      oncall:
+        kind: user
+        x: 8.4
+        y: 3.8
+        label: on-call
+        sub: paged on fast burn
+    links:
+      a:
+        from: svc
+        to: metrics
+      b:
+        from: svc
+        to: logs
+      c:
+        from: svc
+        to: traces
+      d:
+        from: metrics
+        to: slo
+      e:
+        from: slo
+        to: oncall
+        style: dashed
+        label: alert
+    flows:
+    - route:
+      - a
+      - d
+      kind: data
+      rate: 1
+    - route:
+      - b
+      kind: data
+      rate: 0.8
+    - route:
+      - c
+      kind: data
+      rate: 0.6

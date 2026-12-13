@@ -1,0 +1,565 @@
+@system-design/case-studies/url-shortener
+> Scope | setup | Shorten and redirect
+Create a short link, redirect to the long one and count clicks. Reads outnumber writes about 100 to 1, and a redirect must be fast.
+= user redir kv
+f: 
+> Ids | technique | Unique codes without collisions
+The create API takes a block of ids from a range service and encodes each in base62. Seven characters give trillions of codes.
++ api ranges
+f: h ~data; i ~data
+tip: Random codes plus a uniqueness check also work and are harder to guess.
+> Cache | solution | Serve hot links from memory
+A few links get most of the traffic. The redirect service reads Redis first and falls back to the key-value store.
++ cache
+f: c <>; d ~data
+ch: + Redis in front of the store
+> Edge | technique | Even closer to the user
+Cache popular redirects at the edge. `302` keeps clicks visible to you; `301` is cached by browsers and hides them.
++ edge
+f: a b <>; c <>
+> Clicks | solution | Count asynchronously
+The redirect publishes an event and returns. Consumers aggregate into daily statistics, so analytics never slows a redirect.
++ kafka agg stats
+f: a b <>; e f g ~data
+ch: + click pipeline
+> Limits | tradeoff | Hot links, abuse and expiry
+Protect the store from a viral link with caching and request coalescing. Rate limit creation, scan for malicious targets and expire old links.
+*
+hot: cache
+int: Say what happens when the cache is down, and how you delete a link already cached at the edge.
+> Stampede | problem | One code, a thousand misses
+A hot entry expires and every request reaches the store together. Let one refill while the rest wait, and briefly cache unknown codes.
+hot: kv
+f: a b <>; c <>; d ~data
+warn: Guessing bots will find the path that skips the cache.
+> Regions | insight | Read everywhere, write in one place
+Replicate the link table to each region and fall back to the home region when a brand-new code is missing.
+*
+f: a b <>; c <>
+staff: Say what a user sees if a link was created one second ago on another continent.
+
+@system-design/case-studies/news-feed
+> Scope | setup | Post, follow, read a feed
+Reading the feed is far more frequent than posting, and it must feel instant.
+= author post pdb reader
+f: a b ~data
+> Pull | problem | Build the feed at read time
+Querying every followed account and merging on each request is too slow at scale.
++ fsvc
+hot: fsvc
+f: g
+> Push | solution | Fan out when a post is written
+Workers look up followers and add the post id to each follower's cached feed. Reads become one lookup.
++ kafka fan graph feeds
+f: c d ~data; e <>; f ~data; g h <>
+ch: + fan-out on write
+> Celebrity | problem | 50 million followers
+One post would cause 50 million writes. Don't fan these out.
++ celeb
+hot: fan
+> Hybrid | solution | Push for most, pull for the few
+At read time, merge the precomputed feed with recent posts from followed celebrities.
+f: g h <>; i <>
+> Rank | technique | Order by more than time
+A ranker scores the candidates. Paginate with a cursor so new posts don't shift the pages.
++ rank
+f: g h <>; i j <>
+int: State the threshold for "celebrity" and why fan-out cost decides it.
+> Delete | technique | Copies of ids, not of posts
+Hydration drops deleted, blocked or restricted posts, so no timeline has to be rewritten.
+*
+f: g h <>
+tip: Check privacy at read time, every time.
+> Degrade | insight | A feed without the ranker
+If ranking or fan-out falls behind, serve recent posts in time order.
+*
+dead: rank
+f: g h <>
+staff: Name the fallback for each box before you are asked.
+
+@system-design/case-studies/chat-system
+> Scope | setup | 1:1 and group messages
+Delivered in order, within a second, and never lost, even if the recipient is offline.
+= alice chat bob
+f:
+> Connect | technique | Persistent connections
+Each device holds a WebSocket to a gateway.
++ g1 g2
+f: a b <> ~ping; f ~ping
+> Store | solution | Persist before you acknowledge
+The chat service writes the message, partitioned by conversation with an increasing sequence number, then acks the sender.
++ store
+f: a b c ~data
+warn: Use a client-generated message id so a resend isn't stored twice.
+> Route | technique | Find the recipient
+A session registry says which gateway holds Bob. The message is forwarded there.
++ reg
+f: a b d <> ~ping; e f ~res
+> Offline | technique | Not connected
+Send a push notification. On reconnect the device asks for everything after its last sequence number.
++ push
+f: a b c; p ~data
+> Groups | tradeoff | Fan-out per member
+Small groups fan out per member. Very large channels are better read from the shared log when members open them.
+*
+int: Ordering is per conversation; say how you assign the sequence.
+> Sync | technique | "Give me everything after 4,812"
+A device sends its last sequence number on reconnect, which repairs missed pushes and fills new devices.
+*
+f: a b c ~data
+tip: Deduplicate on the client by message id.
+> Storm | problem | A gateway dies
+Half a million clients come back together. Jittered backoff and cheap session resume keep it from cascading.
+*
+dead: g2
+f: a b <> ~ping
+staff: Plan deploys as controlled, slow versions of this failure.
+
+@system-design/case-studies/rate-limiter-design
+> Scope | setup | Limit a million requests a second
+Per user and per API, across 200 gateways, adding only a millisecond or two.
+= clients lb gw api
+f: a b c <>
+> Local | problem | Each gateway counting alone
+With 200 gateways, a per-instance counter lets a user send 200 times the limit.
+hot: gw
+> Central | solution | Shared counters in Redis
+An atomic script updates a token bucket per key. Keys are sharded across Redis nodes.
++ redis
+f: a b d <> ~ping; c
+ch: + sharded counter store
+> Rules | technique | Change limits without deploying
+Gateways load rules from a config service and cache them.
++ cfg
+f: e ~data; a b c
+> Reject | technique | Return 429
+Include `Retry-After` and the remaining quota.
++ rej
+f: a b f ~err
+> Trade | tradeoff | Accuracy against latency
+Gateways can lease tokens in batches to cut Redis calls, at the price of slight overshoot. If Redis fails, fall back to local limits.
+*
+dead: redis
+f: a b c <>
+int: Say how precise the limit must be; billing quotas and abuse protection differ.
+> Kinds | technique | Rate, concurrency and shedding
+Requests per second stops bursts, a concurrency cap stops slow calls piling up, and a shedder protects critical traffic.
+*
+f: a b c <>
+> Hot key | tradeoff | Lease a slice of the quota
+A gateway takes a block of tokens and spends it locally, accepting a bounded overshoot.
+*
+hot: redis
+f: a b d <> ~ping; c
+staff: Quantify the overshoot: number of gateways times lease size.
+
+@system-design/case-studies/notification-system
+> Scope | setup | Many services, three channels
+Internal services ask to notify a user by push, email or SMS. It must not send twice, and users control what they receive.
+= svc api apns mail sms
+f:
+> Accept | technique | One API, one router
+Validate, record the request with an idempotency key, and accept it.
++ router
+f: a b
+> Prefs | technique | Respect the user
+The router checks preferences, quiet hours and frequency caps before doing anything.
++ prefs
+f: a b c <>
+> Queues | solution | A queue per channel
+Each channel has its own queue and workers, so a slow email provider doesn't delay push.
++ qp qe qs
+f: a b d ~data; e ~data; f ~data; g h i
+ch: + channel queues
+> Providers | tradeoff | External services fail
+Retry with backoff, dead-letter after several tries, and fail over to a second provider. A timeout may still have delivered, so dedupe.
+*
+dead: mail
+f: e ~data; h ~err
+> Priority | insight | A one-time code is not a newsletter
+Separate priority lanes so a marketing blast never delays a login code.
+*
+int: Mention delivery tracking and invalid device tokens.
+> Lanes | solution | Codes never wait behind campaigns
+Separate queues by priority and give each message an expiry.
+*
+f: a b c <>; a b d ~data
+warn: A late one-time code is worse than none.
+> Provider | problem | The SMS provider throttles
+Back off with jitter, stop on permanent errors and switch provider for critical messages.
+*
+hot: qs
+f: h ~err; g h i
+staff: Deliverability and reputation are part of the design.
+
+@system-design/case-studies/web-crawler
+> Scope | setup | Fetch a billion pages politely
+Start from seed URLs, download, extract links and repeat.
+= seeds front fetch web
+f: a b c <>
+> Frontier | technique | What to fetch next
+The frontier holds URLs with priorities, and one queue per host.
+hot: front
+> Polite | technique | One host at a time
+Respect `robots.txt` and wait between requests to the same host. Partition the frontier by host so this is enforced locally.
+tag: web amber 1 req/s per host
+tip: Cache DNS lookups; they are a surprising bottleneck.
+> Store | solution | Save and parse
+Pages go to storage; parsers extract links and feed new ones back.
++ store parse
+f: c <>; d e f ~data
+ch: + parse loop
+> Dedupe | technique | Don't fetch twice
+Normalise URLs and check a seen set (a Bloom filter in front of a store). Detect near-identical pages with content fingerprints.
+hot: parse
+> Traps | tradeoff | The web fights back
+Infinite calendars and generated links need depth and per-host limits. Recrawl pages according to how often they change.
+*
+int: Show the arithmetic: a billion pages a month is about 400 per second.
+> Rules | technique | Ask before fetching
+robots.txt is fetched and cached per host; errors mean slow down, not go ahead.
+*
+f: a b c <>
+tip: Never let a page redirect the crawler into private addresses.
+> Scale out | insight | One machine owns a host
+Hash hosts to crawlers so the rate limit lives in one place and needs no coordination.
+*
+f: c <>; d e f ~data
+staff: Politeness limits throughput; add hosts, not requests per host.
+
+@system-design/case-studies/typeahead
+> Scope | setup | Suggestions while typing
+Return the top completions for a prefix within about 50 ms.
+= user svc
+f:
+> Trie | solution | Precompute the answers
+A prefix tree whose nodes store their top suggestions, so a query is one walk down the tree.
++ trie
+tag: svc blue trie in memory
+> Cache | technique | Short prefixes repeat endlessly
+The client debounces; the edge caches common prefixes.
++ cdn
+f: a b <>
+> Build | technique | Rebuild from search logs
+A batch job aggregates queries, filters offensive ones and publishes new trie snapshots.
++ logs build snap
+f: c d e ~data
+ch: + offline build pipeline
+> Trending | tradeoff | News breaks between builds
+A streaming job keeps a small overlay of fast-rising queries and merges it at query time.
++ trend
+f: f g ~data; a b <>
+> Shard | insight | When one machine isn't enough
+Shard by prefix, splitting by traffic rather than alphabetically, and replicate each shard.
+*
+int: Say how fresh suggestions must be; that decides batch or streaming.
+> Typos | tradeoff | Forgiveness costs work
+Search for near matches only when the exact prefix returns too little.
+*
+f: a b <>
+int: Say how much latency one typo of tolerance adds.
+> Takedown | insight | Filter at serve time too
+A blocklist applied on the way out removes a bad suggestion in seconds, without waiting for a rebuild.
+*
+dead: snap
+f: a b <>
+staff: Require many distinct users before a query can appear.
+
+@system-design/case-studies/video-streaming
+> Upload | setup | A creator uploads a video
+The original goes straight to object storage with resumable multipart upload.
+= creator raw
+f: a ~data
+> Process | technique | A DAG of transcoding tasks
+Split into segments, then encode them in parallel into several resolutions and codecs, plus thumbnails and captions.
++ dag seg
+f: a b c ~data
+ch: + transcoding pipeline
+> Watch | solution | Adaptive streaming
+The player fetches a manifest, then small segments, switching quality as bandwidth changes.
++ viewer cdn
+f: f <>
+> CDN | technique | Bytes come from nearby
+Popular segments are served at the edge. An origin shield collapses cache misses so storage isn't hammered.
++ shield
+f: d e ~data; f <>
+> Cost | tradeoff | Egress dominates
+Better codecs cost more compute and save bandwidth: worth it for popular videos, not for the long tail.
+*
+int: Encode popular content more; store rarely watched originals cheaply.
+> Parallel | technique | Encode segments independently
+An hour of video finishes in minutes, and a failed segment is retried alone.
+*
+f: a ~data; a b c ~data
+> Tail | tradeoff | Spend compute where views are
+Popular videos earn expensive codecs; cold ones keep fewer renditions.
+*
+f: d e ~data; f <>
+int: Justify a new codec with egress saved against compute spent.
+
+@system-design/case-studies/file-sync
+> Scope | setup | Keep folders identical across devices
+Edits sync quickly, work offline and never lose data.
+= laptop phone
+f:
+> Chunks | technique | Split files and hash each piece
+Only changed chunks upload, and identical chunks are stored once.
++ block blobs
+f: a b ~data
+> Metadata | solution | A journal of changes
+A metadata service records which chunks make up each file version, in an ordered journal per namespace.
++ meta mdb
+f: a b ~data; c d ~data
+ch: + versioned journal
+> Notify | technique | Tell the other devices
+They are pinged, then ask for changes since their cursor and fetch missing chunks.
++ notify
+f: c d; e f ~ping; g
+> Conflict | tradeoff | Two offline edits
+If the base version is stale, keep both as a conflicted copy instead of silently overwriting.
+*
+hot: meta
+int: Commit metadata only after the chunks are safely stored.
+> Commit | technique | Blocks first, then the file
+The new version names the one it was based on; a stale base means a conflict copy, never silent loss.
+*
+f: a b ~data; c d ~data
+tip: Nothing is visible until the commit succeeds.
+> Cursor | insight | One log repairs everything
+A device asks for changes after its cursor, whether it was offline for a second or a month.
+*
+f: c d; e f ~ping
+> Danger | problem | A bug deletes files everywhere
+Version history, limits on mass deletion and slow client rollout are the safety net.
+*
+dead: notify
+f: a b ~data
+staff: Treat client releases with the same care as a database migration.
+
+@system-design/case-studies/proximity-ride-hailing
+> Scope | setup | Find a nearby driver
+Drivers report their location every few seconds; riders ask for a match.
+= drivers loc rider
+f: a ~data
+> Index | technique | Search by area
+Divide the map into cells (geohash or H3). Keep drivers by cell in memory; search the rider's cell and its neighbours.
++ idx
+f: a b ~data
+> History | technique | Keep the stream
+Locations also go to a log for pricing, ETAs and audits.
++ kafka
+f: a b ~data; c ~data
+> Dispatch | solution | Match rider and driver
+Dispatch finds candidates, ranks them by real travel time and offers the ride.
++ disp eta trips
+f: d e <>; f <>; g ~data
+> Once | tradeoff | One driver, one offer
+Lock the driver while an offer is pending, with a timeout. Persist the trip state machine durably.
+*
+hot: disp
+int: Partition by city or region: matches are local, so the system shards naturally.
+> Offer | technique | One driver, one offer
+A compare-and-set moves the driver to "offered", and a timeout frees them.
+*
+f: d e <>; f <>
+warn: Without it, two riders can be promised the same car.
+> Surge | problem | A stadium empties
+Split hot cells, batch the matching and be honest about waiting time.
+*
+hot: idx
+f: a b ~data; d e <>
+staff: Partitioning by city contains the blast.
+
+@system-design/case-studies/payment-system
+> Scope | setup | Charge buyers, pay sellers
+Money must never be lost or charged twice; correctness beats latency.
+= buyer api db
+f: a d
+> Tokens | technique | Never touch card numbers
+The browser sends card details straight to the provider's fields and gives us a token.
++ psp
+f: b ~data; a; c <>
+ch: + hosted fields, minimal PCI scope
+> Once | solution | Idempotency at every hop
+The client sends a key; we pass our payment id to the provider. A timeout means **unknown**, not failed: query it or wait for the webhook.
+hot: psp
+f: a c <>
+warn: Never retry with a new key.
+> Ledger | technique | Double entry, append only
+Every movement writes balanced entries in the same transaction as the state change. Events leave through an outbox.
++ relay
+f: a d; e ~data
+> Reconcile | technique | Compare with the outside world
+A daily job matches the ledger with provider and bank files; mismatches go to people.
++ recon
+f: f ~data
+> Payout | solution | Pay sellers from the ledger
+The payout job sums what each seller is owed and sends one idempotent transfer per day.
++ payout bank
+f: g h ~data
+int: Walk through a timeout on the charge call; it is the question they will ask.
+> Unknown | problem | The call timed out
+It may have succeeded. Keep it pending and ask with the same key.
+*
+f: b ~data; a; c <>
+warn: A new key on retry is how customers get charged twice.
+> Reconcile | technique | Compare with the provider's file
+Daily matching finds what webhooks and retries missed.
+*
+f: f ~data
+staff: Every mismatch needs an owner and a deadline.
+
+@system-design/case-studies/kv-store
+> Scope | setup | Always writable, petabytes
+Put and get by key, staying available while nodes fail.
+= client coord
+f: a <>
+> Replicas | technique | Three copies on a ring
+Consistent hashing picks N distinct nodes in different zones.
++ r1 r2 r3
+f: a b ~data; c ~data; d ~data
+> Quorum | solution | R + W > N
+Writes wait for W acknowledgements and reads for R. With 3, 2 and 2 they overlap.
+f: a b <>; c <>
+tip: Lower R or W for speed, and accept stale reads.
+> Failure | technique | Sloppy quorum and hints
+A replica is down, so a stand-in accepts the write and hands it back later.
++ hint
+dead: r3
+f: a e ~data; f ~data; b <>
+> Node | technique | Log-structured storage
+Commit log, memtable, sorted files with Bloom filters, and compaction.
++ node
+f: g ~data
+> Repair | tradeoff | Divergence happens
+Version vectors detect concurrent writes; read repair and Merkle-tree comparison fix stale replicas.
+*
+int: Say what the client sees during a partition.
+> Delete | problem | Deleted data comes back
+A replica that missed the delete would restore it, so write a tombstone and keep it past any outage.
+*
+f: a b <>; c <>
+warn: Repair must run within the tombstone lifetime.
+> Grow | technique | Add a node without a stall
+It takes small ranges from many peers, streaming them at a throttled rate.
+*
+f: g ~data
+staff: Plan capacity so losing a node during growth is still safe.
+
+@system-design/case-studies/ticketing
+> Scope | setup | 50,000 seats, two million people
+Never sell a seat twice, and be fair.
+= crowd book db
+f:
+> Stampede | problem | Everyone arrives at once
+The booking path and database would collapse under the on-sale spike.
+hot: book db
+> Queue | solution | A waiting room
+Visitors get a random position at opening and are admitted at a safe rate with a signed token.
++ room
+f: a b
+ch: + admission control
+> Hold | technique | One conditional update
+`UPDATE … WHERE status = 'free'` succeeds for exactly one buyer. Holds expire after a few minutes.
+f: a b c ~data
+warn: Make expiry part of the condition, so correctness never depends on a cleanup job.
+> Map | technique | Approximate availability
+Seat states are pushed to a cache; the hold request is the moment of truth.
++ cache
+f: d g ~data; b c
+> Pay | tradeoff | Money while the clock runs
+Payment is idempotent. If it succeeds after the hold expired, refund.
+*
+f: e f <>
+int: Isolate the hot event in its own shard so other sales survive.
+> Admit | insight | Let in what you can serve
+The queue releases people at the rate the booking path completes, not the rate they arrive.
++ room
+f: a b
+int: Do the arithmetic from checkout time to admission rate.
+> Expiry | tradeoff | The hold ends during payment
+Extend it when payment starts and refund automatically if the seat is still lost.
+*
+f: e f <>
+staff: The turn-the-dial control for admission is worth more than autoscaling.
+
+@system-design/case-studies/metrics-monitoring
+> Scope | setup | Ten million points a second
+Collect, query, alert, and stay up when everything else is failing.
+= svc gw
+f: a ~data
+> Buffer | technique | A durable log absorbs bursts
+The gateway enforces cardinality limits and writes to a log.
++ log
+f: a b ~data
+> Ingest | solution | Memory for recent data
+Ingesters keep recent series in memory with a write-ahead log, replicated three times.
++ ing
+f: a b c ~data
+hot: ing
+> Blocks | technique | Compress and offload
+Samples compress to about 1.5 bytes each. Blocks go to object storage and are downsampled for long ranges.
++ blob
+f: c d ~data
+> Query | technique | Recent plus historical
+The query service merges ingesters and blocks for dashboards.
++ query dash
+f: e f ~res; i ~data
+> Alert | solution | Rules on the freshest path
+Evaluate on recent data with few dependencies; group and route to on-call.
++ rules pager
+f: g h ~ping
+warn: A user id in a label creates millions of series. Cardinality is the real limit.
+int: Who monitors the monitoring? A small independent system and a dead man's switch.
+> Cardinality | problem | One label, a million series
+A user id in a label multiplies series until ingestion falls over. Limit at the door.
+*
+hot: ing
+f: a ~data
+warn: This is the most common way monitoring breaks.
+> Self | insight | Who monitors the monitor?
+Run it apart from what it watches and add an external check that pages if alerts stop flowing.
+*
+dead: query
+f: g h ~ping
+staff: Missing data must alert, not look healthy.
+
+@system-design/case-studies/search-engine
+> Index | setup | Turn documents into postings
+An inverted index maps each word to the documents that contain it.
+= docs idx
+f: a ~data
+> Shard | technique | Split by document
+Each shard indexes its own documents and keeps replicas.
++ s1 s2 s3
+f: a b ~data
+> Query | solution | Scatter and gather
+A broker sends the query to every shard and merges their top results.
++ user broker
+f: c d <>; c e <>; c f <>
+> Rank | technique | Two stages
+Cheap scoring inside shards, then a richer model on the best few hundred.
++ rank
+f: c g <>; d <>
+> Cache | technique | Popular queries repeat
+Cache results and common posting lists.
++ cache
+f: h <> ~ping
+> Tail | tradeoff | Some shard is always slow
+Use deadlines and hedged requests; a partial answer beats a late one.
+*
+dead: s2
+f: c d <>; c f <>
+int: Mention how updates become visible: new segments, merged in the background.
+> Tail | problem | Some shard is always slow
+With a hundred shards, a one-in-a-hundred delay affects most queries.
+*
+hot: s2
+f: c d <>; c e <>; c f <>
+> Hedge | solution | Ask a second replica
+If the first is late, ask another; if still late, answer with what you have.
+*
+f: c d <>; c f <>
+tip: Hedge only after a high percentile, or you double the load.
+int: Work out the probability for n shards on the board.
+

@@ -1,0 +1,558 @@
+# Data work: NumPy, pandas, plots, scikit-learn.
+=== numpy-arrays
+title: NumPy Arrays
+level: beginner
+minutes: 30
+summary: Typed n-dimensional arrays, shapes, indexing and vectorised arithmetic.
+goal: Create and reshape arrays
+goal: Replace loops with vectorised operations
+kp: An array has one dtype and a shape.
+kp: Operations apply to whole arrays in compiled code.
+kp: Slices are views; fancy and boolean indexing copy.
+qa: Why is NumPy faster than a list loop? || Contiguous typed memory and loops in C, with no per-element Python objects.
+qa: View or copy? || Basic slicing gives a view that shares memory; indexing with a list or mask gives a copy.
+ref: NumPy absolute basics | https://numpy.org/doc/stable/user/absolute_beginners.html | numpy.org
+flow: dataset:list > doc:ndarray|shape, dtype > service:vectorised op > note:result
+> Array | setup | Shape and type
+`np.array`, `np.zeros`, `np.arange` and `reshape` make arrays.
+> Index | technique | Slice, mask, pick
+`a[1:3, 0]`, `a[a > 0]`, `a[[2, 0]]`.
+> Vectorise | insight | No loop
+`(a - a.mean()) / a.std()` runs over every element at once.
+--- md
+## Axes
+
+`axis=0` runs down the rows and gives one value per column; `axis=1` runs across and gives one per row.
+
+## Reproducibility
+
+Use `rng = np.random.default_rng(seed)` rather than the global random functions.
+--- lab
+# %% [lab] 25 | Arrays without loops
+# %%
+import numpy as np
+
+a = np.arange(12).reshape(3, 4)
+a, a.sum(axis=0), a.mean(axis=1)
+# %%
+view = a[0]
+view[0] = 99
+picked = a[[1, 2]]
+picked[0, 0] = -1
+a
+# %% [task] Standardise columns
+# Write `standardise(X)` so every column has mean 0 and standard deviation 1. A constant column should
+# become all zeros, not `nan`. No Python loops.
+# %% [starter]
+def standardise(X):
+    return X
+# %% [hint]
+# Replace a zero standard deviation with 1 using `np.where`.
+# %% [solution]
+def standardise(X):
+    std = X.std(axis=0)
+    return (X - X.mean(axis=0)) / np.where(std == 0, 1, std)
+# %% [check]
+X = np.array([[1.0, 5, 10], [2, 5, 20], [3, 5, 30]])
+Z = standardise(X)
+assert np.allclose(Z.mean(axis=0), 0) and np.allclose(Z.std(axis=0), [1, 0, 1]), Z
+assert not np.isnan(Z).any(), "A constant column should not produce nan"
+=== numpy-broadcasting
+title: Broadcasting and Linear Algebra
+level: intermediate
+minutes: 30
+summary: How shapes combine, matrix multiplication, norms and pairwise similarity.
+goal: Predict the shape of a broadcast
+goal: Compute similarities with matrix multiplication
+kp: Dimensions are compared from the right; each must match or be 1.
+kp: @ is matrix multiplication; * is element-wise.
+kp: Normalise then multiply to get cosine similarity for every pair.
+qa: Can shapes (3, 4) and (3,) broadcast? || No: the trailing dimensions are 4 and 3. Reshape to (3, 1).
+qa: How do you compute all pairwise cosine similarities? || Normalise each row, then X @ Y.T.
+ref: Broadcasting | https://numpy.org/doc/stable/user/basics.broadcasting.html | numpy.org
+flow: doc:(3, 1) > service:broadcast > doc:(3, 4) > note:dot product
+> Rules | setup | Align from the right
+A dimension of size 1 stretches to match.
+> Multiply | technique | Matrices
+`(m, k) @ (k, n)` gives `(m, n)`.
+> Similarity | insight | One line
+This is the core of vector search.
+--- md
+## Broadcasting
+
+No data is copied; NumPy repeats values logically. Check `.shape` when a result is surprisingly large.
+
+## Linear algebra
+
+`np.linalg.norm`, `np.argsort`, `np.argpartition` for the top k without a full sort.
+--- lab
+# %% [lab] 25 | Shapes and similarity
+# %%
+import numpy as np
+
+col = np.array([[0], [10], [20]])
+row = np.array([1, 2, 3, 4])
+(col + row).shape, col + row
+# %%
+rng = np.random.default_rng(0)
+docs, query = rng.normal(size=(5, 8)), rng.normal(size=8)
+(docs @ query).round(2)
+# %% [task] Top-k by cosine similarity
+# Write `top_k(query, docs, k)` returning the **indexes** of the `k` most similar rows, best first.
+# %% [starter]
+def top_k(query, docs, k):
+    return np.arange(k)
+# %% [solution]
+def top_k(query, docs, k):
+    sims = (docs @ query) / (np.linalg.norm(docs, axis=1) * np.linalg.norm(query))
+    return np.argsort(-sims)[:k]
+# %% [check]
+q = np.array([1.0, 0])
+D = np.array([[0, 1.0], [5, 0], [1, 1], [-1, 0]])
+assert list(top_k(q, D, 3)) == [1, 2, 0], f"got {list(top_k(q, D, 3))}; use cosine, not the raw dot product"
+assert list(top_k(np.array([1.0, 1]), D, 1)) == [2]
+=== dataframes
+title: DataFrames and Series
+level: beginner
+minutes: 30
+summary: Tables with labelled columns and an index, how to build them, inspect them and add columns.
+goal: Create and inspect a DataFrame
+goal: Derive new columns without loops
+kp: A Series is one labelled column; a DataFrame is a dict of Series sharing an index.
+kp: head, info, describe and dtypes are the first look at any data.
+kp: Column arithmetic is vectorised.
+qa: What is the index for? || Row labels used for alignment, lookup and joining; operations align on it automatically.
+qa: Why avoid iterrows? || It builds a Series per row and is very slow; use column operations.
+ref: 10 minutes to pandas | https://pandas.pydata.org/docs/user_guide/10min.html | pandas.pydata.org
+flow: doc:csv > dataset:DataFrame > service:column ops > note:summary
+> Load | setup | From dicts and files
+`pd.DataFrame(data)` or `pd.read_csv(path)`.
+> Inspect | technique | Look first
+`df.head()`, `df.dtypes`, `df.describe()`.
+> Derive | insight | Columns as arrays
+`df["total"] = df.price * df.qty`
+--- md
+## Types
+
+Check `dtypes` early. A numeric column read as text is the commonest cause of odd results; convert with `pd.to_numeric(..., errors="coerce")`.
+
+## Alignment
+
+Adding two Series matches by index label, not position, and fills gaps with NaN.
+--- lab
+# %% [lab] 25 | First DataFrame
+# %%
+import pandas as pd
+
+df = pd.DataFrame({"item": ["pen", "book", "lamp", "pen"], "price": [2.0, 15.0, 30.0, 2.5], "qty": [10, 1, 2, 4]})
+df
+# %%
+df.dtypes, df.describe().round(1)
+# %%
+pd.Series([1, 2], index=["a", "b"]) + pd.Series([10, 20], index=["b", "c"])
+# %% [task] Add revenue and rank
+# Write `with_revenue(df)` returning a **new** DataFrame with `revenue = price * qty`, sorted by revenue,
+# highest first, with the index reset.
+# %% [starter]
+def with_revenue(df):
+    return df
+# %% [solution]
+def with_revenue(df):
+    return df.assign(revenue=df.price * df.qty).sort_values("revenue", ascending=False).reset_index(drop=True)
+# %% [check]
+out = with_revenue(df)
+assert list(out.revenue) == [60.0, 20.0, 15.0, 10.0], out
+assert list(out.index) == [0, 1, 2, 3], "Reset the index"
+assert "revenue" not in df.columns, "Do not change the original"
+=== selecting-filtering
+title: Selecting and Filtering
+level: beginner
+minutes: 30
+summary: loc and iloc, boolean masks, query, and assigning safely.
+goal: Select rows and columns by label and position
+goal: Combine conditions correctly
+kp: loc uses labels and includes the end; iloc uses positions and excludes it.
+kp: Combine masks with & and |, each condition in parentheses.
+kp: Assign with a single loc call to avoid chained assignment.
+qa: Why does `df[df.a > 0]["b"] = 1` not work? || It assigns into a temporary copy. Use df.loc[df.a > 0, "b"] = 1.
+qa: isin or many ors? || isin: clearer and faster.
+ref: Indexing and selecting | https://pandas.pydata.org/docs/user_guide/indexing.html | pandas.pydata.org
+flow: dataset:DataFrame > service:mask > dataset:subset
+> Columns | setup | By name
+`df["a"]` is a Series; `df[["a", "b"]]` is a DataFrame.
+> Rows | technique | loc, iloc and masks
+`df.loc[df.price > 10, ["item", "qty"]]`
+> Assign | insight | One step
+Write through `loc` so the original changes.
+--- md
+## Masks
+
+A mask is a boolean Series. Use `~` to negate and `.isin`, `.between`, `.str.contains` for common tests.
+
+## query
+
+`df.query("price > 10 and qty < 5")` reads well for longer conditions.
+--- lab
+# %% [lab] 25 | Pick the rows you mean
+# %%
+import pandas as pd
+
+people = pd.DataFrame({"name": ["ada", "lin", "sam", "kim"], "team": ["ml", "infra", "ml", "web"],
+                       "level": [7, 5, 6, 4]}, index=list("abcd"))
+people.loc["a":"c"], people.iloc[0:2]
+# %%
+people.loc[(people.team == "ml") & (people.level >= 7), "name"]
+# %% [task] Promote carefully
+# Write `promote(df, team)` returning a copy where everyone in `team` with `level < 7` has level + 1.
+# %% [starter]
+def promote(df, team):
+    out = df.copy()
+    return out
+# %% [solution]
+def promote(df, team):
+    out = df.copy()
+    out.loc[(out.team == team) & (out.level < 7), "level"] += 1
+    return out
+# %% [check]
+out = promote(people, "ml")
+assert list(out.level) == [7, 5, 7, 4], list(out.level)
+assert list(people.level) == [7, 5, 6, 4], "Work on a copy"
+=== cleaning-data
+title: Cleaning Messy Data
+level: intermediate
+minutes: 35
+summary: Missing values, duplicates, types, strings and dates.
+goal: Decide how to treat missing values
+goal: Normalise text and types
+kp: Find out why a value is missing before filling it.
+kp: to_numeric and to_datetime with errors="coerce" turn bad values into missing ones.
+kp: Deduplicate on the columns that define identity.
+qa: Drop or fill? || Depends on why it is missing and what the analysis needs; record the choice, and consider a flag column.
+qa: How can cleaning leak information in ML? || Filling with statistics computed on all data uses the test set; compute them on training data only.
+ref: Working with missing data | https://pandas.pydata.org/docs/user_guide/missing_data.html | pandas.pydata.org
+flow: dataset:raw > service:parse types > service:dedupe > dataset:clean
+> Inspect | setup | Count the gaps
+`df.isna().sum()` and `value_counts(dropna=False)`.
+> Convert | technique | Coerce bad values
+Turn unparseable text into NaN and then decide.
+> Dedupe | insight | Identity
+`drop_duplicates(subset=[...], keep="last")`.
+--- md
+## Strings
+
+The `.str` accessor strips, lowers, splits and matches whole columns.
+
+## Dates
+
+Parse to datetime once, then use `.dt.month`, `.dt.date` and date arithmetic.
+--- lab
+# %% [lab] 30 | From raw to usable
+# %%
+import pandas as pd
+
+raw = pd.DataFrame({
+    "email": [" Ada@x.com", "lin@x.com ", "ada@x.com", None],
+    "age": ["36", "n/a", "36", "29"],
+    "joined": ["2025-01-05", "2025-02-30", "2025-01-05", "2025-03-01"],
+})
+raw.isna().sum(), raw.dtypes
+# %%
+pd.to_numeric(raw.age, errors="coerce"), pd.to_datetime(raw.joined, errors="coerce")
+# %% [task] Clean the table
+# Write `clean(df)`: strip and lowercase `email`, drop rows with no email, make `age` numeric and `joined`
+# datetime (bad values become missing), then keep one row per email (the first) and reset the index.
+# %% [starter]
+def clean(df):
+    return df
+# %% [solution]
+def clean(df):
+    out = df.assign(email=df.email.str.strip().str.lower(),
+                    age=pd.to_numeric(df.age, errors="coerce"),
+                    joined=pd.to_datetime(df.joined, errors="coerce"))
+    return out.dropna(subset=["email"]).drop_duplicates("email").reset_index(drop=True)
+# %% [check]
+out = clean(raw)
+assert list(out.email) == ["ada@x.com", "lin@x.com"], list(out.email)
+assert out.age.iloc[0] == 36 and pd.isna(out.age.iloc[1]), "n/a becomes missing"
+assert pd.isna(out.joined.iloc[1]), "30 February is not a date"
+assert raw.email.iloc[0] == " Ada@x.com", "Leave the input alone"
+=== groupby
+title: Group and Aggregate
+level: intermediate
+minutes: 35
+summary: Split-apply-combine, named aggregations, transform and pivot tables.
+goal: Aggregate by group
+goal: Use transform to keep the row count
+kp: groupby splits, applies and combines.
+kp: agg reduces each group to a row; transform returns a value per original row.
+kp: pivot_table reshapes an aggregate into a grid.
+qa: agg or transform? || agg for a summary table; transform to attach a group statistic to every row, such as share of group total.
+qa: What happens to missing group keys? || They are dropped by default; pass dropna=False to keep them.
+ref: Group by | https://pandas.pydata.org/docs/user_guide/groupby.html | pandas.pydata.org
+flow: dataset:rows > service:split by key > service:aggregate > note:summary
+> Split | setup | By one or more keys
+`df.groupby(["region", "month"])`
+> Apply | technique | Named aggregation
+`.agg(total=("amount", "sum"), orders=("id", "count"))`
+> Attach | insight | transform
+`df.amount / df.groupby("region").amount.transform("sum")`
+--- md
+## Aggregations
+
+`sum`, `mean`, `count`, `nunique`, `first`, `quantile`. Named aggregation gives readable column names.
+
+## Pivot
+
+`pivot_table(index=, columns=, values=, aggfunc=, fill_value=0)`.
+--- lab
+# %% [lab] 30 | Sales by region
+# %%
+import pandas as pd
+
+sales = pd.DataFrame({"region": ["n", "s", "n", "s", "n"], "month": [1, 1, 2, 2, 2], "amount": [10, 20, 30, 5, 15]})
+sales.groupby("region").agg(total=("amount", "sum"), orders=("amount", "count"))
+# %%
+sales.pivot_table(index="region", columns="month", values="amount", aggfunc="sum", fill_value=0)
+# %% [task] Share of region
+# Write `add_share(df)` returning a copy with `share`: each row's amount divided by its region's total.
+# %% [starter]
+def add_share(df):
+    return df.assign(share=0.0)
+# %% [solution]
+def add_share(df):
+    return df.assign(share=df.amount / df.groupby("region").amount.transform("sum"))
+# %% [check]
+out = add_share(sales)
+assert len(out) == len(sales), "Keep every row"
+assert abs(out.share.iloc[0] - 10 / 55) < 1e-9 and abs(out.groupby("region").share.sum() - 1).max() < 1e-9
+=== merging-reshaping
+title: Joins and Reshaping
+level: intermediate
+minutes: 35
+summary: merge, join kinds, concat, melt and pivot.
+goal: Join tables and check the row count
+goal: Move between long and wide layouts
+kp: Know the join kind: inner, left, right, outer.
+kp: A many-to-many key silently multiplies rows; validate the relationship.
+kp: melt goes wide to long, pivot goes long to wide.
+qa: Why did my row count explode after a merge? || Duplicate keys on both sides. Pass validate= to fail loudly.
+qa: How do you find rows with no match? || A left merge with indicator=True and filter on left_only.
+ref: Merge, join, concatenate | https://pandas.pydata.org/docs/user_guide/merging.html | pandas.pydata.org
+flow: dataset:orders > service:merge on key > dataset:customers > note:joined
+> Join | setup | On a key
+`orders.merge(customers, on="customer_id", how="left")`
+> Stack | technique | concat
+Append tables with the same columns.
+> Shape | insight | Long and wide
+Most analysis and plotting prefers long form.
+--- md
+## Checking a join
+
+Compare row counts before and after, and use `validate="many_to_one"`.
+
+## Reshaping
+
+`df.melt(id_vars=..., var_name=..., value_name=...)`, then `pivot` to go back.
+--- lab
+# %% [lab] 30 | Join and reshape
+# %%
+import pandas as pd
+
+orders = pd.DataFrame({"order": [1, 2, 3], "cust": ["a", "b", "z"], "amount": [50, 70, 20]})
+custs = pd.DataFrame({"cust": ["a", "b", "c"], "city": ["Pune", "Delhi", "Goa"]})
+orders.merge(custs, on="cust", how="outer", indicator=True)
+# %%
+wide = pd.DataFrame({"city": ["Pune", "Goa"], "jan": [1, 2], "feb": [3, 4]})
+wide.melt(id_vars="city", var_name="month", value_name="sales")
+# %% [task] Revenue by city
+# Write `by_city(orders, custs)` returning a Series of total amount per city, highest first. Orders whose
+# customer is unknown count under `"unknown"`.
+# %% [starter]
+def by_city(orders, custs):
+    return pd.Series(dtype=int)
+# %% [solution]
+def by_city(orders, custs):
+    joined = orders.merge(custs, on="cust", how="left", validate="many_to_one")
+    return joined.fillna({"city": "unknown"}).groupby("city").amount.sum().sort_values(ascending=False)
+# %% [check]
+out = by_city(orders, custs)
+assert out.to_dict() == {"Delhi": 70, "Pune": 50, "unknown": 20}, out.to_dict()
+assert list(out.index) == ["Delhi", "Pune", "unknown"], "Highest first"
+=== time-series
+title: Time Series
+level: intermediate
+minutes: 30
+summary: Datetime indexes, resampling, rolling windows and shifting.
+goal: Resample to a coarser period
+goal: Compute rolling and lagged features without leaking the future
+kp: A sorted datetime index enables slicing and resampling.
+kp: resample aggregates by period; rolling aggregates a moving window.
+kp: shift(1) before rolling keeps the current value out of its own feature.
+qa: How do features leak the future? || Centred windows, or rolling that includes the value being predicted. Shift first.
+qa: resample or groupby? || resample understands periods and fills empty ones; groupby only sees keys that exist.
+ref: Time series | https://pandas.pydata.org/docs/user_guide/timeseries.html | pandas.pydata.org
+flow: dataset:events > service:resample > service:rolling > note:features
+> Index | setup | Time as the label
+`pd.date_range` and `df.set_index("ts").sort_index()`.
+> Resample | technique | Change frequency
+`s.resample("D").sum()`
+> Window | insight | Past only
+`s.shift(1).rolling(7).mean()`
+--- md
+## Gaps
+
+Resampling exposes missing periods as NaN or zero; choose which is true.
+
+## Lags
+
+`shift` moves values in time and is the basis of most forecasting features.
+--- lab
+# %% [lab] 25 | Daily to weekly
+# %%
+import numpy as np, pandas as pd
+
+days = pd.date_range("2026-01-05", periods=21, freq="D")
+s = pd.Series(np.arange(1, 22), index=days)
+s.resample("W").sum()
+# %%
+s.rolling(3).mean().head()
+# %% [task] A leak-free feature
+# Write `previous_mean(s, n)`: for each day, the mean of the **previous** `n` days (not including today).
+# The first `n` entries are missing.
+# %% [starter]
+def previous_mean(s, n):
+    return s.rolling(n).mean()
+# %% [solution]
+def previous_mean(s, n):
+    return s.shift(1).rolling(n).mean()
+# %% [check]
+out = previous_mean(s, 3)
+assert out.iloc[:3].isna().all(), "There is no history for the first 3 days"
+assert out.iloc[3] == 2 and out.iloc[-1] == 19, "Today's value must not be part of today's feature"
+=== visualization
+title: Plotting with Matplotlib
+level: beginner
+minutes: 25
+summary: Lines, bars, histograms, scatter plots, labels and choosing the chart.
+goal: Draw and label the common charts
+goal: Match the chart to the question
+kp: Line for change over time, bar for comparison, histogram for distribution, scatter for relationship.
+kp: Label axes and units.
+kp: Bars should start at zero.
+qa: How do you show a distribution? || A histogram or box plot, not a mean alone.
+qa: When is a log scale right? || When values span orders of magnitude or you care about ratios; say so on the axis.
+ref: Pyplot tutorial | https://matplotlib.org/stable/tutorials/pyplot.html | matplotlib.org
+flow: dataset:data > service:plot > note:chart
+> Figure | setup | Figure and axes
+`fig, ax = plt.subplots()`
+> Draw | technique | One call per series
+`ax.plot`, `ax.bar`, `ax.hist`, `ax.scatter`
+> Explain | insight | Title, labels, legend
+A chart without labels answers nothing.
+--- md
+## pandas plots
+
+`series.plot(kind="bar")` draws with Matplotlib underneath, which is quick for exploration.
+
+## Honesty
+
+Zero baselines for bars, the same scale when comparing panels, and no decoration that distorts.
+--- lab
+# %% [lab] 20 | Charts that answer a question
+# %%
+import numpy as np, matplotlib.pyplot as plt
+
+rng = np.random.default_rng(1)
+latency = rng.lognormal(mean=4, sigma=0.5, size=2000)
+fig, (a, b) = plt.subplots(1, 2, figsize=(9, 3))
+a.hist(latency, bins=50); a.set_title("Latency (ms)")
+b.hist(np.log10(latency), bins=50); b.set_title("log10 latency")
+plt.show()
+round(latency.mean()), round(np.percentile(latency, 99))
+# %% [task] Compare services
+# Write `plot_p99(data)` where `data` maps service name to a list of latencies. Return a Matplotlib
+# `Axes` with one bar per service showing its p99, sorted highest first, with a y label.
+# %% [starter]
+def plot_p99(data):
+    fig, ax = plt.subplots()
+    return ax
+
+plot_p99({"api": [1, 2, 3], "db": [10, 20, 30]});
+# %% [solution]
+def plot_p99(data):
+    p99 = sorted(((np.percentile(v, 99), k) for k, v in data.items()), reverse=True)
+    fig, ax = plt.subplots()
+    ax.bar([k for _, k in p99], [v for v, _ in p99])
+    ax.set_ylabel("p99 latency (ms)")
+    return ax
+
+plot_p99({"api": [1, 2, 3], "db": [10, 20, 30]});
+# %% [check]
+ax = plot_p99({"a": [1] * 10, "b": [5] * 10, "c": [3] * 10})
+ax.figure.canvas.draw()
+assert [t.get_text() for t in ax.get_xticklabels()] == ["b", "c", "a"], "Sort by p99, highest first"
+assert [round(p.get_height()) for p in ax.patches] == [5, 3, 1]
+assert ax.get_ylabel(), "Label the y axis"
+=== sklearn-workflow
+title: The scikit-learn Workflow
+level: intermediate
+minutes: 40
+summary: Split, pipeline, fit, evaluate and cross-validate without leaking.
+goal: Build a pipeline and evaluate it honestly
+goal: Explain why preprocessing belongs inside the pipeline
+kp: Hold out a test set before looking at anything.
+kp: A pipeline fits preprocessing on training folds only.
+kp: Compare against a trivial baseline.
+qa: Why a pipeline? || It applies the same steps to train and new data and prevents statistics from the test data leaking into training.
+qa: Accuracy is 99% on imbalanced data; good? || Possibly useless. Check precision, recall and a baseline that predicts the majority class.
+ref: scikit-learn getting started | https://scikit-learn.org/stable/getting_started.html | scikit-learn.org
+flow: dataset:data > service:split > model:pipeline > note:metrics
+> Split | setup | Train and test
+`train_test_split(X, y, stratify=y, random_state=0)`
+> Pipeline | technique | Steps as one estimator
+`make_pipeline(StandardScaler(), LogisticRegression())`
+> Validate | insight | Cross-validation
+`cross_val_score` gives a spread, not one lucky number.
+--- md
+## The estimator interface
+
+`fit`, `predict`, `predict_proba`, `transform`. Everything composes because it is shared.
+
+## Metrics
+
+Choose by the cost of each error: precision, recall, F1, ROC AUC for ranking, log loss for probabilities.
+--- lab
+# %% [lab] 35 | An honest model
+# %%
+from sklearn.datasets import make_classification
+from sklearn.model_selection import train_test_split, cross_val_score
+from sklearn.dummy import DummyClassifier
+
+X, y = make_classification(n_samples=600, n_features=10, weights=[0.9], random_state=0)
+X_train, X_test, y_train, y_test = train_test_split(X, y, stratify=y, random_state=0)
+DummyClassifier().fit(X_train, y_train).score(X_test, y_test), y.mean()
+# %% [task] Beat the baseline properly
+# Write `build()` returning an **unfitted** pipeline that scales the features and fits a logistic
+# regression with balanced class weights.
+# %% [starter]
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.linear_model import LogisticRegression
+
+def build():
+    return DummyClassifier()
+# %% [solution]
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.linear_model import LogisticRegression
+
+def build():
+    return make_pipeline(StandardScaler(), LogisticRegression(class_weight="balanced"))
+# %% [check]
+from sklearn.metrics import recall_score
+model = build()
+assert hasattr(model, "steps"), "Return a pipeline"
+names = [s[1].__class__.__name__ for s in model.steps]
+assert names == ["StandardScaler", "LogisticRegression"], names
+pred = model.fit(X_train, y_train).predict(X_test)
+assert recall_score(y_test, pred) > 0.6, "Balanced class weights should catch most of the rare class"

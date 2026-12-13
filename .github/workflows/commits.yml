@@ -1,0 +1,37 @@
+# The same rules as the local commit-msg hook, for anyone who has not enabled it.
+name: commit messages
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+permissions:
+  contents: read
+jobs:
+  conventional:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check pull request title
+        if: github.event_name == 'pull_request'
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: printf '%s\n' "$TITLE" | scripts/git/check-commit-msg.sh --title -
+      - name: Check commit messages
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          # A new branch or a rewritten history has no usable base: check the newest commit.
+          if git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            commits=$(git rev-list --no-merges "$BASE..$HEAD")
+          else
+            commits=$(git rev-list -1 "$HEAD")
+          fi
+          status=0
+          for c in $commits; do
+            git log -1 --format=%B "$c" | scripts/git/check-commit-msg.sh - || status=1
+          done
+          exit $status

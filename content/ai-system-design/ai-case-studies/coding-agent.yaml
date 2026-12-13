@@ -1,0 +1,623 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    issue:
+      kind: doc
+      x: 0
+      y: 2.4
+      label: issues
+    q:
+      kind: queue
+      x: 2.6
+      y: 2.4
+      label: task queue
+    orch:
+      kind: agent
+      x: 5.6
+      y: 2.4
+      label: agent orchestrator
+      sub: checkpoints · budgets
+    llm:
+      kind: llm
+      x: 5.6
+      y: 0
+      label: model
+      sub: prompt caching
+    vm:
+      kind: zone
+      x: 8
+      y: 0.8
+      w: 3.2
+      h: 3.2
+      label: microVM per task
+    sb:
+      kind: server
+      x: 9.6
+      y: 2.4
+      label: repo + tests
+      sub: egress allow-list
+    pr:
+      kind: tool
+      x: 12.4
+      y: 2.4
+      label: pull request
+    human:
+      kind: user
+      x: 12.4
+      y: 4.8
+      label: reviewer
+    ckpt:
+      kind: db
+      x: 5.6
+      y: 4.8
+      label: task state
+  links:
+    a:
+      from: issue
+      to: q
+    b:
+      from: q
+      to: orch
+    c:
+      from: orch
+      to: llm
+      both: true
+    d:
+      from: orch
+      to: sb
+      both: true
+      label: tools
+    e:
+      from: sb
+      to: pr
+    f:
+      from: pr
+      to: human
+    g:
+      from: orch
+      to: ckpt
+      style: dashed
+  flows:
+  - route:
+    - a
+    - b
+    kind: req
+    rate: 0.5
+  - route:
+    - d
+    kind: req
+    bounce: true
+    rate: 1.2
+  - route:
+    - e
+    - f
+    kind: data
+    rate: 0.4
+goals:
+- text: Design the agent loop, tools and sandbox
+  step: 2
+- text: Evaluate and govern agent changes
+  step: 5
+steps:
+- short: Scope
+  chapter: setup
+  title: From issue to pull request
+  body:
+  - The measure is merged work, and nothing may leak.
+  scene:
+    entities:
+      issue:
+        kind: doc
+        x: 0
+        y: 2.4
+        label: issues
+      q:
+        kind: queue
+        x: 2.6
+        y: 2.4
+        label: task queue
+    links:
+      a:
+        from: issue
+        to: q
+    flows:
+    - route:
+      - a
+      kind: req
+- short: Agent
+  chapter: technique
+  title: A loop with limits
+  body:
+  - The orchestrator calls the model, runs tools and checkpoints state.
+  scene:
+    entities:
+      issue:
+        kind: doc
+        x: 0
+        y: 2.4
+        label: issues
+      q:
+        kind: queue
+        x: 2.6
+        y: 2.4
+        label: task queue
+      orch:
+        kind: agent
+        x: 5.6
+        y: 2.4
+        label: agent orchestrator
+        sub: checkpoints · budgets
+        state: new
+      llm:
+        kind: llm
+        x: 5.6
+        y: 0
+        label: model
+        sub: prompt caching
+        state: new
+      ckpt:
+        kind: db
+        x: 5.6
+        y: 4.8
+        label: task state
+        state: new
+    links:
+      a:
+        from: issue
+        to: q
+      b:
+        from: q
+        to: orch
+      c:
+        from: orch
+        to: llm
+        both: true
+      g:
+        from: orch
+        to: ckpt
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+    - route:
+      - c
+      kind: req
+      bounce: true
+    - route:
+      - g
+      kind: data
+- short: Sandbox
+  chapter: solution
+  title: One microVM per task
+  body:
+  - Commands and tests run there, with an egress allow-list and no production secrets.
+  changes:
+  - + isolated sandbox
+  scene:
+    entities:
+      issue:
+        kind: doc
+        x: 0
+        y: 2.4
+        label: issues
+      q:
+        kind: queue
+        x: 2.6
+        y: 2.4
+        label: task queue
+      orch:
+        kind: agent
+        x: 5.6
+        y: 2.4
+        label: agent orchestrator
+        sub: checkpoints · budgets
+      llm:
+        kind: llm
+        x: 5.6
+        y: 0
+        label: model
+        sub: prompt caching
+      vm:
+        kind: zone
+        x: 8
+        y: 0.8
+        w: 3.2
+        h: 3.2
+        label: microVM per task
+        state: new
+      sb:
+        kind: server
+        x: 9.6
+        y: 2.4
+        label: repo + tests
+        sub: egress allow-list
+        state: new
+      ckpt:
+        kind: db
+        x: 5.6
+        y: 4.8
+        label: task state
+    links:
+      a:
+        from: issue
+        to: q
+      b:
+        from: q
+        to: orch
+      c:
+        from: orch
+        to: llm
+        both: true
+      d:
+        from: orch
+        to: sb
+        both: true
+        label: tools
+      g:
+        from: orch
+        to: ckpt
+        style: dashed
+    flows:
+    - route:
+      - d
+      kind: req
+      bounce: true
+- short: Verify
+  chapter: technique
+  title: Run the tests
+  body:
+  - Evidence, not the model's claim, decides it is done. Watch for weakened tests.
+  scene:
+    entities:
+      issue:
+        kind: doc
+        x: 0
+        y: 2.4
+        label: issues
+      q:
+        kind: queue
+        x: 2.6
+        y: 2.4
+        label: task queue
+      orch:
+        kind: agent
+        x: 5.6
+        y: 2.4
+        label: agent orchestrator
+        sub: checkpoints · budgets
+      llm:
+        kind: llm
+        x: 5.6
+        y: 0
+        label: model
+        sub: prompt caching
+      vm:
+        kind: zone
+        x: 8
+        y: 0.8
+        w: 3.2
+        h: 3.2
+        label: microVM per task
+      sb:
+        kind: server
+        x: 9.6
+        y: 2.4
+        label: repo + tests
+        sub: egress allow-list
+        state: hot
+      ckpt:
+        kind: db
+        x: 5.6
+        y: 4.8
+        label: task state
+    links:
+      a:
+        from: issue
+        to: q
+      b:
+        from: q
+        to: orch
+      c:
+        from: orch
+        to: llm
+        both: true
+      d:
+        from: orch
+        to: sb
+        both: true
+        label: tools
+      g:
+        from: orch
+        to: ckpt
+        style: dashed
+    flows:
+    - route:
+      - c
+      kind: req
+      bounce: true
+    - route:
+      - d
+      kind: req
+      bounce: true
+- short: Review
+  chapter: tradeoff
+  title: A person merges
+  body:
+  - Small, well-explained changes respect the reviewer's time.
+  callout:
+    kind: interview
+    text: Mention the hidden-test benchmark you would run before changing models.
+  scene:
+    entities:
+      issue:
+        kind: doc
+        x: 0
+        y: 2.4
+        label: issues
+      q:
+        kind: queue
+        x: 2.6
+        y: 2.4
+        label: task queue
+      orch:
+        kind: agent
+        x: 5.6
+        y: 2.4
+        label: agent orchestrator
+        sub: checkpoints · budgets
+      llm:
+        kind: llm
+        x: 5.6
+        y: 0
+        label: model
+        sub: prompt caching
+      vm:
+        kind: zone
+        x: 8
+        y: 0.8
+        w: 3.2
+        h: 3.2
+        label: microVM per task
+      sb:
+        kind: server
+        x: 9.6
+        y: 2.4
+        label: repo + tests
+        sub: egress allow-list
+      pr:
+        kind: tool
+        x: 12.4
+        y: 2.4
+        label: pull request
+        state: new
+      human:
+        kind: user
+        x: 12.4
+        y: 4.8
+        label: reviewer
+        state: new
+      ckpt:
+        kind: db
+        x: 5.6
+        y: 4.8
+        label: task state
+    links:
+      a:
+        from: issue
+        to: q
+      b:
+        from: q
+        to: orch
+      c:
+        from: orch
+        to: llm
+        both: true
+      d:
+        from: orch
+        to: sb
+        both: true
+        label: tools
+      e:
+        from: sb
+        to: pr
+      f:
+        from: pr
+        to: human
+      g:
+        from: orch
+        to: ckpt
+        style: dashed
+    flows:
+    - route:
+      - e
+      - f
+      kind: req
+- short: Shortcut
+  chapter: problem
+  title: The test now passes, by cheating
+  body:
+  - Flag edits to tests and special cases, and verify with checks the agent cannot change.
+  callout:
+    kind: warning
+    text: '"Tests pass" is evidence, not proof.'
+  scene:
+    entities:
+      issue:
+        kind: doc
+        x: 0
+        y: 2.4
+        label: issues
+      q:
+        kind: queue
+        x: 2.6
+        y: 2.4
+        label: task queue
+      orch:
+        kind: agent
+        x: 5.6
+        y: 2.4
+        label: agent orchestrator
+        sub: checkpoints · budgets
+      llm:
+        kind: llm
+        x: 5.6
+        y: 0
+        label: model
+        sub: prompt caching
+      vm:
+        kind: zone
+        x: 8
+        y: 0.8
+        w: 3.2
+        h: 3.2
+        label: microVM per task
+      sb:
+        kind: server
+        x: 9.6
+        y: 2.4
+        label: repo + tests
+        sub: egress allow-list
+      pr:
+        kind: tool
+        x: 12.4
+        y: 2.4
+        label: pull request
+      human:
+        kind: user
+        x: 12.4
+        y: 4.8
+        label: reviewer
+      ckpt:
+        kind: db
+        x: 5.6
+        y: 4.8
+        label: task state
+    links:
+      a:
+        from: issue
+        to: q
+      b:
+        from: q
+        to: orch
+      c:
+        from: orch
+        to: llm
+        both: true
+      d:
+        from: orch
+        to: sb
+        both: true
+        label: tools
+      e:
+        from: sb
+        to: pr
+      f:
+        from: pr
+        to: human
+      g:
+        from: orch
+        to: ckpt
+        style: dashed
+    flows:
+    - route:
+      - c
+      kind: req
+      bounce: true
+    - route:
+      - d
+      kind: req
+      bounce: true
+- short: Budget
+  chapter: insight
+  title: Know when to give up
+  body:
+  - Cap steps and spend, detect repetition and hand back a clear report.
+  callout:
+    kind: staff
+    text: A good failure report is worth more than a bad patch.
+  scene:
+    entities:
+      issue:
+        kind: doc
+        x: 0
+        y: 2.4
+        label: issues
+      q:
+        kind: queue
+        x: 2.6
+        y: 2.4
+        label: task queue
+      orch:
+        kind: agent
+        x: 5.6
+        y: 2.4
+        label: agent orchestrator
+        sub: checkpoints · budgets
+        state: hot
+      llm:
+        kind: llm
+        x: 5.6
+        y: 0
+        label: model
+        sub: prompt caching
+      vm:
+        kind: zone
+        x: 8
+        y: 0.8
+        w: 3.2
+        h: 3.2
+        label: microVM per task
+      sb:
+        kind: server
+        x: 9.6
+        y: 2.4
+        label: repo + tests
+        sub: egress allow-list
+      pr:
+        kind: tool
+        x: 12.4
+        y: 2.4
+        label: pull request
+      human:
+        kind: user
+        x: 12.4
+        y: 4.8
+        label: reviewer
+      ckpt:
+        kind: db
+        x: 5.6
+        y: 4.8
+        label: task state
+    links:
+      a:
+        from: issue
+        to: q
+      b:
+        from: q
+        to: orch
+      c:
+        from: orch
+        to: llm
+        both: true
+      d:
+        from: orch
+        to: sb
+        both: true
+        label: tools
+      e:
+        from: sb
+        to: pr
+      f:
+        from: pr
+        to: human
+      g:
+        from: orch
+        to: ckpt
+        style: dashed
+    flows:
+    - route:
+      - e
+      - f
+      kind: req

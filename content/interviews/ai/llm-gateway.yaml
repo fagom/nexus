@@ -1,0 +1,68 @@
+kind: ai-system-design
+title: Design an internal LLM gateway
+level: L6–L7
+lesson: ai-system-design/ai-case-studies/llm-gateway
+prompt: Design a platform that all teams in a company use to call LLMs from multiple providers.
+scope_notes:
+- 50 internal teams, multiple providers (hosted APIs and self-hosted models).
+- Need cost attribution per team and budget enforcement.
+- Provider outages must not take down products.
+- Some data must never leave the company's region.
+rubric:
+- id: requirements
+  title: Requirements and scope
+  weight: 1.0
+  must_mention:
+  - functional requirements
+  - non-functional requirements (latency, availability, consistency)
+  - multi-provider
+  - cost attribution
+  - data residency
+- id: api
+  title: Unified API and auth
+  weight: 1.0
+  must_mention:
+  - one API across providers
+  - per-team keys
+  - quotas and budgets
+- id: routing
+  title: Routing and fallbacks
+  weight: 1.5
+  must_mention:
+  - routing by policy/task
+  - fallback on errors/timeouts/rate limits
+  - residency-aware routing
+  staff_signals:
+  - learned router for cost/quality
+- id: caching
+  title: Caching and cost
+  weight: 1.0
+  must_mention:
+  - prompt caching
+  - response caching where safe
+  - cost tracking
+- id: guardrails
+  title: Guardrails and data handling
+  weight: 1.0
+  must_mention:
+  - PII redaction
+  - logging with retention controls
+  - safety filters
+- id: observability
+  title: Observability and operations
+  weight: 1.0
+  must_mention:
+  - latency/error/cost dashboards
+  - per-provider health
+  - capacity for self-hosted models
+reference_answer: 'A stateless gateway fleet exposes one chat/embedding API. Requests carry a team key → quotas and budgets
+  enforced (token buckets on tokens/min and $/day). A policy engine picks provider and model: task type, data classification
+  (residency → only in-region endpoints), cost tier; health checks drive circuit breakers and fallback chains.
+
+
+  Caching: forward provider prompt-caching hints; exact-match response cache for deterministic calls. Guardrails: PII redaction,
+  safety filters, request/response logging with per-team retention and access controls.
+
+
+  Every call emits usage events (tokens, cost, latency, provider) to a metering pipeline for chargeback and dashboards. Self-hosted
+  models sit behind the same interface with autoscaled inference clusters.'

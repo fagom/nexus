@@ -1,0 +1,365 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    crowd:
+      kind: crowd
+      x: 0
+      y: 2.2
+      label: 120k req/s
+      count: 12
+    room:
+      kind: cdn
+      x: 2.8
+      y: 2.2
+      label: waiting room
+      sub: admits 25k/s
+    gw:
+      kind: gateway
+      x: 5.6
+      y: 2.2
+      label: gateway
+      sub: priority shedding
+    co:
+      kind: service
+      x: 9
+      y: 0.4
+      label: checkout
+      sub: P1 · never shed
+    pp:
+      kind: service
+      x: 9
+      y: 2.2
+      label: product pages
+      sub: P2 · cached
+    rec:
+      kind: service
+      x: 9
+      y: 4
+      label: recommendations
+      sub: P3 · shed first
+      state: faded
+  links:
+    a:
+      from: crowd
+      to: room
+    b:
+      from: room
+      to: gw
+    c:
+      from: gw
+      to: co
+    d:
+      from: gw
+      to: pp
+    e:
+      from: gw
+      to: rec
+      style: dashed
+      label: 503 fast
+  flows:
+  - route:
+    - a
+    kind: req
+    rate: 2
+    count: 3
+  - route:
+    - b
+    - c
+    kind: req
+    rate: 1
+  - route:
+    - b
+    - d
+    kind: req
+    rate: 1
+  - route:
+    - e
+    kind: err
+    rate: 0.6
+goals:
+- text: Explain backpressure and bounded queues
+  step: 2
+- text: Design load shedding and graceful degradation
+  step: 3
+steps:
+- short: Spike
+  chapter: problem
+  title: 120,000 requests a second
+  body:
+  - Capacity is far lower. Accepting everything means queues grow, everything times out, and useful throughput falls
+    to nearly zero.
+  scene:
+    entities:
+      crowd:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: 120k req/s
+        count: 12
+      gw:
+        kind: gateway
+        x: 5.6
+        y: 2.2
+        label: gateway
+        state: hot
+      co:
+        kind: service
+        x: 9
+        y: 0.4
+        label: checkout
+        sub: P1 · never shed
+    links:
+      c:
+        from: gw
+        to: co
+    flows:
+    - route:
+      - c
+      kind: err
+- short: Limit
+  chapter: technique
+  title: Bound every queue
+  body:
+  - A full queue must reject. A request that has waited past its deadline is dropped, because nobody is waiting
+    for the answer.
+  scene:
+    entities:
+      crowd:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: 120k req/s
+        count: 12
+      gw:
+        kind: gateway
+        x: 5.6
+        y: 2.2
+        label: gateway
+        tags:
+        - text: queue full → 503
+          tone: amber
+      co:
+        kind: service
+        x: 9
+        y: 0.4
+        label: checkout
+        sub: P1 · never shed
+    links:
+      c:
+        from: gw
+        to: co
+    flows:
+    - route:
+      - c
+      kind: req
+      bounce: true
+- short: Room
+  chapter: solution
+  title: Admit at a rate you can serve
+  body:
+  - A waiting room holds the crowd and lets them in gradually.
+  changes:
+  - + admission control
+  scene:
+    entities:
+      crowd:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: 120k req/s
+        count: 12
+      room:
+        kind: cdn
+        x: 2.8
+        y: 2.2
+        label: waiting room
+        sub: admits 25k/s
+        state: new
+      gw:
+        kind: gateway
+        x: 5.6
+        y: 2.2
+        label: gateway
+        sub: priority shedding
+      co:
+        kind: service
+        x: 9
+        y: 0.4
+        label: checkout
+        sub: P1 · never shed
+    links:
+      a:
+        from: crowd
+        to: room
+      b:
+        from: room
+        to: gw
+      c:
+        from: gw
+        to: co
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: req
+      bounce: true
+- short: Shed
+  chapter: technique
+  title: Drop the less important work first
+  body:
+  - Checkout keeps its capacity; product pages get cached copies and recommendations are switched off.
+  scene:
+    entities:
+      crowd:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: 120k req/s
+        count: 12
+      room:
+        kind: cdn
+        x: 2.8
+        y: 2.2
+        label: waiting room
+        sub: admits 25k/s
+      gw:
+        kind: gateway
+        x: 5.6
+        y: 2.2
+        label: gateway
+        sub: priority shedding
+      co:
+        kind: service
+        x: 9
+        y: 0.4
+        label: checkout
+        sub: P1 · never shed
+      pp:
+        kind: service
+        x: 9
+        y: 2.2
+        label: product pages
+        sub: P2 · cached
+        state: new
+      rec:
+        kind: service
+        x: 9
+        y: 4
+        label: recommendations
+        sub: P3 · shed first
+        state: faded
+    links:
+      a:
+        from: crowd
+        to: room
+      b:
+        from: room
+        to: gw
+      c:
+        from: gw
+        to: co
+      d:
+        from: gw
+        to: pp
+      e:
+        from: gw
+        to: rec
+        style: dashed
+        label: 503 fast
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: req
+      bounce: true
+    - route:
+      - d
+      kind: res
+- short: Signal
+  chapter: insight
+  title: Push the pressure upstream
+  body:
+  - Callers need to see rejections and back off. Retries without backoff turn a spike into an outage that sustains
+    itself.
+  callout:
+    kind: interview
+    text: Rank your features before the incident, not during it.
+  scene:
+    entities:
+      crowd:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: 120k req/s
+        count: 12
+      room:
+        kind: cdn
+        x: 2.8
+        y: 2.2
+        label: waiting room
+        sub: admits 25k/s
+      gw:
+        kind: gateway
+        x: 5.6
+        y: 2.2
+        label: gateway
+        sub: priority shedding
+      co:
+        kind: service
+        x: 9
+        y: 0.4
+        label: checkout
+        sub: P1 · never shed
+      pp:
+        kind: service
+        x: 9
+        y: 2.2
+        label: product pages
+        sub: P2 · cached
+      rec:
+        kind: service
+        x: 9
+        y: 4
+        label: recommendations
+        sub: P3 · shed first
+        state: faded
+    links:
+      a:
+        from: crowd
+        to: room
+      b:
+        from: room
+        to: gw
+      c:
+        from: gw
+        to: co
+      d:
+        from: gw
+        to: pp
+      e:
+        from: gw
+        to: rec
+        style: dashed
+        label: 503 fast
+    flows:
+    - route:
+      - a
+      kind: req
+      rate: 2
+      count: 3
+    - route:
+      - b
+      - c
+      kind: req
+      rate: 1
+    - route:
+      - b
+      - d
+      kind: req
+      rate: 1
+    - route:
+      - e
+      kind: err
+      rate: 0.6

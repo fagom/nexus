@@ -1,0 +1,124 @@
+# Step-through lesson; summary, key points, videos and Q&A come from _outline.yaml.
+metrics:
+  - {id: rps, label: "Arrivals", unit: req/s}
+  - {id: util, label: "Utilisation", unit: "%"}
+  - {id: p50, label: "p50", unit: ms}
+  - {id: p99, label: "p99", unit: ms}
+  - {id: inflight, label: "In flight"}
+goals:
+  - {text: "Tell latency, throughput and utilisation apart", step: 1}
+  - {text: "Read p50, p95 and p99 and know why averages lie", step: 3}
+  - {text: "Use Little's Law to size concurrency", step: 4}
+steps:
+  - short: Two numbers
+    chapter: setup
+    title: How long, and how many?
+    body:
+      - A checkout service takes about **20 ms** to handle one request. That is its <span class="term">latency</span>, the time one request spends in the system.
+      - It completes up to **1,000 requests a second** before it is saturated. That is its maximum <span class="term">throughput</span>.
+      - They are different questions. A highway can have a 60-minute trip time and carry 5,000 cars an hour at the same time.
+    metrics: {rps: 300, util: 30, p50: 20, p99: 130, inflight: 9}
+    scene:
+      entities:
+        users: {kind: crowd, x: 0, y: 2, label: "shoppers", count: 4}
+        svc: {kind: server, x: 5, y: 2, label: "checkout", sub: "max 1,000 req/s", load: 0.3, tags: [{text: "20 ms each", tone: blue}]}
+      links:
+        a: {from: users, to: svc, label: "300 req/s", both: true}
+      flows:
+        - {route: [a], kind: req, bounce: true, rate: 0.9, count: 2}
+
+  - short: Push harder
+    chapter: problem
+    title: Traffic grows, latency explodes
+    body:
+      - At 300 req/s (30% busy) requests rarely wait. At 700 req/s (70%) they sometimes queue behind each other. At 950 req/s (95%) the queue is almost never empty, and p99 is about 90× the 20 ms of actual work.
+      - The service didn't get slower at its work. Requests just spend more and more time **waiting**.
+    callout: {kind: insight, text: "In a simple queue, time in the system is service time ÷ (1 − utilisation). Going from 90% to 95% busy roughly doubles the wait."}
+    changes: ["~ arrivals 300 → 950 req/s", "+ queue builds up"]
+    metrics: {rps: 950, util: 95, p50: 280, p99: 1800, inflight: 380}
+    scene:
+      entities:
+        users: {kind: crowd, x: 0, y: 2, label: "shoppers", count: 9}
+        q: {kind: queue, x: 3, y: 2, label: "waiting", count: 9, state: hot}
+        svc: {kind: server, x: 6, y: 2, label: "checkout", load: 0.95, state: hot}
+      links:
+        a: {from: users, to: q, label: "950 req/s"}
+        b: {from: q, to: svc}
+      flows:
+        - {route: [a, b], kind: req, rate: 2.2, count: 4}
+
+  - short: Curve
+    chapter: insight
+    title: The hockey stick
+    body:
+      - Plot latency against utilisation and you get a hockey stick. It's flat until about 60–70%, then nearly vertical.
+      - That is why capacity plans target **60–70% at peak**. The headroom isn't waste. It's what keeps latency flat when traffic spikes or a server fails.
+    metrics: {rps: 650, util: 65, p50: 40, p99: 260, inflight: 37}
+    scene:
+      entities:
+        chart: {kind: panel, x: 0.5, y: 0.2, w: 9, h: 4.4, label: "average time in system (20 ms of work)", lines: ["30%  ▏ 29 ms", "50%  ▎ 40 ms", "70%  ▌ 67 ms", "85%  █ 133 ms", "95%  ████████ 400 ms", "99%  ████████████████████ 2,000 ms"]}
+
+  - short: Percentiles
+    chapter: technique
+    title: Averages hide the pain
+    body:
+      - "Here is a day of latencies: **mean 42 ms**, p50 25 ms, p95 140 ms, **p99 900 ms**. The mean looks great, but 1 in 100 requests takes almost a second."
+      - A page that calls 50 backends waits for the slowest one. The chance that all 50 beat their own p99 is 0.99⁵⁰ ≈ 60%, so 4 in 10 page loads see some backend's p99.
+    callout: {kind: interview, text: "State latency targets as percentiles (\"p99 under 200 ms\") and say which requests they cover."}
+    metrics: {rps: 650, util: 65, p50: 25, p99: 900, inflight: 27}
+    scene:
+      entities:
+        page: {kind: client, x: 0, y: 2.4, label: "page load", tags: [{text: "waits for slowest", tone: amber}]}
+        s1: {kind: service, x: 4.5, y: 0, label: "profile", sub: "p99 60 ms"}
+        s2: {kind: service, x: 4.5, y: 1.6, label: "cart", sub: "p99 80 ms"}
+        s3: {kind: service, x: 4.5, y: 3.2, label: "recs", sub: "p99 900 ms", state: hot}
+        s4: {kind: service, x: 4.5, y: 4.8, label: "prices", sub: "p99 70 ms"}
+      links:
+        l1: {from: page, to: s1, both: true}
+        l2: {from: page, to: s2, both: true}
+        l3: {from: page, to: s3, both: true, label: "slowest"}
+        l4: {from: page, to: s4, both: true}
+      flows:
+        - {route: [l1], kind: req, bounce: true, rate: 1.4}
+        - {route: [l2], kind: req, bounce: true, rate: 1.3}
+        - {route: [l3], kind: req, bounce: true, rate: 0.4}
+        - {route: [l4], kind: req, bounce: true, rate: 1.3}
+
+  - short: Little's Law
+    chapter: technique
+    title: "Little's Law: how many in flight?"
+    body:
+      - "**L = λ × W.** The average number of requests in the system equals the arrival rate times the time each spends inside."
+      - At 2,000 req/s and 50 ms each, 2,000 × 0.05 = **100 requests are in flight** on average. You need at least 100 worker threads, connections or coroutines, plus headroom.
+      - It works for anything that queues, including database connection pools, Kafka consumers and support tickets.
+    callout: {kind: tip, text: "If a pool is too small for L, requests queue for the pool and latency climbs even though the CPUs are idle."}
+    metrics: {rps: 2000, util: 60, p50: 50, p99: 120, inflight: 100}
+    scene:
+      entities:
+        users: {kind: crowd, x: 0, y: 2, label: "λ = 2,000/s", count: 9}
+        pool: {kind: worker, x: 4.5, y: 2, label: "worker pool", count: 100, sub: "L = 100 busy"}
+        db: {kind: db, x: 8.5, y: 2, label: "database", sub: "W = 50 ms"}
+      links:
+        a: {from: users, to: pool}
+        b: {from: pool, to: db, both: true}
+      flows:
+        - {route: [a, b], kind: req, bounce: true, rate: 1.8, count: 3}
+
+  - short: Trade-off
+    chapter: tradeoff
+    title: Batching trades latency for throughput
+    body:
+      - Writing to disk one record at a time gives 1 ms latency but only 1,000 writes/s. Buffering 100 records per write raises throughput to 50,000/s, but each record now waits up to 10 ms for its batch to fill.
+      - Kafka producers, database group commit and GPU inference batching all make this trade on purpose, with a small max wait (`linger.ms`) to cap the latency cost.
+    metrics: {rps: 50000, util: 55, p50: 6, p99: 11, inflight: 300}
+    scene:
+      entities:
+        p: {kind: service, x: 0, y: 2, label: "producer"}
+        buf: {kind: queue, x: 3.6, y: 2, label: "batch buffer", count: 6, sub: "≤ 10 ms or 100 records"}
+        disk: {kind: blob, x: 7.4, y: 2, label: "disk / broker", tags: [{text: "50k writes/s", tone: green}]}
+      links:
+        a: {from: p, to: buf}
+        b: {from: buf, to: disk, label: "one big write"}
+      flows:
+        - {route: [a], kind: data, rate: 2.4, count: 4}
+        - {route: [b], kind: data, rate: 0.5}

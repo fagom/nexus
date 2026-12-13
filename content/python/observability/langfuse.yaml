@@ -1,0 +1,153 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: agent
+      x: 0.0
+      y: 1.0
+      label: app
+    n1:
+      kind: stream
+      x: 4.0
+      y: 2.6
+      label: OTLP
+    n2:
+      kind: service
+      x: 8.0
+      y: 1.0
+      label: Langfuse
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: web UI
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Langfuse
+level: intermediate
+minutes: 30
+summary: Run an open-source observability backend locally and explore traces, sessions and scores.
+key_points:
+- Langfuse is open source and can be self-hosted, so prompts and outputs stay with you.
+- It accepts OpenTelemetry, so instrumentation is not tied to it.
+- Users and sessions turn single traces into journeys.
+interview:
+- q: Why self-host?
+  a: Traces contain prompts and user data; keeping them on your own infrastructure limits who sees them.
+  level: advanced
+- q: What does a session group?
+  a: The traces of one conversation or task.
+  level: advanced
+further_reading:
+- title: Self-hosting with Docker Compose
+  url: https://langfuse.com/self-hosting/deployment/docker-compose
+  source: Langfuse docs
+- title: OpenTelemetry integration
+  url: https://langfuse.com/integrations/native/opentelemetry
+  source: Langfuse docs
+goals:
+- text: Start Langfuse and find a trace
+  step: 1
+- text: Attach users, sessions and metadata
+  step: 2
+steps:
+- short: Start
+  chapter: setup
+  title: On your machine
+  body:
+  - '`./nexus observability up` asks you to choose your own login, then serves the UI on port 3100.'
+  scene:
+    entities:
+      n0:
+        kind: agent
+        x: 0.0
+        y: 1.0
+        label: app
+    links: {}
+    flows: []
+- short: Send
+  chapter: technique
+  title: Over OpenTelemetry
+  body:
+  - Nexus forwards lab spans and its own model calls.
+  scene:
+    entities:
+      n0:
+        kind: agent
+        x: 0.0
+        y: 1.0
+        label: app
+      n1:
+        kind: stream
+        x: 4.0
+        y: 2.6
+        label: OTLP
+        state: new
+      n2:
+        kind: service
+        x: 8.0
+        y: 1.0
+        label: Langfuse
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Explore
+  chapter: insight
+  title: Traces, sessions, scores
+  body:
+  - Filter by user, session or latency, and score answers.
+  scene:
+    entities:
+      n0:
+        kind: agent
+        x: 0.0
+        y: 1.0
+        label: app
+      n1:
+        kind: stream
+        x: 4.0
+        y: 2.6
+        label: OTLP
+      n2:
+        kind: service
+        x: 8.0
+        y: 1.0
+        label: Langfuse
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: web UI
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

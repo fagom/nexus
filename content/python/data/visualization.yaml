@@ -1,0 +1,125 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: dataset
+      x: 0.0
+      y: 1.0
+      label: data
+    n1:
+      kind: service
+      x: 6.0
+      y: 2.6
+      label: plot
+    n2:
+      kind: note
+      x: 12.0
+      y: 1.0
+      label: chart
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+  flows: []
+title: Plotting with Matplotlib
+level: beginner
+minutes: 25
+summary: Lines, bars, histograms, scatter plots, labels and choosing the chart.
+key_points:
+- Line for change over time, bar for comparison, histogram for distribution, scatter for relationship.
+- Label axes and units.
+- Bars should start at zero.
+interview:
+- q: How do you show a distribution?
+  a: A histogram or box plot, not a mean alone.
+  level: advanced
+- q: When is a log scale right?
+  a: When values span orders of magnitude or you care about ratios; say so on the axis.
+  level: advanced
+further_reading:
+- title: Pyplot tutorial
+  url: https://matplotlib.org/stable/tutorials/pyplot.html
+  source: matplotlib.org
+goals:
+- text: Draw and label the common charts
+  step: 1
+- text: Match the chart to the question
+  step: 2
+steps:
+- short: Figure
+  chapter: setup
+  title: Figure and axes
+  body:
+  - '`fig, ax = plt.subplots()`'
+  scene:
+    entities:
+      n0:
+        kind: dataset
+        x: 0.0
+        y: 1.0
+        label: data
+    links: {}
+    flows: []
+- short: Draw
+  chapter: technique
+  title: One call per series
+  body:
+  - '`ax.plot`, `ax.bar`, `ax.hist`, `ax.scatter`'
+  scene:
+    entities:
+      n0:
+        kind: dataset
+        x: 0.0
+        y: 1.0
+        label: data
+      n1:
+        kind: service
+        x: 6.0
+        y: 2.6
+        label: plot
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+    flows:
+    - route:
+      - l0
+      kind: req
+- short: Explain
+  chapter: insight
+  title: Title, labels, legend
+  body:
+  - A chart without labels answers nothing.
+  scene:
+    entities:
+      n0:
+        kind: dataset
+        x: 0.0
+        y: 1.0
+        label: data
+      n1:
+        kind: service
+        x: 6.0
+        y: 2.6
+        label: plot
+      n2:
+        kind: note
+        x: 12.0
+        y: 1.0
+        label: chart
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req

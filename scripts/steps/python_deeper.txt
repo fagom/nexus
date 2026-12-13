@@ -1,0 +1,93 @@
+@python/deeper/iterators-and-generators
+title: Iterators and Generators
+level: intermediate
+minutes: 30
+summary: The iteration protocol, yield, lazy pipelines and itertools.
+goal: Write generators that stream data
+goal: Compose lazy pipelines
+kp: An iterator yields values once; an iterable can give you a new iterator.
+kp: yield pauses a function and keeps its local state.
+kp: Lazy pipelines process large inputs in constant memory.
+qa: Why did my generator give nothing the second time? || It was already exhausted. Create a new one, or keep a list if you need to reread.
+qa: When is a generator the right tool? || When data is large or endless, or the consumer may stop early.
+ref: itertools | https://docs.python.org/3/library/itertools.html | python.org
+e n0 dataset 0.0 1.0 source
+e n1 service 4.0 2.6 generator
+e n2 service 8.0 1.0 generator
+e n3 note 12.0 2.6 consumer
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Protocol | setup | next until StopIteration
++ n0
+A `for` loop calls `iter` once and `next` until the iterator is exhausted.
+> Yield | technique | Pause and resume
++ n1 n2
+f: l1
+A function with `yield` returns a generator that runs only as values are pulled.
+> Pipeline | insight | Nothing runs until asked
++ n3
+f: l2
+Chain generators and each item flows through all stages before the next is read.
+
+@python/deeper/decorators
+title: Decorators and Context Managers
+level: intermediate
+minutes: 30
+summary: Wrap functions to add behaviour, decorators with arguments, and writing your own context managers.
+goal: Write a decorator that keeps the wrapped function's identity
+goal: Build a context manager with contextlib
+kp: A decorator is a function that takes a function and returns one.
+kp: functools.wraps keeps the name and docstring.
+kp: A generator with one yield makes a context manager.
+qa: How does a decorator with arguments work? || It is a function returning a decorator: three levels, arguments, then function, then call.
+qa: Name a decorator you use for performance. || functools.cache, which memoises a pure function by its arguments.
+ref: functools | https://docs.python.org/3/library/functools.html | python.org
+e n0 user 0.0 1.0 caller
+e n1 gateway 6.0 2.6 wrapper
+e n2 service 12.0 1.0 function
+l l0 n0 n1
+l l1 n1 n2
+> Wrap | setup | Before and after
++ n0
+The wrapper runs code around the original call.
+> Configure | technique | Decorators with arguments
++ n1
+f: l0
+`@retry(times=3)` calls `retry` first, then decorates with what it returns.
+> Scope | insight | Context managers
++ n2
+f: l1
+The same before-and-after idea for a block of code.
+
+@python/deeper/asyncio
+title: Async Python
+level: intermediate
+minutes: 35
+summary: Coroutines, the event loop, gather, limits and timeouts — how LLM applications fan out calls.
+goal: Run I/O concurrently with gather
+goal: Bound concurrency and time
+kp: await yields control while waiting; CPU work still blocks the loop.
+kp: gather runs awaitables concurrently and keeps result order.
+kp: A semaphore limits how many run at once.
+qa: When does async help? || For many concurrent waits on I/O, such as model or HTTP calls. Not for CPU-bound work.
+qa: What is the risk of unbounded gather? || Thousands of simultaneous requests: rate limits, memory and a slow failure. Limit with a semaphore.
+ref: asyncio | https://docs.python.org/3/library/asyncio.html | python.org
+e n0 user 0.0 1.0 caller
+e n1 service 4.0 2.6 event loop
+e n2 worker 8.0 1.0 task A
+e n3 worker 12.0 2.6 task B
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Coroutine | setup | Define and await
++ n0
+`async def` creates a coroutine; `await` runs it and waits.
+> Gather | technique | Overlap the waiting
++ n1 n2
+f: l1
+Three one-second calls take about one second together.
+> Limit | insight | Semaphores and timeouts
++ n3
+f: l2
+`asyncio.Semaphore` caps concurrency and `asyncio.timeout` caps waiting.

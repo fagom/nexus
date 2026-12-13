@@ -1,0 +1,43 @@
+title: Kth Largest Element
+difficulty: medium
+topics: [heap, sorting, quickselect]
+statement: Return the `k`-th largest element of `nums` (in sorted order, not the k-th distinct). Try to beat sorting the whole array.
+signature: {function: findKthLargest, params: [{name: nums, type: "int[]"}, {name: k, type: int}], returns: int}
+examples:
+  - {input: "nums = [3, 2, 1, 5, 6, 4], k = 2", output: "5"}
+constraints: ["1 ≤ k ≤ len(nums) ≤ 10⁵"]
+hints: ["Keep only the k largest seen so far in a min-heap — its top is the answer."]
+editorial: A min-heap of size k gives O(n log k). Quickselect averages O(n) but is O(n²) in the worst case unless the pivot is randomised.
+complexity: "O(n log k) time, O(k) space"
+tests:
+  - {args: [[3, 2, 1, 5, 6, 4], 2], expected: 5}
+  - {args: [[3, 2, 3, 1, 2, 4, 5, 5, 6], 4], expected: 4}
+hidden:
+  - {args: [[1], 1], expected: 1}
+  - {args: [[-1, -1], 2], expected: -1}
+  - {args: [[7, 6, 5, 4, 3, 2, 1], 7], expected: 1}
+solutions:
+  python: |
+    class Solution:
+        def findKthLargest(self, nums: List[int], k: int) -> int:
+            h = []
+            for x in nums:
+                heapq.heappush(h, x)
+                if len(h) > k:
+                    heapq.heappop(h)
+            return h[0]
+  go: |
+    import "sort"
+
+    func findKthLargest(nums []int, k int) int {
+    	sort.Sort(sort.Reverse(sort.IntSlice(nums)))
+    	return nums[k-1]
+    }
+  java: |
+    class Solution {
+        public int findKthLargest(int[] nums, int k) {
+            PriorityQueue<Integer> h = new PriorityQueue<>();
+            for (int x : nums) { h.add(x); if (h.size() > k) h.poll(); }
+            return h.peek();
+        }
+    }

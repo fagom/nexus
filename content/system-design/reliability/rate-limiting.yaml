@@ -1,0 +1,336 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    clients:
+      kind: crowd
+      x: 0
+      y: 2.2
+      label: API clients
+      count: 9
+    gw:
+      kind: gateway
+      x: 3
+      y: 2.2
+      label: API gateway
+      sub: token bucket per key
+    redis:
+      kind: cache
+      x: 3
+      y: 4.6
+      label: limiter store
+      sub: (tokens, ts) per key
+    api:
+      kind: service
+      x: 6.6
+      y: 2.2
+      label: API servers
+      count: 3
+    reject:
+      kind: note
+      x: 3
+      y: 0
+      label: 429 + Retry-After
+  links:
+    a:
+      from: clients
+      to: gw
+    b:
+      from: gw
+      to: api
+      label: allowed
+    c:
+      from: gw
+      to: redis
+      label: atomic check
+      both: true
+    d:
+      from: gw
+      to: reject
+      style: dashed
+  flows:
+  - route:
+    - a
+    - b
+    kind: req
+    rate: 1.4
+    count: 2
+  - route:
+    - c
+    kind: ping
+    bounce: true
+    rate: 1
+  - route:
+    - d
+    kind: err
+    rate: 0.5
+goals:
+- text: Compare token bucket, leaky bucket and window algorithms
+  step: 2
+- text: Build a distributed limiter with a shared store
+  step: 3
+steps:
+- short: Abuse
+  chapter: problem
+  title: One client can take everyone down
+  body:
+  - A buggy script sends thousands of requests a second. Without limits it consumes the capacity meant for all customers.
+  scene:
+    entities:
+      clients:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: API clients
+        count: 9
+      api:
+        kind: service
+        x: 6.6
+        y: 2.2
+        label: API servers
+        count: 3
+        state: hot
+    links: {}
+    flows: []
+- short: Gateway
+  chapter: solution
+  title: Check at the front door
+  body:
+  - 'The gateway identifies the caller and asks: is this request within the limit? Rejected requests never reach
+    the servers.'
+  changes:
+  - + limiter at the gateway
+  scene:
+    entities:
+      clients:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: API clients
+        count: 9
+      gw:
+        kind: gateway
+        x: 3
+        y: 2.2
+        label: API gateway
+        sub: token bucket per key
+        state: new
+      redis:
+        kind: cache
+        x: 3
+        y: 4.6
+        label: limiter store
+        sub: (tokens, ts) per key
+        state: new
+      api:
+        kind: service
+        x: 6.6
+        y: 2.2
+        label: API servers
+        count: 3
+    links:
+      a:
+        from: clients
+        to: gw
+      b:
+        from: gw
+        to: api
+        label: allowed
+      c:
+        from: gw
+        to: redis
+        label: atomic check
+        both: true
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+    - route:
+      - c
+      kind: ping
+      bounce: true
+- short: Bucket
+  chapter: technique
+  title: The token bucket
+  body:
+  - Each caller has a bucket holding up to B tokens, refilled at R per second. A request takes one. This allows
+    short bursts while holding the average to R.
+  callout:
+    kind: tip
+    text: Update the count atomically in the store, or concurrent requests both spend the last token.
+  scene:
+    entities:
+      clients:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: API clients
+        count: 9
+      gw:
+        kind: gateway
+        x: 3
+        y: 2.2
+        label: API gateway
+        sub: token bucket per key
+      redis:
+        kind: cache
+        x: 3
+        y: 4.6
+        label: limiter store
+        sub: (tokens, ts) per key
+        tags:
+        - text: atomic Lua
+          tone: blue
+      api:
+        kind: service
+        x: 6.6
+        y: 2.2
+        label: API servers
+        count: 3
+    links:
+      a:
+        from: clients
+        to: gw
+      b:
+        from: gw
+        to: api
+        label: allowed
+      c:
+        from: gw
+        to: redis
+        label: atomic check
+        both: true
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+      rate: 1.4
+      count: 2
+    - route:
+      - c
+      kind: ping
+      bounce: true
+      rate: 1
+- short: Reject
+  chapter: technique
+  title: Say no politely
+  body:
+  - Return `429` with `Retry-After`, so well-behaved clients back off instead of hammering.
+  scene:
+    entities:
+      clients:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: API clients
+        count: 9
+      gw:
+        kind: gateway
+        x: 3
+        y: 2.2
+        label: API gateway
+        sub: token bucket per key
+      redis:
+        kind: cache
+        x: 3
+        y: 4.6
+        label: limiter store
+        sub: (tokens, ts) per key
+      api:
+        kind: service
+        x: 6.6
+        y: 2.2
+        label: API servers
+        count: 3
+      reject:
+        kind: note
+        x: 3
+        y: 0
+        label: 429 + Retry-After
+        state: new
+    links:
+      a:
+        from: clients
+        to: gw
+      b:
+        from: gw
+        to: api
+        label: allowed
+      c:
+        from: gw
+        to: redis
+        label: atomic check
+        both: true
+      d:
+        from: gw
+        to: reject
+        style: dashed
+    flows:
+    - route:
+      - a
+      - d
+      kind: err
+- short: Degrade
+  chapter: tradeoff
+  title: What if the limiter store fails?
+  body:
+  - Fail open and you lose protection; fail closed and you cause the outage yourself. Most APIs fail open with a
+    rough local limit as a backstop.
+  callout:
+    kind: interview
+    text: 'State the choice and why: a login endpoint and a public read API deserve different answers.'
+  scene:
+    entities:
+      clients:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: API clients
+        count: 9
+      gw:
+        kind: gateway
+        x: 3
+        y: 2.2
+        label: API gateway
+        sub: token bucket per key
+      redis:
+        kind: cache
+        x: 3
+        y: 4.6
+        label: limiter store
+        sub: (tokens, ts) per key
+        state: dead
+      api:
+        kind: service
+        x: 6.6
+        y: 2.2
+        label: API servers
+        count: 3
+      reject:
+        kind: note
+        x: 3
+        y: 0
+        label: 429 + Retry-After
+    links:
+      a:
+        from: clients
+        to: gw
+      b:
+        from: gw
+        to: api
+        label: allowed
+      c:
+        from: gw
+        to: redis
+        label: atomic check
+        both: true
+      d:
+        from: gw
+        to: reject
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      kind: req

@@ -1,0 +1,58 @@
+kind: system-design
+title: Design a distributed cache tier
+level: L5–L7
+lesson: system-design/infrastructure-scale/distributed-cache-at-scale
+prompt: Design the caching layer in front of a sharded database for a large social product, serving billions of reads a second
+  across several regions.
+scope_notes:
+- Read-to-write ratio about 100:1.
+- Users must see their own writes.
+- A whole cache node or cluster can fail at any moment.
+rubric:
+- id: requirements
+  title: Requirements and numbers
+  weight: 1.0
+  must_mention:
+  - hit ratio target
+  - database capacity without cache
+  - consistency expectation
+- id: design
+  title: Topology and sharding
+  weight: 1.25
+  must_mention:
+  - consistent hashing
+  - look-aside flow
+  - connection fan-out
+  staff_signals:
+  - incast and batching limits
+- id: consistency
+  title: Invalidation and races
+  weight: 1.5
+  must_mention:
+  - delete on write
+  - stale set race
+  - lease tokens
+  - invalidation from the database log
+  staff_signals:
+  - read-your-writes across regions
+- id: failure
+  title: Failure and cold start
+  weight: 1.25
+  must_mention:
+  - thundering herd
+  - hot keys
+  - spare pool for failed nodes
+  staff_signals:
+  - warming a cold cluster
+- id: ops
+  title: Multi-region and operations
+  weight: 1.0
+  must_mention:
+  - replica regions
+  - monitoring invalidation lag
+  staff_signals:
+  - cost per hit
+reference_answer: Look-aside cache sharded by consistent hashing. Reads fill on miss, holding a lease so only one client refills
+  and a later delete voids the token. Writes go to the database and invalidations are driven from its commit log. Spare servers
+  absorb failed nodes so misses do not land on the database. Replica regions delete locally after replication and mark recently
+  written keys to read from the primary.

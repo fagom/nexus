@@ -1,0 +1,801 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    web:
+      kind: client
+      x: 0.0
+      y: 2.0
+      label: web servers
+    router:
+      kind: gateway
+      x: 3.0
+      y: 2.0
+      label: cache router
+      sub: batch · hash
+    mc:
+      kind: cache
+      x: 6.4
+      y: 2.0
+      label: cache pool
+      sub: consistent hashing
+    db:
+      kind: db
+      x: 10.0
+      y: 2.0
+      label: primary database
+    tail:
+      kind: worker
+      x: 10.0
+      y: 4.6
+      label: log tailer
+      sub: invalidations
+    gutter:
+      kind: cache
+      x: 6.4
+      y: 4.6
+      label: spare pool
+      sub: short TTL
+    marker:
+      kind: cache
+      x: 6.4
+      y: 0.0
+      label: remote marker
+    replica:
+      kind: db
+      x: 10.0
+      y: 0.0
+      label: replica region
+  links:
+    a:
+      from: web
+      to: router
+      both: true
+      label: batched gets
+    b:
+      from: router
+      to: mc
+      both: true
+    c:
+      from: web
+      to: db
+      style: faint
+      label: miss → read, write
+    d:
+      from: db
+      to: tail
+      label: commit log
+    e:
+      from: tail
+      to: router
+      style: dashed
+      label: delete keys
+    f:
+      from: router
+      to: gutter
+      style: dashed
+      both: true
+      label: on timeout
+    g:
+      from: router
+      to: marker
+      style: dashed
+      both: true
+    h:
+      from: db
+      to: replica
+      style: dashed
+      label: replication
+  flows: []
+title: Distributed Cache at Meta Scale
+level: staff
+minutes: 45
+summary: A cache serving a billion reads a second — stale sets, thundering herds, lost invalidations, server loss
+  and multiple regions.
+key_points:
+- Look-aside cache; delete on write, never update.
+- Leases fix both stale sets and thundering herds.
+- Tail the database commit log to deliver invalidations reliably.
+- A small spare pool absorbs failed servers without re-hashing hot keys onto survivors.
+- Remote markers give read-your-writes across regions.
+interview:
+- q: The hit rate drops from 99% to 98%. What happens?
+  a: 'Database read load doubles. Protect the hit rate first: leases, warm-up and spare capacity.'
+  level: advanced
+- q: Why not re-hash a dead server's keys onto the rest?
+  a: A hot key can overload its new home and cascade. A dedicated spare pool isolates the damage.
+  level: advanced
+further_reading:
+- title: Scaling Memcache at Facebook (NSDI 2013)
+  url: https://www.usenix.org/system/files/conference/nsdi13/nsdi13-final170_update.pdf
+  source: USENIX
+goals:
+- text: Explain leases and why deletes come from the commit log
+  step: 2
+- text: Survive server, cluster and region failures without flooding the database
+  step: 4
+- text: State which consistency each user gets
+  step: 7
+steps:
+- short: Load
+  chapter: setup
+  title: The cache is what keeps the database alive
+  body:
+  - At a billion reads a second and a 99% hit rate, the database still sees ten million. One point of hit rate is
+    a doubling of load.
+  scene:
+    entities:
+      web:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: web servers
+      router:
+        kind: gateway
+        x: 3.0
+        y: 2.0
+        label: cache router
+        sub: batch · hash
+      mc:
+        kind: cache
+        x: 6.4
+        y: 2.0
+        label: cache pool
+        sub: consistent hashing
+      db:
+        kind: db
+        x: 10.0
+        y: 2.0
+        label: primary database
+    links:
+      a:
+        from: web
+        to: router
+        both: true
+        label: batched gets
+      b:
+        from: router
+        to: mc
+        both: true
+      c:
+        from: web
+        to: db
+        style: faint
+        label: miss → read, write
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+      bounce: true
+    - route:
+      - c
+      kind: req
+- short: Look-aside
+  chapter: technique
+  title: Read cache, fill on miss, delete on write
+  body:
+  - The router hashes each key to a server and batches the hundreds of gets one page needs. Writes go to the database
+    and then delete the key.
+  scene:
+    entities:
+      web:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: web servers
+      router:
+        kind: gateway
+        x: 3.0
+        y: 2.0
+        label: cache router
+        sub: batch · hash
+      mc:
+        kind: cache
+        x: 6.4
+        y: 2.0
+        label: cache pool
+        sub: consistent hashing
+      db:
+        kind: db
+        x: 10.0
+        y: 2.0
+        label: primary database
+    links:
+      a:
+        from: web
+        to: router
+        both: true
+        label: batched gets
+      b:
+        from: router
+        to: mc
+        both: true
+      c:
+        from: web
+        to: db
+        style: faint
+        label: miss → read, write
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+      bounce: true
+    - route:
+      - c
+      kind: data
+- short: Races
+  chapter: problem
+  title: Stale sets and thundering herds
+  body:
+  - A slow filler can store a value that a newer write already deleted. Separately, deleting a popular key sends
+    thousands of servers to the database at once.
+  scene:
+    entities:
+      web:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: web servers
+      router:
+        kind: gateway
+        x: 3.0
+        y: 2.0
+        label: cache router
+        sub: batch · hash
+      mc:
+        kind: cache
+        x: 6.4
+        y: 2.0
+        label: cache pool
+        sub: consistent hashing
+      db:
+        kind: db
+        x: 10.0
+        y: 2.0
+        label: primary database
+        state: hot
+    links:
+      a:
+        from: web
+        to: router
+        both: true
+        label: batched gets
+      b:
+        from: router
+        to: mc
+        both: true
+      c:
+        from: web
+        to: db
+        style: faint
+        label: miss → read, write
+    flows:
+    - route:
+      - c
+      kind: req
+    - route:
+      - c
+      kind: req
+    - route:
+      - c
+      kind: req
+- short: Leases
+  chapter: solution
+  title: A token decides who may fill
+  body:
+  - On a miss the cache hands out a lease. A delete cancels it, so late sets are refused, and only one client per
+    key is told to query the database.
+  changes:
+  - + leases
+  scene:
+    entities:
+      web:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: web servers
+      router:
+        kind: gateway
+        x: 3.0
+        y: 2.0
+        label: cache router
+        sub: batch · hash
+      mc:
+        kind: cache
+        x: 6.4
+        y: 2.0
+        label: cache pool
+        sub: consistent hashing
+        tags:
+        - text: lease per key
+          tone: green
+      db:
+        kind: db
+        x: 10.0
+        y: 2.0
+        label: primary database
+    links:
+      a:
+        from: web
+        to: router
+        both: true
+        label: batched gets
+      b:
+        from: router
+        to: mc
+        both: true
+      c:
+        from: web
+        to: db
+        style: faint
+        label: miss → read, write
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+      bounce: true
+    - route:
+      - c
+      kind: data
+      bounce: true
+- short: Invalidate
+  chapter: solution
+  title: Deletes come from the commit log
+  body:
+  - A daemon tails the database log and broadcasts deletes. Nothing is lost if a web server crashes, and missed
+    deletes can be replayed.
+  changes:
+  - + log-driven invalidation
+  scene:
+    entities:
+      web:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: web servers
+      router:
+        kind: gateway
+        x: 3.0
+        y: 2.0
+        label: cache router
+        sub: batch · hash
+      mc:
+        kind: cache
+        x: 6.4
+        y: 2.0
+        label: cache pool
+        sub: consistent hashing
+      db:
+        kind: db
+        x: 10.0
+        y: 2.0
+        label: primary database
+      tail:
+        kind: worker
+        x: 10.0
+        y: 4.6
+        label: log tailer
+        sub: invalidations
+        state: new
+    links:
+      a:
+        from: web
+        to: router
+        both: true
+        label: batched gets
+      b:
+        from: router
+        to: mc
+        both: true
+      c:
+        from: web
+        to: db
+        style: faint
+        label: miss → read, write
+      d:
+        from: db
+        to: tail
+        label: commit log
+      e:
+        from: tail
+        to: router
+        style: dashed
+        label: delete keys
+    flows:
+    - route:
+      - d
+      kind: data
+    - route:
+      - e
+      - b
+      kind: data
+- short: Server dies
+  chapter: technique
+  title: A spare pool takes the misses
+  body:
+  - Clients that time out retry against a small pool with short expiry. Survivors are not handed the dead server's
+    hot keys.
+  scene:
+    entities:
+      web:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: web servers
+      router:
+        kind: gateway
+        x: 3.0
+        y: 2.0
+        label: cache router
+        sub: batch · hash
+      mc:
+        kind: cache
+        x: 6.4
+        y: 2.0
+        label: cache pool
+        sub: consistent hashing
+        state: dead
+      db:
+        kind: db
+        x: 10.0
+        y: 2.0
+        label: primary database
+      tail:
+        kind: worker
+        x: 10.0
+        y: 4.6
+        label: log tailer
+        sub: invalidations
+      gutter:
+        kind: cache
+        x: 6.4
+        y: 4.6
+        label: spare pool
+        sub: short TTL
+        state: new
+    links:
+      a:
+        from: web
+        to: router
+        both: true
+        label: batched gets
+      b:
+        from: router
+        to: mc
+        both: true
+      c:
+        from: web
+        to: db
+        style: faint
+        label: miss → read, write
+      d:
+        from: db
+        to: tail
+        label: commit log
+      e:
+        from: tail
+        to: router
+        style: dashed
+        label: delete keys
+      f:
+        from: router
+        to: gutter
+        style: dashed
+        both: true
+        label: on timeout
+    flows:
+    - route:
+      - a
+      - f
+      kind: req
+      bounce: true
+    - route:
+      - c
+      kind: req
+- short: Regions
+  chapter: problem
+  title: The replica is behind
+  body:
+  - A delete arrives, a reader misses and refills from a replica that has not applied the write yet.
+  scene:
+    entities:
+      web:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: web servers
+      router:
+        kind: gateway
+        x: 3.0
+        y: 2.0
+        label: cache router
+        sub: batch · hash
+      mc:
+        kind: cache
+        x: 6.4
+        y: 2.0
+        label: cache pool
+        sub: consistent hashing
+      db:
+        kind: db
+        x: 10.0
+        y: 2.0
+        label: primary database
+      tail:
+        kind: worker
+        x: 10.0
+        y: 4.6
+        label: log tailer
+        sub: invalidations
+      gutter:
+        kind: cache
+        x: 6.4
+        y: 4.6
+        label: spare pool
+        sub: short TTL
+      marker:
+        kind: cache
+        x: 6.4
+        y: 0.0
+        label: remote marker
+        state: new
+      replica:
+        kind: db
+        x: 10.0
+        y: 0.0
+        label: replica region
+        state: hot
+    links:
+      a:
+        from: web
+        to: router
+        both: true
+        label: batched gets
+      b:
+        from: router
+        to: mc
+        both: true
+      c:
+        from: web
+        to: db
+        style: faint
+        label: miss → read, write
+      d:
+        from: db
+        to: tail
+        label: commit log
+      e:
+        from: tail
+        to: router
+        style: dashed
+        label: delete keys
+      f:
+        from: router
+        to: gutter
+        style: dashed
+        both: true
+        label: on timeout
+      g:
+        from: router
+        to: marker
+        style: dashed
+        both: true
+      h:
+        from: db
+        to: replica
+        style: dashed
+        label: replication
+    flows:
+    - route:
+      - h
+      kind: data
+    - route:
+      - a
+      - g
+      kind: ping
+      bounce: true
+- short: Markers
+  chapter: solution
+  title: Read the primary for data just written
+  body:
+  - The writer leaves a marker in its region. A miss that sees it reads the primary instead, paying a long round
+    trip only for fresh data.
+  callout:
+    kind: interview
+    text: 'Say what each user is promised: their own writes immediately, other people''s shortly.'
+  scene:
+    entities:
+      web:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: web servers
+      router:
+        kind: gateway
+        x: 3.0
+        y: 2.0
+        label: cache router
+        sub: batch · hash
+      mc:
+        kind: cache
+        x: 6.4
+        y: 2.0
+        label: cache pool
+        sub: consistent hashing
+      db:
+        kind: db
+        x: 10.0
+        y: 2.0
+        label: primary database
+      tail:
+        kind: worker
+        x: 10.0
+        y: 4.6
+        label: log tailer
+        sub: invalidations
+      gutter:
+        kind: cache
+        x: 6.4
+        y: 4.6
+        label: spare pool
+        sub: short TTL
+      marker:
+        kind: cache
+        x: 6.4
+        y: 0.0
+        label: remote marker
+      replica:
+        kind: db
+        x: 10.0
+        y: 0.0
+        label: replica region
+    links:
+      a:
+        from: web
+        to: router
+        both: true
+        label: batched gets
+      b:
+        from: router
+        to: mc
+        both: true
+      c:
+        from: web
+        to: db
+        style: faint
+        label: miss → read, write
+      d:
+        from: db
+        to: tail
+        label: commit log
+      e:
+        from: tail
+        to: router
+        style: dashed
+        label: delete keys
+      f:
+        from: router
+        to: gutter
+        style: dashed
+        both: true
+        label: on timeout
+      g:
+        from: router
+        to: marker
+        style: dashed
+        both: true
+      h:
+        from: db
+        to: replica
+        style: dashed
+        label: replication
+    flows:
+    - route:
+      - a
+      - g
+      kind: ping
+      bounce: true
+    - route:
+      - c
+      kind: req
+    - route:
+      - h
+      kind: data
+- short: Recovery
+  chapter: tradeoff
+  title: A cold cache needs admission control
+  body:
+  - Warm a new cluster from a sibling, and if the whole tier is lost, shed load while it refills. A restart alone
+    would crush the database.
+  callout:
+    kind: staff
+    text: Capacity is sized by request rate and network, not memory. Say which limit you hit first.
+  scene:
+    entities:
+      web:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: web servers
+      router:
+        kind: gateway
+        x: 3.0
+        y: 2.0
+        label: cache router
+        sub: batch · hash
+      mc:
+        kind: cache
+        x: 6.4
+        y: 2.0
+        label: cache pool
+        sub: consistent hashing
+      db:
+        kind: db
+        x: 10.0
+        y: 2.0
+        label: primary database
+      tail:
+        kind: worker
+        x: 10.0
+        y: 4.6
+        label: log tailer
+        sub: invalidations
+      gutter:
+        kind: cache
+        x: 6.4
+        y: 4.6
+        label: spare pool
+        sub: short TTL
+      marker:
+        kind: cache
+        x: 6.4
+        y: 0.0
+        label: remote marker
+      replica:
+        kind: db
+        x: 10.0
+        y: 0.0
+        label: replica region
+    links:
+      a:
+        from: web
+        to: router
+        both: true
+        label: batched gets
+      b:
+        from: router
+        to: mc
+        both: true
+      c:
+        from: web
+        to: db
+        style: faint
+        label: miss → read, write
+      d:
+        from: db
+        to: tail
+        label: commit log
+      e:
+        from: tail
+        to: router
+        style: dashed
+        label: delete keys
+      f:
+        from: router
+        to: gutter
+        style: dashed
+        both: true
+        label: on timeout
+      g:
+        from: router
+        to: marker
+        style: dashed
+        both: true
+      h:
+        from: db
+        to: replica
+        style: dashed
+        label: replication
+    flows: []

@@ -1,0 +1,134 @@
+title: LRU Cache
+difficulty: medium
+topics: [design, hashing, linked-list]
+statement: |
+  Build a cache with a fixed `capacity` that evicts the **least recently used** key when full.
+
+  - `LRUCache(capacity)` creates the cache.
+  - `get(key)` returns the value, or `-1` if absent. A successful get counts as a use.
+  - `put(key, value)` inserts or updates. Inserting into a full cache first evicts the least recently used key.
+
+  Both operations must run in O(1) average time. Tests are a sequence of operations; the expected output lists each
+  call's return value (`null` for the constructor and `put`).
+signature:
+  class: LRUCache
+  constructor: [{name: capacity, type: int}]
+  methods:
+    - {name: get, params: [{name: key, type: int}], returns: int}
+    - {name: put, params: [{name: key, type: int}, {name: value, type: int}], returns: void}
+examples:
+  - input: 'ops = ["LRUCache","put","put","get","put","get"], args = [[2],[1,1],[2,2],[1],[3,3],[2]]'
+    output: "[null, null, null, 1, null, -1]"
+    explanation: "get(1) makes key 1 recent, so put(3) evicts key 2."
+constraints: ["1 ≤ capacity ≤ 3000", "up to 2·10⁵ calls"]
+hints:
+  - "A hash map gives O(1) lookup; what gives O(1) 'move to most-recent' and 'remove least-recent'?"
+  - A doubly linked list ordered by recency, with the map pointing at list nodes.
+editorial: |
+  Keep a hash map from key → node in a doubly linked list ordered from most to least recent (sentinel head/tail
+  nodes remove edge cases). `get` moves the node to the front; `put` updates or inserts at the front and, if over
+  capacity, unlinks the node before the tail and deletes its key. Most languages ship this as an ordered/linked map
+  — fine in an interview *after* you have shown you can build it.
+
+  This is also the core of real caches: the interview follow-ups are usually about sharding it, making it thread-safe
+  (lock striping) and approximating LRU cheaply (CLOCK, sampled LRU as in Redis).
+complexity: "O(1) per operation, O(capacity) space"
+tests:
+  - ops: [LRUCache, put, put, get, put, get, put, get, get, get]
+    args: [[2], [1, 1], [2, 2], [1], [3, 3], [2], [4, 4], [1], [3], [4]]
+    expected: [null, null, null, 1, null, -1, null, -1, 3, 4]
+  - ops: [LRUCache, put, get, put, get, get]
+    args: [[1], [2, 1], [2], [3, 2], [2], [3]]
+    expected: [null, null, 1, null, -1, 2]
+hidden:
+  - ops: [LRUCache, put, put, put, get, put, get, get]
+    args: [[2], [1, 1], [1, 5], [2, 2], [1], [3, 3], [2], [1]]
+    expected: [null, null, null, null, 5, null, -1, 5]
+  - ops: [LRUCache, get, put, get]
+    args: [[3], [9], [9, 9], [9]]
+    expected: [null, -1, null, 9]
+solutions:
+  python: |
+    class LRUCache:
+        def __init__(self, capacity: int):
+            self.cap = capacity
+            self.d = OrderedDict()
+
+        def get(self, key: int) -> int:
+            if key not in self.d:
+                return -1
+            self.d.move_to_end(key)
+            return self.d[key]
+
+        def put(self, key: int, value: int) -> None:
+            self.d[key] = value
+            self.d.move_to_end(key)
+            if len(self.d) > self.cap:
+                self.d.popitem(last=False)
+  go: |
+    type node struct {
+    	key, val   int
+    	prev, next *node
+    }
+
+    type LRUCache struct {
+    	cap        int
+    	m          map[int]*node
+    	head, tail *node
+    }
+
+    func Constructor(capacity int) LRUCache {
+    	h, t := &node{}, &node{}
+    	h.next, t.prev = t, h
+    	return LRUCache{cap: capacity, m: map[int]*node{}, head: h, tail: t}
+    }
+
+    func (c *LRUCache) unlink(n *node) { n.prev.next, n.next.prev = n.next, n.prev }
+    func (c *LRUCache) front(n *node) {
+    	n.prev, n.next = c.head, c.head.next
+    	c.head.next.prev = n
+    	c.head.next = n
+    }
+
+    func (c *LRUCache) Get(key int) int {
+    	n, ok := c.m[key]
+    	if !ok {
+    		return -1
+    	}
+    	c.unlink(n)
+    	c.front(n)
+    	return n.val
+    }
+
+    func (c *LRUCache) Put(key int, value int) {
+    	if n, ok := c.m[key]; ok {
+    		n.val = value
+    		c.unlink(n)
+    		c.front(n)
+    		return
+    	}
+    	n := &node{key: key, val: value}
+    	c.m[key] = n
+    	c.front(n)
+    	if len(c.m) > c.cap {
+    		lru := c.tail.prev
+    		c.unlink(lru)
+    		delete(c.m, lru.key)
+    	}
+    }
+  java: |
+    class LRUCache {
+        private final int cap;
+        private final LinkedHashMap<Integer, Integer> map;
+
+        public LRUCache(int capacity) {
+            cap = capacity;
+            map = new LinkedHashMap<>(16, 0.75f, true) {
+                protected boolean removeEldestEntry(Map.Entry<Integer, Integer> e) { return size() > cap; }
+            };
+        }
+
+        public int get(int key) { return map.getOrDefault(key, -1); }
+
+        public void put(int key, int value) { map.put(key, value); }
+    }

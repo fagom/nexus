@@ -1,0 +1,134 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: note
+      x: 0.0
+      y: 1.0
+      label: name
+      sub: x
+    n1:
+      kind: doc
+      x: 6.0
+      y: 2.6
+      label: object
+      sub: '[1, 2]'
+    n2:
+      kind: note
+      x: 12.0
+      y: 1.0
+      label: type
+      sub: list
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+  flows: []
+title: Values, Names and Types
+level: beginner
+minutes: 25
+summary: Names point at objects; objects have types; some can change and some cannot.
+key_points:
+- A name is a reference to an object, not a box holding a value.
+- Lists, dicts and sets are mutable; numbers, strings and tuples are not.
+- == compares values, is compares identity.
+interview:
+- q: Why is a mutable default argument a bug?
+  a: The default is created once when the function is defined, so every call shares it. Use None and create inside.
+  level: advanced
+- q: When should you use `is`?
+  a: For singletons such as None. Equality of values is ==.
+  level: advanced
+further_reading:
+- title: Data model
+  url: https://docs.python.org/3/reference/datamodel.html
+  source: python.org
+goals:
+- text: Predict what assignment and mutation do
+  step: 1
+- text: Use numbers, strings, booleans and None correctly
+  step: 2
+steps:
+- short: Names
+  chapter: setup
+  title: Assignment binds a name
+  body:
+  - '`x = [1, 2]` creates a list object and points the name `x` at it.'
+  scene:
+    entities:
+      n0:
+        kind: note
+        x: 0.0
+        y: 1.0
+        label: name
+        sub: x
+    links: {}
+    flows: []
+- short: Sharing
+  chapter: technique
+  title: Two names, one object
+  body:
+  - '`y = x` copies nothing. Changing the list through `y` is visible through `x`.'
+  scene:
+    entities:
+      n0:
+        kind: note
+        x: 0.0
+        y: 1.0
+        label: name
+        sub: x
+      n1:
+        kind: doc
+        x: 6.0
+        y: 2.6
+        label: object
+        sub: '[1, 2]'
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+    flows:
+    - route:
+      - l0
+      kind: req
+- short: Mutability
+  chapter: insight
+  title: What can change
+  body:
+  - 'Strings and numbers never change in place: operations build new objects. Lists, dicts and sets do change.'
+  scene:
+    entities:
+      n0:
+        kind: note
+        x: 0.0
+        y: 1.0
+        label: name
+        sub: x
+      n1:
+        kind: doc
+        x: 6.0
+        y: 2.6
+        label: object
+        sub: '[1, 2]'
+      n2:
+        kind: note
+        x: 12.0
+        y: 1.0
+        label: type
+        sub: list
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req

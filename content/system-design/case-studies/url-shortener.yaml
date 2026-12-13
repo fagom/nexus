@@ -1,0 +1,812 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    user:
+      kind: client
+      x: 0
+      y: 2.4
+      label: browser
+    edge:
+      kind: cdn
+      x: 2.6
+      y: 2.4
+      label: edge cache
+      sub: hot codes
+    redir:
+      kind: service
+      x: 5.2
+      y: 2.4
+      label: redirect service
+      sub: '302'
+    cache:
+      kind: cache
+      x: 7.8
+      y: 1
+      label: Redis
+      sub: 95% hits
+    kv:
+      kind: db
+      x: 10.4
+      y: 2.4
+      label: links KV
+      sub: code → url · ×3
+    api:
+      kind: service
+      x: 5.2
+      y: 0
+      label: create API
+    ranges:
+      kind: lock
+      x: 7.8
+      y: -0.6
+      label: ID ranges
+      sub: blocks of 10k
+    kafka:
+      kind: stream
+      x: 5.2
+      y: 4.8
+      label: click events
+    agg:
+      kind: worker
+      x: 7.8
+      y: 4.8
+      label: aggregator
+    stats:
+      kind: db
+      x: 10.4
+      y: 4.8
+      label: daily clicks
+  links:
+    a:
+      from: user
+      to: edge
+    b:
+      from: edge
+      to: redir
+    c:
+      from: redir
+      to: cache
+      both: true
+    d:
+      from: cache
+      to: kv
+      style: dashed
+    e:
+      from: redir
+      to: kafka
+      style: dashed
+    f:
+      from: kafka
+      to: agg
+    g:
+      from: agg
+      to: stats
+    h:
+      from: api
+      to: ranges
+      style: faint
+    i:
+      from: api
+      to: kv
+      via:
+      - - 10.4
+        - 0
+  flows:
+  - route:
+    - a
+    - b
+    - c
+    kind: req
+    bounce: true
+    rate: 1.2
+  - route:
+    - e
+    - f
+    - g
+    kind: data
+    rate: 0.7
+goals:
+- text: Size the system and pick the code length
+  step: 2
+- text: Generate unique short codes without coordination per request
+  step: 4
+- text: Keep redirects fast and analytics asynchronous
+  step: 6
+steps:
+- short: Scope
+  chapter: setup
+  title: Shorten and redirect
+  body:
+  - Create a short link, redirect to the long one and count clicks. Reads outnumber writes about 100 to 1, and a
+    redirect must be fast.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0
+        y: 2.4
+        label: browser
+      redir:
+        kind: service
+        x: 5.2
+        y: 2.4
+        label: redirect service
+        sub: '302'
+      kv:
+        kind: db
+        x: 10.4
+        y: 2.4
+        label: links KV
+        sub: code → url · ×3
+    links: {}
+    flows: []
+- short: Ids
+  chapter: technique
+  title: Unique codes without collisions
+  body:
+  - The create API takes a block of ids from a range service and encodes each in base62. Seven characters give trillions
+    of codes.
+  callout:
+    kind: tip
+    text: Random codes plus a uniqueness check also work and are harder to guess.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0
+        y: 2.4
+        label: browser
+      redir:
+        kind: service
+        x: 5.2
+        y: 2.4
+        label: redirect service
+        sub: '302'
+      kv:
+        kind: db
+        x: 10.4
+        y: 2.4
+        label: links KV
+        sub: code → url · ×3
+      api:
+        kind: service
+        x: 5.2
+        y: 0
+        label: create API
+        state: new
+      ranges:
+        kind: lock
+        x: 7.8
+        y: -0.6
+        label: ID ranges
+        sub: blocks of 10k
+        state: new
+    links:
+      h:
+        from: api
+        to: ranges
+        style: faint
+      i:
+        from: api
+        to: kv
+        via:
+        - - 10.4
+          - 0
+    flows:
+    - route:
+      - h
+      kind: data
+    - route:
+      - i
+      kind: data
+- short: Cache
+  chapter: solution
+  title: Serve hot links from memory
+  body:
+  - A few links get most of the traffic. The redirect service reads Redis first and falls back to the key-value
+    store.
+  changes:
+  - + Redis in front of the store
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0
+        y: 2.4
+        label: browser
+      redir:
+        kind: service
+        x: 5.2
+        y: 2.4
+        label: redirect service
+        sub: '302'
+      cache:
+        kind: cache
+        x: 7.8
+        y: 1
+        label: Redis
+        sub: 95% hits
+        state: new
+      kv:
+        kind: db
+        x: 10.4
+        y: 2.4
+        label: links KV
+        sub: code → url · ×3
+      api:
+        kind: service
+        x: 5.2
+        y: 0
+        label: create API
+      ranges:
+        kind: lock
+        x: 7.8
+        y: -0.6
+        label: ID ranges
+        sub: blocks of 10k
+    links:
+      c:
+        from: redir
+        to: cache
+        both: true
+      d:
+        from: cache
+        to: kv
+        style: dashed
+      h:
+        from: api
+        to: ranges
+        style: faint
+      i:
+        from: api
+        to: kv
+        via:
+        - - 10.4
+          - 0
+    flows:
+    - route:
+      - c
+      kind: req
+      bounce: true
+    - route:
+      - d
+      kind: data
+- short: Edge
+  chapter: technique
+  title: Even closer to the user
+  body:
+  - Cache popular redirects at the edge. `302` keeps clicks visible to you; `301` is cached by browsers and hides
+    them.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0
+        y: 2.4
+        label: browser
+      edge:
+        kind: cdn
+        x: 2.6
+        y: 2.4
+        label: edge cache
+        sub: hot codes
+        state: new
+      redir:
+        kind: service
+        x: 5.2
+        y: 2.4
+        label: redirect service
+        sub: '302'
+      cache:
+        kind: cache
+        x: 7.8
+        y: 1
+        label: Redis
+        sub: 95% hits
+      kv:
+        kind: db
+        x: 10.4
+        y: 2.4
+        label: links KV
+        sub: code → url · ×3
+      api:
+        kind: service
+        x: 5.2
+        y: 0
+        label: create API
+      ranges:
+        kind: lock
+        x: 7.8
+        y: -0.6
+        label: ID ranges
+        sub: blocks of 10k
+    links:
+      a:
+        from: user
+        to: edge
+      b:
+        from: edge
+        to: redir
+      c:
+        from: redir
+        to: cache
+        both: true
+      d:
+        from: cache
+        to: kv
+        style: dashed
+      h:
+        from: api
+        to: ranges
+        style: faint
+      i:
+        from: api
+        to: kv
+        via:
+        - - 10.4
+          - 0
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+      bounce: true
+    - route:
+      - c
+      kind: req
+      bounce: true
+- short: Clicks
+  chapter: solution
+  title: Count asynchronously
+  body:
+  - The redirect publishes an event and returns. Consumers aggregate into daily statistics, so analytics never slows
+    a redirect.
+  changes:
+  - + click pipeline
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0
+        y: 2.4
+        label: browser
+      edge:
+        kind: cdn
+        x: 2.6
+        y: 2.4
+        label: edge cache
+        sub: hot codes
+      redir:
+        kind: service
+        x: 5.2
+        y: 2.4
+        label: redirect service
+        sub: '302'
+      cache:
+        kind: cache
+        x: 7.8
+        y: 1
+        label: Redis
+        sub: 95% hits
+      kv:
+        kind: db
+        x: 10.4
+        y: 2.4
+        label: links KV
+        sub: code → url · ×3
+      api:
+        kind: service
+        x: 5.2
+        y: 0
+        label: create API
+      ranges:
+        kind: lock
+        x: 7.8
+        y: -0.6
+        label: ID ranges
+        sub: blocks of 10k
+      kafka:
+        kind: stream
+        x: 5.2
+        y: 4.8
+        label: click events
+        state: new
+      agg:
+        kind: worker
+        x: 7.8
+        y: 4.8
+        label: aggregator
+        state: new
+      stats:
+        kind: db
+        x: 10.4
+        y: 4.8
+        label: daily clicks
+        state: new
+    links:
+      a:
+        from: user
+        to: edge
+      b:
+        from: edge
+        to: redir
+      c:
+        from: redir
+        to: cache
+        both: true
+      d:
+        from: cache
+        to: kv
+        style: dashed
+      e:
+        from: redir
+        to: kafka
+        style: dashed
+      f:
+        from: kafka
+        to: agg
+      g:
+        from: agg
+        to: stats
+      h:
+        from: api
+        to: ranges
+        style: faint
+      i:
+        from: api
+        to: kv
+        via:
+        - - 10.4
+          - 0
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+      bounce: true
+    - route:
+      - e
+      - f
+      - g
+      kind: data
+- short: Limits
+  chapter: tradeoff
+  title: Hot links, abuse and expiry
+  body:
+  - Protect the store from a viral link with caching and request coalescing. Rate limit creation, scan for malicious
+    targets and expire old links.
+  callout:
+    kind: interview
+    text: Say what happens when the cache is down, and how you delete a link already cached at the edge.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0
+        y: 2.4
+        label: browser
+      edge:
+        kind: cdn
+        x: 2.6
+        y: 2.4
+        label: edge cache
+        sub: hot codes
+      redir:
+        kind: service
+        x: 5.2
+        y: 2.4
+        label: redirect service
+        sub: '302'
+      cache:
+        kind: cache
+        x: 7.8
+        y: 1
+        label: Redis
+        sub: 95% hits
+        state: hot
+      kv:
+        kind: db
+        x: 10.4
+        y: 2.4
+        label: links KV
+        sub: code → url · ×3
+      api:
+        kind: service
+        x: 5.2
+        y: 0
+        label: create API
+      ranges:
+        kind: lock
+        x: 7.8
+        y: -0.6
+        label: ID ranges
+        sub: blocks of 10k
+      kafka:
+        kind: stream
+        x: 5.2
+        y: 4.8
+        label: click events
+      agg:
+        kind: worker
+        x: 7.8
+        y: 4.8
+        label: aggregator
+      stats:
+        kind: db
+        x: 10.4
+        y: 4.8
+        label: daily clicks
+    links:
+      a:
+        from: user
+        to: edge
+      b:
+        from: edge
+        to: redir
+      c:
+        from: redir
+        to: cache
+        both: true
+      d:
+        from: cache
+        to: kv
+        style: dashed
+      e:
+        from: redir
+        to: kafka
+        style: dashed
+      f:
+        from: kafka
+        to: agg
+      g:
+        from: agg
+        to: stats
+      h:
+        from: api
+        to: ranges
+        style: faint
+      i:
+        from: api
+        to: kv
+        via:
+        - - 10.4
+          - 0
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: req
+      bounce: true
+      rate: 1.2
+    - route:
+      - e
+      - f
+      - g
+      kind: data
+      rate: 0.7
+- short: Stampede
+  chapter: problem
+  title: One code, a thousand misses
+  body:
+  - A hot entry expires and every request reaches the store together. Let one refill while the rest wait, and briefly
+    cache unknown codes.
+  callout:
+    kind: warning
+    text: Guessing bots will find the path that skips the cache.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0
+        y: 2.4
+        label: browser
+      edge:
+        kind: cdn
+        x: 2.6
+        y: 2.4
+        label: edge cache
+        sub: hot codes
+      redir:
+        kind: service
+        x: 5.2
+        y: 2.4
+        label: redirect service
+        sub: '302'
+      cache:
+        kind: cache
+        x: 7.8
+        y: 1
+        label: Redis
+        sub: 95% hits
+      kv:
+        kind: db
+        x: 10.4
+        y: 2.4
+        label: links KV
+        sub: code → url · ×3
+        state: hot
+      api:
+        kind: service
+        x: 5.2
+        y: 0
+        label: create API
+      ranges:
+        kind: lock
+        x: 7.8
+        y: -0.6
+        label: ID ranges
+        sub: blocks of 10k
+      kafka:
+        kind: stream
+        x: 5.2
+        y: 4.8
+        label: click events
+      agg:
+        kind: worker
+        x: 7.8
+        y: 4.8
+        label: aggregator
+      stats:
+        kind: db
+        x: 10.4
+        y: 4.8
+        label: daily clicks
+    links:
+      a:
+        from: user
+        to: edge
+      b:
+        from: edge
+        to: redir
+      c:
+        from: redir
+        to: cache
+        both: true
+      d:
+        from: cache
+        to: kv
+        style: dashed
+      e:
+        from: redir
+        to: kafka
+        style: dashed
+      f:
+        from: kafka
+        to: agg
+      g:
+        from: agg
+        to: stats
+      h:
+        from: api
+        to: ranges
+        style: faint
+      i:
+        from: api
+        to: kv
+        via:
+        - - 10.4
+          - 0
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+      bounce: true
+    - route:
+      - c
+      kind: req
+      bounce: true
+    - route:
+      - d
+      kind: data
+- short: Regions
+  chapter: insight
+  title: Read everywhere, write in one place
+  body:
+  - Replicate the link table to each region and fall back to the home region when a brand-new code is missing.
+  callout:
+    kind: staff
+    text: Say what a user sees if a link was created one second ago on another continent.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0
+        y: 2.4
+        label: browser
+      edge:
+        kind: cdn
+        x: 2.6
+        y: 2.4
+        label: edge cache
+        sub: hot codes
+      redir:
+        kind: service
+        x: 5.2
+        y: 2.4
+        label: redirect service
+        sub: '302'
+      cache:
+        kind: cache
+        x: 7.8
+        y: 1
+        label: Redis
+        sub: 95% hits
+      kv:
+        kind: db
+        x: 10.4
+        y: 2.4
+        label: links KV
+        sub: code → url · ×3
+      api:
+        kind: service
+        x: 5.2
+        y: 0
+        label: create API
+      ranges:
+        kind: lock
+        x: 7.8
+        y: -0.6
+        label: ID ranges
+        sub: blocks of 10k
+      kafka:
+        kind: stream
+        x: 5.2
+        y: 4.8
+        label: click events
+      agg:
+        kind: worker
+        x: 7.8
+        y: 4.8
+        label: aggregator
+      stats:
+        kind: db
+        x: 10.4
+        y: 4.8
+        label: daily clicks
+    links:
+      a:
+        from: user
+        to: edge
+      b:
+        from: edge
+        to: redir
+      c:
+        from: redir
+        to: cache
+        both: true
+      d:
+        from: cache
+        to: kv
+        style: dashed
+      e:
+        from: redir
+        to: kafka
+        style: dashed
+      f:
+        from: kafka
+        to: agg
+      g:
+        from: agg
+        to: stats
+      h:
+        from: api
+        to: ranges
+        style: faint
+      i:
+        from: api
+        to: kv
+        via:
+        - - 10.4
+          - 0
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+      bounce: true
+    - route:
+      - c
+      kind: req
+      bounce: true

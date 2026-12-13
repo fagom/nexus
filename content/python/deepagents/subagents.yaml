@@ -1,0 +1,150 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: agent
+      x: 0.0
+      y: 1.0
+      label: main
+    n1:
+      kind: tool
+      x: 4.0
+      y: 2.6
+      label: task
+    n2:
+      kind: agent
+      x: 8.0
+      y: 1.0
+      label: specialist
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: report
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Subagents
+level: advanced
+minutes: 35
+summary: Delegate to specialists with their own instructions, tools and context.
+key_points:
+- The task tool runs a subagent in a fresh context and returns only its final message.
+- Descriptions decide which subagent is chosen.
+- Give each the fewest tools it needs.
+interview:
+- q: What is the main benefit?
+  a: 'Context isolation: a long search stays out of the parent''s history.'
+  level: advanced
+- q: What must the delegation contain?
+  a: Everything the subagent needs, because it does not see the conversation.
+  level: advanced
+further_reading:
+- title: Subagents
+  url: https://docs.langchain.com/oss/python/deepagents/subagents
+  source: LangChain docs
+goals:
+- text: Define subagents
+  step: 1
+- text: Explain what the parent sees
+  step: 2
+steps:
+- short: Define
+  chapter: setup
+  title: Name, description, prompt
+  body:
+  - A dict per specialist.
+  scene:
+    entities:
+      n0:
+        kind: agent
+        x: 0.0
+        y: 1.0
+        label: main
+    links: {}
+    flows: []
+- short: Delegate
+  chapter: technique
+  title: The task tool
+  body:
+  - The parent writes the brief.
+  scene:
+    entities:
+      n0:
+        kind: agent
+        x: 0.0
+        y: 1.0
+        label: main
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: task
+        state: new
+      n2:
+        kind: agent
+        x: 8.0
+        y: 1.0
+        label: specialist
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Isolate
+  chapter: insight
+  title: Only the result returns
+  body:
+  - The parent's context stays small.
+  scene:
+    entities:
+      n0:
+        kind: agent
+        x: 0.0
+        y: 1.0
+        label: main
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: task
+      n2:
+        kind: agent
+        x: 8.0
+        y: 1.0
+        label: specialist
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: report
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

@@ -1,0 +1,175 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: doc
+      x: 0.0
+      y: 1.0
+      label: file
+    n1:
+      kind: service
+      x: 4.0
+      y: 2.6
+      label: parse
+    n2:
+      kind: note
+      x: 8.0
+      y: 1.0
+      label: error path
+    n3:
+      kind: db
+      x: 12.0
+      y: 2.6
+      label: clean data
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Errors, Context Managers and Files
+level: beginner
+minutes: 30
+summary: Exceptions, try/except/finally, raising your own, with blocks, and reading and writing files.
+key_points:
+- Catch specific exceptions; a bare except hides bugs.
+- with closes resources even when something raises.
+- Raise from the original error to keep the cause.
+interview:
+- q: What belongs in finally?
+  a: Cleanup that must happen either way, though a context manager is usually clearer.
+  level: advanced
+- q: 'Why is `except Exception: pass` harmful?'
+  a: It silences programming errors and leaves no trace of what failed.
+  level: advanced
+further_reading:
+- title: Errors and exceptions
+  url: https://docs.python.org/3/tutorial/errors.html
+  source: python.org
+goals:
+- text: Handle only the errors you can do something about
+  step: 1
+- text: Read and write text, JSON and CSV
+  step: 3
+steps:
+- short: Raise
+  chapter: setup
+  title: Signal what went wrong
+  body:
+  - An exception travels up until something handles it.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: file
+    links: {}
+    flows: []
+- short: Handle
+  chapter: technique
+  title: Narrow and purposeful
+  body:
+  - Catch the specific type where you can recover or add context.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: file
+      n1:
+        kind: service
+        x: 4.0
+        y: 2.6
+        label: parse
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+    flows:
+    - route:
+      - l0
+      kind: req
+- short: Close
+  chapter: insight
+  title: with
+  body:
+  - A context manager pairs acquiring with releasing.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: file
+      n1:
+        kind: service
+        x: 4.0
+        y: 2.6
+        label: parse
+      n2:
+        kind: note
+        x: 8.0
+        y: 1.0
+        label: error path
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Files
+  chapter: technique
+  title: Text, JSON, CSV
+  body:
+  - '`open`, `json` and `csv` from the standard library cover most needs.'
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: file
+      n1:
+        kind: service
+        x: 4.0
+        y: 2.6
+        label: parse
+      n2:
+        kind: note
+        x: 8.0
+        y: 1.0
+        label: error path
+      n3:
+        kind: db
+        x: 12.0
+        y: 2.6
+        label: clean data
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

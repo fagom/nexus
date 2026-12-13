@@ -1,0 +1,669 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    buyer:
+      kind: client
+      x: 0
+      y: 2.4
+      label: buyer
+      sub: idempotency key
+    api:
+      kind: service
+      x: 3
+      y: 2.4
+      label: payment service
+      sub: state machine
+    psp:
+      kind: gateway
+      x: 3
+      y: 0
+      label: PSP
+      sub: hosted card fields
+    db:
+      kind: db
+      x: 6.4
+      y: 2.4
+      label: payments + ledger
+      sub: one transaction
+    relay:
+      kind: stream
+      x: 9.4
+      y: 2.4
+      label: outbox events
+    recon:
+      kind: worker
+      x: 6.4
+      y: 4.8
+      label: reconciliation
+      sub: daily files
+    payout:
+      kind: worker
+      x: 9.4
+      y: 4.8
+      label: payouts
+    bank:
+      kind: gateway
+      x: 12
+      y: 4.8
+      label: bank
+  links:
+    a:
+      from: buyer
+      to: api
+    b:
+      from: buyer
+      to: psp
+      label: card → token
+      style: dashed
+    c:
+      from: api
+      to: psp
+      both: true
+      label: charge · webhook
+    d:
+      from: api
+      to: db
+    e:
+      from: db
+      to: relay
+    f:
+      from: db
+      to: recon
+    g:
+      from: db
+      to: payout
+      style: faint
+    h:
+      from: payout
+      to: bank
+  flows:
+  - route:
+    - a
+    - d
+    - e
+    kind: req
+    rate: 0.9
+  - route:
+    - c
+    kind: req
+    bounce: true
+    rate: 0.6
+goals:
+- text: Make payments idempotent end to end
+  step: 2
+- text: Record money with a double-entry ledger
+  step: 4
+- text: Reconcile with external providers
+  step: 6
+steps:
+- short: Scope
+  chapter: setup
+  title: Charge buyers, pay sellers
+  body:
+  - Money must never be lost or charged twice; correctness beats latency.
+  scene:
+    entities:
+      buyer:
+        kind: client
+        x: 0
+        y: 2.4
+        label: buyer
+        sub: idempotency key
+      api:
+        kind: service
+        x: 3
+        y: 2.4
+        label: payment service
+        sub: state machine
+      db:
+        kind: db
+        x: 6.4
+        y: 2.4
+        label: payments + ledger
+        sub: one transaction
+    links:
+      a:
+        from: buyer
+        to: api
+      d:
+        from: api
+        to: db
+    flows:
+    - route:
+      - a
+      - d
+      kind: req
+- short: Tokens
+  chapter: technique
+  title: Never touch card numbers
+  body:
+  - The browser sends card details straight to the provider's fields and gives us a token.
+  changes:
+  - + hosted fields, minimal PCI scope
+  scene:
+    entities:
+      buyer:
+        kind: client
+        x: 0
+        y: 2.4
+        label: buyer
+        sub: idempotency key
+      api:
+        kind: service
+        x: 3
+        y: 2.4
+        label: payment service
+        sub: state machine
+      psp:
+        kind: gateway
+        x: 3
+        y: 0
+        label: PSP
+        sub: hosted card fields
+        state: new
+      db:
+        kind: db
+        x: 6.4
+        y: 2.4
+        label: payments + ledger
+        sub: one transaction
+    links:
+      a:
+        from: buyer
+        to: api
+      b:
+        from: buyer
+        to: psp
+        label: card → token
+        style: dashed
+      c:
+        from: api
+        to: psp
+        both: true
+        label: charge · webhook
+      d:
+        from: api
+        to: db
+    flows:
+    - route:
+      - b
+      kind: data
+    - route:
+      - a
+      kind: req
+    - route:
+      - c
+      kind: req
+      bounce: true
+- short: Once
+  chapter: solution
+  title: Idempotency at every hop
+  body:
+  - 'The client sends a key; we pass our payment id to the provider. A timeout means **unknown**, not failed: query
+    it or wait for the webhook.'
+  callout:
+    kind: warning
+    text: Never retry with a new key.
+  scene:
+    entities:
+      buyer:
+        kind: client
+        x: 0
+        y: 2.4
+        label: buyer
+        sub: idempotency key
+      api:
+        kind: service
+        x: 3
+        y: 2.4
+        label: payment service
+        sub: state machine
+      psp:
+        kind: gateway
+        x: 3
+        y: 0
+        label: PSP
+        sub: hosted card fields
+        state: hot
+      db:
+        kind: db
+        x: 6.4
+        y: 2.4
+        label: payments + ledger
+        sub: one transaction
+    links:
+      a:
+        from: buyer
+        to: api
+      b:
+        from: buyer
+        to: psp
+        label: card → token
+        style: dashed
+      c:
+        from: api
+        to: psp
+        both: true
+        label: charge · webhook
+      d:
+        from: api
+        to: db
+    flows:
+    - route:
+      - a
+      - c
+      kind: req
+      bounce: true
+- short: Ledger
+  chapter: technique
+  title: Double entry, append only
+  body:
+  - Every movement writes balanced entries in the same transaction as the state change. Events leave through an
+    outbox.
+  scene:
+    entities:
+      buyer:
+        kind: client
+        x: 0
+        y: 2.4
+        label: buyer
+        sub: idempotency key
+      api:
+        kind: service
+        x: 3
+        y: 2.4
+        label: payment service
+        sub: state machine
+      psp:
+        kind: gateway
+        x: 3
+        y: 0
+        label: PSP
+        sub: hosted card fields
+      db:
+        kind: db
+        x: 6.4
+        y: 2.4
+        label: payments + ledger
+        sub: one transaction
+      relay:
+        kind: stream
+        x: 9.4
+        y: 2.4
+        label: outbox events
+        state: new
+    links:
+      a:
+        from: buyer
+        to: api
+      b:
+        from: buyer
+        to: psp
+        label: card → token
+        style: dashed
+      c:
+        from: api
+        to: psp
+        both: true
+        label: charge · webhook
+      d:
+        from: api
+        to: db
+      e:
+        from: db
+        to: relay
+    flows:
+    - route:
+      - a
+      - d
+      kind: req
+    - route:
+      - e
+      kind: data
+- short: Reconcile
+  chapter: technique
+  title: Compare with the outside world
+  body:
+  - A daily job matches the ledger with provider and bank files; mismatches go to people.
+  scene:
+    entities:
+      buyer:
+        kind: client
+        x: 0
+        y: 2.4
+        label: buyer
+        sub: idempotency key
+      api:
+        kind: service
+        x: 3
+        y: 2.4
+        label: payment service
+        sub: state machine
+      psp:
+        kind: gateway
+        x: 3
+        y: 0
+        label: PSP
+        sub: hosted card fields
+      db:
+        kind: db
+        x: 6.4
+        y: 2.4
+        label: payments + ledger
+        sub: one transaction
+      relay:
+        kind: stream
+        x: 9.4
+        y: 2.4
+        label: outbox events
+      recon:
+        kind: worker
+        x: 6.4
+        y: 4.8
+        label: reconciliation
+        sub: daily files
+        state: new
+    links:
+      a:
+        from: buyer
+        to: api
+      b:
+        from: buyer
+        to: psp
+        label: card → token
+        style: dashed
+      c:
+        from: api
+        to: psp
+        both: true
+        label: charge · webhook
+      d:
+        from: api
+        to: db
+      e:
+        from: db
+        to: relay
+      f:
+        from: db
+        to: recon
+    flows:
+    - route:
+      - f
+      kind: data
+- short: Payout
+  chapter: solution
+  title: Pay sellers from the ledger
+  body:
+  - The payout job sums what each seller is owed and sends one idempotent transfer per day.
+  callout:
+    kind: interview
+    text: Walk through a timeout on the charge call; it is the question they will ask.
+  scene:
+    entities:
+      buyer:
+        kind: client
+        x: 0
+        y: 2.4
+        label: buyer
+        sub: idempotency key
+      api:
+        kind: service
+        x: 3
+        y: 2.4
+        label: payment service
+        sub: state machine
+      psp:
+        kind: gateway
+        x: 3
+        y: 0
+        label: PSP
+        sub: hosted card fields
+      db:
+        kind: db
+        x: 6.4
+        y: 2.4
+        label: payments + ledger
+        sub: one transaction
+      relay:
+        kind: stream
+        x: 9.4
+        y: 2.4
+        label: outbox events
+      recon:
+        kind: worker
+        x: 6.4
+        y: 4.8
+        label: reconciliation
+        sub: daily files
+      payout:
+        kind: worker
+        x: 9.4
+        y: 4.8
+        label: payouts
+        state: new
+      bank:
+        kind: gateway
+        x: 12
+        y: 4.8
+        label: bank
+        state: new
+    links:
+      a:
+        from: buyer
+        to: api
+      b:
+        from: buyer
+        to: psp
+        label: card → token
+        style: dashed
+      c:
+        from: api
+        to: psp
+        both: true
+        label: charge · webhook
+      d:
+        from: api
+        to: db
+      e:
+        from: db
+        to: relay
+      f:
+        from: db
+        to: recon
+      g:
+        from: db
+        to: payout
+        style: faint
+      h:
+        from: payout
+        to: bank
+    flows:
+    - route:
+      - g
+      - h
+      kind: data
+- short: Unknown
+  chapter: problem
+  title: The call timed out
+  body:
+  - It may have succeeded. Keep it pending and ask with the same key.
+  callout:
+    kind: warning
+    text: A new key on retry is how customers get charged twice.
+  scene:
+    entities:
+      buyer:
+        kind: client
+        x: 0
+        y: 2.4
+        label: buyer
+        sub: idempotency key
+      api:
+        kind: service
+        x: 3
+        y: 2.4
+        label: payment service
+        sub: state machine
+      psp:
+        kind: gateway
+        x: 3
+        y: 0
+        label: PSP
+        sub: hosted card fields
+      db:
+        kind: db
+        x: 6.4
+        y: 2.4
+        label: payments + ledger
+        sub: one transaction
+      relay:
+        kind: stream
+        x: 9.4
+        y: 2.4
+        label: outbox events
+      recon:
+        kind: worker
+        x: 6.4
+        y: 4.8
+        label: reconciliation
+        sub: daily files
+      payout:
+        kind: worker
+        x: 9.4
+        y: 4.8
+        label: payouts
+      bank:
+        kind: gateway
+        x: 12
+        y: 4.8
+        label: bank
+    links:
+      a:
+        from: buyer
+        to: api
+      b:
+        from: buyer
+        to: psp
+        label: card → token
+        style: dashed
+      c:
+        from: api
+        to: psp
+        both: true
+        label: charge · webhook
+      d:
+        from: api
+        to: db
+      e:
+        from: db
+        to: relay
+      f:
+        from: db
+        to: recon
+      g:
+        from: db
+        to: payout
+        style: faint
+      h:
+        from: payout
+        to: bank
+    flows:
+    - route:
+      - b
+      kind: data
+    - route:
+      - a
+      kind: req
+    - route:
+      - c
+      kind: req
+      bounce: true
+- short: Reconcile
+  chapter: technique
+  title: Compare with the provider's file
+  body:
+  - Daily matching finds what webhooks and retries missed.
+  callout:
+    kind: staff
+    text: Every mismatch needs an owner and a deadline.
+  scene:
+    entities:
+      buyer:
+        kind: client
+        x: 0
+        y: 2.4
+        label: buyer
+        sub: idempotency key
+      api:
+        kind: service
+        x: 3
+        y: 2.4
+        label: payment service
+        sub: state machine
+      psp:
+        kind: gateway
+        x: 3
+        y: 0
+        label: PSP
+        sub: hosted card fields
+      db:
+        kind: db
+        x: 6.4
+        y: 2.4
+        label: payments + ledger
+        sub: one transaction
+      relay:
+        kind: stream
+        x: 9.4
+        y: 2.4
+        label: outbox events
+      recon:
+        kind: worker
+        x: 6.4
+        y: 4.8
+        label: reconciliation
+        sub: daily files
+      payout:
+        kind: worker
+        x: 9.4
+        y: 4.8
+        label: payouts
+      bank:
+        kind: gateway
+        x: 12
+        y: 4.8
+        label: bank
+    links:
+      a:
+        from: buyer
+        to: api
+      b:
+        from: buyer
+        to: psp
+        label: card → token
+        style: dashed
+      c:
+        from: api
+        to: psp
+        both: true
+        label: charge · webhook
+      d:
+        from: api
+        to: db
+      e:
+        from: db
+        to: relay
+      f:
+        from: db
+        to: recon
+      g:
+        from: db
+        to: payout
+        style: faint
+      h:
+        from: payout
+        to: bank
+    flows:
+    - route:
+      - f
+      kind: data

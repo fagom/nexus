@@ -1,0 +1,196 @@
+- id: core-75
+  title: Core patterns
+  summary: About 75 problems covering the patterns behind most coding rounds, grouped by technique and ordered from easy to
+    hard within each group.
+  slugs:
+  - two-sum
+  - contains-duplicate
+  - valid-anagram
+  - group-anagrams
+  - top-k-frequent
+  - product-except-self
+  - longest-consecutive-sequence
+  - valid-palindrome
+  - move-zeroes
+  - three-sum
+  - container-with-most-water
+  - trapping-rain-water
+  - best-time-to-buy-sell
+  - longest-unique-substring
+  - character-replacement
+  - permutation-in-string
+  - min-window-substring
+  - sliding-window-maximum
+  - valid-parentheses
+  - min-stack
+  - evaluate-rpn
+  - generate-parentheses
+  - daily-temperatures
+  - largest-rectangle-histogram
+  - binary-search
+  - find-min-rotated
+  - search-rotated-array
+  - koko-eating-bananas
+  - time-based-kv-store
+  - median-two-sorted-arrays
+  - reverse-linked-list
+  - merge-two-sorted-lists
+  - remove-nth-from-end
+  - reorder-list
+  - add-two-numbers
+  - lru-cache
+  - invert-binary-tree
+  - max-depth-binary-tree
+  - diameter-binary-tree
+  - same-tree
+  - level-order-traversal
+  - right-side-view
+  - validate-bst
+  - kth-smallest-bst
+  - lowest-common-ancestor-bst
+  - build-tree-preorder-inorder
+  - max-path-sum
+  - implement-trie
+  - kth-largest
+  - last-stone-weight
+  - k-closest-points
+  - task-scheduler
+  - median-finder
+  - subsets
+  - permutations
+  - combination-sum
+  - word-search
+  - number-of-islands
+  - rotting-oranges
+  - course-schedule
+  - count-components
+  - redundant-connection
+  - network-delay-time
+  - word-ladder
+  - climbing-stairs
+  - house-robber
+  - maximum-subarray
+  - coin-change
+  - decode-ways
+  - word-break
+  - longest-increasing-subsequence
+  - longest-common-subsequence
+  - edit-distance
+  - jump-game
+  - merge-intervals
+  - insert-interval
+  - meeting-rooms-ii
+- id: warm-up
+  title: Warm-up (returning after a break)
+  summary: Easy problems to get your hands used to typing code again in your interview language.
+  slugs:
+  - two-sum
+  - contains-duplicate
+  - valid-anagram
+  - valid-palindrome
+  - move-zeroes
+  - best-time-to-buy-sell
+  - valid-parentheses
+  - binary-search
+  - reverse-linked-list
+  - merge-two-sorted-lists
+  - invert-binary-tree
+  - max-depth-binary-tree
+  - same-tree
+  - diameter-binary-tree
+  - climbing-stairs
+  - last-stone-weight
+- id: design-problems
+  title: Object design
+  summary: Design a class with fast operations. These come up often at senior and staff levels and resemble real system components
+    (caches, rate limiters, versioned stores).
+  slugs:
+  - lru-cache
+  - min-stack
+  - implement-trie
+  - median-finder
+  - time-based-kv-store
+  - hit-counter
+- id: hard-set
+  title: Hard set
+  summary: Harder problems for the later phases. Practise explaining the approach out loud before you start coding.
+  slugs:
+  - min-window-substring
+  - sliding-window-maximum
+  - trapping-rain-water
+  - largest-rectangle-histogram
+  - median-two-sorted-arrays
+  - max-path-sum
+  - word-ladder
+  - edit-distance
+  - median-finder
+- id: lld-exercises
+  title: Low-level design exercises
+  summary: 'Build one class from a spec and pass its tests: the machine-coding round in miniature.'
+  slugs:
+  - browser-history
+  - tic-tac-toe-game
+  - parking-lot
+  - vending-machine
+  - expense-splitter
+  - token-bucket
+  - in-memory-file-system
+  - undo-redo-editor
+  - pub-sub-broker
+  - meeting-room-booking
+  - elevator-controller
+  - lfu-cache
+- id: concurrency-exercises
+  title: Concurrency exercises
+  summary: Thread-safe types, run against real threads in Python, Go and Java.
+  slugs:
+  - print-in-order
+  - print-foobar-alternately
+  - bounded-blocking-queue
+  - connection-pool
+  - single-flight-cache
+  - building-h2o
+  - dining-philosophers
+  - readers-writer-lock
+- id: beyond-core
+  title: Beyond the core 75
+  summary: More medium and hard problems for when the core patterns are comfortable.
+  slugs:
+  - max-consecutive-ones-iii
+  - subarray-product-less-than-k
+  - minimum-size-subarray-sum
+  - rotate-image
+  - spiral-matrix
+  - set-matrix-zeroes
+  - basic-calculator-ii
+  - decode-string
+  - asteroid-collision
+  - capacity-to-ship-packages
+  - single-element-sorted-array
+  - count-good-nodes
+  - zigzag-level-order
+  - path-sum-iii
+  - house-robber-iii
+  - minimum-arrows-burst-balloons
+  - car-fleet
+  - pacific-atlantic
+  - surrounded-regions
+  - shortest-path-binary-matrix
+  - evaluate-division
+  - best-time-with-cooldown
+  - maximal-square
+  - target-sum
+  - first-missing-positive
+  - longest-valid-parentheses
+  - split-array-largest-sum
+  - count-smaller-after-self
+  - reverse-nodes-k-group
+  - merge-k-sorted-arrays
+  - ipo-capital
+  - alien-dictionary
+  - critical-connections
+  - longest-increasing-path-matrix
+  - distinct-subsequences
+  - burst-balloons
+  - regex-matching
+  - sudoku-solver

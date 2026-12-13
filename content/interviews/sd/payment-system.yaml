@@ -1,0 +1,72 @@
+kind: system-design
+title: Design a payment system
+level: L6–L7
+lesson: system-design/case-studies/payment-system
+prompt: 'Design the payment backend for an e-commerce marketplace: charge buyers by card and pay out to sellers.'
+scope_notes:
+- 10 million payments per day, peaks during sales.
+- Cards are processed through external payment providers (PSPs).
+- Money must never be lost or double-charged; correctness beats latency.
+- Sellers are paid out daily.
+rubric:
+- id: requirements
+  title: Requirements and scope
+  weight: 1.0
+  must_mention:
+  - functional requirements
+  - non-functional requirements (latency, availability, consistency)
+  - correctness over latency
+  - PCI scope
+- id: idempotency
+  title: Idempotency and exactly-once effects
+  weight: 1.5
+  must_mention:
+  - idempotency keys
+  - payment state machine
+  - safe retries
+- id: ledger
+  title: Ledger
+  weight: 1.25
+  must_mention:
+  - double-entry
+  - append-only
+  - balances derived from entries
+  staff_signals:
+  - ledger as source of truth for payouts
+- id: psp
+  title: Provider integration
+  weight: 1.25
+  must_mention:
+  - hosted fields / tokenisation
+  - unknown outcomes on timeout
+  - webhooks
+- id: reconciliation
+  title: Reconciliation and payouts
+  weight: 1.0
+  must_mention:
+  - daily reconciliation with PSP/bank files
+  - payout batch
+  - mismatch handling
+- id: tradeoffs
+  title: Reliability and trade-offs
+  weight: 1.0
+  must_mention:
+  - outbox for events
+  - audit trail
+  - fraud checks
+  staff_signals:
+  - multi-PSP routing and failover
+reference_answer: 'Checkout creates a payment with a client idempotency key → state machine (created → authorising → authorised/failed
+  → captured → refunded). Card data goes directly to the PSP via hosted fields; we store only tokens (minimal PCI scope).
+
+
+  PSP calls carry our payment id as their idempotency key. On timeout the state is "unknown": poll PSP status and rely on
+  webhooks; never retry with a new key.
+
+
+  Every money movement writes balanced double-entry ledger rows in the same transaction as the state change (buyer → platform
+  clearing → seller payable, fees). Events go out via a transactional outbox.
+
+
+  Daily: reconcile ledger vs PSP settlement and bank statements; mismatches go to an ops queue. Payout job aggregates seller
+  payables and sends bank transfers idempotently. Fraud scoring before authorisation; multi-PSP routing for resilience.'

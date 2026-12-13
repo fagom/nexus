@@ -1,0 +1,150 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: client
+      x: 0.0
+      y: 1.0
+      label: START
+    n1:
+      kind: service
+      x: 4.0
+      y: 2.6
+      label: draft
+    n2:
+      kind: guardrail
+      x: 8.0
+      y: 1.0
+      label: check
+    n3:
+      kind: client
+      x: 12.0
+      y: 2.6
+      label: END
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Routing and Loops
+level: intermediate
+minutes: 35
+summary: Conditional edges, cycles with a stopping rule, and parallel branches with Send.
+key_points:
+- A conditional edge is a function returning the next node's name.
+- Every cycle needs a stopping condition and the recursion limit as a backstop.
+- Send fans out to the same node with different inputs.
+interview:
+- q: How do you stop a loop?
+  a: A counter or quality test in the routing function; the recursion limit catches mistakes.
+  level: advanced
+- q: What is map-reduce in a graph?
+  a: Send one task per item, collect results through a reducer, then a node combines them.
+  level: advanced
+further_reading:
+- title: Graph API
+  url: https://docs.langchain.com/oss/python/langgraph/graph-api
+  source: LangChain docs
+goals:
+- text: Route on state
+  step: 1
+- text: Loop safely
+  step: 2
+steps:
+- short: Branch
+  chapter: setup
+  title: Conditional edges
+  body:
+  - '`add_conditional_edges("check", route)`'
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: START
+    links: {}
+    flows: []
+- short: Cycle
+  chapter: technique
+  title: Back to an earlier node
+  body:
+  - Draft, check, revise until good enough.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: START
+      n1:
+        kind: service
+        x: 4.0
+        y: 2.6
+        label: draft
+        state: new
+      n2:
+        kind: guardrail
+        x: 8.0
+        y: 1.0
+        label: check
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Fan out
+  chapter: insight
+  title: Send
+  body:
+  - '`[Send("work", {"item": i}) for i in items]`'
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: START
+      n1:
+        kind: service
+        x: 4.0
+        y: 2.6
+        label: draft
+      n2:
+        kind: guardrail
+        x: 8.0
+        y: 1.0
+        label: check
+      n3:
+        kind: client
+        x: 12.0
+        y: 2.6
+        label: END
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

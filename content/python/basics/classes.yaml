@@ -1,0 +1,125 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: doc
+      x: 0.0
+      y: 1.0
+      label: class
+    n1:
+      kind: service
+      x: 6.0
+      y: 2.6
+      label: instance
+    n2:
+      kind: note
+      x: 12.0
+      y: 1.0
+      label: behaviour
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+  flows: []
+title: Classes and Dataclasses
+level: beginner
+minutes: 35
+summary: Objects with state and behaviour, dataclasses, special methods, composition and protocols.
+key_points:
+- Use a dataclass for records; write a class when behaviour and invariants matter.
+- Special methods such as __len__ and __eq__ plug objects into the language.
+- Prefer composition and protocols to deep inheritance.
+interview:
+- q: What does @dataclass generate?
+  a: __init__, __repr__ and __eq__ from the annotated fields, with options for ordering and freezing.
+  level: advanced
+- q: What is a Protocol?
+  a: 'A structural type: any object with the right methods satisfies it, without inheriting.'
+  level: advanced
+further_reading:
+- title: Dataclasses
+  url: https://docs.python.org/3/library/dataclasses.html
+  source: python.org
+goals:
+- text: Model data with dataclasses
+  step: 1
+- text: Implement the methods that make objects behave like built-ins
+  step: 2
+steps:
+- short: Record
+  chapter: setup
+  title: Dataclasses
+  body:
+  - Annotate fields and the boilerplate is written for you.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: class
+    links: {}
+    flows: []
+- short: Behaviour
+  chapter: technique
+  title: Methods and properties
+  body:
+  - Keep the rules that protect the state next to the state.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: class
+      n1:
+        kind: service
+        x: 6.0
+        y: 2.6
+        label: instance
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+    flows:
+    - route:
+      - l0
+      kind: req
+- short: Protocols
+  chapter: insight
+  title: Duck typing with types
+  body:
+  - Code against what an object can do rather than what it inherits.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: class
+      n1:
+        kind: service
+        x: 6.0
+        y: 2.6
+        label: instance
+      n2:
+        kind: note
+        x: 12.0
+        y: 1.0
+        label: behaviour
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req

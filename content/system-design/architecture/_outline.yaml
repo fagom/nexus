@@ -1,0 +1,114 @@
+monolith-microservices:
+  title: Monolith vs Microservices
+  level: advanced
+  minutes: 20
+  summary: When splitting a system into services pays off, when it hurts, and how to draw service boundaries that don't need constant coordination.
+  goals:
+    - text: Weigh the benefits and costs of microservices honestly
+    - text: Draw service boundaries around business capabilities and data ownership
+  key_points:
+    - A modular monolith (one deployable, strict internal modules) is the right start for most teams.
+    - Microservices buy independent deploys, scaling and team autonomy; they cost network failures, distributed data, versioning, and a lot of platform work (CI/CD, observability, discovery).
+    - Each service owns its data; others go through its API or events — shared databases recreate the monolith with extra steps.
+    - Split along business capabilities (bounded contexts) and team boundaries (Conway's law), not technical layers.
+    - Migrate gradually with the strangler pattern — route one capability at a time to the new service.
+  videos:
+    - {youtube_id: qYhRvH9tJKw, title: "What is a MICROSERVICE ARCHITECTURE and what are its advantages?", channel: "Gaurav Sen"}
+    - {youtube_id: f6zXyq4VPP8, title: "Top 5 Most Used Architecture Patterns", channel: "ByteByteGo"}
+  further_reading:
+    - {title: "What does a typical microservice architecture look like?", url: "https://bytebytego.com/guides/what-does-a-typical-microservice-architecture-look-like", source: ByteByteGo}
+    - {title: "Is microservice architecture the silver bullet?", url: "https://bytebytego.com/guides/is-microservice-architecture-the-silver-bullet", source: ByteByteGo}
+  interview:
+    - q: A 30-engineer team wants to split their monolith into 40 microservices. What's your advice?
+      a: Ask what problem they're solving — deploy contention, scaling hotspots, team autonomy? 40 services for 30 people means everyone owns several services and pays the distributed-systems tax. Start with a modular monolith, extract the few capabilities with a clear reason (different scaling, release cadence or ownership), and invest in the platform first.
+      level: staff
+
+service-discovery:
+  title: Service Discovery and API Gateways
+  level: advanced
+  minutes: 15
+  summary: How services find each other when instances come and go, and what belongs in the gateway and service mesh rather than in every service.
+  goals:
+    - text: Compare client-side and server-side discovery
+    - text: Know what gateways and meshes take off application code
+  key_points:
+    - A registry (Consul, etcd, Kubernetes endpoints) tracks healthy instances; clients look them up (client-side) or call through a load balancer that does (server-side).
+    - Kubernetes services and DNS give basic server-side discovery for free.
+    - The API gateway handles edge concerns — auth, rate limits, routing, request shaping — for external traffic.
+    - A service mesh (sidecars such as Envoy) adds mTLS, retries, timeouts and telemetry between internal services without code changes, at the cost of operational complexity and latency.
+  videos:
+    - {youtube_id: PziYflu8cB8, title: "Kubernetes Explained in 100 Seconds", channel: "Fireship"}
+  further_reading:
+    - {title: "9 essential components of a production microservice application", url: "https://bytebytego.com/guides/9-essential-components-of-a-production-microservice-application", source: ByteByteGo}
+  interview:
+    - q: Should retries live in application code or the mesh?
+      a: Prefer one place, usually the mesh or a shared client library, with consistent budgets — retries scattered across code and mesh multiply. The application still decides which operations are idempotent and safe to retry.
+      level: advanced
+
+sagas-outbox:
+  title: Sagas and the Outbox Pattern
+  level: advanced
+  minutes: 25
+  summary: Keep data consistent across services without distributed transactions — sagas with compensations, orchestration vs choreography, and reliable event publishing.
+  goals:
+    - text: Model a multi-service workflow as a saga
+    - text: Publish events reliably with the transactional outbox
+  key_points:
+    - A saga is a sequence of local transactions; when a step fails, earlier steps are undone with compensating actions (refund, release stock).
+    - "**Orchestration**: a coordinator drives the steps (clear, central visibility). **Choreography**: services react to each other's events (loose coupling, harder to follow)."
+    - "Dual-write problem: updating your DB and publishing an event can't be atomic — one may happen without the other."
+    - "**Outbox**: write the event into an outbox table in the same DB transaction; a relay (polling or CDC) publishes it. Consumers dedupe because delivery is at-least-once."
+    - Durable workflow engines (Temporal, Step Functions) implement orchestration with retries and timers.
+  videos:
+    - {youtube_id: nH4qjmP2KEE, title: "Top 7 Most-Used Distributed System Patterns", channel: "ByteByteGo"}
+  further_reading:
+    - {title: "Orchestration vs choreography", url: "https://bytebytego.com/guides/orchestration-vs-choreography-microservices", source: ByteByteGo}
+  interview:
+    - q: Order placed → reserve stock → charge card → ship. The charge fails. What happens?
+      a: The saga runs compensations in reverse — release the stock reservation and mark the order failed, notifying the user. Each step and compensation must be idempotent because messages may be redelivered, and the saga state is persisted so it survives crashes.
+      level: advanced
+
+batch-stream:
+  title: Batch and Stream Processing
+  level: advanced
+  minutes: 20
+  summary: Process data in large scheduled batches or continuously as events arrive — windows, late data, exactly-once effects, and when each approach fits.
+  goals:
+    - text: Choose batch, micro-batch or streaming for a use case
+    - text: Explain windows, watermarks and late events
+  key_points:
+    - Batch (Spark, warehouse SQL) is simple, cheap and easy to recompute; latency is minutes to hours.
+    - Streaming (Flink, Kafka Streams) gives seconds of latency for alerts, fraud, live dashboards.
+    - Windows (tumbling, sliding, session) group events by event time; watermarks decide when a window is complete; late events need a policy.
+    - Exactly-once effects come from checkpointed state plus idempotent or transactional sinks.
+    - Kappa architecture (one streaming path, replay the log to recompute) often replaces Lambda (separate batch and speed layers).
+  videos:
+    - {youtube_id: rJHTK2TfZ1I, title: "What's an Event Driven System?", channel: "Gaurav Sen"}
+  further_reading:
+    - {title: "The ultimate Kafka 101", url: "https://bytebytego.com/guides/the-ultimate-kafka-101-you-cannot-miss", source: ByteByteGo}
+  interview:
+    - q: Why aggregate by event time rather than processing time?
+      a: Events arrive late and out of order (mobile clients offline, retries). Processing time would put them in the wrong window and make results depend on delays; event time with watermarks gives correct, reproducible results.
+      level: advanced
+
+cqrs-event-sourcing:
+  title: CQRS and Event Sourcing
+  level: advanced
+  minutes: 20
+  summary: Separate the write model from read models, and store changes as an append-only event history — powerful for audit and projections, costly in complexity.
+  goals:
+    - text: Explain CQRS and when separate read models help
+    - text: Know the benefits and traps of event sourcing
+  key_points:
+    - "CQRS: commands update a write model; queries read from denormalised read models built for each screen or API."
+    - "Event sourcing: state is the fold of an append-only event log; you get a full audit trail, time travel and the ability to build new projections later."
+    - Read models are eventually consistent — the UI must cope (e.g. show the user their own write optimistically).
+    - Costs include event schema evolution, snapshots for long streams, and harder ad-hoc queries.
+    - Use it where history is the domain (ledgers, orders, workflows), not everywhere.
+  further_reading:
+    - {title: "How do we incorporate event sourcing into systems?", url: "https://bytebytego.com/guides/how-do-we-incorporate-event-sourcing-into-the-systems", source: ByteByteGo}
+    - {title: "Differences in event sourcing system design", url: "https://bytebytego.com/guides/differences-in-event-sourcing-system-design", source: ByteByteGo}
+  interview:
+    - q: How do you change an event's schema in an event-sourced system?
+      a: Events are immutable, so you version them — add optional fields, introduce new event types, and upcast old versions when reading. Projections that need the change are rebuilt by replaying the log.
+      level: staff

@@ -1,0 +1,576 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    creator:
+      kind: client
+      x: 0
+      y: 0.4
+      label: creator
+      sub: resumable upload
+    raw:
+      kind: blob
+      x: 2.8
+      y: 0.4
+      label: originals
+    dag:
+      kind: panel
+      x: 5
+      y: -0.4
+      w: 4
+      h: 2.6
+      label: processing DAG
+      lines:
+      - split into 10 s chunks
+      - transcode ×12 in parallel
+      - package HLS/DASH
+      - moderation · thumbnails
+    seg:
+      kind: blob
+      x: 10.6
+      y: 0.4
+      label: segments + manifests
+    shield:
+      kind: cache
+      x: 10.6
+      y: 3
+      label: origin shield
+    cdn:
+      kind: cdn
+      x: 7.6
+      y: 4.4
+      label: CDN edges
+      sub: '>95% hits'
+    viewer:
+      kind: client
+      x: 4
+      y: 4.4
+      label: viewer
+      sub: ABR 480p ↔ 1080p
+  links:
+    a:
+      from: creator
+      to: raw
+    b:
+      from: raw
+      to: dag
+    c:
+      from: dag
+      to: seg
+    d:
+      from: seg
+      to: shield
+    e:
+      from: shield
+      to: cdn
+      style: dashed
+    f:
+      from: viewer
+      to: cdn
+      both: true
+  flows:
+  - route:
+    - a
+    - b
+    - c
+    kind: data
+    rate: 0.6
+  - route:
+    - f
+    kind: data
+    bounce: true
+    rate: 1.4
+    count: 2
+goals:
+- text: Design the upload and transcoding pipeline
+  step: 2
+- text: Explain adaptive bitrate streaming and CDN delivery
+  step: 5
+steps:
+- short: Upload
+  chapter: setup
+  title: A creator uploads a video
+  body:
+  - The original goes straight to object storage with resumable multipart upload.
+  scene:
+    entities:
+      creator:
+        kind: client
+        x: 0
+        y: 0.4
+        label: creator
+        sub: resumable upload
+      raw:
+        kind: blob
+        x: 2.8
+        y: 0.4
+        label: originals
+    links:
+      a:
+        from: creator
+        to: raw
+    flows:
+    - route:
+      - a
+      kind: data
+- short: Process
+  chapter: technique
+  title: A DAG of transcoding tasks
+  body:
+  - Split into segments, then encode them in parallel into several resolutions and codecs, plus thumbnails and captions.
+  changes:
+  - + transcoding pipeline
+  scene:
+    entities:
+      creator:
+        kind: client
+        x: 0
+        y: 0.4
+        label: creator
+        sub: resumable upload
+      raw:
+        kind: blob
+        x: 2.8
+        y: 0.4
+        label: originals
+      dag:
+        kind: panel
+        x: 5
+        y: -0.4
+        w: 4
+        h: 2.6
+        label: processing DAG
+        lines:
+        - split into 10 s chunks
+        - transcode ×12 in parallel
+        - package HLS/DASH
+        - moderation · thumbnails
+        state: new
+      seg:
+        kind: blob
+        x: 10.6
+        y: 0.4
+        label: segments + manifests
+        state: new
+    links:
+      a:
+        from: creator
+        to: raw
+      b:
+        from: raw
+        to: dag
+      c:
+        from: dag
+        to: seg
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: data
+- short: Watch
+  chapter: solution
+  title: Adaptive streaming
+  body:
+  - The player fetches a manifest, then small segments, switching quality as bandwidth changes.
+  scene:
+    entities:
+      creator:
+        kind: client
+        x: 0
+        y: 0.4
+        label: creator
+        sub: resumable upload
+      raw:
+        kind: blob
+        x: 2.8
+        y: 0.4
+        label: originals
+      dag:
+        kind: panel
+        x: 5
+        y: -0.4
+        w: 4
+        h: 2.6
+        label: processing DAG
+        lines:
+        - split into 10 s chunks
+        - transcode ×12 in parallel
+        - package HLS/DASH
+        - moderation · thumbnails
+      seg:
+        kind: blob
+        x: 10.6
+        y: 0.4
+        label: segments + manifests
+      cdn:
+        kind: cdn
+        x: 7.6
+        y: 4.4
+        label: CDN edges
+        sub: '>95% hits'
+        state: new
+      viewer:
+        kind: client
+        x: 4
+        y: 4.4
+        label: viewer
+        sub: ABR 480p ↔ 1080p
+        state: new
+    links:
+      a:
+        from: creator
+        to: raw
+      b:
+        from: raw
+        to: dag
+      c:
+        from: dag
+        to: seg
+      f:
+        from: viewer
+        to: cdn
+        both: true
+    flows:
+    - route:
+      - f
+      kind: req
+      bounce: true
+- short: CDN
+  chapter: technique
+  title: Bytes come from nearby
+  body:
+  - Popular segments are served at the edge. An origin shield collapses cache misses so storage isn't hammered.
+  scene:
+    entities:
+      creator:
+        kind: client
+        x: 0
+        y: 0.4
+        label: creator
+        sub: resumable upload
+      raw:
+        kind: blob
+        x: 2.8
+        y: 0.4
+        label: originals
+      dag:
+        kind: panel
+        x: 5
+        y: -0.4
+        w: 4
+        h: 2.6
+        label: processing DAG
+        lines:
+        - split into 10 s chunks
+        - transcode ×12 in parallel
+        - package HLS/DASH
+        - moderation · thumbnails
+      seg:
+        kind: blob
+        x: 10.6
+        y: 0.4
+        label: segments + manifests
+      shield:
+        kind: cache
+        x: 10.6
+        y: 3
+        label: origin shield
+        state: new
+      cdn:
+        kind: cdn
+        x: 7.6
+        y: 4.4
+        label: CDN edges
+        sub: '>95% hits'
+      viewer:
+        kind: client
+        x: 4
+        y: 4.4
+        label: viewer
+        sub: ABR 480p ↔ 1080p
+    links:
+      a:
+        from: creator
+        to: raw
+      b:
+        from: raw
+        to: dag
+      c:
+        from: dag
+        to: seg
+      d:
+        from: seg
+        to: shield
+      e:
+        from: shield
+        to: cdn
+        style: dashed
+      f:
+        from: viewer
+        to: cdn
+        both: true
+    flows:
+    - route:
+      - d
+      - e
+      kind: data
+    - route:
+      - f
+      kind: req
+      bounce: true
+- short: Cost
+  chapter: tradeoff
+  title: Egress dominates
+  body:
+  - 'Better codecs cost more compute and save bandwidth: worth it for popular videos, not for the long tail.'
+  callout:
+    kind: interview
+    text: Encode popular content more; store rarely watched originals cheaply.
+  scene:
+    entities:
+      creator:
+        kind: client
+        x: 0
+        y: 0.4
+        label: creator
+        sub: resumable upload
+      raw:
+        kind: blob
+        x: 2.8
+        y: 0.4
+        label: originals
+      dag:
+        kind: panel
+        x: 5
+        y: -0.4
+        w: 4
+        h: 2.6
+        label: processing DAG
+        lines:
+        - split into 10 s chunks
+        - transcode ×12 in parallel
+        - package HLS/DASH
+        - moderation · thumbnails
+      seg:
+        kind: blob
+        x: 10.6
+        y: 0.4
+        label: segments + manifests
+      shield:
+        kind: cache
+        x: 10.6
+        y: 3
+        label: origin shield
+      cdn:
+        kind: cdn
+        x: 7.6
+        y: 4.4
+        label: CDN edges
+        sub: '>95% hits'
+      viewer:
+        kind: client
+        x: 4
+        y: 4.4
+        label: viewer
+        sub: ABR 480p ↔ 1080p
+    links:
+      a:
+        from: creator
+        to: raw
+      b:
+        from: raw
+        to: dag
+      c:
+        from: dag
+        to: seg
+      d:
+        from: seg
+        to: shield
+      e:
+        from: shield
+        to: cdn
+        style: dashed
+      f:
+        from: viewer
+        to: cdn
+        both: true
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: data
+      rate: 0.6
+    - route:
+      - f
+      kind: data
+      bounce: true
+      rate: 1.4
+      count: 2
+- short: Parallel
+  chapter: technique
+  title: Encode segments independently
+  body:
+  - An hour of video finishes in minutes, and a failed segment is retried alone.
+  scene:
+    entities:
+      creator:
+        kind: client
+        x: 0
+        y: 0.4
+        label: creator
+        sub: resumable upload
+      raw:
+        kind: blob
+        x: 2.8
+        y: 0.4
+        label: originals
+      dag:
+        kind: panel
+        x: 5
+        y: -0.4
+        w: 4
+        h: 2.6
+        label: processing DAG
+        lines:
+        - split into 10 s chunks
+        - transcode ×12 in parallel
+        - package HLS/DASH
+        - moderation · thumbnails
+      seg:
+        kind: blob
+        x: 10.6
+        y: 0.4
+        label: segments + manifests
+      shield:
+        kind: cache
+        x: 10.6
+        y: 3
+        label: origin shield
+      cdn:
+        kind: cdn
+        x: 7.6
+        y: 4.4
+        label: CDN edges
+        sub: '>95% hits'
+      viewer:
+        kind: client
+        x: 4
+        y: 4.4
+        label: viewer
+        sub: ABR 480p ↔ 1080p
+    links:
+      a:
+        from: creator
+        to: raw
+      b:
+        from: raw
+        to: dag
+      c:
+        from: dag
+        to: seg
+      d:
+        from: seg
+        to: shield
+      e:
+        from: shield
+        to: cdn
+        style: dashed
+      f:
+        from: viewer
+        to: cdn
+        both: true
+    flows:
+    - route:
+      - a
+      kind: data
+    - route:
+      - a
+      - b
+      - c
+      kind: data
+- short: Tail
+  chapter: tradeoff
+  title: Spend compute where views are
+  body:
+  - Popular videos earn expensive codecs; cold ones keep fewer renditions.
+  callout:
+    kind: interview
+    text: Justify a new codec with egress saved against compute spent.
+  scene:
+    entities:
+      creator:
+        kind: client
+        x: 0
+        y: 0.4
+        label: creator
+        sub: resumable upload
+      raw:
+        kind: blob
+        x: 2.8
+        y: 0.4
+        label: originals
+      dag:
+        kind: panel
+        x: 5
+        y: -0.4
+        w: 4
+        h: 2.6
+        label: processing DAG
+        lines:
+        - split into 10 s chunks
+        - transcode ×12 in parallel
+        - package HLS/DASH
+        - moderation · thumbnails
+      seg:
+        kind: blob
+        x: 10.6
+        y: 0.4
+        label: segments + manifests
+      shield:
+        kind: cache
+        x: 10.6
+        y: 3
+        label: origin shield
+      cdn:
+        kind: cdn
+        x: 7.6
+        y: 4.4
+        label: CDN edges
+        sub: '>95% hits'
+      viewer:
+        kind: client
+        x: 4
+        y: 4.4
+        label: viewer
+        sub: ABR 480p ↔ 1080p
+    links:
+      a:
+        from: creator
+        to: raw
+      b:
+        from: raw
+        to: dag
+      c:
+        from: dag
+        to: seg
+      d:
+        from: seg
+        to: shield
+      e:
+        from: shield
+        to: cdn
+        style: dashed
+      f:
+        from: viewer
+        to: cdn
+        both: true
+    flows:
+    - route:
+      - d
+      - e
+      kind: data
+    - route:
+      - f
+      kind: req
+      bounce: true

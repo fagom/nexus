@@ -1,0 +1,603 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    dev:
+      kind: client
+      x: 0.0
+      y: 2.0
+      label: release
+    pipe:
+      kind: gateway
+      x: 3.0
+      y: 2.0
+      label: pipeline
+    can:
+      kind: server
+      x: 6.5
+      y: 0.0
+      label: canary 5%
+    ctl:
+      kind: server
+      x: 6.5
+      y: 2.4
+      label: control
+      sub: old version
+    rest:
+      kind: server
+      x: 6.5
+      y: 4.8
+      label: rest of fleet
+    judge:
+      kind: search
+      x: 10.0
+      y: 1.2
+      label: analysis
+    flag:
+      kind: service
+      x: 3.0
+      y: 4.8
+      label: flag service
+    oncall:
+      kind: client
+      x: 10.0
+      y: 4.8
+      label: on-call
+  links:
+    a:
+      from: dev
+      to: pipe
+    b:
+      from: pipe
+      to: can
+    c:
+      from: pipe
+      to: ctl
+      style: faint
+    d:
+      from: pipe
+      to: rest
+    e:
+      from: can
+      to: judge
+      label: metrics
+    f:
+      from: ctl
+      to: judge
+      label: metrics
+    g:
+      from: flag
+      to: rest
+      style: dashed
+    h:
+      from: judge
+      to: oncall
+      style: dashed
+      label: page
+    i:
+      from: judge
+      to: pipe
+      style: dashed
+      label: promote / revert
+  flows: []
+title: Safe Global Deploys and Incidents
+level: staff
+minutes: 35
+summary: Canaries, staged waves, reversible migrations and how to run the incident when something slips through.
+key_points:
+- Blast radius is exposure times time to revert.
+- Compare canary with a concurrent control and with SLOs.
+- Expand, migrate, contract for schema changes.
+- Separate deploy from release with flags.
+- Mitigate first, then diagnose; review without blame.
+interview:
+- q: Why not compare with last week?
+  a: Traffic and dependencies change with time; a concurrent control removes that.
+  level: advanced
+- q: How do you roll back a schema change?
+  a: You design it as expand/contract so the old code still works at every step.
+  level: advanced
+further_reading:
+- title: Canarying Releases
+  url: https://sre.google/workbook/canarying-releases/
+  source: Google SRE
+goals:
+- text: Bound blast radius with staged rollout
+  step: 2
+- text: Judge a canary against a control
+  step: 4
+- text: Keep every change reversible
+  step: 5
+steps:
+- short: Risk
+  chapter: setup
+  title: Most outages start with a change
+  body:
+  - Every release and config push is a chance to break production.
+  scene:
+    entities:
+      dev:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: release
+      pipe:
+        kind: gateway
+        x: 3.0
+        y: 2.0
+        label: pipeline
+      rest:
+        kind: server
+        x: 6.5
+        y: 4.8
+        label: rest of fleet
+    links:
+      a:
+        from: dev
+        to: pipe
+      d:
+        from: pipe
+        to: rest
+    flows:
+    - route:
+      - a
+      - d
+      kind: req
+- short: Canary
+  chapter: solution
+  title: Expose a few first
+  body:
+  - Five percent gets the new version. A 20% failure there is only 1% overall.
+  changes:
+  - + canary stage
+  scene:
+    entities:
+      dev:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: release
+      pipe:
+        kind: gateway
+        x: 3.0
+        y: 2.0
+        label: pipeline
+      can:
+        kind: server
+        x: 6.5
+        y: 0.0
+        label: canary 5%
+        state: new
+      ctl:
+        kind: server
+        x: 6.5
+        y: 2.4
+        label: control
+        sub: old version
+        state: new
+      rest:
+        kind: server
+        x: 6.5
+        y: 4.8
+        label: rest of fleet
+    links:
+      a:
+        from: dev
+        to: pipe
+      b:
+        from: pipe
+        to: can
+      c:
+        from: pipe
+        to: ctl
+        style: faint
+      d:
+        from: pipe
+        to: rest
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+- short: Judge
+  chapter: technique
+  title: Compare with a control
+  body:
+  - Error rate, latency and crashes, canary against old version, at the same time, plus absolute SLOs.
+  callout:
+    kind: warning
+    text: Missing metrics must count as failure.
+  scene:
+    entities:
+      dev:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: release
+      pipe:
+        kind: gateway
+        x: 3.0
+        y: 2.0
+        label: pipeline
+      can:
+        kind: server
+        x: 6.5
+        y: 0.0
+        label: canary 5%
+      ctl:
+        kind: server
+        x: 6.5
+        y: 2.4
+        label: control
+        sub: old version
+      rest:
+        kind: server
+        x: 6.5
+        y: 4.8
+        label: rest of fleet
+      judge:
+        kind: search
+        x: 10.0
+        y: 1.2
+        label: analysis
+        state: new
+    links:
+      a:
+        from: dev
+        to: pipe
+      b:
+        from: pipe
+        to: can
+      c:
+        from: pipe
+        to: ctl
+        style: faint
+      d:
+        from: pipe
+        to: rest
+      e:
+        from: can
+        to: judge
+        label: metrics
+      f:
+        from: ctl
+        to: judge
+        label: metrics
+      i:
+        from: judge
+        to: pipe
+        style: dashed
+        label: promote / revert
+    flows:
+    - route:
+      - e
+      kind: data
+    - route:
+      - f
+      kind: data
+- short: Waves
+  chapter: technique
+  title: Grow, bake, repeat
+  body:
+  - Zone, region, then the world, with soak time so slow leaks can show.
+  scene:
+    entities:
+      dev:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: release
+      pipe:
+        kind: gateway
+        x: 3.0
+        y: 2.0
+        label: pipeline
+      can:
+        kind: server
+        x: 6.5
+        y: 0.0
+        label: canary 5%
+      ctl:
+        kind: server
+        x: 6.5
+        y: 2.4
+        label: control
+        sub: old version
+      rest:
+        kind: server
+        x: 6.5
+        y: 4.8
+        label: rest of fleet
+      judge:
+        kind: search
+        x: 10.0
+        y: 1.2
+        label: analysis
+    links:
+      a:
+        from: dev
+        to: pipe
+      b:
+        from: pipe
+        to: can
+      c:
+        from: pipe
+        to: ctl
+        style: faint
+      d:
+        from: pipe
+        to: rest
+      e:
+        from: can
+        to: judge
+        label: metrics
+      f:
+        from: ctl
+        to: judge
+        label: metrics
+      i:
+        from: judge
+        to: pipe
+        style: dashed
+        label: promote / revert
+    flows:
+    - route:
+      - i
+      - b
+      kind: req
+    - route:
+      - d
+      kind: req
+- short: Reversible
+  chapter: tradeoff
+  title: Old code must survive new data
+  body:
+  - Add, dual-write, backfill, switch, and only then remove.
+  callout:
+    kind: interview
+    text: 'Ask of any change: how do we undo it at step three?'
+  scene:
+    entities:
+      dev:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: release
+      pipe:
+        kind: gateway
+        x: 3.0
+        y: 2.0
+        label: pipeline
+      can:
+        kind: server
+        x: 6.5
+        y: 0.0
+        label: canary 5%
+      ctl:
+        kind: server
+        x: 6.5
+        y: 2.4
+        label: control
+        sub: old version
+      rest:
+        kind: server
+        x: 6.5
+        y: 4.8
+        label: rest of fleet
+        tags:
+        - text: expand → contract
+          tone: blue
+      judge:
+        kind: search
+        x: 10.0
+        y: 1.2
+        label: analysis
+    links:
+      a:
+        from: dev
+        to: pipe
+      b:
+        from: pipe
+        to: can
+      c:
+        from: pipe
+        to: ctl
+        style: faint
+      d:
+        from: pipe
+        to: rest
+      e:
+        from: can
+        to: judge
+        label: metrics
+      f:
+        from: ctl
+        to: judge
+        label: metrics
+      i:
+        from: judge
+        to: pipe
+        style: dashed
+        label: promote / revert
+    flows:
+    - route:
+      - d
+      kind: req
+- short: Release
+  chapter: insight
+  title: Deploy dark, turn on later
+  body:
+  - A flag exposes the feature by percentage and turns it off in seconds.
+  scene:
+    entities:
+      dev:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: release
+      pipe:
+        kind: gateway
+        x: 3.0
+        y: 2.0
+        label: pipeline
+      can:
+        kind: server
+        x: 6.5
+        y: 0.0
+        label: canary 5%
+      ctl:
+        kind: server
+        x: 6.5
+        y: 2.4
+        label: control
+        sub: old version
+      rest:
+        kind: server
+        x: 6.5
+        y: 4.8
+        label: rest of fleet
+      judge:
+        kind: search
+        x: 10.0
+        y: 1.2
+        label: analysis
+      flag:
+        kind: service
+        x: 3.0
+        y: 4.8
+        label: flag service
+        state: new
+    links:
+      a:
+        from: dev
+        to: pipe
+      b:
+        from: pipe
+        to: can
+      c:
+        from: pipe
+        to: ctl
+        style: faint
+      d:
+        from: pipe
+        to: rest
+      e:
+        from: can
+        to: judge
+        label: metrics
+      f:
+        from: ctl
+        to: judge
+        label: metrics
+      g:
+        from: flag
+        to: rest
+        style: dashed
+      i:
+        from: judge
+        to: pipe
+        style: dashed
+        label: promote / revert
+    flows:
+    - route:
+      - g
+      kind: ping
+- short: Incident
+  chapter: solution
+  title: Mitigate first
+  body:
+  - Revert or drain, name a commander, keep a timeline, then fix what made the mistake possible.
+  callout:
+    kind: staff
+    text: A blameless review ends in a system change with an owner, not "be more careful".
+  scene:
+    entities:
+      dev:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: release
+      pipe:
+        kind: gateway
+        x: 3.0
+        y: 2.0
+        label: pipeline
+      can:
+        kind: server
+        x: 6.5
+        y: 0.0
+        label: canary 5%
+        state: dead
+      ctl:
+        kind: server
+        x: 6.5
+        y: 2.4
+        label: control
+        sub: old version
+      rest:
+        kind: server
+        x: 6.5
+        y: 4.8
+        label: rest of fleet
+      judge:
+        kind: search
+        x: 10.0
+        y: 1.2
+        label: analysis
+        state: hot
+      flag:
+        kind: service
+        x: 3.0
+        y: 4.8
+        label: flag service
+      oncall:
+        kind: client
+        x: 10.0
+        y: 4.8
+        label: on-call
+        state: new
+    links:
+      a:
+        from: dev
+        to: pipe
+      b:
+        from: pipe
+        to: can
+      c:
+        from: pipe
+        to: ctl
+        style: faint
+      d:
+        from: pipe
+        to: rest
+      e:
+        from: can
+        to: judge
+        label: metrics
+      f:
+        from: ctl
+        to: judge
+        label: metrics
+      g:
+        from: flag
+        to: rest
+        style: dashed
+      h:
+        from: judge
+        to: oncall
+        style: dashed
+        label: page
+      i:
+        from: judge
+        to: pipe
+        style: dashed
+        label: promote / revert
+    flows:
+    - route:
+      - e
+      kind: err
+    - route:
+      - h
+      kind: err
+    - route:
+      - i
+      kind: req

@@ -1,0 +1,771 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    posts:
+      kind: service
+      x: 0.0
+      y: 1.0
+      label: new posts
+    q:
+      kind: stream
+      x: 3.0
+      y: 1.0
+      label: stream
+    idx:
+      kind: worker
+      x: 6.0
+      y: 1.0
+      label: indexers
+    s1:
+      kind: search
+      x: 10.0
+      y: 0.0
+      label: shard 1
+    s2:
+      kind: search
+      x: 10.0
+      y: 2.4
+      label: shard 2
+    arch:
+      kind: blob
+      x: 10.0
+      y: 5.0
+      label: archive
+      sub: on disk
+    user:
+      kind: client
+      x: 0.0
+      y: 4.0
+      label: searcher
+    router:
+      kind: gateway
+      x: 3.5
+      y: 4.0
+      label: query router
+    cache:
+      kind: cache
+      x: 6.5
+      y: 4.0
+      label: result cache
+  links:
+    a:
+      from: posts
+      to: q
+    b:
+      from: q
+      to: idx
+    c:
+      from: idx
+      to: s1
+    d:
+      from: idx
+      to: s2
+    e:
+      from: user
+      to: router
+      both: true
+    f:
+      from: router
+      to: cache
+      both: true
+    g:
+      from: router
+      to: s1
+      both: true
+    h:
+      from: router
+      to: s2
+      both: true
+    i:
+      from: router
+      to: arch
+      style: dashed
+      label: older
+  flows: []
+title: Real-time Search
+level: staff
+minutes: 40
+summary: Make posts searchable within seconds — append-only inverted index segments, sharding, ranking recent content
+  and event spikes.
+key_points:
+- Time-ordered ids keep posting lists sorted; read from the newest end.
+- One mutable segment, older ones frozen and compact.
+- Shard by document and time; merge with deadlines.
+- Keep changing signals outside the postings.
+- A one-second result cache absorbs event spikes.
+interview:
+- q: Why shard by document rather than term?
+  a: Even load and cheap writes; term sharding creates hot terms and expensive cross-shard intersections.
+  level: advanced
+- q: A post is deleted. When does it vanish?
+  a: Immediately at render time by checking state; the index catches up shortly after.
+  level: advanced
+goals:
+- text: Build an inverted index that is written while it is read
+  step: 2
+- text: Choose sharding and tiering
+  step: 4
+- text: Rank fresh content and survive spikes
+  step: 6
+steps:
+- short: Goal
+  chapter: setup
+  title: Searchable in seconds
+  body:
+  - The index is written as hard as it is read, and newest matters most.
+  scene:
+    entities:
+      posts:
+        kind: service
+        x: 0.0
+        y: 1.0
+        label: new posts
+      user:
+        kind: client
+        x: 0.0
+        y: 4.0
+        label: searcher
+      router:
+        kind: gateway
+        x: 3.5
+        y: 4.0
+        label: query router
+    links:
+      e:
+        from: user
+        to: router
+        both: true
+    flows: []
+- short: Ingest
+  chapter: technique
+  title: Stream into indexers
+  body:
+  - Posts flow through a log to indexers, which append to each shard's active segment.
+  changes:
+  - + real-time indexing pipeline
+  scene:
+    entities:
+      posts:
+        kind: service
+        x: 0.0
+        y: 1.0
+        label: new posts
+      q:
+        kind: stream
+        x: 3.0
+        y: 1.0
+        label: stream
+        state: new
+      idx:
+        kind: worker
+        x: 6.0
+        y: 1.0
+        label: indexers
+        state: new
+      s1:
+        kind: search
+        x: 10.0
+        y: 0.0
+        label: shard 1
+        state: new
+      s2:
+        kind: search
+        x: 10.0
+        y: 2.4
+        label: shard 2
+        state: new
+      user:
+        kind: client
+        x: 0.0
+        y: 4.0
+        label: searcher
+      router:
+        kind: gateway
+        x: 3.5
+        y: 4.0
+        label: query router
+    links:
+      a:
+        from: posts
+        to: q
+      b:
+        from: q
+        to: idx
+      c:
+        from: idx
+        to: s1
+      d:
+        from: idx
+        to: s2
+      e:
+        from: user
+        to: router
+        both: true
+      g:
+        from: router
+        to: s1
+        both: true
+      h:
+        from: router
+        to: s2
+        both: true
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: data
+    - route:
+      - a
+      - b
+      - d
+      kind: data
+- short: Segments
+  chapter: solution
+  title: Append, then freeze
+  body:
+  - Ids rise with time, so posting lists stay sorted. Readers walk backwards and stop early; full segments are compacted
+    and frozen.
+  scene:
+    entities:
+      posts:
+        kind: service
+        x: 0.0
+        y: 1.0
+        label: new posts
+      q:
+        kind: stream
+        x: 3.0
+        y: 1.0
+        label: stream
+      idx:
+        kind: worker
+        x: 6.0
+        y: 1.0
+        label: indexers
+      s1:
+        kind: search
+        x: 10.0
+        y: 0.0
+        label: shard 1
+        tags:
+        - text: 1 active + frozen
+          tone: blue
+      s2:
+        kind: search
+        x: 10.0
+        y: 2.4
+        label: shard 2
+      user:
+        kind: client
+        x: 0.0
+        y: 4.0
+        label: searcher
+      router:
+        kind: gateway
+        x: 3.5
+        y: 4.0
+        label: query router
+    links:
+      a:
+        from: posts
+        to: q
+      b:
+        from: q
+        to: idx
+      c:
+        from: idx
+        to: s1
+      d:
+        from: idx
+        to: s2
+      e:
+        from: user
+        to: router
+        both: true
+      g:
+        from: router
+        to: s1
+        both: true
+      h:
+        from: router
+        to: s2
+        both: true
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: data
+- short: Query
+  chapter: technique
+  title: Scatter and merge
+  body:
+  - Every shard answers with its best; the router merges and re-ranks.
+  scene:
+    entities:
+      posts:
+        kind: service
+        x: 0.0
+        y: 1.0
+        label: new posts
+      q:
+        kind: stream
+        x: 3.0
+        y: 1.0
+        label: stream
+      idx:
+        kind: worker
+        x: 6.0
+        y: 1.0
+        label: indexers
+      s1:
+        kind: search
+        x: 10.0
+        y: 0.0
+        label: shard 1
+      s2:
+        kind: search
+        x: 10.0
+        y: 2.4
+        label: shard 2
+      user:
+        kind: client
+        x: 0.0
+        y: 4.0
+        label: searcher
+      router:
+        kind: gateway
+        x: 3.5
+        y: 4.0
+        label: query router
+    links:
+      a:
+        from: posts
+        to: q
+      b:
+        from: q
+        to: idx
+      c:
+        from: idx
+        to: s1
+      d:
+        from: idx
+        to: s2
+      e:
+        from: user
+        to: router
+        both: true
+      g:
+        from: router
+        to: s1
+        both: true
+      h:
+        from: router
+        to: s2
+        both: true
+    flows:
+    - route:
+      - e
+      kind: req
+      bounce: true
+    - route:
+      - g
+      kind: req
+      bounce: true
+    - route:
+      - h
+      kind: req
+      bounce: true
+- short: Tiers
+  chapter: tradeoff
+  title: Recent in memory, history on disk
+  body:
+  - Most queries are satisfied by the newest data and never touch the archive.
+  scene:
+    entities:
+      posts:
+        kind: service
+        x: 0.0
+        y: 1.0
+        label: new posts
+      q:
+        kind: stream
+        x: 3.0
+        y: 1.0
+        label: stream
+      idx:
+        kind: worker
+        x: 6.0
+        y: 1.0
+        label: indexers
+      s1:
+        kind: search
+        x: 10.0
+        y: 0.0
+        label: shard 1
+      s2:
+        kind: search
+        x: 10.0
+        y: 2.4
+        label: shard 2
+      arch:
+        kind: blob
+        x: 10.0
+        y: 5.0
+        label: archive
+        sub: on disk
+        state: new
+      user:
+        kind: client
+        x: 0.0
+        y: 4.0
+        label: searcher
+      router:
+        kind: gateway
+        x: 3.5
+        y: 4.0
+        label: query router
+    links:
+      a:
+        from: posts
+        to: q
+      b:
+        from: q
+        to: idx
+      c:
+        from: idx
+        to: s1
+      d:
+        from: idx
+        to: s2
+      e:
+        from: user
+        to: router
+        both: true
+      g:
+        from: router
+        to: s1
+        both: true
+      h:
+        from: router
+        to: s2
+        both: true
+      i:
+        from: router
+        to: arch
+        style: dashed
+        label: older
+    flows:
+    - route:
+      - e
+      kind: req
+    - route:
+      - g
+      kind: req
+    - route:
+      - h
+      kind: req
+    - route:
+      - i
+      kind: req
+- short: Rank
+  chapter: insight
+  title: Signals change by the second
+  body:
+  - Recency, live engagement and author quality, kept beside the index and re-read at query time.
+  scene:
+    entities:
+      posts:
+        kind: service
+        x: 0.0
+        y: 1.0
+        label: new posts
+      q:
+        kind: stream
+        x: 3.0
+        y: 1.0
+        label: stream
+      idx:
+        kind: worker
+        x: 6.0
+        y: 1.0
+        label: indexers
+      s1:
+        kind: search
+        x: 10.0
+        y: 0.0
+        label: shard 1
+      s2:
+        kind: search
+        x: 10.0
+        y: 2.4
+        label: shard 2
+      arch:
+        kind: blob
+        x: 10.0
+        y: 5.0
+        label: archive
+        sub: on disk
+      user:
+        kind: client
+        x: 0.0
+        y: 4.0
+        label: searcher
+      router:
+        kind: gateway
+        x: 3.5
+        y: 4.0
+        label: query router
+      cache:
+        kind: cache
+        x: 6.5
+        y: 4.0
+        label: result cache
+        state: new
+    links:
+      a:
+        from: posts
+        to: q
+      b:
+        from: q
+        to: idx
+      c:
+        from: idx
+        to: s1
+      d:
+        from: idx
+        to: s2
+      e:
+        from: user
+        to: router
+        both: true
+      f:
+        from: router
+        to: cache
+        both: true
+      g:
+        from: router
+        to: s1
+        both: true
+      h:
+        from: router
+        to: s2
+        both: true
+      i:
+        from: router
+        to: arch
+        style: dashed
+        label: older
+    flows:
+    - route:
+      - e
+      kind: req
+      bounce: true
+    - route:
+      - g
+      kind: req
+      bounce: true
+    - route:
+      - h
+      kind: req
+      bounce: true
+- short: Spike
+  chapter: solution
+  title: Everyone searches the same thing
+  body:
+  - Cache results for a second or two, hedge slow shards and return partial answers.
+  callout:
+    kind: interview
+    text: 'Quote the saving: a one-second cache on a 10k QPS query removes almost all of it.'
+  scene:
+    entities:
+      posts:
+        kind: service
+        x: 0.0
+        y: 1.0
+        label: new posts
+      q:
+        kind: stream
+        x: 3.0
+        y: 1.0
+        label: stream
+      idx:
+        kind: worker
+        x: 6.0
+        y: 1.0
+        label: indexers
+      s1:
+        kind: search
+        x: 10.0
+        y: 0.0
+        label: shard 1
+      s2:
+        kind: search
+        x: 10.0
+        y: 2.4
+        label: shard 2
+      arch:
+        kind: blob
+        x: 10.0
+        y: 5.0
+        label: archive
+        sub: on disk
+      user:
+        kind: client
+        x: 0.0
+        y: 4.0
+        label: searcher
+      router:
+        kind: gateway
+        x: 3.5
+        y: 4.0
+        label: query router
+        state: hot
+      cache:
+        kind: cache
+        x: 6.5
+        y: 4.0
+        label: result cache
+    links:
+      a:
+        from: posts
+        to: q
+      b:
+        from: q
+        to: idx
+      c:
+        from: idx
+        to: s1
+      d:
+        from: idx
+        to: s2
+      e:
+        from: user
+        to: router
+        both: true
+      f:
+        from: router
+        to: cache
+        both: true
+      g:
+        from: router
+        to: s1
+        both: true
+      h:
+        from: router
+        to: s2
+        both: true
+      i:
+        from: router
+        to: arch
+        style: dashed
+        label: older
+    flows:
+    - route:
+      - e
+      kind: req
+      bounce: true
+    - route:
+      - f
+      kind: req
+      bounce: true
+- short: Loss
+  chapter: problem
+  title: A shard is gone
+  body:
+  - Use replicas, and keep the stream long enough to rebuild.
+  callout:
+    kind: warning
+    text: Check visibility at render time; never rely on the index for deletes.
+  scene:
+    entities:
+      posts:
+        kind: service
+        x: 0.0
+        y: 1.0
+        label: new posts
+      q:
+        kind: stream
+        x: 3.0
+        y: 1.0
+        label: stream
+      idx:
+        kind: worker
+        x: 6.0
+        y: 1.0
+        label: indexers
+      s1:
+        kind: search
+        x: 10.0
+        y: 0.0
+        label: shard 1
+      s2:
+        kind: search
+        x: 10.0
+        y: 2.4
+        label: shard 2
+        state: dead
+      arch:
+        kind: blob
+        x: 10.0
+        y: 5.0
+        label: archive
+        sub: on disk
+      user:
+        kind: client
+        x: 0.0
+        y: 4.0
+        label: searcher
+      router:
+        kind: gateway
+        x: 3.5
+        y: 4.0
+        label: query router
+      cache:
+        kind: cache
+        x: 6.5
+        y: 4.0
+        label: result cache
+    links:
+      a:
+        from: posts
+        to: q
+      b:
+        from: q
+        to: idx
+      c:
+        from: idx
+        to: s1
+      d:
+        from: idx
+        to: s2
+      e:
+        from: user
+        to: router
+        both: true
+      f:
+        from: router
+        to: cache
+        both: true
+      g:
+        from: router
+        to: s1
+        both: true
+      h:
+        from: router
+        to: s2
+        both: true
+      i:
+        from: router
+        to: arch
+        style: dashed
+        label: older
+    flows:
+    - route:
+      - e
+      kind: req
+    - route:
+      - g
+      kind: req
+      bounce: true

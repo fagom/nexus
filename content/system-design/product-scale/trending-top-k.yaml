@@ -1,0 +1,662 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    ev:
+      kind: service
+      x: 0.0
+      y: 2.5
+      label: events
+    log:
+      kind: stream
+      x: 3.0
+      y: 2.5
+      label: log
+      sub: by term
+    p1:
+      kind: worker
+      x: 6.5
+      y: 0.8
+      label: processor 1
+      sub: sketch + heap
+    p2:
+      kind: worker
+      x: 6.5
+      y: 4.2
+      label: processor 2
+    agg:
+      kind: service
+      x: 10.0
+      y: 2.5
+      label: aggregator
+    res:
+      kind: cache
+      x: 13.0
+      y: 2.5
+      label: results
+    base:
+      kind: db
+      x: 10.0
+      y: 5.2
+      label: baselines
+    wh:
+      kind: blob
+      x: 3.0
+      y: 5.2
+      label: warehouse
+  links:
+    a:
+      from: ev
+      to: log
+    b:
+      from: log
+      to: p1
+    c:
+      from: log
+      to: p2
+    d:
+      from: p1
+      to: agg
+    e:
+      from: p2
+      to: agg
+    f:
+      from: agg
+      to: res
+    g:
+      from: base
+      to: agg
+    h:
+      from: log
+      to: wh
+      style: dashed
+      label: exact recompute
+  flows: []
+title: Trending and Top-K
+level: advanced
+minutes: 35
+summary: Heavy hitters over sliding windows — partitioned counting, Count-Min sketches, what "trending" really means
+  and abuse.
+key_points:
+- Partition by key so each partition's top K is meaningful.
+- Count-Min overestimates only; sketches merge by addition.
+- Per-minute buckets give sliding windows.
+- Trending compares current rate to a baseline.
+- Count distinct users to resist manipulation.
+interview:
+- q: Why can't random partitioning work with local top-K?
+  a: A key's count is split, so it may miss every local list while being globally large.
+  level: advanced
+- q: How would you support arbitrary time ranges?
+  a: Store per-minute sketches, roll up to hours and days, merge the needed ones.
+  level: advanced
+goals:
+- text: Give the exact design, then approximate it
+  step: 2
+- text: Maintain sliding windows with mergeable sketches
+  step: 4
+- text: Score unusual activity rather than raw popularity
+  step: 6
+steps:
+- short: Ask
+  chapter: setup
+  title: Top 10 in the last hour
+  body:
+  - Millions of events a second and a hundred million distinct terms.
+  scene:
+    entities:
+      ev:
+        kind: service
+        x: 0.0
+        y: 2.5
+        label: events
+      res:
+        kind: cache
+        x: 13.0
+        y: 2.5
+        label: results
+    links: {}
+    flows: []
+- short: Exact
+  chapter: technique
+  title: Partition by term
+  body:
+  - All occurrences of a term meet in one place, so local top lists can be merged correctly.
+  scene:
+    entities:
+      ev:
+        kind: service
+        x: 0.0
+        y: 2.5
+        label: events
+      log:
+        kind: stream
+        x: 3.0
+        y: 2.5
+        label: log
+        sub: by term
+        state: new
+      p1:
+        kind: worker
+        x: 6.5
+        y: 0.8
+        label: processor 1
+        sub: sketch + heap
+        state: new
+      p2:
+        kind: worker
+        x: 6.5
+        y: 4.2
+        label: processor 2
+        state: new
+      agg:
+        kind: service
+        x: 10.0
+        y: 2.5
+        label: aggregator
+        state: new
+      res:
+        kind: cache
+        x: 13.0
+        y: 2.5
+        label: results
+    links:
+      a:
+        from: ev
+        to: log
+      b:
+        from: log
+        to: p1
+      c:
+        from: log
+        to: p2
+      d:
+        from: p1
+        to: agg
+      e:
+        from: p2
+        to: agg
+      f:
+        from: agg
+        to: res
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      kind: data
+    - route:
+      - a
+      - c
+      - e
+      kind: data
+    - route:
+      - f
+      kind: req
+- short: Sketch
+  chapter: solution
+  title: Fixed memory, small overcount
+  body:
+  - A few rows of counters estimate any term's count; a heap keeps the leaders.
+  changes:
+  - + Count-Min plus heap
+  scene:
+    entities:
+      ev:
+        kind: service
+        x: 0.0
+        y: 2.5
+        label: events
+      log:
+        kind: stream
+        x: 3.0
+        y: 2.5
+        label: log
+        sub: by term
+      p1:
+        kind: worker
+        x: 6.5
+        y: 0.8
+        label: processor 1
+        sub: sketch + heap
+        tags:
+        - text: d × w counters
+          tone: blue
+      p2:
+        kind: worker
+        x: 6.5
+        y: 4.2
+        label: processor 2
+      agg:
+        kind: service
+        x: 10.0
+        y: 2.5
+        label: aggregator
+      res:
+        kind: cache
+        x: 13.0
+        y: 2.5
+        label: results
+    links:
+      a:
+        from: ev
+        to: log
+      b:
+        from: log
+        to: p1
+      c:
+        from: log
+        to: p2
+      d:
+        from: p1
+        to: agg
+      e:
+        from: p2
+        to: agg
+      f:
+        from: agg
+        to: res
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+    - route:
+      - a
+      - c
+      kind: data
+- short: Windows
+  chapter: technique
+  title: One bucket per minute
+  body:
+  - Sum the last sixty; drop the oldest.
+  scene:
+    entities:
+      ev:
+        kind: service
+        x: 0.0
+        y: 2.5
+        label: events
+      log:
+        kind: stream
+        x: 3.0
+        y: 2.5
+        label: log
+        sub: by term
+      p1:
+        kind: worker
+        x: 6.5
+        y: 0.8
+        label: processor 1
+        sub: sketch + heap
+      p2:
+        kind: worker
+        x: 6.5
+        y: 4.2
+        label: processor 2
+      agg:
+        kind: service
+        x: 10.0
+        y: 2.5
+        label: aggregator
+      res:
+        kind: cache
+        x: 13.0
+        y: 2.5
+        label: results
+    links:
+      a:
+        from: ev
+        to: log
+      b:
+        from: log
+        to: p1
+      c:
+        from: log
+        to: p2
+      d:
+        from: p1
+        to: agg
+      e:
+        from: p2
+        to: agg
+      f:
+        from: agg
+        to: res
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      kind: req
+    - route:
+      - a
+      - c
+      - e
+      kind: req
+    - route:
+      - f
+      kind: req
+- short: Unusual
+  chapter: insight
+  title: Trending is not popular
+  body:
+  - Compare with what is normal for the term, with a floor so tiny numbers don't win.
+  scene:
+    entities:
+      ev:
+        kind: service
+        x: 0.0
+        y: 2.5
+        label: events
+      log:
+        kind: stream
+        x: 3.0
+        y: 2.5
+        label: log
+        sub: by term
+      p1:
+        kind: worker
+        x: 6.5
+        y: 0.8
+        label: processor 1
+        sub: sketch + heap
+      p2:
+        kind: worker
+        x: 6.5
+        y: 4.2
+        label: processor 2
+      agg:
+        kind: service
+        x: 10.0
+        y: 2.5
+        label: aggregator
+      res:
+        kind: cache
+        x: 13.0
+        y: 2.5
+        label: results
+      base:
+        kind: db
+        x: 10.0
+        y: 5.2
+        label: baselines
+        state: new
+    links:
+      a:
+        from: ev
+        to: log
+      b:
+        from: log
+        to: p1
+      c:
+        from: log
+        to: p2
+      d:
+        from: p1
+        to: agg
+      e:
+        from: p2
+        to: agg
+      f:
+        from: agg
+        to: res
+      g:
+        from: base
+        to: agg
+    flows:
+    - route:
+      - g
+      kind: data
+    - route:
+      - f
+      kind: req
+- short: Skew
+  chapter: problem
+  title: One term floods a partition
+  body:
+  - Pre-aggregate at the source or split the key and add the parts later.
+  scene:
+    entities:
+      ev:
+        kind: service
+        x: 0.0
+        y: 2.5
+        label: events
+      log:
+        kind: stream
+        x: 3.0
+        y: 2.5
+        label: log
+        sub: by term
+      p1:
+        kind: worker
+        x: 6.5
+        y: 0.8
+        label: processor 1
+        sub: sketch + heap
+        state: hot
+      p2:
+        kind: worker
+        x: 6.5
+        y: 4.2
+        label: processor 2
+      agg:
+        kind: service
+        x: 10.0
+        y: 2.5
+        label: aggregator
+      res:
+        kind: cache
+        x: 13.0
+        y: 2.5
+        label: results
+      base:
+        kind: db
+        x: 10.0
+        y: 5.2
+        label: baselines
+      wh:
+        kind: blob
+        x: 3.0
+        y: 5.2
+        label: warehouse
+        state: new
+    links:
+      a:
+        from: ev
+        to: log
+      b:
+        from: log
+        to: p1
+      c:
+        from: log
+        to: p2
+      d:
+        from: p1
+        to: agg
+      e:
+        from: p2
+        to: agg
+      f:
+        from: agg
+        to: res
+      g:
+        from: base
+        to: agg
+      h:
+        from: log
+        to: wh
+        style: dashed
+        label: exact recompute
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+    - route:
+      - a
+      - b
+      kind: req
+- short: Abuse
+  chapter: tradeoff
+  title: Bots make things trend
+  body:
+  - Count distinct accounts, weight by quality and review sensitive topics.
+  callout:
+    kind: warning
+    text: One account posting a thousand times should count once.
+  scene:
+    entities:
+      ev:
+        kind: service
+        x: 0.0
+        y: 2.5
+        label: events
+      log:
+        kind: stream
+        x: 3.0
+        y: 2.5
+        label: log
+        sub: by term
+      p1:
+        kind: worker
+        x: 6.5
+        y: 0.8
+        label: processor 1
+        sub: sketch + heap
+      p2:
+        kind: worker
+        x: 6.5
+        y: 4.2
+        label: processor 2
+      agg:
+        kind: service
+        x: 10.0
+        y: 2.5
+        label: aggregator
+      res:
+        kind: cache
+        x: 13.0
+        y: 2.5
+        label: results
+      base:
+        kind: db
+        x: 10.0
+        y: 5.2
+        label: baselines
+      wh:
+        kind: blob
+        x: 3.0
+        y: 5.2
+        label: warehouse
+    links:
+      a:
+        from: ev
+        to: log
+      b:
+        from: log
+        to: p1
+      c:
+        from: log
+        to: p2
+      d:
+        from: p1
+        to: agg
+      e:
+        from: p2
+        to: agg
+      f:
+        from: agg
+        to: res
+      g:
+        from: base
+        to: agg
+      h:
+        from: log
+        to: wh
+        style: dashed
+        label: exact recompute
+    flows: []
+- short: Check
+  chapter: technique
+  title: Prove the approximation
+  body:
+  - A batch job computes exact counts from raw events and compares.
+  callout:
+    kind: interview
+    text: Start exact, show where memory breaks, then introduce the sketch.
+  scene:
+    entities:
+      ev:
+        kind: service
+        x: 0.0
+        y: 2.5
+        label: events
+      log:
+        kind: stream
+        x: 3.0
+        y: 2.5
+        label: log
+        sub: by term
+      p1:
+        kind: worker
+        x: 6.5
+        y: 0.8
+        label: processor 1
+        sub: sketch + heap
+      p2:
+        kind: worker
+        x: 6.5
+        y: 4.2
+        label: processor 2
+      agg:
+        kind: service
+        x: 10.0
+        y: 2.5
+        label: aggregator
+      res:
+        kind: cache
+        x: 13.0
+        y: 2.5
+        label: results
+      base:
+        kind: db
+        x: 10.0
+        y: 5.2
+        label: baselines
+      wh:
+        kind: blob
+        x: 3.0
+        y: 5.2
+        label: warehouse
+    links:
+      a:
+        from: ev
+        to: log
+      b:
+        from: log
+        to: p1
+      c:
+        from: log
+        to: p2
+      d:
+        from: p1
+        to: agg
+      e:
+        from: p2
+        to: agg
+      f:
+        from: agg
+        to: res
+      g:
+        from: base
+        to: agg
+      h:
+        from: log
+        to: wh
+        style: dashed
+        label: exact recompute
+    flows:
+    - route:
+      - h
+      kind: data

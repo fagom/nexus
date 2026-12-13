@@ -1,0 +1,54 @@
+title: Jump Game
+difficulty: medium
+topics: [greedy, arrays]
+statement: You start at index 0. `nums[i]` is the maximum jump length from index `i`. Return whether you can reach the last index.
+signature: {function: canJump, params: [{name: nums, type: "int[]"}], returns: bool}
+examples:
+  - {input: "nums = [2, 3, 1, 1, 4]", output: "true"}
+  - {input: "nums = [3, 2, 1, 0, 4]", output: "false"}
+constraints: ["1 ≤ len(nums) ≤ 10⁴", "0 ≤ nums[i] ≤ 10⁵"]
+hints: ["Track the furthest index reachable so far."]
+editorial: Scan left to right keeping `reach`; if the current index is beyond `reach` you're stuck, otherwise extend `reach = max(reach, i + nums[i])`.
+complexity: "O(n) time, O(1) space"
+tests:
+  - {args: [[2, 3, 1, 1, 4]], expected: true}
+  - {args: [[3, 2, 1, 0, 4]], expected: false}
+  - {args: [[0]], expected: true}
+hidden:
+  - {args: [[0, 1]], expected: false}
+  - {args: [[1, 0, 1, 0]], expected: false}
+  - {args: [[5, 0, 0, 0, 0, 0]], expected: true}
+solutions:
+  python: |
+    class Solution:
+        def canJump(self, nums: List[int]) -> bool:
+            reach = 0
+            for i, x in enumerate(nums):
+                if i > reach:
+                    return False
+                reach = max(reach, i + x)
+            return True
+  go: |
+    func canJump(nums []int) bool {
+    	reach := 0
+    	for i, x := range nums {
+    		if i > reach {
+    			return false
+    		}
+    		if i+x > reach {
+    			reach = i + x
+    		}
+    	}
+    	return true
+    }
+  java: |
+    class Solution {
+        public boolean canJump(int[] nums) {
+            int reach = 0;
+            for (int i = 0; i < nums.length; i++) {
+                if (i > reach) return false;
+                reach = Math.max(reach, i + nums[i]);
+            }
+            return true;
+        }
+    }

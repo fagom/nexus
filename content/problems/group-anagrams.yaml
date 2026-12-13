@@ -1,0 +1,63 @@
+title: Group Anagrams
+difficulty: medium
+topics: [hashing, strings]
+compare: unordered_nested
+statement: Group the words in `strs` so that anagrams of each other end up in the same group. Groups and the words inside them may be returned in any order.
+signature:
+  function: groupAnagrams
+  params: [{name: strs, type: "string[]"}]
+  returns: "list<list<string>>"
+examples:
+  - {input: 'strs = ["eat","tea","tan","ate","nat","bat"]', output: '[["bat"],["nat","tan"],["ate","eat","tea"]]'}
+constraints: ["1 ≤ len(strs) ≤ 10⁴", "0 ≤ len(strs[i]) ≤ 100, lowercase letters"]
+hints: ["Anagrams share a canonical form. What is a cheap one?"]
+editorial: Key each word by its sorted letters (or a 26-count tuple, which avoids the sort) in a hash map of key → list of words. Return the map's values.
+complexity: "O(n·k log k) with sorting, O(n·k) with counts"
+tests:
+  - {args: [["eat", "tea", "tan", "ate", "nat", "bat"]], expected: [["bat"], ["nat", "tan"], ["ate", "eat", "tea"]]}
+  - {args: [[""]], expected: [[""]]}
+  - {args: [["a"]], expected: [["a"]]}
+hidden:
+  - {args: [["ab", "ba", "abc", "cab", "bca", "x"]], expected: [["ab", "ba"], ["abc", "cab", "bca"], ["x"]]}
+  - {args: [["", "", "a"]], expected: [["", ""], ["a"]]}
+solutions:
+  python: |
+    class Solution:
+        def groupAnagrams(self, strs: List[str]) -> List[List[str]]:
+            groups = defaultdict(list)
+            for w in strs:
+                groups["".join(sorted(w))].append(w)
+            return list(groups.values())
+  go: |
+    import "sort"
+
+    func groupAnagrams(strs []string) [][]string {
+    	groups := map[string][]string{}
+    	order := []string{}
+    	for _, w := range strs {
+    		b := []byte(w)
+    		sort.Slice(b, func(i, j int) bool { return b[i] < b[j] })
+    		k := string(b)
+    		if _, ok := groups[k]; !ok {
+    			order = append(order, k)
+    		}
+    		groups[k] = append(groups[k], w)
+    	}
+    	out := [][]string{}
+    	for _, k := range order {
+    		out = append(out, groups[k])
+    	}
+    	return out
+    }
+  java: |
+    class Solution {
+        public List<List<String>> groupAnagrams(String[] strs) {
+            Map<String, List<String>> g = new LinkedHashMap<>();
+            for (String w : strs) {
+                char[] c = w.toCharArray();
+                Arrays.sort(c);
+                g.computeIfAbsent(new String(c), k -> new ArrayList<>()).add(w);
+            }
+            return new ArrayList<>(g.values());
+        }
+    }

@@ -1,0 +1,429 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    a:
+      kind: client
+      x: 0
+      y: 0.6
+      label: user A
+    b:
+      kind: client
+      x: 0
+      y: 3.8
+      label: user B
+    g1:
+      kind: gateway
+      x: 3
+      y: 0.6
+      label: gateway-17
+      sub: WebSockets
+    g2:
+      kind: gateway
+      x: 3
+      y: 3.8
+      label: gateway-4
+    chat:
+      kind: service
+      x: 6.4
+      y: 3.8
+      label: chat service
+    reg:
+      kind: cache
+      x: 6.4
+      y: 0.6
+      label: session registry
+      sub: A → gateway-17
+    push:
+      kind: service
+      x: 9.4
+      y: 2.2
+      label: push notifications
+      sub: if offline
+  links:
+    l1:
+      from: a
+      to: g1
+      both: true
+    l2:
+      from: b
+      to: g2
+      label: send
+    l3:
+      from: g2
+      to: chat
+    l4:
+      from: chat
+      to: reg
+      label: lookup
+    l5:
+      from: chat
+      to: g1
+      label: deliver
+      via:
+      - - 6.4
+        - 2.2
+      - - 3
+        - 2.2
+    l6:
+      from: chat
+      to: push
+      style: dashed
+  flows:
+  - route:
+    - l2
+    - l3
+    - l5
+    kind: req
+    rate: 0.8
+  - route:
+    - l4
+    kind: ping
+    bounce: true
+    rate: 0.6
+goals:
+- text: Choose between polling, long polling, SSE and WebSockets
+  step: 2
+- text: Route messages to the server holding a user's connection
+  step: 3
+steps:
+- short: Push
+  chapter: problem
+  title: The server has news, the client doesn't ask
+  body:
+  - HTTP is request and response. Polling every second wastes almost every request and still adds delay.
+  scene:
+    entities:
+      a:
+        kind: client
+        x: 0
+        y: 0.6
+        label: user A
+        tags:
+        - text: polling
+          tone: amber
+      b:
+        kind: client
+        x: 0
+        y: 3.8
+        label: user B
+      chat:
+        kind: service
+        x: 6.4
+        y: 3.8
+        label: chat service
+    links: {}
+    flows: []
+- short: Socket
+  chapter: solution
+  title: Keep a connection open
+  body:
+  - A WebSocket stays open in both directions. Gateways hold the connections and stay otherwise stateless. Server-Sent
+    Events are enough when only the server pushes.
+  changes:
+  - + connection gateways
+  scene:
+    entities:
+      a:
+        kind: client
+        x: 0
+        y: 0.6
+        label: user A
+      b:
+        kind: client
+        x: 0
+        y: 3.8
+        label: user B
+      g1:
+        kind: gateway
+        x: 3
+        y: 0.6
+        label: gateway-17
+        sub: WebSockets
+        state: new
+      g2:
+        kind: gateway
+        x: 3
+        y: 3.8
+        label: gateway-4
+        state: new
+      chat:
+        kind: service
+        x: 6.4
+        y: 3.8
+        label: chat service
+    links:
+      l1:
+        from: a
+        to: g1
+        both: true
+      l2:
+        from: b
+        to: g2
+        label: send
+      l3:
+        from: g2
+        to: chat
+      l5:
+        from: chat
+        to: g1
+        label: deliver
+        via:
+        - - 6.4
+          - 2.2
+        - - 3
+          - 2.2
+    flows:
+    - route:
+      - l1
+      kind: ping
+      bounce: true
+    - route:
+      - l2
+      kind: ping
+      bounce: true
+- short: Route
+  chapter: technique
+  title: Which gateway holds user A?
+  body:
+  - B's message reaches the chat service through B's gateway. A **session registry** maps each online user to a
+    gateway, so the message can be forwarded to the right one.
+  scene:
+    entities:
+      a:
+        kind: client
+        x: 0
+        y: 0.6
+        label: user A
+      b:
+        kind: client
+        x: 0
+        y: 3.8
+        label: user B
+      g1:
+        kind: gateway
+        x: 3
+        y: 0.6
+        label: gateway-17
+        sub: WebSockets
+      g2:
+        kind: gateway
+        x: 3
+        y: 3.8
+        label: gateway-4
+      chat:
+        kind: service
+        x: 6.4
+        y: 3.8
+        label: chat service
+      reg:
+        kind: cache
+        x: 6.4
+        y: 0.6
+        label: session registry
+        sub: A → gateway-17
+        state: new
+    links:
+      l1:
+        from: a
+        to: g1
+        both: true
+      l2:
+        from: b
+        to: g2
+        label: send
+      l3:
+        from: g2
+        to: chat
+      l4:
+        from: chat
+        to: reg
+        label: lookup
+      l5:
+        from: chat
+        to: g1
+        label: deliver
+        via:
+        - - 6.4
+          - 2.2
+        - - 3
+          - 2.2
+    flows:
+    - route:
+      - l2
+      - l3
+      kind: req
+    - route:
+      - l4
+      kind: ping
+      bounce: true
+    - route:
+      - l5
+      kind: req
+- short: Offline
+  chapter: technique
+  title: No connection? Send a push notification
+  body:
+  - If A isn't in the registry, store the message and notify through the mobile push service. A fetches what was
+    missed on reconnect.
+  scene:
+    entities:
+      a:
+        kind: client
+        x: 0
+        y: 0.6
+        label: user A
+      b:
+        kind: client
+        x: 0
+        y: 3.8
+        label: user B
+      g1:
+        kind: gateway
+        x: 3
+        y: 0.6
+        label: gateway-17
+        sub: WebSockets
+      g2:
+        kind: gateway
+        x: 3
+        y: 3.8
+        label: gateway-4
+      chat:
+        kind: service
+        x: 6.4
+        y: 3.8
+        label: chat service
+      reg:
+        kind: cache
+        x: 6.4
+        y: 0.6
+        label: session registry
+        sub: A → gateway-17
+      push:
+        kind: service
+        x: 9.4
+        y: 2.2
+        label: push notifications
+        sub: if offline
+        state: new
+    links:
+      l1:
+        from: a
+        to: g1
+        both: true
+      l2:
+        from: b
+        to: g2
+        label: send
+      l3:
+        from: g2
+        to: chat
+      l4:
+        from: chat
+        to: reg
+        label: lookup
+      l5:
+        from: chat
+        to: g1
+        label: deliver
+        via:
+        - - 6.4
+          - 2.2
+        - - 3
+          - 2.2
+      l6:
+        from: chat
+        to: push
+        style: dashed
+    flows:
+    - route:
+      - l2
+      - l3
+      kind: req
+    - route:
+      - l6
+      kind: data
+- short: Failure
+  chapter: tradeoff
+  title: A gateway dies with 100,000 sockets
+  body:
+  - All its clients reconnect at once. Use randomised backoff, drain gracefully on deploys and keep the registry
+    entries short-lived.
+  callout:
+    kind: interview
+    text: 'Count connections, not requests: memory per socket and reconnect storms set the fleet size.'
+  scene:
+    entities:
+      a:
+        kind: client
+        x: 0
+        y: 0.6
+        label: user A
+      b:
+        kind: client
+        x: 0
+        y: 3.8
+        label: user B
+      g1:
+        kind: gateway
+        x: 3
+        y: 0.6
+        label: gateway-17
+        sub: WebSockets
+        state: dead
+      g2:
+        kind: gateway
+        x: 3
+        y: 3.8
+        label: gateway-4
+      chat:
+        kind: service
+        x: 6.4
+        y: 3.8
+        label: chat service
+      reg:
+        kind: cache
+        x: 6.4
+        y: 0.6
+        label: session registry
+        sub: A → gateway-17
+      push:
+        kind: service
+        x: 9.4
+        y: 2.2
+        label: push notifications
+        sub: if offline
+    links:
+      l1:
+        from: a
+        to: g1
+        both: true
+      l2:
+        from: b
+        to: g2
+        label: send
+      l3:
+        from: g2
+        to: chat
+      l4:
+        from: chat
+        to: reg
+        label: lookup
+      l5:
+        from: chat
+        to: g1
+        label: deliver
+        via:
+        - - 6.4
+          - 2.2
+        - - 3
+          - 2.2
+      l6:
+        from: chat
+        to: push
+        style: dashed
+    flows:
+    - route:
+      - l2
+      - l3
+      kind: req

@@ -1,0 +1,600 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    prod:
+      kind: service
+      x: 0.0
+      y: 2.0
+      label: producers
+      sub: batch + compress
+    lead:
+      kind: stream
+      x: 4.0
+      y: 2.0
+      label: partition leader
+    f1:
+      kind: stream
+      x: 4.0
+      y: 0.0
+      label: follower
+    f2:
+      kind: stream
+      x: 4.0
+      y: 5.0
+      label: follower
+    ctrl:
+      kind: lock
+      x: 0.0
+      y: 5.0
+      label: controller
+      sub: consensus
+    cons:
+      kind: worker
+      x: 8.5
+      y: 1.0
+      label: consumer group A
+    cons2:
+      kind: worker
+      x: 8.5
+      y: 3.6
+      label: consumer group B
+    obj:
+      kind: blob
+      x: 8.5
+      y: 5.6
+      label: object storage
+  links:
+    a:
+      from: prod
+      to: lead
+    b:
+      from: lead
+      to: f1
+      label: replicate
+    c:
+      from: lead
+      to: f2
+      label: replicate
+    d:
+      from: lead
+      to: cons
+      label: fetch
+    e:
+      from: lead
+      to: cons2
+      label: fetch
+    f:
+      from: ctrl
+      to: lead
+      style: dashed
+      label: elect
+    g:
+      from: lead
+      to: obj
+      style: dashed
+      label: old segments
+  flows: []
+title: Build a Distributed Log (Kafka)
+level: staff
+minutes: 45
+summary: Design the log itself — storage layout, replication and in-sync replicas, delivery semantics and tiered
+  storage.
+key_points:
+- Partitioned append-only segments; page cache and zero copy.
+- Committed means every in-sync replica has it.
+- Idempotent producers and transactions; external effects still need care.
+- The partition is the unit of order and parallelism.
+- Tiered storage separates retention from broker count.
+interview:
+- q: All in-sync replicas are down. What do you do?
+  a: Choose between waiting (no loss) and electing a stale replica (availability with loss). Set it per topic.
+  level: advanced
+- q: Why can adding partitions break consumers?
+  a: Keys map to different partitions, so ordering across the change is lost.
+  level: advanced
+further_reading:
+- title: Apache Kafka design documentation
+  url: https://kafka.apache.org/documentation/#design
+  source: Apache Kafka
+goals:
+- text: Explain why an append-only log is fast
+  step: 2
+- text: Reason about durability with in-sync replicas
+  step: 4
+- text: Describe delivery semantics end to end
+  step: 5
+steps:
+- short: Log
+  chapter: setup
+  title: Append at the end, read in order
+  body:
+  - A partition is a file that only grows. Sequential disk work is orders of magnitude faster than random.
+  scene:
+    entities:
+      prod:
+        kind: service
+        x: 0.0
+        y: 2.0
+        label: producers
+        sub: batch + compress
+      lead:
+        kind: stream
+        x: 4.0
+        y: 2.0
+        label: partition leader
+      cons:
+        kind: worker
+        x: 8.5
+        y: 1.0
+        label: consumer group A
+    links:
+      a:
+        from: prod
+        to: lead
+      d:
+        from: lead
+        to: cons
+        label: fetch
+    flows:
+    - route:
+      - a
+      - d
+      kind: data
+- short: Cheap reads
+  chapter: technique
+  title: Many readers, one copy
+  body:
+  - Each group keeps just an offset. Data comes from the page cache straight to the socket.
+  scene:
+    entities:
+      prod:
+        kind: service
+        x: 0.0
+        y: 2.0
+        label: producers
+        sub: batch + compress
+      lead:
+        kind: stream
+        x: 4.0
+        y: 2.0
+        label: partition leader
+      cons:
+        kind: worker
+        x: 8.5
+        y: 1.0
+        label: consumer group A
+      cons2:
+        kind: worker
+        x: 8.5
+        y: 3.6
+        label: consumer group B
+        state: new
+    links:
+      a:
+        from: prod
+        to: lead
+      d:
+        from: lead
+        to: cons
+        label: fetch
+      e:
+        from: lead
+        to: cons2
+        label: fetch
+    flows:
+    - route:
+      - a
+      kind: data
+    - route:
+      - d
+      kind: data
+    - route:
+      - e
+      kind: data
+- short: Replicate
+  chapter: solution
+  title: Followers copy the leader
+  body:
+  - A record is committed once all in-sync replicas have it; only then can consumers see it.
+  changes:
+  - + three replicas
+  scene:
+    entities:
+      prod:
+        kind: service
+        x: 0.0
+        y: 2.0
+        label: producers
+        sub: batch + compress
+      lead:
+        kind: stream
+        x: 4.0
+        y: 2.0
+        label: partition leader
+      f1:
+        kind: stream
+        x: 4.0
+        y: 0.0
+        label: follower
+        state: new
+      f2:
+        kind: stream
+        x: 4.0
+        y: 5.0
+        label: follower
+        state: new
+      cons:
+        kind: worker
+        x: 8.5
+        y: 1.0
+        label: consumer group A
+      cons2:
+        kind: worker
+        x: 8.5
+        y: 3.6
+        label: consumer group B
+    links:
+      a:
+        from: prod
+        to: lead
+      b:
+        from: lead
+        to: f1
+        label: replicate
+      c:
+        from: lead
+        to: f2
+        label: replicate
+      d:
+        from: lead
+        to: cons
+        label: fetch
+      e:
+        from: lead
+        to: cons2
+        label: fetch
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - b
+      kind: data
+    - route:
+      - c
+      kind: data
+- short: Leader dies
+  chapter: technique
+  title: Elect from the in-sync set
+  body:
+  - The controller promotes a replica that has every committed record.
+  callout:
+    kind: warning
+    text: An unclean election trades data for availability.
+  scene:
+    entities:
+      prod:
+        kind: service
+        x: 0.0
+        y: 2.0
+        label: producers
+        sub: batch + compress
+      lead:
+        kind: stream
+        x: 4.0
+        y: 2.0
+        label: partition leader
+        state: dead
+      f1:
+        kind: stream
+        x: 4.0
+        y: 0.0
+        label: follower
+      f2:
+        kind: stream
+        x: 4.0
+        y: 5.0
+        label: follower
+      ctrl:
+        kind: lock
+        x: 0.0
+        y: 5.0
+        label: controller
+        sub: consensus
+        state: new
+      cons:
+        kind: worker
+        x: 8.5
+        y: 1.0
+        label: consumer group A
+      cons2:
+        kind: worker
+        x: 8.5
+        y: 3.6
+        label: consumer group B
+    links:
+      a:
+        from: prod
+        to: lead
+      b:
+        from: lead
+        to: f1
+        label: replicate
+      c:
+        from: lead
+        to: f2
+        label: replicate
+      d:
+        from: lead
+        to: cons
+        label: fetch
+      e:
+        from: lead
+        to: cons2
+        label: fetch
+      f:
+        from: ctrl
+        to: lead
+        style: dashed
+        label: elect
+    flows: []
+- short: Duplicates
+  chapter: problem
+  title: A retried send
+  body:
+  - Producer id plus sequence number lets the broker drop repeats. Consumers committing after processing may see
+    a record again.
+  scene:
+    entities:
+      prod:
+        kind: service
+        x: 0.0
+        y: 2.0
+        label: producers
+        sub: batch + compress
+      lead:
+        kind: stream
+        x: 4.0
+        y: 2.0
+        label: partition leader
+      f1:
+        kind: stream
+        x: 4.0
+        y: 0.0
+        label: follower
+      f2:
+        kind: stream
+        x: 4.0
+        y: 5.0
+        label: follower
+      ctrl:
+        kind: lock
+        x: 0.0
+        y: 5.0
+        label: controller
+        sub: consensus
+      cons:
+        kind: worker
+        x: 8.5
+        y: 1.0
+        label: consumer group A
+      cons2:
+        kind: worker
+        x: 8.5
+        y: 3.6
+        label: consumer group B
+    links:
+      a:
+        from: prod
+        to: lead
+      b:
+        from: lead
+        to: f1
+        label: replicate
+      c:
+        from: lead
+        to: f2
+        label: replicate
+      d:
+        from: lead
+        to: cons
+        label: fetch
+      e:
+        from: lead
+        to: cons2
+        label: fetch
+      f:
+        from: ctrl
+        to: lead
+        style: dashed
+        label: elect
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - a
+      kind: req
+    - route:
+      - d
+      kind: req
+- short: Scale
+  chapter: tradeoff
+  title: Partitions cap parallelism
+  body:
+  - A hot key overloads one partition. Salting spreads it and gives up ordering.
+  scene:
+    entities:
+      prod:
+        kind: service
+        x: 0.0
+        y: 2.0
+        label: producers
+        sub: batch + compress
+      lead:
+        kind: stream
+        x: 4.0
+        y: 2.0
+        label: partition leader
+        state: hot
+      f1:
+        kind: stream
+        x: 4.0
+        y: 0.0
+        label: follower
+      f2:
+        kind: stream
+        x: 4.0
+        y: 5.0
+        label: follower
+      ctrl:
+        kind: lock
+        x: 0.0
+        y: 5.0
+        label: controller
+        sub: consensus
+      cons:
+        kind: worker
+        x: 8.5
+        y: 1.0
+        label: consumer group A
+      cons2:
+        kind: worker
+        x: 8.5
+        y: 3.6
+        label: consumer group B
+      obj:
+        kind: blob
+        x: 8.5
+        y: 5.6
+        label: object storage
+        state: new
+    links:
+      a:
+        from: prod
+        to: lead
+      b:
+        from: lead
+        to: f1
+        label: replicate
+      c:
+        from: lead
+        to: f2
+        label: replicate
+      d:
+        from: lead
+        to: cons
+        label: fetch
+      e:
+        from: lead
+        to: cons2
+        label: fetch
+      f:
+        from: ctrl
+        to: lead
+        style: dashed
+        label: elect
+      g:
+        from: lead
+        to: obj
+        style: dashed
+        label: old segments
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - a
+      kind: req
+    - route:
+      - d
+      kind: req
+    - route:
+      - e
+      kind: req
+- short: Tiering
+  chapter: solution
+  title: Old data moves to object storage
+  body:
+  - Brokers hold hours, the object store holds weeks. Replacing a broker gets quick.
+  callout:
+    kind: interview
+    text: Do the retention arithmetic. It usually sizes the cluster.
+  scene:
+    entities:
+      prod:
+        kind: service
+        x: 0.0
+        y: 2.0
+        label: producers
+        sub: batch + compress
+      lead:
+        kind: stream
+        x: 4.0
+        y: 2.0
+        label: partition leader
+      f1:
+        kind: stream
+        x: 4.0
+        y: 0.0
+        label: follower
+      f2:
+        kind: stream
+        x: 4.0
+        y: 5.0
+        label: follower
+      ctrl:
+        kind: lock
+        x: 0.0
+        y: 5.0
+        label: controller
+        sub: consensus
+      cons:
+        kind: worker
+        x: 8.5
+        y: 1.0
+        label: consumer group A
+      cons2:
+        kind: worker
+        x: 8.5
+        y: 3.6
+        label: consumer group B
+      obj:
+        kind: blob
+        x: 8.5
+        y: 5.6
+        label: object storage
+    links:
+      a:
+        from: prod
+        to: lead
+      b:
+        from: lead
+        to: f1
+        label: replicate
+      c:
+        from: lead
+        to: f2
+        label: replicate
+      d:
+        from: lead
+        to: cons
+        label: fetch
+      e:
+        from: lead
+        to: cons2
+        label: fetch
+      f:
+        from: ctrl
+        to: lead
+        style: dashed
+        label: elect
+      g:
+        from: lead
+        to: obj
+        style: dashed
+        label: old segments
+    flows:
+    - route:
+      - g
+      kind: data

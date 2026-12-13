@@ -1,0 +1,50 @@
+title: All Subsets
+difficulty: medium
+topics: [backtracking, bit-manipulation]
+compare: unordered_nested
+statement: Return every subset of `nums` (distinct integers), including the empty set, in any order.
+signature: {function: subsets, params: [{name: nums, type: "int[]"}], returns: "list<list<int>>"}
+examples:
+  - {input: "nums = [1, 2, 3]", output: "[[], [1], [2], [1, 2], [3], [1, 3], [2, 3], [1, 2, 3]]"}
+constraints: ["1 ≤ len(nums) ≤ 10", "values are distinct"]
+hints: ["Each element is either in or out — 2ⁿ subsets.", "Build iteratively: for each new element, copy every existing subset and add the element."]
+editorial: Start with `[[]]`; for each number, extend the list with a copy of every existing subset plus that number. Backtracking (include/exclude recursion) and bitmasks over 0..2ⁿ−1 work equally well.
+complexity: "O(n · 2ⁿ) time and output"
+tests:
+  - {args: [[1, 2, 3]], expected: [[], [1], [2], [1, 2], [3], [1, 3], [2, 3], [1, 2, 3]]}
+  - {args: [[0]], expected: [[], [0]]}
+hidden:
+  - {args: [[4, -1]], expected: [[], [4], [-1], [4, -1]]}
+  - {args: [[1, 2, 3, 4]], expected: [[], [1], [2], [3], [4], [1, 2], [1, 3], [1, 4], [2, 3], [2, 4], [3, 4], [1, 2, 3], [1, 2, 4], [1, 3, 4], [2, 3, 4], [1, 2, 3, 4]]}
+solutions:
+  python: |
+    class Solution:
+        def subsets(self, nums: List[int]) -> List[List[int]]:
+            out = [[]]
+            for x in nums:
+                out += [s + [x] for s in out]
+            return out
+  go: |
+    func subsets(nums []int) [][]int {
+    	out := [][]int{{}}
+    	for _, x := range nums {
+    		n := len(out)
+    		for i := 0; i < n; i++ {
+    			s := append(append([]int{}, out[i]...), x)
+    			out = append(out, s)
+    		}
+    	}
+    	return out
+    }
+  java: |
+    class Solution {
+        public List<List<Integer>> subsets(int[] nums) {
+            List<List<Integer>> out = new ArrayList<>();
+            out.add(new ArrayList<>());
+            for (int x : nums) {
+                int n = out.size();
+                for (int i = 0; i < n; i++) { List<Integer> s = new ArrayList<>(out.get(i)); s.add(x); out.add(s); }
+            }
+            return out;
+        }
+    }

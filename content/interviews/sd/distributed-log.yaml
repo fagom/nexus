@@ -1,0 +1,57 @@
+kind: system-design
+title: Design a distributed message log
+level: L5–L7
+lesson: system-design/infrastructure-scale/distributed-log
+prompt: 'Design a Kafka-like log: producers append, many consumer groups read, data is retained for days.'
+scope_notes:
+- Gigabytes per second of writes.
+- Ordering needed per key.
+- Consumers can fall hours behind.
+rubric:
+- id: model
+  title: Model and API
+  weight: 1.0
+  must_mention:
+  - topics and partitions
+  - offsets
+  - consumer groups
+- id: storage
+  title: Storage engine
+  weight: 1.0
+  must_mention:
+  - append-only segments
+  - sequential IO
+  - page cache
+  - retention and compaction
+  staff_signals:
+  - tiered storage
+- id: replication
+  title: Replication and durability
+  weight: 1.5
+  must_mention:
+  - leader and followers
+  - in-sync replicas
+  - acknowledgement levels
+  - leader election
+  staff_signals:
+  - unclean election trade-off
+- id: delivery
+  title: Delivery semantics
+  weight: 1.25
+  must_mention:
+  - at-least-once
+  - commit offsets
+  - idempotent producer
+  - rebalancing
+- id: ops
+  title: Operations
+  weight: 1.0
+  must_mention:
+  - hot partitions
+  - adding partitions
+  - consumer lag
+  staff_signals:
+  - multi-region replication
+reference_answer: Partition topics; each partition is an append-only log with a leader and followers. Producers choose a partition
+  by key and wait for the in-sync set. Consumers in a group each own partitions and commit offsets. Sequential writes and
+  the page cache give throughput; lag and hot partitions are the main operational signals.

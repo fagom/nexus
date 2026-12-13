@@ -1,0 +1,85 @@
+title: Hidden Anagram
+difficulty: medium
+topics:
+- sliding-window
+- hashing
+- strings
+statement: Return `true` if some substring of `s2` is a rearrangement of `s1`. Both use lowercase letters.
+signature:
+  function: checkInclusion
+  params:
+  - name: s1
+    type: string
+  - name: s2
+    type: string
+  returns: bool
+examples:
+- input: s1 = "ab", s2 = "eidbaooo"
+  output: 'true'
+  explanation: '"ba"'
+constraints:
+- 1 ≤ len(s1), len(s2) ≤ 10⁴
+hints:
+- Slide a window of exactly len(s1) and compare letter counts.
+editorial: Keep a 26-letter count for `s1` and for the current window of `s2`. Add the entering letter, drop the leaving letter,
+  compare. Tracking how many letters already match makes each step O(1).
+complexity: O(n·26) time or O(n) with a match counter
+tests:
+  - {args: [ab, eidbaooo], expected: true}
+  - {args: [ab, eidboaoo], expected: false}
+  - {args: [abc, ab], expected: false}
+hidden:
+  - {args: [a, a], expected: true}
+  - {args: [adc, dcda], expected: true}
+  - {args: [hello, ooolleoooleh], expected: false}
+solutions:
+  python: |
+    class Solution:
+        def checkInclusion(self, s1: str, s2: str) -> bool:
+            n = len(s1)
+            if n > len(s2): return False
+            need, win = Counter(s1), Counter(s2[:n])
+            if need == win: return True
+            for i in range(n, len(s2)):
+                win[s2[i]] += 1; win[s2[i - n]] -= 1
+                if win[s2[i - n]] == 0: del win[s2[i - n]]
+                if win == need: return True
+            return False
+  go: |
+    func checkInclusion(s1 string, s2 string) bool {
+    	n := len(s1)
+    	if n > len(s2) {
+    		return false
+    	}
+    	var need, win [26]int
+    	for i := 0; i < n; i++ {
+    		need[s1[i]-'a']++
+    		win[s2[i]-'a']++
+    	}
+    	if need == win {
+    		return true
+    	}
+    	for i := n; i < len(s2); i++ {
+    		win[s2[i]-'a']++
+    		win[s2[i-n]-'a']--
+    		if need == win {
+    			return true
+    		}
+    	}
+    	return false
+    }
+  java: |
+    class Solution {
+        public boolean checkInclusion(String s1, String s2) {
+            int n = s1.length();
+            if (n > s2.length()) return false;
+            int[] need = new int[26], win = new int[26];
+            for (int i = 0; i < n; i++) { need[s1.charAt(i) - 'a']++; win[s2.charAt(i) - 'a']++; }
+            if (Arrays.equals(need, win)) return true;
+            for (int i = n; i < s2.length(); i++) {
+                win[s2.charAt(i) - 'a']++; win[s2.charAt(i - n) - 'a']--;
+                if (Arrays.equals(need, win)) return true;
+            }
+            return false;
+        }
+    }

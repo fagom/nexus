@@ -1,0 +1,150 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: dataset
+      x: 0.0
+      y: 1.0
+      label: cases
+    n1:
+      kind: agent
+      x: 4.0
+      y: 2.6
+      label: system under test
+    n2:
+      kind: guardrail
+      x: 8.0
+      y: 1.0
+      label: scorers
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: report
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Datasets and Evaluations
+level: advanced
+minutes: 40
+summary: Build a test set, score answers with code and with a judge, and gate changes on the result.
+key_points:
+- Start with real failures as test cases.
+- Prefer checks in code; use a judge for what code cannot test.
+- Compare versions on the same cases, and read the failures.
+interview:
+- q: How do you trust an LLM judge?
+  a: Compare it with human labels on a sample and measure agreement before relying on it.
+  level: advanced
+- q: Why is one average score dangerous?
+  a: It hides which cases regressed. Track per-case results and categories.
+  level: advanced
+further_reading:
+- title: Evaluation overview
+  url: https://langfuse.com/docs/evaluation/overview
+  source: Langfuse docs
+goals:
+- text: Run an evaluation over a dataset
+  step: 1
+- text: Use a model as a judge carefully
+  step: 2
+steps:
+- short: Cases
+  chapter: setup
+  title: Inputs and expectations
+  body:
+  - Small and representative beats large and vague.
+  scene:
+    entities:
+      n0:
+        kind: dataset
+        x: 0.0
+        y: 1.0
+        label: cases
+    links: {}
+    flows: []
+- short: Score
+  chapter: technique
+  title: Code first
+  body:
+  - Exact match, contains, schema validity, tool choice.
+  scene:
+    entities:
+      n0:
+        kind: dataset
+        x: 0.0
+        y: 1.0
+        label: cases
+      n1:
+        kind: agent
+        x: 4.0
+        y: 2.6
+        label: system under test
+        state: new
+      n2:
+        kind: guardrail
+        x: 8.0
+        y: 1.0
+        label: scorers
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Gate
+  chapter: insight
+  title: Regressions block
+  body:
+  - Run it on every prompt or model change.
+  scene:
+    entities:
+      n0:
+        kind: dataset
+        x: 0.0
+        y: 1.0
+        label: cases
+      n1:
+        kind: agent
+        x: 4.0
+        y: 2.6
+        label: system under test
+      n2:
+        kind: guardrail
+        x: 8.0
+        y: 1.0
+        label: scorers
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: report
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

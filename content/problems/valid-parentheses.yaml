@@ -1,0 +1,72 @@
+title: Valid Brackets
+difficulty: easy
+topics: [stack, strings]
+statement: |
+  A string contains only the characters `()[]{}`. It is **valid** when every opening bracket is closed by the same
+  kind of bracket, and brackets close in the reverse order they were opened. Return whether `s` is valid.
+signature:
+  function: isValid
+  params: [{name: s, type: string}]
+  returns: bool
+examples:
+  - {input: 's = "()[]{}"', output: "true"}
+  - {input: 's = "(]"', output: "false"}
+  - {input: 's = "([)]"', output: "false"}
+constraints: ["1 ≤ len(s) ≤ 10⁴"]
+hints: ["The most recently opened bracket must close first — which data structure gives you 'most recent'?"]
+editorial: Push each opening bracket on a stack. On a closing bracket, the stack top must be its partner; pop it. The string is valid iff no mismatch occurred and the stack is empty at the end.
+complexity: "O(n) time, O(n) space"
+tests:
+  - {args: ["()[]{}"], expected: true}
+  - {args: ["(]"], expected: false}
+  - {args: ["([)]"], expected: false}
+hidden:
+  - {args: ["{[]}"], expected: true}
+  - {args: ["(("], expected: false}
+  - {args: ["]"], expected: false}
+  - {args: ["([{}])()"], expected: true}
+solutions:
+  python: |
+    class Solution:
+        def isValid(self, s: str) -> bool:
+            pair = {")": "(", "]": "[", "}": "{"}
+            st = []
+            for ch in s:
+                if ch in pair:
+                    if not st or st.pop() != pair[ch]:
+                        return False
+                else:
+                    st.append(ch)
+            return not st
+  go: |
+    func isValid(s string) bool {
+    	pair := map[byte]byte{')': '(', ']': '[', '}': '{'}
+    	st := []byte{}
+    	for i := 0; i < len(s); i++ {
+    		c := s[i]
+    		if open, ok := pair[c]; ok {
+    			if len(st) == 0 || st[len(st)-1] != open {
+    				return false
+    			}
+    			st = st[:len(st)-1]
+    		} else {
+    			st = append(st, c)
+    		}
+    	}
+    	return len(st) == 0
+    }
+  java: |
+    class Solution {
+        public boolean isValid(String s) {
+            Deque<Character> st = new ArrayDeque<>();
+            for (char c : s.toCharArray()) {
+                if (c == '(' || c == '[' || c == '{') st.push(c);
+                else {
+                    if (st.isEmpty()) return false;
+                    char o = st.pop();
+                    if ((c == ')' && o != '(') || (c == ']' && o != '[') || (c == '}' && o != '{')) return false;
+                }
+            }
+            return st.isEmpty();
+        }
+    }

@@ -1,0 +1,71 @@
+kind: system-design
+title: Design a chat application
+level: L5–L7
+lesson: system-design/case-studies/chat-system
+prompt: Design a messaging app supporting one-to-one and group chats with online presence and delivery receipts.
+scope_notes:
+- 500 million DAU, 50 messages per user per day.
+- Groups up to 500 members.
+- Messages must never be lost and must appear in order within a chat.
+- Users have several devices; offline users must receive messages when they return.
+rubric:
+- id: requirements
+  title: Requirements and scope
+  weight: 1.0
+  must_mention:
+  - functional requirements
+  - non-functional requirements (latency, availability, consistency)
+  - delivery guarantees
+  - ordering
+  - multi-device
+- id: connections
+  title: Real-time connections
+  weight: 1.25
+  must_mention:
+  - WebSocket gateways
+  - session/presence registry (user → gateway)
+  - heartbeats
+  staff_signals:
+  - reconnect storms after deploys
+- id: storage
+  title: Message storage and ordering
+  weight: 1.25
+  must_mention:
+  - partition by conversation
+  - per-conversation sequence numbers
+  - wide-column/KV store
+- id: delivery
+  title: Delivery, offline sync and receipts
+  weight: 1.25
+  must_mention:
+  - store-then-deliver
+  - sync by last-seen sequence
+  - push notifications
+  - sent/delivered/read
+- id: groups
+  title: Group chats
+  weight: 0.75
+  must_mention:
+  - fan-out per member
+  - large-group strategy
+- id: tradeoffs
+  title: Scaling and failure handling
+  weight: 1.0
+  must_mention:
+  - idempotent client message ids
+  - gateway failure
+  - multi-region
+  staff_signals:
+  - end-to-end encryption implications
+reference_answer: 'Clients keep a WebSocket to a gateway; a presence service maps user → gateways (TTL heartbeats). Send path:
+  client sends {client_msg_id, chat_id, body} → chat service assigns the next per-chat sequence (single writer per chat partition)
+  → appends to the message store (Cassandra-style, partition = chat_id, cluster = seq) → acks the sender → fans out to members''
+  gateways; offline members get a push notification.
+
+
+  Sync: each device stores the last seq per chat and pulls gaps on reconnect, so delivery is at-least-once with client-side
+  dedupe by message id. Receipts are small messages updating per-member read pointers.
+
+
+  Scale: 25B messages/day ≈ 290k/s avg. Groups ≤500 fan out per member; very large channels would switch to pull. Gateway
+  loss → clients reconnect elsewhere and resync by seq. Multi-region: home region per chat, cross-region replication async.'

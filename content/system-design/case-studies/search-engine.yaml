@@ -1,0 +1,756 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    docs:
+      kind: doc
+      x: 0
+      y: 4.4
+      label: documents
+    idx:
+      kind: worker
+      x: 3
+      y: 4.4
+      label: indexer
+      sub: segments · merges
+    user:
+      kind: client
+      x: 0
+      y: 1.6
+      label: query
+    broker:
+      kind: service
+      x: 3
+      y: 1.6
+      label: broker
+      sub: scatter · gather
+    s1:
+      kind: search
+      x: 7
+      y: 0
+      label: shard 1
+      sub: replicated
+    s2:
+      kind: search
+      x: 7
+      y: 1.6
+      label: shard 2
+    s3:
+      kind: search
+      x: 7
+      y: 3.2
+      label: shard 3 … 200
+    rank:
+      kind: model
+      x: 3
+      y: -0.6
+      label: re-ranker
+    cache:
+      kind: cache
+      x: 0
+      y: -0.6
+      label: result cache
+  links:
+    a:
+      from: docs
+      to: idx
+    b:
+      from: idx
+      to: s3
+      style: dashed
+    c:
+      from: user
+      to: broker
+    d:
+      from: broker
+      to: s1
+      both: true
+    e:
+      from: broker
+      to: s2
+      both: true
+    f:
+      from: broker
+      to: s3
+      both: true
+    g:
+      from: broker
+      to: rank
+      both: true
+    h:
+      from: user
+      to: cache
+      style: faint
+  flows:
+  - route:
+    - a
+    - b
+    kind: data
+    rate: 0.6
+  - route:
+    - c
+    - d
+    kind: req
+    bounce: true
+    rate: 0.9
+  - route:
+    - e
+    kind: req
+    bounce: true
+    rate: 0.9
+  - route:
+    - f
+    kind: req
+    bounce: true
+    rate: 0.9
+goals:
+- text: Build and shard an inverted index
+  step: 3
+- text: Rank results in stages
+  step: 5
+steps:
+- short: Index
+  chapter: setup
+  title: Turn documents into postings
+  body:
+  - An inverted index maps each word to the documents that contain it.
+  scene:
+    entities:
+      docs:
+        kind: doc
+        x: 0
+        y: 4.4
+        label: documents
+      idx:
+        kind: worker
+        x: 3
+        y: 4.4
+        label: indexer
+        sub: segments · merges
+    links:
+      a:
+        from: docs
+        to: idx
+    flows:
+    - route:
+      - a
+      kind: data
+- short: Shard
+  chapter: technique
+  title: Split by document
+  body:
+  - Each shard indexes its own documents and keeps replicas.
+  scene:
+    entities:
+      docs:
+        kind: doc
+        x: 0
+        y: 4.4
+        label: documents
+      idx:
+        kind: worker
+        x: 3
+        y: 4.4
+        label: indexer
+        sub: segments · merges
+      s1:
+        kind: search
+        x: 7
+        y: 0
+        label: shard 1
+        sub: replicated
+        state: new
+      s2:
+        kind: search
+        x: 7
+        y: 1.6
+        label: shard 2
+        state: new
+      s3:
+        kind: search
+        x: 7
+        y: 3.2
+        label: shard 3 … 200
+        state: new
+    links:
+      a:
+        from: docs
+        to: idx
+      b:
+        from: idx
+        to: s3
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+- short: Query
+  chapter: solution
+  title: Scatter and gather
+  body:
+  - A broker sends the query to every shard and merges their top results.
+  scene:
+    entities:
+      docs:
+        kind: doc
+        x: 0
+        y: 4.4
+        label: documents
+      idx:
+        kind: worker
+        x: 3
+        y: 4.4
+        label: indexer
+        sub: segments · merges
+      user:
+        kind: client
+        x: 0
+        y: 1.6
+        label: query
+        state: new
+      broker:
+        kind: service
+        x: 3
+        y: 1.6
+        label: broker
+        sub: scatter · gather
+        state: new
+      s1:
+        kind: search
+        x: 7
+        y: 0
+        label: shard 1
+        sub: replicated
+      s2:
+        kind: search
+        x: 7
+        y: 1.6
+        label: shard 2
+      s3:
+        kind: search
+        x: 7
+        y: 3.2
+        label: shard 3 … 200
+    links:
+      a:
+        from: docs
+        to: idx
+      b:
+        from: idx
+        to: s3
+        style: dashed
+      c:
+        from: user
+        to: broker
+      d:
+        from: broker
+        to: s1
+        both: true
+      e:
+        from: broker
+        to: s2
+        both: true
+      f:
+        from: broker
+        to: s3
+        both: true
+    flows:
+    - route:
+      - c
+      - d
+      kind: req
+      bounce: true
+    - route:
+      - c
+      - e
+      kind: req
+      bounce: true
+    - route:
+      - c
+      - f
+      kind: req
+      bounce: true
+- short: Rank
+  chapter: technique
+  title: Two stages
+  body:
+  - Cheap scoring inside shards, then a richer model on the best few hundred.
+  scene:
+    entities:
+      docs:
+        kind: doc
+        x: 0
+        y: 4.4
+        label: documents
+      idx:
+        kind: worker
+        x: 3
+        y: 4.4
+        label: indexer
+        sub: segments · merges
+      user:
+        kind: client
+        x: 0
+        y: 1.6
+        label: query
+      broker:
+        kind: service
+        x: 3
+        y: 1.6
+        label: broker
+        sub: scatter · gather
+      s1:
+        kind: search
+        x: 7
+        y: 0
+        label: shard 1
+        sub: replicated
+      s2:
+        kind: search
+        x: 7
+        y: 1.6
+        label: shard 2
+      s3:
+        kind: search
+        x: 7
+        y: 3.2
+        label: shard 3 … 200
+      rank:
+        kind: model
+        x: 3
+        y: -0.6
+        label: re-ranker
+        state: new
+    links:
+      a:
+        from: docs
+        to: idx
+      b:
+        from: idx
+        to: s3
+        style: dashed
+      c:
+        from: user
+        to: broker
+      d:
+        from: broker
+        to: s1
+        both: true
+      e:
+        from: broker
+        to: s2
+        both: true
+      f:
+        from: broker
+        to: s3
+        both: true
+      g:
+        from: broker
+        to: rank
+        both: true
+    flows:
+    - route:
+      - c
+      - g
+      kind: req
+      bounce: true
+    - route:
+      - d
+      kind: req
+      bounce: true
+- short: Cache
+  chapter: technique
+  title: Popular queries repeat
+  body:
+  - Cache results and common posting lists.
+  scene:
+    entities:
+      docs:
+        kind: doc
+        x: 0
+        y: 4.4
+        label: documents
+      idx:
+        kind: worker
+        x: 3
+        y: 4.4
+        label: indexer
+        sub: segments · merges
+      user:
+        kind: client
+        x: 0
+        y: 1.6
+        label: query
+      broker:
+        kind: service
+        x: 3
+        y: 1.6
+        label: broker
+        sub: scatter · gather
+      s1:
+        kind: search
+        x: 7
+        y: 0
+        label: shard 1
+        sub: replicated
+      s2:
+        kind: search
+        x: 7
+        y: 1.6
+        label: shard 2
+      s3:
+        kind: search
+        x: 7
+        y: 3.2
+        label: shard 3 … 200
+      rank:
+        kind: model
+        x: 3
+        y: -0.6
+        label: re-ranker
+      cache:
+        kind: cache
+        x: 0
+        y: -0.6
+        label: result cache
+        state: new
+    links:
+      a:
+        from: docs
+        to: idx
+      b:
+        from: idx
+        to: s3
+        style: dashed
+      c:
+        from: user
+        to: broker
+      d:
+        from: broker
+        to: s1
+        both: true
+      e:
+        from: broker
+        to: s2
+        both: true
+      f:
+        from: broker
+        to: s3
+        both: true
+      g:
+        from: broker
+        to: rank
+        both: true
+      h:
+        from: user
+        to: cache
+        style: faint
+    flows:
+    - route:
+      - h
+      kind: ping
+      bounce: true
+- short: Tail
+  chapter: tradeoff
+  title: Some shard is always slow
+  body:
+  - Use deadlines and hedged requests; a partial answer beats a late one.
+  callout:
+    kind: interview
+    text: 'Mention how updates become visible: new segments, merged in the background.'
+  scene:
+    entities:
+      docs:
+        kind: doc
+        x: 0
+        y: 4.4
+        label: documents
+      idx:
+        kind: worker
+        x: 3
+        y: 4.4
+        label: indexer
+        sub: segments · merges
+      user:
+        kind: client
+        x: 0
+        y: 1.6
+        label: query
+      broker:
+        kind: service
+        x: 3
+        y: 1.6
+        label: broker
+        sub: scatter · gather
+      s1:
+        kind: search
+        x: 7
+        y: 0
+        label: shard 1
+        sub: replicated
+      s2:
+        kind: search
+        x: 7
+        y: 1.6
+        label: shard 2
+        state: dead
+      s3:
+        kind: search
+        x: 7
+        y: 3.2
+        label: shard 3 … 200
+      rank:
+        kind: model
+        x: 3
+        y: -0.6
+        label: re-ranker
+      cache:
+        kind: cache
+        x: 0
+        y: -0.6
+        label: result cache
+    links:
+      a:
+        from: docs
+        to: idx
+      b:
+        from: idx
+        to: s3
+        style: dashed
+      c:
+        from: user
+        to: broker
+      d:
+        from: broker
+        to: s1
+        both: true
+      e:
+        from: broker
+        to: s2
+        both: true
+      f:
+        from: broker
+        to: s3
+        both: true
+      g:
+        from: broker
+        to: rank
+        both: true
+      h:
+        from: user
+        to: cache
+        style: faint
+    flows:
+    - route:
+      - c
+      - d
+      kind: req
+      bounce: true
+    - route:
+      - c
+      - f
+      kind: req
+      bounce: true
+- short: Tail
+  chapter: problem
+  title: Some shard is always slow
+  body:
+  - With a hundred shards, a one-in-a-hundred delay affects most queries.
+  scene:
+    entities:
+      docs:
+        kind: doc
+        x: 0
+        y: 4.4
+        label: documents
+      idx:
+        kind: worker
+        x: 3
+        y: 4.4
+        label: indexer
+        sub: segments · merges
+      user:
+        kind: client
+        x: 0
+        y: 1.6
+        label: query
+      broker:
+        kind: service
+        x: 3
+        y: 1.6
+        label: broker
+        sub: scatter · gather
+      s1:
+        kind: search
+        x: 7
+        y: 0
+        label: shard 1
+        sub: replicated
+      s2:
+        kind: search
+        x: 7
+        y: 1.6
+        label: shard 2
+        state: hot
+      s3:
+        kind: search
+        x: 7
+        y: 3.2
+        label: shard 3 … 200
+      rank:
+        kind: model
+        x: 3
+        y: -0.6
+        label: re-ranker
+      cache:
+        kind: cache
+        x: 0
+        y: -0.6
+        label: result cache
+    links:
+      a:
+        from: docs
+        to: idx
+      b:
+        from: idx
+        to: s3
+        style: dashed
+      c:
+        from: user
+        to: broker
+      d:
+        from: broker
+        to: s1
+        both: true
+      e:
+        from: broker
+        to: s2
+        both: true
+      f:
+        from: broker
+        to: s3
+        both: true
+      g:
+        from: broker
+        to: rank
+        both: true
+      h:
+        from: user
+        to: cache
+        style: faint
+    flows:
+    - route:
+      - c
+      - d
+      kind: req
+      bounce: true
+    - route:
+      - c
+      - e
+      kind: req
+      bounce: true
+    - route:
+      - c
+      - f
+      kind: req
+      bounce: true
+- short: Hedge
+  chapter: solution
+  title: Ask a second replica
+  body:
+  - If the first is late, ask another; if still late, answer with what you have.
+  callout:
+    kind: interview
+    text: Work out the probability for n shards on the board.
+  scene:
+    entities:
+      docs:
+        kind: doc
+        x: 0
+        y: 4.4
+        label: documents
+      idx:
+        kind: worker
+        x: 3
+        y: 4.4
+        label: indexer
+        sub: segments · merges
+      user:
+        kind: client
+        x: 0
+        y: 1.6
+        label: query
+      broker:
+        kind: service
+        x: 3
+        y: 1.6
+        label: broker
+        sub: scatter · gather
+      s1:
+        kind: search
+        x: 7
+        y: 0
+        label: shard 1
+        sub: replicated
+      s2:
+        kind: search
+        x: 7
+        y: 1.6
+        label: shard 2
+      s3:
+        kind: search
+        x: 7
+        y: 3.2
+        label: shard 3 … 200
+      rank:
+        kind: model
+        x: 3
+        y: -0.6
+        label: re-ranker
+      cache:
+        kind: cache
+        x: 0
+        y: -0.6
+        label: result cache
+    links:
+      a:
+        from: docs
+        to: idx
+      b:
+        from: idx
+        to: s3
+        style: dashed
+      c:
+        from: user
+        to: broker
+      d:
+        from: broker
+        to: s1
+        both: true
+      e:
+        from: broker
+        to: s2
+        both: true
+      f:
+        from: broker
+        to: s3
+        both: true
+      g:
+        from: broker
+        to: rank
+        both: true
+      h:
+        from: user
+        to: cache
+        style: faint
+    flows:
+    - route:
+      - c
+      - d
+      kind: req
+      bounce: true
+    - route:
+      - c
+      - f
+      kind: req
+      bounce: true

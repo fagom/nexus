@@ -1,0 +1,359 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    users:
+      kind: crowd
+      x: 0
+      y: 2.2
+      label: users
+      count: 9
+    assign:
+      kind: gateway
+      x: 2.8
+      y: 2.2
+      label: assignment
+      sub: hash(user, exp) · 50/50
+    ctrl:
+      kind: model
+      x: 6
+      y: 0.6
+      label: control ranker
+    trt:
+      kind: model
+      x: 6
+      y: 3.8
+      label: new ranker
+    log:
+      kind: stream
+      x: 8.8
+      y: 2.2
+      label: exposure + outcome logs
+    res:
+      kind: panel
+      x: 10.8
+      y: 0.4
+      w: 3.4
+      h: 3.6
+      label: analysis
+      lines:
+      - SRM ok
+      - watch +0.9% [0.6, 1.2]
+      - hide rate +4% ✕
+      - → fix, re-test
+  links:
+    a:
+      from: users
+      to: assign
+    b:
+      from: assign
+      to: ctrl
+    c:
+      from: assign
+      to: trt
+    d:
+      from: ctrl
+      to: log
+    e:
+      from: trt
+      to: log
+    f:
+      from: log
+      to: res
+  flows:
+  - route:
+    - a
+    - b
+    - d
+    - f
+    kind: req
+    rate: 0.7
+  - route:
+    - c
+    - e
+    kind: req
+    rate: 0.7
+goals:
+- text: Design an online experiment for a model change
+  step: 2
+- text: Avoid common A/B testing mistakes
+  step: 3
+steps:
+- short: Claim
+  chapter: setup
+  title: '"The new ranker is better"'
+  body:
+  - Offline gains don't always show up with real users.
+  scene:
+    entities:
+      users:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: users
+        count: 9
+    links: {}
+    flows: []
+- short: Split
+  chapter: technique
+  title: Randomise by user
+  body:
+  - Assignment is stable and independent of behaviour.
+  scene:
+    entities:
+      users:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: users
+        count: 9
+      assign:
+        kind: gateway
+        x: 2.8
+        y: 2.2
+        label: assignment
+        sub: hash(user, exp) · 50/50
+        state: new
+      ctrl:
+        kind: model
+        x: 6
+        y: 0.6
+        label: control ranker
+        state: new
+      trt:
+        kind: model
+        x: 6
+        y: 3.8
+        label: new ranker
+        state: new
+    links:
+      a:
+        from: users
+        to: assign
+      b:
+        from: assign
+        to: ctrl
+      c:
+        from: assign
+        to: trt
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+    - route:
+      - a
+      - c
+      kind: req
+- short: Log
+  chapter: technique
+  title: Record exposure and outcome
+  body:
+  - Only count people who actually saw the variant.
+  scene:
+    entities:
+      users:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: users
+        count: 9
+      assign:
+        kind: gateway
+        x: 2.8
+        y: 2.2
+        label: assignment
+        sub: hash(user, exp) · 50/50
+      ctrl:
+        kind: model
+        x: 6
+        y: 0.6
+        label: control ranker
+      trt:
+        kind: model
+        x: 6
+        y: 3.8
+        label: new ranker
+      log:
+        kind: stream
+        x: 8.8
+        y: 2.2
+        label: exposure + outcome logs
+        state: new
+    links:
+      a:
+        from: users
+        to: assign
+      b:
+        from: assign
+        to: ctrl
+      c:
+        from: assign
+        to: trt
+      d:
+        from: ctrl
+        to: log
+      e:
+        from: trt
+        to: log
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      kind: data
+    - route:
+      - a
+      - c
+      - e
+      kind: data
+- short: Analyse
+  chapter: solution
+  title: Difference with a confidence interval
+  body:
+  - Decide sample size and metrics before you start.
+  scene:
+    entities:
+      users:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: users
+        count: 9
+      assign:
+        kind: gateway
+        x: 2.8
+        y: 2.2
+        label: assignment
+        sub: hash(user, exp) · 50/50
+      ctrl:
+        kind: model
+        x: 6
+        y: 0.6
+        label: control ranker
+      trt:
+        kind: model
+        x: 6
+        y: 3.8
+        label: new ranker
+      log:
+        kind: stream
+        x: 8.8
+        y: 2.2
+        label: exposure + outcome logs
+      res:
+        kind: panel
+        x: 10.8
+        y: 0.4
+        w: 3.4
+        h: 3.6
+        label: analysis
+        lines:
+        - SRM ok
+        - watch +0.9% [0.6, 1.2]
+        - hide rate +4% ✕
+        - → fix, re-test
+        state: new
+    links:
+      a:
+        from: users
+        to: assign
+      b:
+        from: assign
+        to: ctrl
+      c:
+        from: assign
+        to: trt
+      d:
+        from: ctrl
+        to: log
+      e:
+        from: trt
+        to: log
+      f:
+        from: log
+        to: res
+    flows:
+    - route:
+      - f
+      kind: data
+- short: Traps
+  chapter: tradeoff
+  title: Peeking and interference
+  body:
+  - Stopping early inflates false wins; shared inventory or social effects leak between groups.
+  callout:
+    kind: interview
+    text: 'Check the split ratio first: a mismatch means the experiment is broken.'
+  scene:
+    entities:
+      users:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: users
+        count: 9
+      assign:
+        kind: gateway
+        x: 2.8
+        y: 2.2
+        label: assignment
+        sub: hash(user, exp) · 50/50
+      ctrl:
+        kind: model
+        x: 6
+        y: 0.6
+        label: control ranker
+      trt:
+        kind: model
+        x: 6
+        y: 3.8
+        label: new ranker
+      log:
+        kind: stream
+        x: 8.8
+        y: 2.2
+        label: exposure + outcome logs
+      res:
+        kind: panel
+        x: 10.8
+        y: 0.4
+        w: 3.4
+        h: 3.6
+        label: analysis
+        lines:
+        - SRM ok
+        - watch +0.9% [0.6, 1.2]
+        - hide rate +4% ✕
+        - → fix, re-test
+    links:
+      a:
+        from: users
+        to: assign
+      b:
+        from: assign
+        to: ctrl
+      c:
+        from: assign
+        to: trt
+      d:
+        from: ctrl
+        to: log
+      e:
+        from: trt
+        to: log
+      f:
+        from: log
+        to: res
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      - f
+      kind: req
+      rate: 0.7
+    - route:
+      - c
+      - e
+      kind: req
+      rate: 0.7

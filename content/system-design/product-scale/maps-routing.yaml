@@ -1,0 +1,602 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    phone:
+      kind: client
+      x: 0.0
+      y: 2.5
+      label: phone
+    cdn:
+      kind: cdn
+      x: 3.5
+      y: 0.0
+      label: tile CDN
+    api:
+      kind: gateway
+      x: 3.5
+      y: 2.5
+      label: maps API
+    route:
+      kind: service
+      x: 7.0
+      y: 2.5
+      label: router
+      sub: graph in memory
+    graph:
+      kind: db
+      x: 10.5
+      y: 2.5
+      label: road graph + shortcuts
+    loc:
+      kind: stream
+      x: 3.5
+      y: 5.4
+      label: location stream
+    match:
+      kind: worker
+      x: 7.0
+      y: 5.4
+      label: map matching
+    spd:
+      kind: cache
+      x: 10.5
+      y: 5.4
+      label: edge speeds
+    eta:
+      kind: llm
+      x: 7.0
+      y: 0.0
+      label: ETA model
+  links:
+    a:
+      from: phone
+      to: cdn
+      both: true
+      label: tiles
+    b:
+      from: phone
+      to: api
+      both: true
+    c:
+      from: api
+      to: route
+      both: true
+    d:
+      from: route
+      to: graph
+      both: true
+    e:
+      from: phone
+      to: loc
+      label: traces
+    f:
+      from: loc
+      to: match
+    g:
+      from: match
+      to: spd
+    h:
+      from: spd
+      to: route
+      style: dashed
+      label: weights
+    i:
+      from: route
+      to: eta
+      both: true
+  flows: []
+title: Maps, Routing and ETA
+level: staff
+minutes: 40
+summary: Tiles from a CDN, continental routing in milliseconds with precomputation, live traffic and learned arrival
+  times.
+key_points:
+- Tiles are precomputed and versioned behind a CDN.
+- Shortcuts and partitions make queries touch few nodes.
+- Separate slow topology preprocessing from fast weight updates.
+- Map-match traces, aggregate with a minimum device count.
+- Time-dependent speeds plus a learned correction.
+interview:
+- q: How does traffic fit with precomputed shortcuts?
+  a: Keep the graph partition fixed and recompute only weights every few minutes.
+  level: advanced
+- q: Why hexagonal cells?
+  a: Neighbours are equidistant, which makes radius searches uniform.
+  level: advanced
+further_reading:
+- title: 'H3: Uber''s Hexagonal Hierarchical Spatial Index'
+  url: https://www.uber.com/blog/h3/
+  source: Uber Engineering
+goals:
+- text: Separate tiles, search, routing and traffic
+  step: 2
+- text: Explain why plain Dijkstra is too slow and what fixes it
+  step: 4
+- text: Turn location traces into ETAs
+  step: 5
+steps:
+- short: Parts
+  chapter: setup
+  title: Four systems in one app
+  body:
+  - Map images, place search, routes and traffic each scale differently.
+  scene:
+    entities:
+      phone:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: phone
+      api:
+        kind: gateway
+        x: 3.5
+        y: 2.5
+        label: maps API
+    links:
+      b:
+        from: phone
+        to: api
+        both: true
+    flows:
+    - route:
+      - b
+      kind: req
+      bounce: true
+- short: Tiles
+  chapter: solution
+  title: Precomputed and cached
+  body:
+  - A pyramid of tiles by zoom level, versioned in the URL.
+  scene:
+    entities:
+      phone:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: phone
+      cdn:
+        kind: cdn
+        x: 3.5
+        y: 0.0
+        label: tile CDN
+        state: new
+      api:
+        kind: gateway
+        x: 3.5
+        y: 2.5
+        label: maps API
+    links:
+      a:
+        from: phone
+        to: cdn
+        both: true
+        label: tiles
+      b:
+        from: phone
+        to: api
+        both: true
+    flows:
+    - route:
+      - a
+      kind: req
+      bounce: true
+- short: Routing
+  chapter: problem
+  title: Too many nodes
+  body:
+  - Dijkstra across a continent explores tens of millions of intersections.
+  scene:
+    entities:
+      phone:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: phone
+      cdn:
+        kind: cdn
+        x: 3.5
+        y: 0.0
+        label: tile CDN
+      api:
+        kind: gateway
+        x: 3.5
+        y: 2.5
+        label: maps API
+      route:
+        kind: service
+        x: 7.0
+        y: 2.5
+        label: router
+        sub: graph in memory
+        state: hot
+      graph:
+        kind: db
+        x: 10.5
+        y: 2.5
+        label: road graph + shortcuts
+        state: new
+    links:
+      a:
+        from: phone
+        to: cdn
+        both: true
+        label: tiles
+      b:
+        from: phone
+        to: api
+        both: true
+      c:
+        from: api
+        to: route
+        both: true
+      d:
+        from: route
+        to: graph
+        both: true
+    flows:
+    - route:
+      - b
+      - c
+      kind: req
+      bounce: true
+    - route:
+      - d
+      kind: req
+      bounce: true
+- short: Shortcuts
+  chapter: solution
+  title: Precompute the highways
+  body:
+  - Hierarchies and partitions let a query hop over whole areas, touching hundreds of nodes.
+  changes:
+  - + precomputed hierarchy
+  scene:
+    entities:
+      phone:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: phone
+      cdn:
+        kind: cdn
+        x: 3.5
+        y: 0.0
+        label: tile CDN
+      api:
+        kind: gateway
+        x: 3.5
+        y: 2.5
+        label: maps API
+      route:
+        kind: service
+        x: 7.0
+        y: 2.5
+        label: router
+        sub: graph in memory
+      graph:
+        kind: db
+        x: 10.5
+        y: 2.5
+        label: road graph + shortcuts
+        tags:
+        - text: + shortcuts
+          tone: green
+    links:
+      a:
+        from: phone
+        to: cdn
+        both: true
+        label: tiles
+      b:
+        from: phone
+        to: api
+        both: true
+      c:
+        from: api
+        to: route
+        both: true
+      d:
+        from: route
+        to: graph
+        both: true
+    flows:
+    - route:
+      - b
+      - c
+      - d
+      kind: req
+      bounce: true
+- short: Traffic
+  chapter: technique
+  title: Traces become speeds
+  body:
+  - Snap noisy GPS to roads, aggregate per segment and refresh weights.
+  scene:
+    entities:
+      phone:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: phone
+      cdn:
+        kind: cdn
+        x: 3.5
+        y: 0.0
+        label: tile CDN
+      api:
+        kind: gateway
+        x: 3.5
+        y: 2.5
+        label: maps API
+      route:
+        kind: service
+        x: 7.0
+        y: 2.5
+        label: router
+        sub: graph in memory
+      graph:
+        kind: db
+        x: 10.5
+        y: 2.5
+        label: road graph + shortcuts
+      loc:
+        kind: stream
+        x: 3.5
+        y: 5.4
+        label: location stream
+        state: new
+      match:
+        kind: worker
+        x: 7.0
+        y: 5.4
+        label: map matching
+        state: new
+      spd:
+        kind: cache
+        x: 10.5
+        y: 5.4
+        label: edge speeds
+        state: new
+    links:
+      a:
+        from: phone
+        to: cdn
+        both: true
+        label: tiles
+      b:
+        from: phone
+        to: api
+        both: true
+      c:
+        from: api
+        to: route
+        both: true
+      d:
+        from: route
+        to: graph
+        both: true
+      e:
+        from: phone
+        to: loc
+        label: traces
+      f:
+        from: loc
+        to: match
+      g:
+        from: match
+        to: spd
+      h:
+        from: spd
+        to: route
+        style: dashed
+        label: weights
+    flows:
+    - route:
+      - e
+      - f
+      - g
+      kind: data
+    - route:
+      - h
+      kind: data
+- short: ETA
+  chapter: technique
+  title: Speed when you get there
+  body:
+  - Predict speeds at arrival time and correct the sum with a model.
+  callout:
+    kind: interview
+    text: Separate finding the route from estimating its time.
+  scene:
+    entities:
+      phone:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: phone
+      cdn:
+        kind: cdn
+        x: 3.5
+        y: 0.0
+        label: tile CDN
+      api:
+        kind: gateway
+        x: 3.5
+        y: 2.5
+        label: maps API
+      route:
+        kind: service
+        x: 7.0
+        y: 2.5
+        label: router
+        sub: graph in memory
+      graph:
+        kind: db
+        x: 10.5
+        y: 2.5
+        label: road graph + shortcuts
+      loc:
+        kind: stream
+        x: 3.5
+        y: 5.4
+        label: location stream
+      match:
+        kind: worker
+        x: 7.0
+        y: 5.4
+        label: map matching
+      spd:
+        kind: cache
+        x: 10.5
+        y: 5.4
+        label: edge speeds
+      eta:
+        kind: llm
+        x: 7.0
+        y: 0.0
+        label: ETA model
+        state: new
+    links:
+      a:
+        from: phone
+        to: cdn
+        both: true
+        label: tiles
+      b:
+        from: phone
+        to: api
+        both: true
+      c:
+        from: api
+        to: route
+        both: true
+      d:
+        from: route
+        to: graph
+        both: true
+      e:
+        from: phone
+        to: loc
+        label: traces
+      f:
+        from: loc
+        to: match
+      g:
+        from: match
+        to: spd
+      h:
+        from: spd
+        to: route
+        style: dashed
+        label: weights
+      i:
+        from: route
+        to: eta
+        both: true
+    flows:
+    - route:
+      - c
+      - i
+      kind: req
+      bounce: true
+- short: Stale
+  chapter: tradeoff
+  title: Traffic pipeline stops
+  body:
+  - Fall back to historical speeds and say the data is old.
+  callout:
+    kind: warning
+    text: Publish a road's speed only with enough distinct devices.
+  scene:
+    entities:
+      phone:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: phone
+      cdn:
+        kind: cdn
+        x: 3.5
+        y: 0.0
+        label: tile CDN
+      api:
+        kind: gateway
+        x: 3.5
+        y: 2.5
+        label: maps API
+      route:
+        kind: service
+        x: 7.0
+        y: 2.5
+        label: router
+        sub: graph in memory
+      graph:
+        kind: db
+        x: 10.5
+        y: 2.5
+        label: road graph + shortcuts
+      loc:
+        kind: stream
+        x: 3.5
+        y: 5.4
+        label: location stream
+      match:
+        kind: worker
+        x: 7.0
+        y: 5.4
+        label: map matching
+        state: dead
+      spd:
+        kind: cache
+        x: 10.5
+        y: 5.4
+        label: edge speeds
+      eta:
+        kind: llm
+        x: 7.0
+        y: 0.0
+        label: ETA model
+    links:
+      a:
+        from: phone
+        to: cdn
+        both: true
+        label: tiles
+      b:
+        from: phone
+        to: api
+        both: true
+      c:
+        from: api
+        to: route
+        both: true
+      d:
+        from: route
+        to: graph
+        both: true
+      e:
+        from: phone
+        to: loc
+        label: traces
+      f:
+        from: loc
+        to: match
+      g:
+        from: match
+        to: spd
+      h:
+        from: spd
+        to: route
+        style: dashed
+        label: weights
+      i:
+        from: route
+        to: eta
+        both: true
+    flows:
+    - route:
+      - b
+      - c
+      - d
+      kind: req
+      bounce: true

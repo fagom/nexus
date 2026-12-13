@@ -1,0 +1,111 @@
+# Step-through lesson; summary, key points, videos and Q&A come from _outline.yaml.
+metrics:
+  - {id: layers, label: "Layers"}
+  - {id: dmodel, label: "Hidden size"}
+  - {id: params, label: "Parameters"}
+goals:
+  - {text: "Trace a token through a transformer block", step: 1}
+  - {text: "Tell encoder, decoder and encoder–decoder models apart", step: 3}
+  - {text: "Explain how generation works one token at a time", step: 4}
+steps:
+  - short: Input
+    chapter: setup
+    title: From text to vectors
+    body:
+      - Text is split into **tokens**, and each token id is looked up in an embedding table to get a vector (say 4,096 numbers). **Positional information** is added (modern models rotate the vectors by position, *RoPE*) so the model knows word order.
+      - The result is a matrix with one row per token. Everything after this operates on that matrix.
+    metrics: {layers: 0, dmodel: 4096, params: null}
+    scene:
+      entities:
+        txt: {kind: doc, x: 0, y: 2.2, label: '"Scale the cache"'}
+        tok: {kind: worker, x: 3, y: 2.2, label: "tokenizer", sub: "[8421, 279, 6636]"}
+        emb: {kind: embedder, x: 6, y: 2.2, label: "embeddings + position"}
+        mat: {kind: note, x: 9, y: 2.2, label: "3 × 4096"}
+      links:
+        a: {from: txt, to: tok}
+        b: {from: tok, to: emb}
+        c: {from: emb, to: mat}
+      flows:
+        - {route: [a, b, c], kind: data, rate: 0.9}
+
+  - short: Block
+    chapter: technique
+    title: One transformer block
+    body:
+      - "Each block has two sub-layers. **Multi-head self-attention** lets tokens exchange information. A **feed-forward network** then processes each token on its own (this is where much of the model's knowledge is stored)."
+      - Each sub-layer is wrapped with **normalisation** and a **residual connection** (`x + f(x)`), which keeps gradients healthy so you can stack many blocks.
+    metrics: {layers: 1, dmodel: 4096, params: 200M}
+    scene:
+      entities:
+        x: {kind: note, x: 0, y: 2.2, label: "x"}
+        n1: {kind: guardrail, x: 2, y: 2.2, label: "norm"}
+        att: {kind: model, x: 4.2, y: 2.2, label: "self-attention"}
+        n2: {kind: guardrail, x: 6.2, y: 2.2, label: "norm"}
+        ff: {kind: model, x: 8.2, y: 2.2, label: "feed-forward"}
+      links:
+        a: {from: x, to: n1}
+        b: {from: n1, to: att}
+        c: {from: att, to: n2, label: "+ x"}
+        d: {from: n2, to: ff}
+        r: {from: x, to: n2, via: [[1, 0.4], [6.2, 0.4]], style: dashed, label: "residual"}
+      flows:
+        - {route: [a, b, c, d], kind: data, rate: 0.9}
+
+  - short: Stack
+    chapter: technique
+    title: Stack the blocks
+    body:
+      - A large model stacks dozens of identical blocks (e.g. 80 layers, 8,192 wide, ~70B parameters). Each layer refines every token's representation with more context.
+      - At the top, a final layer maps each position's vector to a score for every vocabulary token (**logits**). Softmax turns those into next-token probabilities.
+    metrics: {layers: 80, dmodel: 8192, params: 70B}
+    scene:
+      entities:
+        emb: {kind: embedder, x: 0, y: 2.2, label: "embeddings"}
+        b1: {kind: model, x: 2.6, y: 2.2, label: "block 1"}
+        b2: {kind: model, x: 4.6, y: 2.2, label: "block 2 …"}
+        b80: {kind: model, x: 6.6, y: 2.2, label: "block 80"}
+        head: {kind: note, x: 9.2, y: 2.2, label: "next-token probs"}
+      links:
+        a: {from: emb, to: b1}
+        b: {from: b1, to: b2}
+        c: {from: b2, to: b80}
+        d: {from: b80, to: head}
+      flows:
+        - {route: [a, b, c, d], kind: data, rate: 1}
+
+  - short: Variants
+    chapter: technique
+    title: Encoder, decoder, both
+    body:
+      - "**Encoder-only** (BERT): every token sees the whole input in both directions. Great for understanding tasks such as classification, embeddings and reranking."
+      - "**Decoder-only** (GPT, Claude, Llama): causal attention, trained to predict the next token. The standard for generation and chat."
+      - "**Encoder–decoder** (T5, original translation models): the encoder reads the input, and the decoder generates while attending to it."
+    metrics: {layers: 80, dmodel: 8192, params: 70B}
+    scene:
+      entities:
+        e: {kind: panel, x: 0, y: 0.4, w: 3, h: 3.8, label: "encoder-only", lines: ["bidirectional", "embeddings, classifiers", "rerankers"]}
+        d: {kind: panel, x: 3.4, y: 0.4, w: 3, h: 3.8, label: "decoder-only", lines: ["causal mask", "chat, code, agents"]}
+        ed: {kind: panel, x: 6.8, y: 0.4, w: 3, h: 3.8, label: "encoder–decoder", lines: ["translation", "summarisation"]}
+
+  - short: Generate
+    chapter: solution
+    title: Generating one token at a time
+    body:
+      - "To generate, the model processes the prompt, samples one next token, appends it, and repeats. Recomputing attention for the whole sequence at every step would be wasteful, so each layer's keys and values for past tokens are kept in the **KV cache**, and each new step only computes the new token."
+      - "Two phases with different costs follow. **Prefill** (reading the prompt) is compute-heavy and parallel. **Decode** (one token at a time) is limited by memory bandwidth. That difference drives most of LLM serving design."
+    callout: {kind: interview, text: "Time-to-first-token is set by prefill; tokens per second is set by decode. Mention both when you design an inference service."}
+    metrics: {layers: 80, dmodel: 8192, params: 70B}
+    scene:
+      entities:
+        p: {kind: doc, x: 0, y: 2.2, label: "prompt", sub: "2,000 tokens"}
+        llm: {kind: llm, x: 4, y: 2.2, label: "model", tags: [{text: "prefill once", tone: blue}]}
+        kv: {kind: cache, x: 4, y: 4.4, label: "KV cache", sub: "grows per token"}
+        out: {kind: note, x: 8.4, y: 2.2, label: "token → token → token"}
+      links:
+        a: {from: p, to: llm}
+        b: {from: llm, to: out}
+        c: {from: llm, to: kv, both: true}
+        loop: {from: out, to: llm, via: [[8.4, 0.4], [4, 0.4]], style: dashed, label: "append & repeat"}
+      flows:
+        - {route: [a], kind: data, rate: 0.6}
+        - {route: [b, loop], kind: data, rate: 1.2}

@@ -1,0 +1,398 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    wh:
+      kind: db
+      x: 0
+      y: 2.2
+      label: warehouse / feature store
+    val:
+      kind: guardrail
+      x: 2.8
+      y: 2.2
+      label: data validation
+      sub: schema · volume · nulls
+    train:
+      kind: gpu
+      x: 5.6
+      y: 2.2
+      label: training job
+      sub: tracked run
+    ev:
+      kind: guardrail
+      x: 8.4
+      y: 2.2
+      label: evaluation
+      sub: vs prod · by slice
+    reg:
+      kind: db
+      x: 11.2
+      y: 2.2
+      label: model registry
+      sub: lineage
+    shadow:
+      kind: service
+      x: 11.2
+      y: 4.6
+      label: shadow → canary → full
+    mon:
+      kind: panel
+      x: 5.6
+      y: 4.2
+      w: 4
+      h: 1.6
+      label: monitoring
+      lines:
+      - drift · delayed labels → retrain
+  links:
+    a:
+      from: wh
+      to: val
+    b:
+      from: val
+      to: train
+    c:
+      from: train
+      to: ev
+    d:
+      from: ev
+      to: reg
+    e:
+      from: reg
+      to: shadow
+    f:
+      from: shadow
+      to: mon
+      style: dashed
+    g:
+      from: mon
+      to: wh
+      style: dashed
+      via:
+      - - 0
+        - 5
+  flows:
+  - route:
+    - a
+    - b
+    - c
+    - d
+    - e
+    kind: data
+    rate: 0.7
+goals:
+- text: Design an automated training and deployment pipeline
+  step: 2
+- text: Roll out models safely
+  step: 4
+steps:
+- short: Manual
+  chapter: problem
+  title: A notebook on someone's laptop
+  body:
+  - Nobody can reproduce it, and the model goes stale.
+  scene:
+    entities:
+      wh:
+        kind: db
+        x: 0
+        y: 2.2
+        label: warehouse / feature store
+      train:
+        kind: gpu
+        x: 5.6
+        y: 2.2
+        label: training job
+        sub: tracked run
+    links: {}
+    flows: []
+- short: Validate
+  chapter: technique
+  title: Check the data first
+  body:
+  - Schema, ranges, missing values and label rates.
+  scene:
+    entities:
+      wh:
+        kind: db
+        x: 0
+        y: 2.2
+        label: warehouse / feature store
+      val:
+        kind: guardrail
+        x: 2.8
+        y: 2.2
+        label: data validation
+        sub: schema · volume · nulls
+        state: new
+      train:
+        kind: gpu
+        x: 5.6
+        y: 2.2
+        label: training job
+        sub: tracked run
+    links:
+      a:
+        from: wh
+        to: val
+      b:
+        from: val
+        to: train
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+- short: Evaluate
+  chapter: technique
+  title: Beat the current model
+  body:
+  - On a fixed set and on important slices.
+  scene:
+    entities:
+      wh:
+        kind: db
+        x: 0
+        y: 2.2
+        label: warehouse / feature store
+      val:
+        kind: guardrail
+        x: 2.8
+        y: 2.2
+        label: data validation
+        sub: schema · volume · nulls
+      train:
+        kind: gpu
+        x: 5.6
+        y: 2.2
+        label: training job
+        sub: tracked run
+      ev:
+        kind: guardrail
+        x: 8.4
+        y: 2.2
+        label: evaluation
+        sub: vs prod · by slice
+        state: new
+    links:
+      a:
+        from: wh
+        to: val
+      b:
+        from: val
+        to: train
+      c:
+        from: train
+        to: ev
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: data
+- short: Register
+  chapter: solution
+  title: Version everything
+  body:
+  - Model, data snapshot and code, so you can roll back.
+  changes:
+  - + model registry
+  scene:
+    entities:
+      wh:
+        kind: db
+        x: 0
+        y: 2.2
+        label: warehouse / feature store
+      val:
+        kind: guardrail
+        x: 2.8
+        y: 2.2
+        label: data validation
+        sub: schema · volume · nulls
+      train:
+        kind: gpu
+        x: 5.6
+        y: 2.2
+        label: training job
+        sub: tracked run
+      ev:
+        kind: guardrail
+        x: 8.4
+        y: 2.2
+        label: evaluation
+        sub: vs prod · by slice
+      reg:
+        kind: db
+        x: 11.2
+        y: 2.2
+        label: model registry
+        sub: lineage
+        state: new
+    links:
+      a:
+        from: wh
+        to: val
+      b:
+        from: val
+        to: train
+      c:
+        from: train
+        to: ev
+      d:
+        from: ev
+        to: reg
+    flows:
+    - route:
+      - c
+      - d
+      kind: data
+- short: Release
+  chapter: technique
+  title: Shadow, canary, then all
+  body:
+  - Compare on live traffic before trusting it.
+  scene:
+    entities:
+      wh:
+        kind: db
+        x: 0
+        y: 2.2
+        label: warehouse / feature store
+      val:
+        kind: guardrail
+        x: 2.8
+        y: 2.2
+        label: data validation
+        sub: schema · volume · nulls
+      train:
+        kind: gpu
+        x: 5.6
+        y: 2.2
+        label: training job
+        sub: tracked run
+      ev:
+        kind: guardrail
+        x: 8.4
+        y: 2.2
+        label: evaluation
+        sub: vs prod · by slice
+      reg:
+        kind: db
+        x: 11.2
+        y: 2.2
+        label: model registry
+        sub: lineage
+      shadow:
+        kind: service
+        x: 11.2
+        y: 4.6
+        label: shadow → canary → full
+        state: new
+    links:
+      a:
+        from: wh
+        to: val
+      b:
+        from: val
+        to: train
+      c:
+        from: train
+        to: ev
+      d:
+        from: ev
+        to: reg
+      e:
+        from: reg
+        to: shadow
+    flows:
+    - route:
+      - d
+      - e
+      kind: req
+- short: Watch
+  chapter: tradeoff
+  title: Monitor and retrain
+  body:
+  - Retrain on a schedule or on drift, with the same gates.
+  callout:
+    kind: interview
+    text: An automatic pipeline without gates ships bad models automatically.
+  scene:
+    entities:
+      wh:
+        kind: db
+        x: 0
+        y: 2.2
+        label: warehouse / feature store
+      val:
+        kind: guardrail
+        x: 2.8
+        y: 2.2
+        label: data validation
+        sub: schema · volume · nulls
+      train:
+        kind: gpu
+        x: 5.6
+        y: 2.2
+        label: training job
+        sub: tracked run
+      ev:
+        kind: guardrail
+        x: 8.4
+        y: 2.2
+        label: evaluation
+        sub: vs prod · by slice
+      reg:
+        kind: db
+        x: 11.2
+        y: 2.2
+        label: model registry
+        sub: lineage
+      shadow:
+        kind: service
+        x: 11.2
+        y: 4.6
+        label: shadow → canary → full
+      mon:
+        kind: panel
+        x: 5.6
+        y: 4.2
+        w: 4
+        h: 1.6
+        label: monitoring
+        lines:
+        - drift · delayed labels → retrain
+        state: new
+    links:
+      a:
+        from: wh
+        to: val
+      b:
+        from: val
+        to: train
+      c:
+        from: train
+        to: ev
+      d:
+        from: ev
+        to: reg
+      e:
+        from: reg
+        to: shadow
+      f:
+        from: shadow
+        to: mon
+        style: dashed
+      g:
+        from: mon
+        to: wh
+        style: dashed
+        via:
+        - - 0
+          - 5
+    flows:
+    - route:
+      - f
+      - g
+      kind: data

@@ -1,0 +1,90 @@
+# Step-through lesson; summary, key points, videos and Q&A come from _outline.yaml.
+metrics:
+  - {id: params, label: "Parameters"}
+  - {id: tokens, label: "Training tokens"}
+  - {id: loss, label: "Loss"}
+  - {id: serve, label: "Serving cost"}
+goals:
+  - {text: "Read a power-law scaling curve", step: 0}
+  - {text: "Explain compute-optimal training (Chinchilla)", step: 1}
+  - {text: "See why production models are over-trained", step: 3}
+steps:
+  - short: Power laws
+    chapter: setup
+    title: Bigger is predictably better
+    body:
+      - "Researchers trained many models of different sizes and found that loss falls as a smooth **power law** in parameters, data and compute. Double the compute, and loss drops by a predictable fraction."
+      - That predictability is what justifies huge training budgets. You can fit the curve on small runs and forecast a large one before spending millions.
+    metrics: {params: 1B, tokens: 20B, loss: 2.6, serve: low}
+    scene:
+      entities:
+        chart: {kind: panel, x: 1, y: 0.2, w: 8, h: 4.4, label: "loss vs compute (log scale)", lines: ["10¹⁹ FLOPs  ███████████ 3.4", "10²¹ FLOPs  ████████ 2.6", "10²³ FLOPs  ██████ 2.1", "10²⁵ FLOPs  █████ 1.8"]}
+
+  - short: Balance
+    chapter: technique
+    title: Spend compute on size *and* data
+    body:
+      - "For a fixed compute budget (≈ 6 × N × D), you choose between a bigger model on fewer tokens and a smaller model on more. The *Chinchilla* result: compute-optimal training uses roughly **20 tokens per parameter**."
+      - Earlier large models were too big and under-trained. A 70B model trained on 1.4T tokens matched a 280B model trained on 300B tokens, at a quarter of the serving cost.
+    callout: {kind: insight, text: "If you double compute, grow parameters and tokens by about √2 each."}
+    metrics: {params: 70B, tokens: 1.4T, loss: 1.94, serve: medium}
+    scene:
+      entities:
+        a: {kind: panel, x: 0, y: 0.4, w: 4.6, h: 3.6, label: "under-trained", lines: ["280B params", "300B tokens", "same compute"]}
+        b: {kind: panel, x: 5.2, y: 0.4, w: 4.6, h: 3.6, label: "compute-optimal", lines: ["70B params", "1.4T tokens", "better and 4× cheaper to serve"]}
+
+  - short: Data wall
+    chapter: problem
+    title: Running out of good text
+    body:
+      - Following the curve to bigger models needs ever more high-quality tokens, and the supply of good human-written text is finite.
+      - That pushes teams toward repeating high-quality data for several epochs, synthetic data (generated and then filtered by stronger models or verifiers), and scaling other axes such as RL and test-time compute.
+    metrics: {params: 400B, tokens: 15T, loss: 1.7, serve: high}
+    scene:
+      entities:
+        need: {kind: dataset, x: 0.5, y: 2.2, label: "tokens needed", tags: [{text: "growing", tone: amber}]}
+        have: {kind: dataset, x: 4.2, y: 2.2, label: "good public text", tags: [{text: "finite", tone: red}]}
+        syn: {kind: llm, x: 7.8, y: 2.2, label: "synthetic data", sub: "generate + verify"}
+      links:
+        a: {from: syn, to: have, style: dashed, label: "top up"}
+
+  - short: Over-train
+    chapter: tradeoff
+    title: Train small models far past "optimal"
+    body:
+      - "Compute-optimal minimises *training* cost. But a popular model is served billions of times, and every request pays for its size. So teams **over-train** smaller models, e.g. 8B parameters on 15T tokens (~1,900 tokens per parameter)."
+      - Training costs more than strictly necessary, and inference is much cheaper for life. Small models also fit on fewer GPUs and respond faster.
+    callout: {kind: interview, text: "When asked big model or small model, talk about the total cost: training once versus serving many times, plus latency targets."}
+    metrics: {params: 8B, tokens: 15T, loss: 2.05, serve: very low}
+    scene:
+      entities:
+        tr: {kind: gpu, x: 0.5, y: 2.2, label: "training", sub: "paid once"}
+        model: {kind: llm, x: 4.4, y: 2.2, label: "8B model", sub: "over-trained"}
+        users: {kind: crowd, x: 8.4, y: 2.2, label: "billions of calls", count: 9}
+      links:
+        a: {from: tr, to: model}
+        b: {from: model, to: users, label: "cheap per call"}
+      flows:
+        - {route: [b], kind: res, rate: 2.2, count: 4}
+
+  - short: Test time
+    chapter: insight
+    title: Scaling at inference time
+    body:
+      - A newer axis is **test-time compute**. Let the model think longer, sample several answers and vote, or check its work with tools. Accuracy on hard problems keeps improving with more inference tokens.
+      - For system design this means latency and cost per request become tunable. Route easy requests to fast settings and hard ones to deep thinking.
+    metrics: {params: 70B, tokens: 15T, loss: null, serve: tunable}
+    scene:
+      entities:
+        router: {kind: gateway, x: 0.5, y: 2.2, label: "router"}
+        fast: {kind: llm, x: 4.6, y: 0.6, label: "fast mode", sub: "few tokens"}
+        deep: {kind: llm, x: 4.6, y: 3.8, label: "deep thinking", sub: "10× tokens"}
+        out: {kind: note, x: 8.6, y: 2.2, label: "answer"}
+      links:
+        a: {from: router, to: fast, label: "easy"}
+        b: {from: router, to: deep, label: "hard"}
+        c: {from: fast, to: out}
+        d: {from: deep, to: out}
+      flows:
+        - {route: [a, c], kind: req, rate: 1.4}
+        - {route: [b, d], kind: req, rate: 0.4}

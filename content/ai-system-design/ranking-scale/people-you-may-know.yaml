@@ -1,0 +1,581 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    edges:
+      kind: db
+      x: 0.0
+      y: 2.5
+      label: connection graph
+    batch:
+      kind: worker
+      x: 3.5
+      y: 0.8
+      label: friends-of-friends
+    emb:
+      kind: embedder
+      x: 3.5
+      y: 4.2
+      label: graph embeddings
+    rank:
+      kind: reranker
+      x: 7.0
+      y: 2.5
+      label: ranker
+    store:
+      kind: db
+      x: 10.5
+      y: 2.5
+      label: candidates per user
+    api:
+      kind: service
+      x: 14.0
+      y: 2.5
+      label: suggestion API
+    user:
+      kind: client
+      x: 14.0
+      y: 5.4
+      label: user
+    stream:
+      kind: stream
+      x: 7.0
+      y: 5.4
+      label: new connections
+  links:
+    a:
+      from: edges
+      to: batch
+    b:
+      from: edges
+      to: emb
+    c:
+      from: batch
+      to: rank
+    d:
+      from: emb
+      to: rank
+    e:
+      from: rank
+      to: store
+    f:
+      from: store
+      to: api
+    g:
+      from: api
+      to: user
+      both: true
+    h:
+      from: stream
+      to: store
+      style: dashed
+      label: fresh
+  flows: []
+title: People You May Know
+level: staff
+minutes: 35
+summary: Graph recommendations at a billion users — friends of friends, hub skew, acceptance-aware ranking and privacy.
+key_points:
+- Friends-of-friends explodes; precompute and sample hubs.
+- Down-weight very popular mutuals.
+- Rank for acceptance, not just requests sent.
+- Filter blocks and connections at read time.
+- Randomise experiments by cluster.
+interview:
+- q: One node has a million edges. What breaks?
+  a: The pairwise join explodes; sample or cap it.
+  level: advanced
+- q: Why cluster randomisation?
+  a: Treatment affects the untreated through connections.
+  level: advanced
+further_reading:
+- title: 'PinSage: graph convolutional networks for web-scale recommendation'
+  url: https://arxiv.org/abs/1806.01973
+  source: arXiv
+goals:
+- text: Size and generate candidates
+  step: 2
+- text: Handle hub nodes and freshness
+  step: 4
+- text: Protect privacy and evaluate fairly
+  step: 6
+steps:
+- short: Ask
+  chapter: setup
+  title: Who should you know?
+  body:
+  - A graph problem where a wrong suggestion can reveal something private.
+  scene:
+    entities:
+      edges:
+        kind: db
+        x: 0.0
+        y: 2.5
+        label: connection graph
+      user:
+        kind: client
+        x: 14.0
+        y: 5.4
+        label: user
+    links: {}
+    flows: []
+- short: Expand
+  chapter: technique
+  title: Friends of friends
+  body:
+  - Count mutuals, weighting rare ones more.
+  scene:
+    entities:
+      edges:
+        kind: db
+        x: 0.0
+        y: 2.5
+        label: connection graph
+      batch:
+        kind: worker
+        x: 3.5
+        y: 0.8
+        label: friends-of-friends
+        state: new
+      user:
+        kind: client
+        x: 14.0
+        y: 5.4
+        label: user
+    links:
+      a:
+        from: edges
+        to: batch
+    flows:
+    - route:
+      - a
+      kind: data
+- short: Skew
+  chapter: problem
+  title: Hubs explode the join
+  body:
+  - One account with a million edges makes a trillion pairs. Sample and cap.
+  scene:
+    entities:
+      edges:
+        kind: db
+        x: 0.0
+        y: 2.5
+        label: connection graph
+        state: hot
+      batch:
+        kind: worker
+        x: 3.5
+        y: 0.8
+        label: friends-of-friends
+      user:
+        kind: client
+        x: 14.0
+        y: 5.4
+        label: user
+    links:
+      a:
+        from: edges
+        to: batch
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - a
+      kind: req
+    - route:
+      - a
+      kind: req
+- short: Rank
+  chapter: solution
+  title: Will they accept?
+  body:
+  - Combine mutuals, shared attributes and graph embeddings.
+  changes:
+  - + candidate and ranking pipeline
+  scene:
+    entities:
+      edges:
+        kind: db
+        x: 0.0
+        y: 2.5
+        label: connection graph
+      batch:
+        kind: worker
+        x: 3.5
+        y: 0.8
+        label: friends-of-friends
+      emb:
+        kind: embedder
+        x: 3.5
+        y: 4.2
+        label: graph embeddings
+        state: new
+      rank:
+        kind: reranker
+        x: 7.0
+        y: 2.5
+        label: ranker
+        state: new
+      store:
+        kind: db
+        x: 10.5
+        y: 2.5
+        label: candidates per user
+        state: new
+      user:
+        kind: client
+        x: 14.0
+        y: 5.4
+        label: user
+    links:
+      a:
+        from: edges
+        to: batch
+      b:
+        from: edges
+        to: emb
+      c:
+        from: batch
+        to: rank
+      d:
+        from: emb
+        to: rank
+      e:
+        from: rank
+        to: store
+    flows:
+    - route:
+      - a
+      - c
+      - e
+      kind: data
+    - route:
+      - b
+      - d
+      - e
+      kind: data
+- short: Serve
+  chapter: technique
+  title: Precomputed, filtered at read
+  body:
+  - Remove blocked, connected and dismissed every time.
+  callout:
+    kind: warning
+    text: A suggested blocked user is a serious failure.
+  scene:
+    entities:
+      edges:
+        kind: db
+        x: 0.0
+        y: 2.5
+        label: connection graph
+      batch:
+        kind: worker
+        x: 3.5
+        y: 0.8
+        label: friends-of-friends
+      emb:
+        kind: embedder
+        x: 3.5
+        y: 4.2
+        label: graph embeddings
+      rank:
+        kind: reranker
+        x: 7.0
+        y: 2.5
+        label: ranker
+      store:
+        kind: db
+        x: 10.5
+        y: 2.5
+        label: candidates per user
+      api:
+        kind: service
+        x: 14.0
+        y: 2.5
+        label: suggestion API
+        state: new
+      user:
+        kind: client
+        x: 14.0
+        y: 5.4
+        label: user
+    links:
+      a:
+        from: edges
+        to: batch
+      b:
+        from: edges
+        to: emb
+      c:
+        from: batch
+        to: rank
+      d:
+        from: emb
+        to: rank
+      e:
+        from: rank
+        to: store
+      f:
+        from: store
+        to: api
+      g:
+        from: api
+        to: user
+        both: true
+    flows:
+    - route:
+      - f
+      - g
+      kind: req
+      bounce: true
+- short: Fresh
+  chapter: technique
+  title: React to a new friend
+  body:
+  - A stream adds candidates within seconds.
+  scene:
+    entities:
+      edges:
+        kind: db
+        x: 0.0
+        y: 2.5
+        label: connection graph
+      batch:
+        kind: worker
+        x: 3.5
+        y: 0.8
+        label: friends-of-friends
+      emb:
+        kind: embedder
+        x: 3.5
+        y: 4.2
+        label: graph embeddings
+      rank:
+        kind: reranker
+        x: 7.0
+        y: 2.5
+        label: ranker
+      store:
+        kind: db
+        x: 10.5
+        y: 2.5
+        label: candidates per user
+      api:
+        kind: service
+        x: 14.0
+        y: 2.5
+        label: suggestion API
+      user:
+        kind: client
+        x: 14.0
+        y: 5.4
+        label: user
+      stream:
+        kind: stream
+        x: 7.0
+        y: 5.4
+        label: new connections
+        state: new
+    links:
+      a:
+        from: edges
+        to: batch
+      b:
+        from: edges
+        to: emb
+      c:
+        from: batch
+        to: rank
+      d:
+        from: emb
+        to: rank
+      e:
+        from: rank
+        to: store
+      f:
+        from: store
+        to: api
+      g:
+        from: api
+        to: user
+        both: true
+      h:
+        from: stream
+        to: store
+        style: dashed
+        label: fresh
+    flows:
+    - route:
+      - h
+      kind: data
+    - route:
+      - f
+      - g
+      kind: req
+- short: Privacy
+  chapter: tradeoff
+  title: Some true links must not show
+  body:
+  - Exclude sensitive sources and explain only with visible facts.
+  callout:
+    kind: interview
+    text: Raise privacy before the interviewer does.
+  scene:
+    entities:
+      edges:
+        kind: db
+        x: 0.0
+        y: 2.5
+        label: connection graph
+      batch:
+        kind: worker
+        x: 3.5
+        y: 0.8
+        label: friends-of-friends
+      emb:
+        kind: embedder
+        x: 3.5
+        y: 4.2
+        label: graph embeddings
+      rank:
+        kind: reranker
+        x: 7.0
+        y: 2.5
+        label: ranker
+      store:
+        kind: db
+        x: 10.5
+        y: 2.5
+        label: candidates per user
+      api:
+        kind: service
+        x: 14.0
+        y: 2.5
+        label: suggestion API
+      user:
+        kind: client
+        x: 14.0
+        y: 5.4
+        label: user
+      stream:
+        kind: stream
+        x: 7.0
+        y: 5.4
+        label: new connections
+    links:
+      a:
+        from: edges
+        to: batch
+      b:
+        from: edges
+        to: emb
+      c:
+        from: batch
+        to: rank
+      d:
+        from: emb
+        to: rank
+      e:
+        from: rank
+        to: store
+      f:
+        from: store
+        to: api
+      g:
+        from: api
+        to: user
+        both: true
+      h:
+        from: stream
+        to: store
+        style: dashed
+        label: fresh
+    flows:
+    - route:
+      - a
+      - c
+      - e
+      - f
+      - g
+      kind: req
+- short: Measure
+  chapter: insight
+  title: Experiments leak across edges
+  body:
+  - Randomise clusters and watch ignored requests and reports.
+  callout:
+    kind: staff
+    text: Optimise for interaction after connecting, not for requests sent.
+  scene:
+    entities:
+      edges:
+        kind: db
+        x: 0.0
+        y: 2.5
+        label: connection graph
+      batch:
+        kind: worker
+        x: 3.5
+        y: 0.8
+        label: friends-of-friends
+      emb:
+        kind: embedder
+        x: 3.5
+        y: 4.2
+        label: graph embeddings
+      rank:
+        kind: reranker
+        x: 7.0
+        y: 2.5
+        label: ranker
+      store:
+        kind: db
+        x: 10.5
+        y: 2.5
+        label: candidates per user
+      api:
+        kind: service
+        x: 14.0
+        y: 2.5
+        label: suggestion API
+      user:
+        kind: client
+        x: 14.0
+        y: 5.4
+        label: user
+      stream:
+        kind: stream
+        x: 7.0
+        y: 5.4
+        label: new connections
+    links:
+      a:
+        from: edges
+        to: batch
+      b:
+        from: edges
+        to: emb
+      c:
+        from: batch
+        to: rank
+      d:
+        from: emb
+        to: rank
+      e:
+        from: rank
+        to: store
+      f:
+        from: store
+        to: api
+      g:
+        from: api
+        to: user
+        both: true
+      h:
+        from: stream
+        to: store
+        style: dashed
+        label: fresh
+    flows: []

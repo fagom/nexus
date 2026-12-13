@@ -1,0 +1,448 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    user:
+      kind: client
+      x: 0
+      y: 2.2
+      label: app
+    cmd:
+      kind: service
+      x: 2.8
+      y: 0.6
+      label: command handler
+      sub: checks invariants
+    es:
+      kind: db
+      x: 5.8
+      y: 0.6
+      label: event store
+      sub: append-only · v412
+    proj:
+      kind: worker
+      x: 5.8
+      y: 3.6
+      label: projectors
+    bal:
+      kind: cache
+      x: 9
+      y: 2.2
+      label: balances
+    hist:
+      kind: db
+      x: 9
+      y: 3.8
+      label: history pages
+    ledger:
+      kind: db
+      x: 9
+      y: 5.4
+      label: daily ledger
+    q:
+      kind: service
+      x: 2.8
+      y: 3.8
+      label: query API
+  links:
+    a:
+      from: user
+      to: cmd
+      label: TopUp
+    b:
+      from: cmd
+      to: es
+      label: append
+    c:
+      from: es
+      to: proj
+    d:
+      from: proj
+      to: bal
+    e:
+      from: proj
+      to: hist
+    f:
+      from: proj
+      to: ledger
+    g:
+      from: user
+      to: q
+      label: read
+    h:
+      from: q
+      to: bal
+      style: dashed
+      via:
+      - - 2.8
+        - 2.2
+  flows:
+  - route:
+    - a
+    - b
+    - c
+    - d
+    kind: data
+    rate: 0.9
+  - route:
+    - g
+    kind: req
+    bounce: true
+    rate: 1
+goals:
+- text: Explain CQRS and when separate read models help
+  step: 2
+- text: Know the benefits and traps of event sourcing
+  step: 3
+steps:
+- short: Tension
+  chapter: problem
+  title: Writes and reads want different shapes
+  body:
+  - A ledger needs strict writes; balance screens and history pages need fast, denormalised reads. One schema serves
+    neither well.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0
+        y: 2.2
+        label: app
+      es:
+        kind: db
+        x: 5.8
+        y: 0.6
+        label: event store
+        sub: append-only · v412
+      bal:
+        kind: cache
+        x: 9
+        y: 2.2
+        label: balances
+      hist:
+        kind: db
+        x: 9
+        y: 3.8
+        label: history pages
+    links: {}
+    flows: []
+- short: Events
+  chapter: technique
+  title: Store what happened, not just the result
+  body:
+  - 'Commands are validated and appended as immutable events: `MoneyDeposited`, `MoneyWithdrawn`. Current state
+    is the fold of those events.'
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0
+        y: 2.2
+        label: app
+      cmd:
+        kind: service
+        x: 2.8
+        y: 0.6
+        label: command handler
+        sub: checks invariants
+        state: new
+      es:
+        kind: db
+        x: 5.8
+        y: 0.6
+        label: event store
+        sub: append-only · v412
+      bal:
+        kind: cache
+        x: 9
+        y: 2.2
+        label: balances
+      hist:
+        kind: db
+        x: 9
+        y: 3.8
+        label: history pages
+    links:
+      a:
+        from: user
+        to: cmd
+        label: TopUp
+      b:
+        from: cmd
+        to: es
+        label: append
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+- short: Project
+  chapter: solution
+  title: Build read models from the events
+  body:
+  - Projectors consume the events and maintain tables shaped for each query.
+  changes:
+  - + separate read models
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0
+        y: 2.2
+        label: app
+      cmd:
+        kind: service
+        x: 2.8
+        y: 0.6
+        label: command handler
+        sub: checks invariants
+      es:
+        kind: db
+        x: 5.8
+        y: 0.6
+        label: event store
+        sub: append-only · v412
+      proj:
+        kind: worker
+        x: 5.8
+        y: 3.6
+        label: projectors
+        state: new
+      bal:
+        kind: cache
+        x: 9
+        y: 2.2
+        label: balances
+      hist:
+        kind: db
+        x: 9
+        y: 3.8
+        label: history pages
+      ledger:
+        kind: db
+        x: 9
+        y: 5.4
+        label: daily ledger
+        state: new
+    links:
+      a:
+        from: user
+        to: cmd
+        label: TopUp
+      b:
+        from: cmd
+        to: es
+        label: append
+      c:
+        from: es
+        to: proj
+      d:
+        from: proj
+        to: bal
+      e:
+        from: proj
+        to: hist
+      f:
+        from: proj
+        to: ledger
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      - d
+      kind: data
+    - route:
+      - e
+      kind: data
+    - route:
+      - f
+      kind: data
+- short: Query
+  chapter: technique
+  title: Reads never touch the write path
+  body:
+  - The query service reads projections, which scale independently and can be rebuilt by replaying events.
+  callout:
+    kind: warning
+    text: Projections lag. After a command, show the user their own change from the write response.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0
+        y: 2.2
+        label: app
+      cmd:
+        kind: service
+        x: 2.8
+        y: 0.6
+        label: command handler
+        sub: checks invariants
+      es:
+        kind: db
+        x: 5.8
+        y: 0.6
+        label: event store
+        sub: append-only · v412
+      proj:
+        kind: worker
+        x: 5.8
+        y: 3.6
+        label: projectors
+      bal:
+        kind: cache
+        x: 9
+        y: 2.2
+        label: balances
+      hist:
+        kind: db
+        x: 9
+        y: 3.8
+        label: history pages
+      ledger:
+        kind: db
+        x: 9
+        y: 5.4
+        label: daily ledger
+      q:
+        kind: service
+        x: 2.8
+        y: 3.8
+        label: query API
+        state: new
+    links:
+      a:
+        from: user
+        to: cmd
+        label: TopUp
+      b:
+        from: cmd
+        to: es
+        label: append
+      c:
+        from: es
+        to: proj
+      d:
+        from: proj
+        to: bal
+      e:
+        from: proj
+        to: hist
+      f:
+        from: proj
+        to: ledger
+      g:
+        from: user
+        to: q
+        label: read
+      h:
+        from: q
+        to: bal
+        style: dashed
+        via:
+        - - 2.8
+          - 2.2
+    flows:
+    - route:
+      - g
+      - h
+      kind: req
+      bounce: true
+- short: Price
+  chapter: tradeoff
+  title: Use it where history is the point
+  body:
+  - Event schemas must evolve for years, snapshots are needed for long streams, and deleting personal data is awkward.
+    Ledgers and audit trails justify it; most CRUD doesn't.
+  callout:
+    kind: interview
+    text: CQRS without event sourcing is common and much cheaper.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0
+        y: 2.2
+        label: app
+      cmd:
+        kind: service
+        x: 2.8
+        y: 0.6
+        label: command handler
+        sub: checks invariants
+      es:
+        kind: db
+        x: 5.8
+        y: 0.6
+        label: event store
+        sub: append-only · v412
+      proj:
+        kind: worker
+        x: 5.8
+        y: 3.6
+        label: projectors
+      bal:
+        kind: cache
+        x: 9
+        y: 2.2
+        label: balances
+      hist:
+        kind: db
+        x: 9
+        y: 3.8
+        label: history pages
+      ledger:
+        kind: db
+        x: 9
+        y: 5.4
+        label: daily ledger
+      q:
+        kind: service
+        x: 2.8
+        y: 3.8
+        label: query API
+    links:
+      a:
+        from: user
+        to: cmd
+        label: TopUp
+      b:
+        from: cmd
+        to: es
+        label: append
+      c:
+        from: es
+        to: proj
+      d:
+        from: proj
+        to: bal
+      e:
+        from: proj
+        to: hist
+      f:
+        from: proj
+        to: ledger
+      g:
+        from: user
+        to: q
+        label: read
+      h:
+        from: q
+        to: bal
+        style: dashed
+        via:
+        - - 2.8
+          - 2.2
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      - d
+      kind: data
+      rate: 0.9
+    - route:
+      - g
+      kind: req
+      bounce: true
+      rate: 1

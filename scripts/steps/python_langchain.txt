@@ -1,0 +1,160 @@
+@python/langchain/messages-and-models
+title: Models and Messages
+level: intermediate
+minutes: 30
+summary: Chat models, message roles, invoke, batch and stream, and reading token usage.
+goal: Call a chat model with a list of messages
+goal: Read what comes back, including usage
+kp: A chat model maps a list of messages to one AI message.
+kp: System, human, AI and tool messages have different roles.
+kp: init_chat_model selects a provider by name.
+qa: Why pass the whole history on each call? || The model is stateless: it only knows what is in the request.
+qa: What is in usage_metadata? || Input, output and total token counts, which drive cost.
+ref: Models | https://docs.langchain.com/oss/python/langchain/models | LangChain docs
+e n0 user 0.0 1.0 your code
+e n1 doc 4.0 2.6 messages
+e n2 llm 8.0 1.0 chat model
+e n3 note 12.0 2.6 AI message
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Messages | setup | Roles
++ n0
+A conversation is a list: system instructions, human turns, AI replies and tool results.
+> Invoke | technique | One interface
++ n1 n2
+f: l1
+`invoke`, `batch` and `stream` work the same across providers.
+> Usage | insight | Tokens cost money
++ n3
+f: l2
+Every reply reports tokens; log them.
+
+@python/langchain/prompts-and-structured-output
+title: Prompts and Structured Output
+level: intermediate
+minutes: 35
+summary: Prompt templates, chaining with |, and getting typed data back with a Pydantic schema.
+goal: Build a reusable prompt
+goal: Get validated objects from a model
+kp: A template separates instructions from data.
+kp: with_structured_output returns an instance of your schema.
+kp: Validation failures are expected; handle them.
+qa: Why prefer structured output to parsing text? || The schema is sent to the model and the result is validated, so downstream code gets types instead of guesses.
+qa: What should go in field descriptions? || What the field means and its allowed values: the model reads them.
+ref: Structured output | https://docs.langchain.com/oss/python/langchain/structured-output | LangChain docs
+e n0 doc 0.0 1.0 template
+e n1 llm 4.0 2.6 model
+e n2 service 8.0 1.0 validate
+e n3 db 12.0 2.6 typed object
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Template | setup | Variables in, messages out
++ n0
+`ChatPromptTemplate.from_messages([...])`
+> Chain | technique | Pipe the pieces
++ n1 n2
+f: l1
+`prompt | model` is itself runnable.
+> Schema | insight | Ask for a shape
++ n3
+f: l2
+`model.with_structured_output(Ticket)`
+
+@python/langchain/tools
+title: Tools
+level: intermediate
+minutes: 30
+summary: Turn functions into tools, read the schema the model sees, and handle tool errors.
+goal: Define tools with clear descriptions
+goal: Execute tool calls yourself
+kp: A tool is a function plus a name, description and argument schema.
+kp: The model only proposes a call; your code runs it.
+kp: Return errors as results the model can act on.
+qa: What makes a tool description good? || Says when to use it and when not, what arguments mean and what comes back.
+qa: Who is responsible for authorisation? || Your code, using the real user's identity, never arguments chosen by the model.
+ref: Tools | https://docs.langchain.com/oss/python/langchain/tools | LangChain docs
+e n0 llm 0.0 1.0 model
+e n1 doc 4.0 2.6 tool call
+e n2 tool 8.0 1.0 your function
+e n3 note 12.0 2.6 tool message
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Define | setup | @tool
++ n0
+Type hints and the docstring become the schema.
+> Call | technique | The model asks
++ n1 n2
+f: l1
+The reply carries `tool_calls` with a name, arguments and an id.
+> Run | insight | You execute
++ n3
+f: l2
+Answer each call with a `ToolMessage` carrying its id.
+
+@python/langchain/retrieval
+title: Retrieval-Augmented Generation
+level: intermediate
+minutes: 40
+summary: Split documents, embed, store, retrieve and answer with sources.
+goal: Build a small retriever
+goal: Ground an answer and cite it
+kp: Retrieval quality limits answer quality.
+kp: Chunks should be self-contained.
+kp: Show sources and allow "I don't know".
+qa: How do you debug a wrong RAG answer? || Check whether the right chunk was retrieved before blaming the model.
+qa: Why overlap chunks? || So a fact split at a boundary appears whole in one of them.
+ref: Retrieval | https://docs.langchain.com/oss/python/langchain/retrieval | LangChain docs
+e n0 doc 0.0 1.0 documents
+e n1 embedder 4.0 2.6 embed
+e n2 vectordb 8.0 1.0 store
+e n3 llm 12.0 2.6 answer
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Index | setup | Split and embed
++ n0
+Each chunk becomes a vector stored with its text and source.
+> Retrieve | technique | Nearest chunks
++ n1 n2
+f: l1
+The question is embedded the same way and compared.
+> Answer | insight | Only from context
++ n3
+f: l2
+Instruct the model to use the passages and name them.
+
+@python/langchain/agents-and-middleware
+title: Agents and Middleware
+level: advanced
+minutes: 40
+summary: create_agent, the agent loop, and middleware for limits, redaction and approval.
+goal: Build an agent with create_agent
+goal: Change its behaviour with middleware
+kp: create_agent runs the model and tools in a loop until there are no tool calls.
+kp: Middleware hooks run around model and tool calls.
+kp: Put limits and approvals in middleware, not in the prompt.
+qa: Why middleware rather than instructions? || Code enforces; a prompt only asks.
+qa: What would you always add in production? || Call limits, retries, logging, and approval for consequential tools.
+ref: Agents | https://docs.langchain.com/oss/python/langchain/agents | LangChain docs
+ref: Custom middleware | https://docs.langchain.com/oss/python/langchain/middleware/custom | LangChain docs
+e n0 user 0.0 1.0 request
+e n1 agent 4.0 2.6 agent
+e n2 guardrail 8.0 1.0 middleware
+e n3 tool 12.0 2.6 tools
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Agent | setup | Model plus tools
++ n0
+`create_agent(model, tools, system_prompt=...)`
+> Hooks | technique | Around each step
++ n1 n2
+f: l1
+`before_model`, `after_model`, `wrap_model_call`, `wrap_tool_call`.
+> Guard | insight | Enforce in code
++ n3
+f: l2
+Limits and checks that a model cannot talk its way past.

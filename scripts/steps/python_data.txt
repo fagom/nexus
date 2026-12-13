@@ -1,0 +1,315 @@
+@python/data/numpy-arrays
+title: NumPy Arrays
+level: beginner
+minutes: 30
+summary: Typed n-dimensional arrays, shapes, indexing and vectorised arithmetic.
+goal: Create and reshape arrays
+goal: Replace loops with vectorised operations
+kp: An array has one dtype and a shape.
+kp: Operations apply to whole arrays in compiled code.
+kp: Slices are views; fancy and boolean indexing copy.
+qa: Why is NumPy faster than a list loop? || Contiguous typed memory and loops in C, with no per-element Python objects.
+qa: View or copy? || Basic slicing gives a view that shares memory; indexing with a list or mask gives a copy.
+ref: NumPy absolute basics | https://numpy.org/doc/stable/user/absolute_beginners.html | numpy.org
+e n0 dataset 0.0 1.0 list
+e n1 doc 4.0 2.6 ndarray|shape, dtype
+e n2 service 8.0 1.0 vectorised op
+e n3 note 12.0 2.6 result
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Array | setup | Shape and type
++ n0
+`np.array`, `np.zeros`, `np.arange` and `reshape` make arrays.
+> Index | technique | Slice, mask, pick
++ n1 n2
+f: l1
+`a[1:3, 0]`, `a[a > 0]`, `a[[2, 0]]`.
+> Vectorise | insight | No loop
++ n3
+f: l2
+`(a - a.mean()) / a.std()` runs over every element at once.
+
+@python/data/numpy-broadcasting
+title: Broadcasting and Linear Algebra
+level: intermediate
+minutes: 30
+summary: How shapes combine, matrix multiplication, norms and pairwise similarity.
+goal: Predict the shape of a broadcast
+goal: Compute similarities with matrix multiplication
+kp: Dimensions are compared from the right; each must match or be 1.
+kp: @ is matrix multiplication; * is element-wise.
+kp: Normalise then multiply to get cosine similarity for every pair.
+qa: Can shapes (3, 4) and (3,) broadcast? || No: the trailing dimensions are 4 and 3. Reshape to (3, 1).
+qa: How do you compute all pairwise cosine similarities? || Normalise each row, then X @ Y.T.
+ref: Broadcasting | https://numpy.org/doc/stable/user/basics.broadcasting.html | numpy.org
+e n0 doc 0.0 1.0 (3, 1)
+e n1 service 4.0 2.6 broadcast
+e n2 doc 8.0 1.0 (3, 4)
+e n3 note 12.0 2.6 dot product
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Rules | setup | Align from the right
++ n0
+A dimension of size 1 stretches to match.
+> Multiply | technique | Matrices
++ n1 n2
+f: l1
+`(m, k) @ (k, n)` gives `(m, n)`.
+> Similarity | insight | One line
++ n3
+f: l2
+This is the core of vector search.
+
+@python/data/dataframes
+title: DataFrames and Series
+level: beginner
+minutes: 30
+summary: Tables with labelled columns and an index, how to build them, inspect them and add columns.
+goal: Create and inspect a DataFrame
+goal: Derive new columns without loops
+kp: A Series is one labelled column; a DataFrame is a dict of Series sharing an index.
+kp: head, info, describe and dtypes are the first look at any data.
+kp: Column arithmetic is vectorised.
+qa: What is the index for? || Row labels used for alignment, lookup and joining; operations align on it automatically.
+qa: Why avoid iterrows? || It builds a Series per row and is very slow; use column operations.
+ref: 10 minutes to pandas | https://pandas.pydata.org/docs/user_guide/10min.html | pandas.pydata.org
+e n0 doc 0.0 1.0 csv
+e n1 dataset 4.0 2.6 DataFrame
+e n2 service 8.0 1.0 column ops
+e n3 note 12.0 2.6 summary
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Load | setup | From dicts and files
++ n0
+`pd.DataFrame(data)` or `pd.read_csv(path)`.
+> Inspect | technique | Look first
++ n1 n2
+f: l1
+`df.head()`, `df.dtypes`, `df.describe()`.
+> Derive | insight | Columns as arrays
++ n3
+f: l2
+`df["total"] = df.price * df.qty`
+
+@python/data/selecting-filtering
+title: Selecting and Filtering
+level: beginner
+minutes: 30
+summary: loc and iloc, boolean masks, query, and assigning safely.
+goal: Select rows and columns by label and position
+goal: Combine conditions correctly
+kp: loc uses labels and includes the end; iloc uses positions and excludes it.
+kp: Combine masks with & and |, each condition in parentheses.
+kp: Assign with a single loc call to avoid chained assignment.
+qa: Why does `df[df.a > 0]["b"] = 1` not work? || It assigns into a temporary copy. Use df.loc[df.a > 0, "b"] = 1.
+qa: isin or many ors? || isin: clearer and faster.
+ref: Indexing and selecting | https://pandas.pydata.org/docs/user_guide/indexing.html | pandas.pydata.org
+e n0 dataset 0.0 1.0 DataFrame
+e n1 service 6.0 2.6 mask
+e n2 dataset 12.0 1.0 subset
+l l0 n0 n1
+l l1 n1 n2
+> Columns | setup | By name
++ n0
+`df["a"]` is a Series; `df[["a", "b"]]` is a DataFrame.
+> Rows | technique | loc, iloc and masks
++ n1
+f: l0
+`df.loc[df.price > 10, ["item", "qty"]]`
+> Assign | insight | One step
++ n2
+f: l1
+Write through `loc` so the original changes.
+
+@python/data/cleaning-data
+title: Cleaning Messy Data
+level: intermediate
+minutes: 35
+summary: Missing values, duplicates, types, strings and dates.
+goal: Decide how to treat missing values
+goal: Normalise text and types
+kp: Find out why a value is missing before filling it.
+kp: to_numeric and to_datetime with errors="coerce" turn bad values into missing ones.
+kp: Deduplicate on the columns that define identity.
+qa: Drop or fill? || Depends on why it is missing and what the analysis needs; record the choice, and consider a flag column.
+qa: How can cleaning leak information in ML? || Filling with statistics computed on all data uses the test set; compute them on training data only.
+ref: Working with missing data | https://pandas.pydata.org/docs/user_guide/missing_data.html | pandas.pydata.org
+e n0 dataset 0.0 1.0 raw
+e n1 service 4.0 2.6 parse types
+e n2 service 8.0 1.0 dedupe
+e n3 dataset 12.0 2.6 clean
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Inspect | setup | Count the gaps
++ n0
+`df.isna().sum()` and `value_counts(dropna=False)`.
+> Convert | technique | Coerce bad values
++ n1 n2
+f: l1
+Turn unparseable text into NaN and then decide.
+> Dedupe | insight | Identity
++ n3
+f: l2
+`drop_duplicates(subset=[...], keep="last")`.
+
+@python/data/groupby
+title: Group and Aggregate
+level: intermediate
+minutes: 35
+summary: Split-apply-combine, named aggregations, transform and pivot tables.
+goal: Aggregate by group
+goal: Use transform to keep the row count
+kp: groupby splits, applies and combines.
+kp: agg reduces each group to a row; transform returns a value per original row.
+kp: pivot_table reshapes an aggregate into a grid.
+qa: agg or transform? || agg for a summary table; transform to attach a group statistic to every row, such as share of group total.
+qa: What happens to missing group keys? || They are dropped by default; pass dropna=False to keep them.
+ref: Group by | https://pandas.pydata.org/docs/user_guide/groupby.html | pandas.pydata.org
+e n0 dataset 0.0 1.0 rows
+e n1 service 4.0 2.6 split by key
+e n2 service 8.0 1.0 aggregate
+e n3 note 12.0 2.6 summary
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Split | setup | By one or more keys
++ n0
+`df.groupby(["region", "month"])`
+> Apply | technique | Named aggregation
++ n1 n2
+f: l1
+`.agg(total=("amount", "sum"), orders=("id", "count"))`
+> Attach | insight | transform
++ n3
+f: l2
+`df.amount / df.groupby("region").amount.transform("sum")`
+
+@python/data/merging-reshaping
+title: Joins and Reshaping
+level: intermediate
+minutes: 35
+summary: merge, join kinds, concat, melt and pivot.
+goal: Join tables and check the row count
+goal: Move between long and wide layouts
+kp: Know the join kind: inner, left, right, outer.
+kp: A many-to-many key silently multiplies rows; validate the relationship.
+kp: melt goes wide to long, pivot goes long to wide.
+qa: Why did my row count explode after a merge? || Duplicate keys on both sides. Pass validate= to fail loudly.
+qa: How do you find rows with no match? || A left merge with indicator=True and filter on left_only.
+ref: Merge, join, concatenate | https://pandas.pydata.org/docs/user_guide/merging.html | pandas.pydata.org
+e n0 dataset 0.0 1.0 orders
+e n1 service 4.0 2.6 merge on key
+e n2 dataset 8.0 1.0 customers
+e n3 note 12.0 2.6 joined
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Join | setup | On a key
++ n0
+`orders.merge(customers, on="customer_id", how="left")`
+> Stack | technique | concat
++ n1 n2
+f: l1
+Append tables with the same columns.
+> Shape | insight | Long and wide
++ n3
+f: l2
+Most analysis and plotting prefers long form.
+
+@python/data/time-series
+title: Time Series
+level: intermediate
+minutes: 30
+summary: Datetime indexes, resampling, rolling windows and shifting.
+goal: Resample to a coarser period
+goal: Compute rolling and lagged features without leaking the future
+kp: A sorted datetime index enables slicing and resampling.
+kp: resample aggregates by period; rolling aggregates a moving window.
+kp: shift(1) before rolling keeps the current value out of its own feature.
+qa: How do features leak the future? || Centred windows, or rolling that includes the value being predicted. Shift first.
+qa: resample or groupby? || resample understands periods and fills empty ones; groupby only sees keys that exist.
+ref: Time series | https://pandas.pydata.org/docs/user_guide/timeseries.html | pandas.pydata.org
+e n0 dataset 0.0 1.0 events
+e n1 service 4.0 2.6 resample
+e n2 service 8.0 1.0 rolling
+e n3 note 12.0 2.6 features
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Index | setup | Time as the label
++ n0
+`pd.date_range` and `df.set_index("ts").sort_index()`.
+> Resample | technique | Change frequency
++ n1 n2
+f: l1
+`s.resample("D").sum()`
+> Window | insight | Past only
++ n3
+f: l2
+`s.shift(1).rolling(7).mean()`
+
+@python/data/visualization
+title: Plotting with Matplotlib
+level: beginner
+minutes: 25
+summary: Lines, bars, histograms, scatter plots, labels and choosing the chart.
+goal: Draw and label the common charts
+goal: Match the chart to the question
+kp: Line for change over time, bar for comparison, histogram for distribution, scatter for relationship.
+kp: Label axes and units.
+kp: Bars should start at zero.
+qa: How do you show a distribution? || A histogram or box plot, not a mean alone.
+qa: When is a log scale right? || When values span orders of magnitude or you care about ratios; say so on the axis.
+ref: Pyplot tutorial | https://matplotlib.org/stable/tutorials/pyplot.html | matplotlib.org
+e n0 dataset 0.0 1.0 data
+e n1 service 6.0 2.6 plot
+e n2 note 12.0 1.0 chart
+l l0 n0 n1
+l l1 n1 n2
+> Figure | setup | Figure and axes
++ n0
+`fig, ax = plt.subplots()`
+> Draw | technique | One call per series
++ n1
+f: l0
+`ax.plot`, `ax.bar`, `ax.hist`, `ax.scatter`
+> Explain | insight | Title, labels, legend
++ n2
+f: l1
+A chart without labels answers nothing.
+
+@python/data/sklearn-workflow
+title: The scikit-learn Workflow
+level: intermediate
+minutes: 40
+summary: Split, pipeline, fit, evaluate and cross-validate without leaking.
+goal: Build a pipeline and evaluate it honestly
+goal: Explain why preprocessing belongs inside the pipeline
+kp: Hold out a test set before looking at anything.
+kp: A pipeline fits preprocessing on training folds only.
+kp: Compare against a trivial baseline.
+qa: Why a pipeline? || It applies the same steps to train and new data and prevents statistics from the test data leaking into training.
+qa: Accuracy is 99% on imbalanced data; good? || Possibly useless. Check precision, recall and a baseline that predicts the majority class.
+ref: scikit-learn getting started | https://scikit-learn.org/stable/getting_started.html | scikit-learn.org
+e n0 dataset 0.0 1.0 data
+e n1 service 4.0 2.6 split
+e n2 model 8.0 1.0 pipeline
+e n3 note 12.0 2.6 metrics
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Split | setup | Train and test
++ n0
+`train_test_split(X, y, stratify=y, random_state=0)`
+> Pipeline | technique | Steps as one estimator
++ n1 n2
+f: l1
+`make_pipeline(StandardScaler(), LogisticRegression())`
+> Validate | insight | Cross-validation
++ n3
+f: l2
+`cross_val_score` gives a spread, not one lucky number.

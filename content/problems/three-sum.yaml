@@ -1,0 +1,99 @@
+title: Three Numbers to Zero
+difficulty: medium
+topics: [two-pointers, sorting, arrays]
+compare: unordered_nested
+statement: Return every distinct triple of values `[a, b, c]` from `nums` (using three different positions) with `a + b + c = 0`. No duplicate triples; any order.
+signature:
+  function: threeSum
+  params: [{name: nums, type: "int[]"}]
+  returns: "list<list<int>>"
+examples:
+  - {input: "nums = [-1, 0, 1, 2, -1, -4]", output: "[[-1, -1, 2], [-1, 0, 1]]"}
+constraints: ["3 ≤ len(nums) ≤ 3000", "-10⁵ ≤ nums[i] ≤ 10⁵"]
+hints: ["Sort first. Fix the first number, then the problem is two-sum on a sorted suffix.", "Skip equal neighbours to avoid duplicates."]
+editorial: Sort. For each index `i` (skipping repeats of the same value), run two pointers on `i+1..n-1` looking for `-nums[i]`; on a hit, record it and move both pointers past equal values.
+complexity: "O(n²) time, O(1) extra space"
+tests:
+  - {args: [[-1, 0, 1, 2, -1, -4]], expected: [[-1, -1, 2], [-1, 0, 1]]}
+  - {args: [[0, 1, 1]], expected: []}
+  - {args: [[0, 0, 0]], expected: [[0, 0, 0]]}
+hidden:
+  - {args: [[0, 0, 0, 0]], expected: [[0, 0, 0]]}
+  - {args: [[-2, 0, 1, 1, 2]], expected: [[-2, 0, 2], [-2, 1, 1]]}
+  - {args: [[3, -2, 1, 0]], expected: []}
+solutions:
+  python: |
+    class Solution:
+        def threeSum(self, nums: List[int]) -> List[List[int]]:
+            nums.sort()
+            out, n = [], len(nums)
+            for i in range(n - 2):
+                if i and nums[i] == nums[i - 1]:
+                    continue
+                lo, hi = i + 1, n - 1
+                while lo < hi:
+                    s = nums[i] + nums[lo] + nums[hi]
+                    if s < 0:
+                        lo += 1
+                    elif s > 0:
+                        hi -= 1
+                    else:
+                        out.append([nums[i], nums[lo], nums[hi]])
+                        while lo < hi and nums[lo] == nums[lo + 1]:
+                            lo += 1
+                        lo += 1
+                        hi -= 1
+            return out
+  go: |
+    import "sort"
+
+    func threeSum(nums []int) [][]int {
+    	sort.Ints(nums)
+    	out := [][]int{}
+    	n := len(nums)
+    	for i := 0; i < n-2; i++ {
+    		if i > 0 && nums[i] == nums[i-1] {
+    			continue
+    		}
+    		lo, hi := i+1, n-1
+    		for lo < hi {
+    			s := nums[i] + nums[lo] + nums[hi]
+    			switch {
+    			case s < 0:
+    				lo++
+    			case s > 0:
+    				hi--
+    			default:
+    				out = append(out, []int{nums[i], nums[lo], nums[hi]})
+    				for lo < hi && nums[lo] == nums[lo+1] {
+    					lo++
+    				}
+    				lo++
+    				hi--
+    			}
+    		}
+    	}
+    	return out
+    }
+  java: |
+    class Solution {
+        public List<List<Integer>> threeSum(int[] nums) {
+            Arrays.sort(nums);
+            List<List<Integer>> out = new ArrayList<>();
+            for (int i = 0; i < nums.length - 2; i++) {
+                if (i > 0 && nums[i] == nums[i - 1]) continue;
+                int lo = i + 1, hi = nums.length - 1;
+                while (lo < hi) {
+                    int s = nums[i] + nums[lo] + nums[hi];
+                    if (s < 0) lo++;
+                    else if (s > 0) hi--;
+                    else {
+                        out.add(List.of(nums[i], nums[lo], nums[hi]));
+                        while (lo < hi && nums[lo] == nums[lo + 1]) lo++;
+                        lo++; hi--;
+                    }
+                }
+            }
+            return out;
+        }
+    }

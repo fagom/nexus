@@ -1,0 +1,283 @@
+# Deep Agents.
+=== deep-agent-basics
+title: What Makes an Agent Deep
+level: advanced
+minutes: 30
+summary: create_deep_agent: a model and tool loop with planning, files, subagents and approval built in.
+goal: Create a deep agent and add your own tools
+goal: Require approval for a consequential tool
+kp: A deep agent is an agent loop with a ready-made harness around it.
+kp: Built-in tools cover files, search and delegating to subagents.
+kp: Approval needs interrupt_on and a checkpointer.
+qa: When is create_agent enough? || Short tasks with a few tools. The harness pays off on long, multi-step work that needs notes and delegation.
+qa: What decisions can a reviewer give? || Approve, edit the arguments, reject, or respond on the tool's behalf.
+ref: Deep Agents overview | https://docs.langchain.com/oss/python/deepagents/overview | LangChain docs
+ref: Quickstart | https://docs.langchain.com/oss/python/deepagents/quickstart | LangChain docs
+flow: user:task > agent:deep agent > tool:built-ins > note:result
+> Harness | setup | More than a loop
+`create_deep_agent` returns a LangGraph graph with tools for files and delegation already attached.
+> Tools | technique | Add your own
+Pass functions or tools alongside the built-in ones.
+> Approval | insight | Stop before acting
+`interrupt_on={"send_email": True}` pauses for a person.
+--- md
+## What comes built in
+
+In the version used here (0.7): `ls`, `read_file`, `write_file`, `edit_file`, `delete`, `glob`, `grep`, `execute` and `task`. `execute` needs a backend that can run commands. A todo list is added with `TodoListMiddleware`.
+
+## It is still a graph
+
+`invoke`, `stream`, checkpoints and interrupts work as they do in LangGraph.
+--- lab
+# %% [lab] 30 | A first deep agent
+# %%
+import nexus_lab
+from deepagents import create_deep_agent
+from langchain_core.tools import tool
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.types import Command
+
+@tool
+def get_temperature(city: str) -> int:
+    """Current temperature of a city in Celsius."""
+    return {"pune": 27, "delhi": 19}.get(city.lower(), 22)
+
+model = nexus_lab.model([{"tool": "get_temperature", "args": {"city": "Pune"}}, "It is 27 C in Pune."])
+agent = create_deep_agent(model=model, tools=[get_temperature], system_prompt="You answer briefly.")
+for m in agent.invoke({"messages": [("user", "Weather in Pune?")]})["messages"]:
+    print(f"{m.type:6} {m.content or [c['name'] for c in m.tool_calls]}")
+# %% [task] Put a person in front of email
+# Write `build(model, sent)`: a deep agent with a tool `send_email(to: str)` that appends `to` to the list
+# `sent`, requiring approval before it runs.
+# %% [starter]
+def build(model, sent):
+    @tool
+    def send_email(to: str) -> str:
+        """Send an email."""
+        sent.append(to)
+        return "sent"
+
+    return create_deep_agent(model=model, tools=[send_email])
+# %% [hint]
+# `interrupt_on` names the tools to pause on, and pausing needs a checkpointer.
+# %% [solution]
+def build(model, sent):
+    @tool
+    def send_email(to: str) -> str:
+        """Send an email."""
+        sent.append(to)
+        return "sent"
+
+    return create_deep_agent(model=model, tools=[send_email], interrupt_on={"send_email": True},
+                             checkpointer=InMemorySaver())
+# %% [check]
+cfg = {"configurable": {"thread_id": "1"}}
+for decision, want in [("approve", ["a@x.com"]), ("reject", [])]:
+    sent = []
+    a = build(nexus_lab.model([{"tool": "send_email", "args": {"to": "a@x.com"}}, "done"]), sent)
+    paused = a.invoke({"messages": [("user", "mail a@x.com")]}, cfg, version="v2")
+    assert paused.interrupts and not sent, "The agent must pause before sending"
+    a.invoke(Command(resume={"decisions": [{"type": decision}]}), cfg, version="v2")
+    assert sent == want, f"after {decision}: {sent}"
+=== planning
+title: Planning with a Todo List
+level: advanced
+minutes: 25
+summary: Give an agent an explicit plan it can update, and check that it finishes what it listed.
+goal: Add the todo middleware
+goal: Inspect a plan and its progress
+kp: A written plan keeps long tasks on track.
+kp: The todo tool changes state; it performs no work.
+kp: Verify completion yourself: a model can tick items it did not do.
+qa: Why does writing a plan help a model? || It stays in context, so each step is chosen against the whole task rather than the last message.
+qa: How would you detect an unfinished run? || Check the todo state for items that are not completed before accepting the answer.
+ref: Deep Agents overview | https://docs.langchain.com/oss/python/deepagents/overview | LangChain docs
+flow: user:task > doc:todos > agent:work > note:done
+> Plan | setup | Write it down
+`TodoListMiddleware` adds `write_todos` and a `todos` state key.
+> Update | technique | Mark progress
+Each call replaces the list with new statuses.
+> Verify | insight | Trust the state, check the work
+Code can refuse an answer while items are open.
+--- md
+## Statuses
+
+Each todo has `content` and `status`: `pending`, `in_progress` or `completed`.
+
+## Version note
+
+Deep Agents 0.7 does not add this tool by default; pass the middleware.
+--- lab
+# %% [lab] 25 | Plan, work, check
+# %%
+import nexus_lab
+from deepagents import create_deep_agent
+from langchain.agents.middleware import TodoListMiddleware
+
+def todos(*statuses):
+    return {"tool": "write_todos", "args": {"todos": [
+        {"content": name, "status": s} for name, s in zip(["gather", "analyse", "report"], statuses)]}}
+
+model = nexus_lab.model([todos("in_progress", "pending", "pending"),
+                         todos("completed", "completed", "in_progress"), "Draft ready."])
+state = create_deep_agent(model=model, middleware=[TodoListMiddleware()]).invoke(
+    {"messages": [("user", "Write the report")]})
+state["todos"]
+# %% [task] Is it really finished?
+# Write `open_items(state)` returning the contents of todos that are not completed, and `answer(state)`
+# returning the last message's content, or `"unfinished: a, b"` if items are open.
+# %% [starter]
+def open_items(state):
+    return []
+
+def answer(state):
+    return state["messages"][-1].content
+# %% [solution]
+def open_items(state):
+    return [t["content"] for t in state.get("todos", []) if t["status"] != "completed"]
+
+def answer(state):
+    left = open_items(state)
+    return f"unfinished: {', '.join(left)}" if left else state["messages"][-1].content
+# %% [check]
+assert open_items(state) == ["report"], open_items(state)
+assert answer(state) == "unfinished: report"
+done = {**state, "todos": [{"content": "x", "status": "completed"}]}
+assert answer(done) == "Draft ready." and open_items({"messages": []}) == []
+=== virtual-file-system
+title: Files and Backends
+level: advanced
+minutes: 30
+summary: An agent's notes and artefacts live in a file system: in state, on disk or in a store.
+goal: Seed files and read results
+goal: Choose a backend
+kp: Files keep large content out of the conversation.
+kp: StateBackend lasts for the thread; a store lasts across threads; disk and shell backends touch the real machine.
+kp: Restrict paths and never give an agent an unrestricted shell.
+qa: Why give an agent files? || To save long results and load only the part needed, which saves context.
+qa: What is the risk of a filesystem backend? || The agent can read and write real files, including secrets, unless it is confined.
+ref: Backends | https://docs.langchain.com/oss/python/deepagents/backends | LangChain docs
+flow: agent:agent > tool:file tools > db:backend > doc:notes.md
+> Tools | setup | A familiar interface
+`write_file`, `read_file`, `edit_file`, `ls`, `grep`.
+> Backends | technique | Where files live
+State by default; store, disk or a mix by choice.
+> Safety | insight | Confine it
+Path rules and permissions before real disks.
+--- md
+## In state
+
+By default files are in the graph state under `files`, so they are checkpointed with the conversation. You can pass files in with `invoke` and read them out afterwards.
+
+## Composite
+
+`CompositeBackend` sends some paths, such as `/memories/`, to a longer-lived backend.
+--- lab
+# %% [lab] 30 | Work through files
+# %%
+import nexus_lab
+from deepagents import create_deep_agent
+from deepagents.backends.utils import create_file_data
+
+model = nexus_lab.model([{"tool": "read_file", "args": {"file_path": "/brief.md"}},
+                         {"tool": "write_file", "args": {"file_path": "/summary.md", "content": "Ship on Friday."}},
+                         "Saved."])
+state = create_deep_agent(model=model).invoke({
+    "messages": [("user", "Summarise the brief")],
+    "files": {"/brief.md": create_file_data("The release is planned for Friday.")},
+})
+{path: f["content"] for path, f in state["files"].items()}
+# %% [task] Offload long tool results
+# Write `offload(files, name, text, limit=200)`: if `text` is longer than `limit`, save it in the dict
+# `files` at `/results/<name>.txt` and return `"saved to <path>: <first 50 characters>"`; otherwise return
+# the text unchanged.
+# %% [starter]
+def offload(files, name, text, limit=200):
+    return text
+# %% [solution]
+def offload(files, name, text, limit=200):
+    if len(text) <= limit:
+        return text
+    path = f"/results/{name}.txt"
+    files[path] = text
+    return f"saved to {path}: {text[:50]}"
+# %% [check]
+files = {}
+assert offload(files, "a", "short") == "short" and not files
+long = "x" * 500
+note = offload(files, "search", long)
+assert files == {"/results/search.txt": long}, "Keep the full text in the file"
+assert note == "saved to /results/search.txt: " + "x" * 50, note
+=== subagents
+title: Subagents
+level: advanced
+minutes: 35
+summary: Delegate to specialists with their own instructions, tools and context.
+goal: Define subagents
+goal: Explain what the parent sees
+kp: The task tool runs a subagent in a fresh context and returns only its final message.
+kp: Descriptions decide which subagent is chosen.
+kp: Give each the fewest tools it needs.
+qa: What is the main benefit? || Context isolation: a long search stays out of the parent's history.
+qa: What must the delegation contain? || Everything the subagent needs, because it does not see the conversation.
+ref: Subagents | https://docs.langchain.com/oss/python/deepagents/subagents | LangChain docs
+flow: agent:main > tool:task > agent:specialist > note:report
+> Define | setup | Name, description, prompt
+A dict per specialist.
+> Delegate | technique | The task tool
+The parent writes the brief.
+> Isolate | insight | Only the result returns
+The parent's context stays small.
+--- md
+## Options
+
+Each subagent can have its own `tools` and `model`, so cheap work can use a cheaper model.
+
+## Parallelism
+
+Independent tasks can be requested together in one reply and run at the same time.
+--- lab
+# %% [lab] 30 | A researcher on call
+# %%
+import nexus_lab
+from deepagents import create_deep_agent
+
+def script(messages):
+    if "You research" in str(messages[0].content):
+        return "Found: p99 latency is 420 ms."
+    if messages[-1].type == "tool":
+        return f"Report: {messages[-1].content}"
+    return {"tool": "task", "args": {"description": "Find the p99 latency.", "subagent_type": "researcher"}}
+
+researcher = {"name": "researcher", "description": "Looks up facts.", "system_prompt": "You research."}
+agent = create_deep_agent(model=nexus_lab.model(script), subagents=[researcher])
+for m in agent.invoke({"messages": [("user", "How slow are we? Internal ref 991.")]})["messages"]:
+    print(f"{m.type:6} {m.content}")
+# %% [task] Two specialists
+# Write `specialists()` returning two subagent dicts named `"researcher"` and `"reviewer"`, each with a
+# description and a system prompt. The reviewer's prompt must start with `"You review"`.
+# %% [starter]
+def specialists():
+    return []
+# %% [solution]
+def specialists():
+    return [
+        {"name": "researcher", "description": "Looks up facts.", "system_prompt": "You research."},
+        {"name": "reviewer", "description": "Checks a draft for mistakes.", "system_prompt": "You review drafts."},
+    ]
+# %% [check]
+subs = specialists()
+assert [s["name"] for s in subs] == ["researcher", "reviewer"]
+seen = {}
+def script2(messages):
+    system = str(messages[0].content)
+    if "You review" in system:
+        seen["reviewer"] = [m.content for m in messages if m.type == "human"]
+        return "Looks right."
+    if messages[-1].type == "tool":
+        return messages[-1].content
+    return {"tool": "task", "args": {"description": "Review: 2+2=4", "subagent_type": "reviewer"}}
+out = create_deep_agent(model=nexus_lab.model(script2), subagents=subs).invoke(
+    {"messages": [("user", "secret-77: check my maths")]})
+assert out["messages"][-1].content == "Looks right."
+assert "secret-77" not in str(seen["reviewer"]), "The subagent sees only the brief, not your conversation"

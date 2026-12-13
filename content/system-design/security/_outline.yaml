@@ -1,0 +1,70 @@
+authentication:
+  title: Authentication
+  level: intermediate
+  minutes: 20
+  summary: Prove who a user or service is — passwords done right, sessions vs tokens, OAuth/OIDC sign-in, MFA and passkeys.
+  goals:
+    - text: Store passwords safely and add second factors
+    - text: Compare server sessions and JWTs
+    - text: Explain OAuth 2.0 and OpenID Connect flows
+  key_points:
+    - Store passwords with a slow, salted hash (argon2id, bcrypt, scrypt) — never plain or fast hashes.
+    - Server-side sessions are easy to revoke; JWTs avoid a lookup but need short expiry plus refresh tokens to be revocable.
+    - "OAuth 2.0 delegates access (authorization code + PKCE for apps); OpenID Connect adds identity (the ID token) for single sign-on."
+    - MFA and passkeys (WebAuthn) defeat phishing and credential stuffing far better than password rules.
+    - Service-to-service identity uses mTLS or short-lived signed tokens, not shared static keys.
+  videos:
+    - {youtube_id: ZV5yTm4pT8g, title: "OAuth 2 Explained In Simple Terms", channel: "ByteByteGo"}
+    - {youtube_id: O1cRJWYF-g4, title: "What Is Single Sign-on (SSO)? How It Works", channel: "ByteByteGo"}
+  further_reading:
+    - {title: "How to store passwords in the database", url: "https://bytebytego.com/guides/how-to-store-passwords-in-the-database", source: ByteByteGo}
+    - {title: "Session, cookie, JWT, token, SSO and OAuth 2.0", url: "https://bytebytego.com/guides/session-cookie-jwt-token-sso-and-oauth-2", source: ByteByteGo}
+  interview:
+    - q: How do you log out a user everywhere if you use JWTs?
+      a: Keep access tokens short-lived (minutes) and revoke the refresh tokens server-side; for immediate effect, check a small deny-list (or per-user token version) on each request.
+      level: intermediate
+
+authorization:
+  title: Authorization
+  level: intermediate
+  minutes: 15
+  summary: Decide what an authenticated identity may do — RBAC, ABAC and relationship-based access, multi-tenant isolation, and where checks belong.
+  goals:
+    - text: Compare RBAC, ABAC and ReBAC
+    - text: Enforce tenant isolation and least privilege
+  key_points:
+    - "**RBAC**: permissions grouped into roles; simple, can explode into many roles."
+    - "**ABAC**: rules over attributes (department, region, time); flexible, harder to audit."
+    - "**ReBAC** (Zanzibar-style): permissions follow relationships (owner of folder → editor of doc); scales to sharing models like Google Drive."
+    - Check authorization on the server for every object (prevent IDOR), not just on the screen.
+    - Multi-tenant systems scope every query by tenant id — enforced in the data layer (row-level security) not by convention.
+  further_reading:
+    - {title: "Top 4 forms of authentication mechanisms", url: "https://bytebytego.com/guides/top-4-forms-of-authentication-mechanisms", source: ByteByteGo}
+  interview:
+    - q: How would you model "share this document with a team, and everyone in the team can comment"?
+      a: Relationship-based access — store tuples like (doc:123, commenter, team:7#member) and (team:7, member, user:42), and evaluate permissions by following relationships. A dedicated authorization service with caching keeps checks fast and consistent.
+      level: advanced
+
+encryption-secrets:
+  title: Encryption and Secrets
+  level: intermediate
+  minutes: 15
+  summary: Protect data in transit and at rest, manage keys and secrets properly, and know what encryption does and doesn't protect against.
+  goals:
+    - text: Explain TLS and encryption at rest with envelope encryption
+    - text: Manage secrets and keys with rotation
+  key_points:
+    - TLS everywhere, including internal traffic (mTLS in a mesh).
+    - Envelope encryption — data keys encrypt data; a KMS master key encrypts the data keys — makes rotation and revocation cheap.
+    - Secrets live in a secret manager, injected at runtime, rotated, and never in code, images or logs.
+    - Symmetric encryption (AES) is fast for bulk data; asymmetric (RSA, ECC) is for key exchange and signatures.
+    - Encryption at rest protects lost disks, not a compromised application that can decrypt — access control still matters.
+  videos:
+    - {youtube_id: j9QmMEWmcfo, title: "SSL, TLS, HTTPS Explained", channel: "ByteByteGo"}
+  further_reading:
+    - {title: "Symmetric vs asymmetric encryption", url: "https://bytebytego.com/guides/symmetric-encryption-vs-asymmetric-encryption", source: ByteByteGo}
+    - {title: "Encoding vs encryption vs tokenization", url: "https://bytebytego.com/guides/encoding-vs-encryption-vs-tokenization", source: ByteByteGo}
+  interview:
+    - q: Why use envelope encryption rather than encrypting everything with one master key?
+      a: The master key never leaves the KMS and only wraps small data keys, so it can be rotated by re-wrapping keys instead of re-encrypting all data, access is audited per unwrap, and a leaked data key exposes only its own data.
+      level: advanced

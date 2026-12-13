@@ -1,0 +1,54 @@
+title: Crash course — 4 weeks
+weeks: 4
+level: L5
+summary: An interview is coming soon. Interview craft first, the highest-yield concepts, then case studies and mocks every
+  week.
+phases:
+- title: Craft and essentials
+  weeks: 1
+  focus: The interview framework plus scaling and caching essentials.
+  modules:
+  - system-design/interview-craft
+  - dsa/arrays-hashing
+  - system-design/scaling
+  - dsa/two-pointers
+  problem_lists:
+  - warm-up
+  problems_per_week: 6
+  mocks_per_week: 1
+- title: High-yield depth
+  weeks: 2
+  focus: Data, reliability, RAG and LLM serving basics.
+  modules:
+  - system-design/data
+  - dsa/sliding-window
+  - system-design/reliability
+  - dsa/trees
+  - ai-system-design/rag
+  - dsa/graphs
+  problem_lists:
+  - core-75
+  difficulties:
+  - medium
+  problems_per_week: 7
+  mocks_per_week: 2
+- title: Case studies and mocks
+  weeks: 1
+  focus: Practise complete designs under time pressure.
+  modules:
+  - system-design/case-studies
+  - dsa/dynamic-programming
+  difficulties:
+  - medium
+  - hard
+  problems_per_week: 6
+  mocks_per_week: 3
+optional:
+- dsa/dynamic-programming
+- system-design/case-studies
+- dsa/graphs
+- ai-system-design/rag
+- dsa/trees
+- system-design/reliability
+- dsa/sliding-window
+- system-design/data

@@ -1,0 +1,67 @@
+kind: system-design
+title: Design a notification system
+level: L5–L6
+lesson: system-design/case-studies/notification-system
+prompt: Design a service other teams use to send push notifications, emails and SMS to users.
+scope_notes:
+- Up to 50 million notifications per day; marketing campaigns cause large bursts.
+- Users have per-channel preferences and quiet hours.
+- Security codes must arrive within seconds; marketing can be delayed.
+- Avoid duplicates; some loss on marketing is tolerable.
+rubric:
+- id: requirements
+  title: Requirements and scope
+  weight: 1.0
+  must_mention:
+  - functional requirements
+  - non-functional requirements (latency, availability, consistency)
+  - channels
+  - priorities
+  - preferences
+- id: pipeline
+  title: Pipeline design
+  weight: 1.25
+  must_mention:
+  - API → validation → preference check → queue per channel → workers → providers
+- id: reliability
+  title: Reliability
+  weight: 1.25
+  must_mention:
+  - retries with backoff
+  - idempotency / dedupe
+  - dead-letter queue
+  - provider failover
+- id: priority
+  title: Priorities and rate limiting
+  weight: 1.0
+  must_mention:
+  - separate queues by priority
+  - per-user frequency caps
+  - provider rate limits
+- id: tracking
+  title: Tracking and templates
+  weight: 0.75
+  must_mention:
+  - status tracking
+  - templating
+  - analytics events
+- id: tradeoffs
+  title: Scale and trade-offs
+  weight: 1.0
+  must_mention:
+  - burst absorption
+  - multi-tenant fairness
+  staff_signals:
+  - cost per channel
+  - observability
+reference_answer: 'Producers call a send API with {user, template, data, priority, idempotency_key}. The service validates,
+  dedupes by key, checks preferences/quiet hours/frequency caps, renders templates, and enqueues to per-channel, per-priority
+  queues (high-priority OTP queue isolated from campaign traffic).
+
+
+  Channel workers call providers (APNs/FCM, email, SMS) with retries and jittered backoff, failing over between providers;
+  poison messages go to a DLQ. Status (queued/sent/delivered/failed/opened) is written to a store and emitted as events.
+
+
+  Campaign bursts are absorbed by queues and drained at provider rate limits; per-tenant quotas keep one team from starving
+  others.'

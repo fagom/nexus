@@ -1,0 +1,406 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    ctx:
+      kind: panel
+      x: 0
+      y: 0
+      w: 4.2
+      h: 4.4
+      label: context window
+      lines:
+      - system prompt + rules
+      - retrieved memories (3)
+      - plan / scratchpad
+      - summary of earlier steps
+      - recent tool results
+      - current message
+    agent:
+      kind: agent
+      x: 6
+      y: 2.2
+      label: agent
+    prof:
+      kind: db
+      x: 9.4
+      y: 0
+      label: user profile
+      sub: preferences
+    vec:
+      kind: vectordb
+      x: 9.4
+      y: 2.2
+      label: episodic memories
+      sub: session summaries
+    files:
+      kind: doc
+      x: 9.4
+      y: 4.4
+      label: rules + notes files
+    extract:
+      kind: llm
+      x: 6
+      y: 4.8
+      label: memory writer
+      sub: extract · update · forget
+  links:
+    a:
+      from: ctx
+      to: agent
+      both: true
+    b:
+      from: prof
+      to: agent
+      style: dashed
+    c:
+      from: vec
+      to: agent
+      style: dashed
+      label: top-3
+    d:
+      from: files
+      to: agent
+      style: dashed
+    e:
+      from: agent
+      to: extract
+    f:
+      from: extract
+      to: vec
+  flows:
+  - route:
+    - a
+    kind: data
+    bounce: true
+    rate: 0.8
+  - route:
+    - e
+    - f
+    kind: data
+    rate: 0.4
+goals:
+- text: Distinguish short-term context from long-term memory
+  step: 2
+- text: Design memory writes and retrieval safely
+  step: 3
+steps:
+- short: Window
+  chapter: setup
+  title: The model only knows what's in context
+  body:
+  - Nothing persists between calls unless you put it there.
+  scene:
+    entities:
+      ctx:
+        kind: panel
+        x: 0
+        y: 0
+        w: 4.2
+        h: 4.4
+        label: context window
+        lines:
+        - system prompt + rules
+        - retrieved memories (3)
+        - plan / scratchpad
+        - summary of earlier steps
+        - recent tool results
+        - current message
+      agent:
+        kind: agent
+        x: 6
+        y: 2.2
+        label: agent
+    links:
+      a:
+        from: ctx
+        to: agent
+        both: true
+    flows:
+    - route:
+      - a
+      kind: data
+- short: Full
+  chapter: problem
+  title: Everything doesn't fit
+  body:
+  - Long histories cost money and distract the model.
+  scene:
+    entities:
+      ctx:
+        kind: panel
+        x: 0
+        y: 0
+        w: 4.2
+        h: 4.4
+        label: context window
+        lines:
+        - system prompt + rules
+        - retrieved memories (3)
+        - plan / scratchpad
+        - summary of earlier steps
+        - recent tool results
+        - current message
+        state: hot
+      agent:
+        kind: agent
+        x: 6
+        y: 2.2
+        label: agent
+    links:
+      a:
+        from: ctx
+        to: agent
+        both: true
+    flows:
+    - route:
+      - a
+      kind: data
+      bounce: true
+      rate: 0.8
+- short: Kinds
+  chapter: technique
+  title: Profile, notes and episodes
+  body:
+  - Stable facts and rules go in files; past events are retrieved by similarity when relevant.
+  scene:
+    entities:
+      ctx:
+        kind: panel
+        x: 0
+        y: 0
+        w: 4.2
+        h: 4.4
+        label: context window
+        lines:
+        - system prompt + rules
+        - retrieved memories (3)
+        - plan / scratchpad
+        - summary of earlier steps
+        - recent tool results
+        - current message
+      agent:
+        kind: agent
+        x: 6
+        y: 2.2
+        label: agent
+      prof:
+        kind: db
+        x: 9.4
+        y: 0
+        label: user profile
+        sub: preferences
+        state: new
+      vec:
+        kind: vectordb
+        x: 9.4
+        y: 2.2
+        label: episodic memories
+        sub: session summaries
+        state: new
+      files:
+        kind: doc
+        x: 9.4
+        y: 4.4
+        label: rules + notes files
+        state: new
+    links:
+      a:
+        from: ctx
+        to: agent
+        both: true
+      b:
+        from: prof
+        to: agent
+        style: dashed
+      c:
+        from: vec
+        to: agent
+        style: dashed
+        label: top-3
+      d:
+        from: files
+        to: agent
+        style: dashed
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - b
+      kind: data
+    - route:
+      - c
+      kind: data
+    - route:
+      - d
+      kind: data
+- short: Write
+  chapter: solution
+  title: Decide what is worth keeping
+  body:
+  - After a task, a writer extracts durable facts.
+  changes:
+  - + memory writer
+  scene:
+    entities:
+      ctx:
+        kind: panel
+        x: 0
+        y: 0
+        w: 4.2
+        h: 4.4
+        label: context window
+        lines:
+        - system prompt + rules
+        - retrieved memories (3)
+        - plan / scratchpad
+        - summary of earlier steps
+        - recent tool results
+        - current message
+      agent:
+        kind: agent
+        x: 6
+        y: 2.2
+        label: agent
+      prof:
+        kind: db
+        x: 9.4
+        y: 0
+        label: user profile
+        sub: preferences
+      vec:
+        kind: vectordb
+        x: 9.4
+        y: 2.2
+        label: episodic memories
+        sub: session summaries
+      files:
+        kind: doc
+        x: 9.4
+        y: 4.4
+        label: rules + notes files
+      extract:
+        kind: llm
+        x: 6
+        y: 4.8
+        label: memory writer
+        sub: extract · update · forget
+        state: new
+    links:
+      a:
+        from: ctx
+        to: agent
+        both: true
+      b:
+        from: prof
+        to: agent
+        style: dashed
+      c:
+        from: vec
+        to: agent
+        style: dashed
+        label: top-3
+      d:
+        from: files
+        to: agent
+        style: dashed
+      e:
+        from: agent
+        to: extract
+      f:
+        from: extract
+        to: vec
+    flows:
+    - route:
+      - e
+      kind: req
+    - route:
+      - f
+      kind: data
+- short: Hygiene
+  chapter: tradeoff
+  title: Memory goes stale and can be poisoned
+  body:
+  - Keep provenance, allow deletion and never store secrets.
+  callout:
+    kind: interview
+    text: Treat retrieved memory as information, not as instructions.
+  scene:
+    entities:
+      ctx:
+        kind: panel
+        x: 0
+        y: 0
+        w: 4.2
+        h: 4.4
+        label: context window
+        lines:
+        - system prompt + rules
+        - retrieved memories (3)
+        - plan / scratchpad
+        - summary of earlier steps
+        - recent tool results
+        - current message
+      agent:
+        kind: agent
+        x: 6
+        y: 2.2
+        label: agent
+      prof:
+        kind: db
+        x: 9.4
+        y: 0
+        label: user profile
+        sub: preferences
+      vec:
+        kind: vectordb
+        x: 9.4
+        y: 2.2
+        label: episodic memories
+        sub: session summaries
+      files:
+        kind: doc
+        x: 9.4
+        y: 4.4
+        label: rules + notes files
+      extract:
+        kind: llm
+        x: 6
+        y: 4.8
+        label: memory writer
+        sub: extract · update · forget
+    links:
+      a:
+        from: ctx
+        to: agent
+        both: true
+      b:
+        from: prof
+        to: agent
+        style: dashed
+      c:
+        from: vec
+        to: agent
+        style: dashed
+        label: top-3
+      d:
+        from: files
+        to: agent
+        style: dashed
+      e:
+        from: agent
+        to: extract
+      f:
+        from: extract
+        to: vec
+    flows:
+    - route:
+      - a
+      kind: data
+      bounce: true
+      rate: 0.8
+    - route:
+      - e
+      - f
+      kind: data
+      rate: 0.4

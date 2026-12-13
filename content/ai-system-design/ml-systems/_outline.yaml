@@ -1,0 +1,112 @@
+ml-design-framework:
+  title: The ML System Design Framework
+  level: advanced
+  minutes: 20
+  summary: A structure for ML design interviews — problem framing, metrics, data and labels, features, model, serving, evaluation and iteration.
+  goals:
+    - text: Run an ML design interview in clear phases
+    - text: Tie model choices to business metrics
+  key_points:
+    - Clarify the business goal and translate it into an ML objective and label.
+    - Choose offline metrics (AUC, NDCG) and online metrics (CTR, revenue, retention) plus guardrails.
+    - Data — sources, labelling (implicit vs explicit), sampling, class imbalance, privacy.
+    - Features — user, item, context, cross features; training-serving consistency.
+    - Model — start with a simple baseline (logistic regression, GBDT), then deep models if justified.
+    - Serving — batch vs online, latency budget, candidate generation → ranking; monitoring and retraining.
+  interview:
+    - q: What's the first thing you should do in "design a recommendation system for X"?
+      a: Pin down the objective — what we optimise (watch time? purchases? long-term retention?), what counts as a positive label, the scale (users, items, QPS), latency budget, and constraints (cold start, freshness, diversity). Everything else follows from that.
+      level: intermediate
+
+feature-stores:
+  title: Feature Stores
+  level: advanced
+  minutes: 15
+  summary: Compute features once and serve them consistently to training and inference — offline and online stores, point-in-time correctness, freshness.
+  goals:
+    - text: Explain offline/online stores and training-serving skew
+    - text: Build point-in-time correct training data
+  key_points:
+    - Offline store (warehouse/lake) holds feature history for training; online store (key-value) serves the latest values at low latency.
+    - Training-serving skew — features computed differently in training and serving silently degrade models; one definition for both.
+    - Point-in-time joins use feature values as they were at each label's timestamp — no future leakage.
+    - Streaming features (last 5 minutes of clicks) need stream processing into the online store.
+  interview:
+    - q: Your model works offline but underperforms in production. What feature problem would you suspect?
+      a: Training-serving skew — different code paths, missing values handled differently, stale online features, or training on features computed with future data. Log served features and compare distributions with training data.
+      level: advanced
+
+training-pipelines:
+  title: Training Pipelines and MLOps
+  level: advanced
+  minutes: 15
+  summary: Turn training into a reproducible pipeline — data validation, training, evaluation, registry, deployment and retraining triggers.
+  goals:
+    - text: Design an automated training and deployment pipeline
+    - text: Roll out models safely
+  key_points:
+    - Pipeline — extract data → validate (schema, distributions) → train → evaluate vs current model → register → deploy.
+    - Version data, code, config and models together for reproducibility.
+    - Roll out with shadow mode, canaries and A/B tests; keep instant rollback.
+    - Retrain on a schedule or on drift triggers; watch for feedback loops.
+  interview:
+    - q: How do you safely deploy a new ranking model?
+      a: Offline evaluation against the current model, then shadow traffic to compare predictions and latency, then a small A/B test with guardrail metrics, ramp up gradually, with automated rollback if guardrails regress.
+      level: advanced
+
+recommenders-ranking:
+  title: Recommenders and Ranking
+  level: advanced
+  minutes: 25
+  summary: The multi-stage architecture behind feeds and recommendations — candidate generation, ranking, re-ranking — and cold start, feedback loops and diversity.
+  goals:
+    - text: Design a multi-stage recommendation pipeline
+    - text: Handle cold start and feedback loops
+  key_points:
+    - Candidate generation narrows millions of items to hundreds — two-tower embeddings with ANN, collaborative filtering, follows, trending.
+    - Ranking scores candidates with a rich model on many features, predicting multiple objectives (click, like, watch time) combined by a value formula.
+    - Re-ranking applies business rules — diversity, freshness, deduplication, fairness.
+    - Cold start — content features, popularity, onboarding questions, exploration.
+    - Feedback loops — the model trains on what it showed; add exploration and correct for position bias.
+  further_reading:
+    - {title: "How does Twitter recommend tweets?", url: "https://bytebytego.com/guides/how-does-twitter-recommend-tweets", source: ByteByteGo}
+  interview:
+    - q: Why separate candidate generation and ranking?
+      a: Scoring every item with a heavy model per request is impossible at millions of items. Cheap retrieval narrows to hundreds of likely items, so the expensive, accurate model runs only where it matters, within the latency budget.
+      level: advanced
+
+ab-testing:
+  title: A/B Testing for ML
+  level: advanced
+  minutes: 15
+  summary: Prove a model change helps users — randomisation units, metrics, sample size, novelty effects, and interference.
+  goals:
+    - text: Design an online experiment for a model change
+    - text: Avoid common A/B testing mistakes
+  key_points:
+    - Randomise by user (not request) for consistent experience; pick a primary metric and guardrails up front.
+    - Size the test from the minimum detectable effect; don't stop early on a good day (peeking).
+    - Watch novelty and primacy effects — run long enough.
+    - Network effects (marketplaces, social) break independence — use cluster or switchback experiments.
+  interview:
+    - q: A new ranking model raises CTR 3% but time spent drops. Ship it?
+      a: Not by CTR alone — it may promote clickbait. Look at the long-term and guardrail metrics (time spent, retention, hides/reports), segment the effect, and decide against the product's true goal.
+      level: advanced
+
+drift-monitoring:
+  title: Drift and Model Monitoring
+  level: advanced
+  minutes: 15
+  summary: Models decay as the world changes — data drift, concept drift, label delays — and how to detect and respond.
+  goals:
+    - text: Distinguish data drift and concept drift
+    - text: Monitor models when labels arrive late
+  key_points:
+    - Data drift — input distribution changes; concept drift — the relationship between inputs and labels changes.
+    - Monitor input feature distributions (PSI, KL), prediction distribution and business metrics.
+    - Labels often arrive late (fraud chargebacks after weeks) — use proxy metrics and delayed evaluation.
+    - Respond by retraining, recalibrating, or falling back to rules.
+  interview:
+    - q: How would you notice a fraud model degrading if confirmed fraud labels arrive 60 days later?
+      a: Monitor score distributions and feature drift daily, track proxies (manual review hit rate, customer disputes, decline rates), sample cases for fast human review, and compute true performance when labels land.
+      level: advanced

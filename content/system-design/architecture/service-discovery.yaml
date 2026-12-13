@@ -1,0 +1,415 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    client:
+      kind: client
+      x: 0
+      y: 2
+      label: mobile / web
+    gw:
+      kind: gateway
+      x: 2.6
+      y: 2
+      label: API gateway
+      sub: auth · rate limit · routing
+    checkout:
+      kind: service
+      x: 5.6
+      y: 0.6
+      label: checkout
+      sub: + sidecar
+    pay:
+      kind: service
+      x: 9
+      y: 0.6
+      label: payments
+      count: 3
+      sub: + sidecar
+    reg:
+      kind: panel
+      x: 5
+      y: 3.2
+      w: 3.2
+      h: 1.8
+      label: registry / control plane
+      lines:
+      - payments → 3 healthy pods
+      - mTLS certs · policy
+    inv:
+      kind: service
+      x: 9
+      y: 3.6
+      label: inventory
+      sub: + sidecar
+  links:
+    a:
+      from: client
+      to: gw
+    b:
+      from: gw
+      to: checkout
+    c:
+      from: checkout
+      to: pay
+      label: mTLS
+    d:
+      from: checkout
+      to: inv
+      label: mTLS
+    e:
+      from: reg
+      to: checkout
+      style: dashed
+      label: config
+  flows:
+  - route:
+    - a
+    - b
+    - c
+    kind: req
+    rate: 1
+  - route:
+    - d
+    kind: req
+    rate: 0.7
+  - route:
+    - e
+    kind: ping
+    rate: 0.3
+goals:
+- text: Compare client-side and server-side discovery
+  step: 2
+- text: Know what gateways and meshes take off application code
+  step: 3
+steps:
+- short: Moving
+  chapter: problem
+  title: Where is the payments service now?
+  body:
+  - Instances appear and disappear with every deploy and autoscale. Hard-coded addresses can't keep up.
+  scene:
+    entities:
+      checkout:
+        kind: service
+        x: 5.6
+        y: 0.6
+        label: checkout
+      pay:
+        kind: service
+        x: 9
+        y: 0.6
+        label: payments
+        count: 3
+      inv:
+        kind: service
+        x: 9
+        y: 3.6
+        label: inventory
+    links:
+      c:
+        from: checkout
+        to: pay
+        label: mTLS
+      d:
+        from: checkout
+        to: inv
+        label: mTLS
+    flows: []
+- short: Registry
+  chapter: solution
+  title: Instances register, callers look up
+  body:
+  - A registry holds the healthy instances of each service. Instances register and heartbeat; dead ones drop out.
+  scene:
+    entities:
+      checkout:
+        kind: service
+        x: 5.6
+        y: 0.6
+        label: checkout
+      pay:
+        kind: service
+        x: 9
+        y: 0.6
+        label: payments
+        count: 3
+      reg:
+        kind: panel
+        x: 5
+        y: 3.2
+        w: 3.2
+        h: 1.8
+        label: registry / control plane
+        lines:
+        - payments → 3 healthy pods
+        - mTLS certs · policy
+        state: new
+      inv:
+        kind: service
+        x: 9
+        y: 3.6
+        label: inventory
+    links:
+      c:
+        from: checkout
+        to: pay
+        label: mTLS
+      d:
+        from: checkout
+        to: inv
+        label: mTLS
+      e:
+        from: reg
+        to: checkout
+        style: dashed
+        label: config
+    flows:
+    - route:
+      - e
+      kind: ping
+- short: Gateway
+  chapter: technique
+  title: One front door for clients
+  body:
+  - The API gateway handles authentication, rate limits and routing, so clients know one address and services don't
+    repeat that work.
+  scene:
+    entities:
+      client:
+        kind: client
+        x: 0
+        y: 2
+        label: mobile / web
+        state: new
+      gw:
+        kind: gateway
+        x: 2.6
+        y: 2
+        label: API gateway
+        sub: auth · rate limit · routing
+        state: new
+      checkout:
+        kind: service
+        x: 5.6
+        y: 0.6
+        label: checkout
+      pay:
+        kind: service
+        x: 9
+        y: 0.6
+        label: payments
+        count: 3
+      reg:
+        kind: panel
+        x: 5
+        y: 3.2
+        w: 3.2
+        h: 1.8
+        label: registry / control plane
+        lines:
+        - payments → 3 healthy pods
+        - mTLS certs · policy
+      inv:
+        kind: service
+        x: 9
+        y: 3.6
+        label: inventory
+    links:
+      a:
+        from: client
+        to: gw
+      b:
+        from: gw
+        to: checkout
+      c:
+        from: checkout
+        to: pay
+        label: mTLS
+      d:
+        from: checkout
+        to: inv
+        label: mTLS
+      e:
+        from: reg
+        to: checkout
+        style: dashed
+        label: config
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: req
+      bounce: true
+    - route:
+      - b
+      - d
+      kind: req
+      bounce: true
+- short: Sidecar
+  chapter: technique
+  title: A mesh moves networking out of the code
+  body:
+  - A proxy beside each instance does discovery, load balancing, mTLS, retries and telemetry, configured by a control
+    plane.
+  callout:
+    kind: tip
+    text: If the control plane fails, proxies should keep their last known configuration.
+  scene:
+    entities:
+      client:
+        kind: client
+        x: 0
+        y: 2
+        label: mobile / web
+      gw:
+        kind: gateway
+        x: 2.6
+        y: 2
+        label: API gateway
+        sub: auth · rate limit · routing
+      checkout:
+        kind: service
+        x: 5.6
+        y: 0.6
+        label: checkout
+        sub: + sidecar
+      pay:
+        kind: service
+        x: 9
+        y: 0.6
+        label: payments
+        count: 3
+        sub: + sidecar
+      reg:
+        kind: panel
+        x: 5
+        y: 3.2
+        w: 3.2
+        h: 1.8
+        label: registry / control plane
+        lines:
+        - payments → 3 healthy pods
+        - mTLS certs · policy
+      inv:
+        kind: service
+        x: 9
+        y: 3.6
+        label: inventory
+        sub: + sidecar
+    links:
+      a:
+        from: client
+        to: gw
+      b:
+        from: gw
+        to: checkout
+      c:
+        from: checkout
+        to: pay
+        label: mTLS
+      d:
+        from: checkout
+        to: inv
+        label: mTLS
+      e:
+        from: reg
+        to: checkout
+        style: dashed
+        label: config
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: req
+      bounce: true
+    - route:
+      - e
+      kind: ping
+- short: Weigh
+  chapter: tradeoff
+  title: Is a mesh worth it?
+  body:
+  - It gives uniform security and telemetry across languages, and costs latency, memory and operational skill. With
+    a handful of services, a library or the platform's DNS is enough.
+  callout:
+    kind: interview
+    text: Distinguish north-south traffic (gateway) from east-west (mesh or client-side balancing).
+  scene:
+    entities:
+      client:
+        kind: client
+        x: 0
+        y: 2
+        label: mobile / web
+      gw:
+        kind: gateway
+        x: 2.6
+        y: 2
+        label: API gateway
+        sub: auth · rate limit · routing
+      checkout:
+        kind: service
+        x: 5.6
+        y: 0.6
+        label: checkout
+        sub: + sidecar
+      pay:
+        kind: service
+        x: 9
+        y: 0.6
+        label: payments
+        count: 3
+        sub: + sidecar
+      reg:
+        kind: panel
+        x: 5
+        y: 3.2
+        w: 3.2
+        h: 1.8
+        label: registry / control plane
+        lines:
+        - payments → 3 healthy pods
+        - mTLS certs · policy
+      inv:
+        kind: service
+        x: 9
+        y: 3.6
+        label: inventory
+        sub: + sidecar
+    links:
+      a:
+        from: client
+        to: gw
+      b:
+        from: gw
+        to: checkout
+      c:
+        from: checkout
+        to: pay
+        label: mTLS
+      d:
+        from: checkout
+        to: inv
+        label: mTLS
+      e:
+        from: reg
+        to: checkout
+        style: dashed
+        label: config
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: req
+      rate: 1
+    - route:
+      - d
+      kind: req
+      rate: 0.7
+    - route:
+      - e
+      kind: ping
+      rate: 0.3

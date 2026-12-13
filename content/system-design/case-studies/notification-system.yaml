@@ -1,0 +1,782 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    svc:
+      kind: service
+      x: 0
+      y: 2.4
+      label: internal services
+    api:
+      kind: service
+      x: 2.6
+      y: 2.4
+      label: notification API
+      sub: idempotency key
+    router:
+      kind: service
+      x: 5.2
+      y: 2.4
+      label: router
+      sub: prefs · caps · templates
+    prefs:
+      kind: cache
+      x: 5.2
+      y: 4.8
+      label: preferences
+    qp:
+      kind: queue
+      x: 8
+      y: 0.4
+      label: push queue
+    qe:
+      kind: queue
+      x: 8
+      y: 2.4
+      label: email queue
+    qs:
+      kind: queue
+      x: 8
+      y: 4.4
+      label: SMS queue
+    apns:
+      kind: gateway
+      x: 10.8
+      y: 0.4
+      label: APNs / FCM
+    mail:
+      kind: gateway
+      x: 10.8
+      y: 2.4
+      label: email providers
+    sms:
+      kind: gateway
+      x: 10.8
+      y: 4.4
+      label: SMS providers
+  links:
+    a:
+      from: svc
+      to: api
+    b:
+      from: api
+      to: router
+    c:
+      from: router
+      to: prefs
+      both: true
+    d:
+      from: router
+      to: qp
+    e:
+      from: router
+      to: qe
+    f:
+      from: router
+      to: qs
+    g:
+      from: qp
+      to: apns
+    h:
+      from: qe
+      to: mail
+    i:
+      from: qs
+      to: sms
+  flows:
+  - route:
+    - a
+    - b
+    - d
+    - g
+    kind: req
+    rate: 1
+  - route:
+    - e
+    - h
+    kind: req
+    rate: 0.6
+  - route:
+    - f
+    - i
+    kind: req
+    rate: 0.3
+goals:
+- text: Design a pipeline from event to delivered notification
+  step: 3
+- text: Respect preferences, rate limits and deduplication
+  step: 5
+steps:
+- short: Scope
+  chapter: setup
+  title: Many services, three channels
+  body:
+  - Internal services ask to notify a user by push, email or SMS. It must not send twice, and users control what
+    they receive.
+  scene:
+    entities:
+      svc:
+        kind: service
+        x: 0
+        y: 2.4
+        label: internal services
+      api:
+        kind: service
+        x: 2.6
+        y: 2.4
+        label: notification API
+        sub: idempotency key
+      apns:
+        kind: gateway
+        x: 10.8
+        y: 0.4
+        label: APNs / FCM
+      mail:
+        kind: gateway
+        x: 10.8
+        y: 2.4
+        label: email providers
+      sms:
+        kind: gateway
+        x: 10.8
+        y: 4.4
+        label: SMS providers
+    links:
+      a:
+        from: svc
+        to: api
+    flows: []
+- short: Accept
+  chapter: technique
+  title: One API, one router
+  body:
+  - Validate, record the request with an idempotency key, and accept it.
+  scene:
+    entities:
+      svc:
+        kind: service
+        x: 0
+        y: 2.4
+        label: internal services
+      api:
+        kind: service
+        x: 2.6
+        y: 2.4
+        label: notification API
+        sub: idempotency key
+      router:
+        kind: service
+        x: 5.2
+        y: 2.4
+        label: router
+        sub: prefs · caps · templates
+        state: new
+      apns:
+        kind: gateway
+        x: 10.8
+        y: 0.4
+        label: APNs / FCM
+      mail:
+        kind: gateway
+        x: 10.8
+        y: 2.4
+        label: email providers
+      sms:
+        kind: gateway
+        x: 10.8
+        y: 4.4
+        label: SMS providers
+    links:
+      a:
+        from: svc
+        to: api
+      b:
+        from: api
+        to: router
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+- short: Prefs
+  chapter: technique
+  title: Respect the user
+  body:
+  - The router checks preferences, quiet hours and frequency caps before doing anything.
+  scene:
+    entities:
+      svc:
+        kind: service
+        x: 0
+        y: 2.4
+        label: internal services
+      api:
+        kind: service
+        x: 2.6
+        y: 2.4
+        label: notification API
+        sub: idempotency key
+      router:
+        kind: service
+        x: 5.2
+        y: 2.4
+        label: router
+        sub: prefs · caps · templates
+      prefs:
+        kind: cache
+        x: 5.2
+        y: 4.8
+        label: preferences
+        state: new
+      apns:
+        kind: gateway
+        x: 10.8
+        y: 0.4
+        label: APNs / FCM
+      mail:
+        kind: gateway
+        x: 10.8
+        y: 2.4
+        label: email providers
+      sms:
+        kind: gateway
+        x: 10.8
+        y: 4.4
+        label: SMS providers
+    links:
+      a:
+        from: svc
+        to: api
+      b:
+        from: api
+        to: router
+      c:
+        from: router
+        to: prefs
+        both: true
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: req
+      bounce: true
+- short: Queues
+  chapter: solution
+  title: A queue per channel
+  body:
+  - Each channel has its own queue and workers, so a slow email provider doesn't delay push.
+  changes:
+  - + channel queues
+  scene:
+    entities:
+      svc:
+        kind: service
+        x: 0
+        y: 2.4
+        label: internal services
+      api:
+        kind: service
+        x: 2.6
+        y: 2.4
+        label: notification API
+        sub: idempotency key
+      router:
+        kind: service
+        x: 5.2
+        y: 2.4
+        label: router
+        sub: prefs · caps · templates
+      prefs:
+        kind: cache
+        x: 5.2
+        y: 4.8
+        label: preferences
+      qp:
+        kind: queue
+        x: 8
+        y: 0.4
+        label: push queue
+        state: new
+      qe:
+        kind: queue
+        x: 8
+        y: 2.4
+        label: email queue
+        state: new
+      qs:
+        kind: queue
+        x: 8
+        y: 4.4
+        label: SMS queue
+        state: new
+      apns:
+        kind: gateway
+        x: 10.8
+        y: 0.4
+        label: APNs / FCM
+      mail:
+        kind: gateway
+        x: 10.8
+        y: 2.4
+        label: email providers
+      sms:
+        kind: gateway
+        x: 10.8
+        y: 4.4
+        label: SMS providers
+    links:
+      a:
+        from: svc
+        to: api
+      b:
+        from: api
+        to: router
+      c:
+        from: router
+        to: prefs
+        both: true
+      d:
+        from: router
+        to: qp
+      e:
+        from: router
+        to: qe
+      f:
+        from: router
+        to: qs
+      g:
+        from: qp
+        to: apns
+      h:
+        from: qe
+        to: mail
+      i:
+        from: qs
+        to: sms
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      kind: data
+    - route:
+      - e
+      kind: data
+    - route:
+      - f
+      kind: data
+    - route:
+      - g
+      - h
+      - i
+      kind: req
+- short: Providers
+  chapter: tradeoff
+  title: External services fail
+  body:
+  - Retry with backoff, dead-letter after several tries, and fail over to a second provider. A timeout may still
+    have delivered, so dedupe.
+  scene:
+    entities:
+      svc:
+        kind: service
+        x: 0
+        y: 2.4
+        label: internal services
+      api:
+        kind: service
+        x: 2.6
+        y: 2.4
+        label: notification API
+        sub: idempotency key
+      router:
+        kind: service
+        x: 5.2
+        y: 2.4
+        label: router
+        sub: prefs · caps · templates
+      prefs:
+        kind: cache
+        x: 5.2
+        y: 4.8
+        label: preferences
+      qp:
+        kind: queue
+        x: 8
+        y: 0.4
+        label: push queue
+      qe:
+        kind: queue
+        x: 8
+        y: 2.4
+        label: email queue
+      qs:
+        kind: queue
+        x: 8
+        y: 4.4
+        label: SMS queue
+      apns:
+        kind: gateway
+        x: 10.8
+        y: 0.4
+        label: APNs / FCM
+      mail:
+        kind: gateway
+        x: 10.8
+        y: 2.4
+        label: email providers
+        state: dead
+      sms:
+        kind: gateway
+        x: 10.8
+        y: 4.4
+        label: SMS providers
+    links:
+      a:
+        from: svc
+        to: api
+      b:
+        from: api
+        to: router
+      c:
+        from: router
+        to: prefs
+        both: true
+      d:
+        from: router
+        to: qp
+      e:
+        from: router
+        to: qe
+      f:
+        from: router
+        to: qs
+      g:
+        from: qp
+        to: apns
+      h:
+        from: qe
+        to: mail
+      i:
+        from: qs
+        to: sms
+    flows:
+    - route:
+      - e
+      kind: data
+    - route:
+      - h
+      kind: err
+- short: Priority
+  chapter: insight
+  title: A one-time code is not a newsletter
+  body:
+  - Separate priority lanes so a marketing blast never delays a login code.
+  callout:
+    kind: interview
+    text: Mention delivery tracking and invalid device tokens.
+  scene:
+    entities:
+      svc:
+        kind: service
+        x: 0
+        y: 2.4
+        label: internal services
+      api:
+        kind: service
+        x: 2.6
+        y: 2.4
+        label: notification API
+        sub: idempotency key
+      router:
+        kind: service
+        x: 5.2
+        y: 2.4
+        label: router
+        sub: prefs · caps · templates
+      prefs:
+        kind: cache
+        x: 5.2
+        y: 4.8
+        label: preferences
+      qp:
+        kind: queue
+        x: 8
+        y: 0.4
+        label: push queue
+      qe:
+        kind: queue
+        x: 8
+        y: 2.4
+        label: email queue
+      qs:
+        kind: queue
+        x: 8
+        y: 4.4
+        label: SMS queue
+      apns:
+        kind: gateway
+        x: 10.8
+        y: 0.4
+        label: APNs / FCM
+      mail:
+        kind: gateway
+        x: 10.8
+        y: 2.4
+        label: email providers
+      sms:
+        kind: gateway
+        x: 10.8
+        y: 4.4
+        label: SMS providers
+    links:
+      a:
+        from: svc
+        to: api
+      b:
+        from: api
+        to: router
+      c:
+        from: router
+        to: prefs
+        both: true
+      d:
+        from: router
+        to: qp
+      e:
+        from: router
+        to: qe
+      f:
+        from: router
+        to: qs
+      g:
+        from: qp
+        to: apns
+      h:
+        from: qe
+        to: mail
+      i:
+        from: qs
+        to: sms
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      - g
+      kind: req
+      rate: 1
+    - route:
+      - e
+      - h
+      kind: req
+      rate: 0.6
+    - route:
+      - f
+      - i
+      kind: req
+      rate: 0.3
+- short: Lanes
+  chapter: solution
+  title: Codes never wait behind campaigns
+  body:
+  - Separate queues by priority and give each message an expiry.
+  callout:
+    kind: warning
+    text: A late one-time code is worse than none.
+  scene:
+    entities:
+      svc:
+        kind: service
+        x: 0
+        y: 2.4
+        label: internal services
+      api:
+        kind: service
+        x: 2.6
+        y: 2.4
+        label: notification API
+        sub: idempotency key
+      router:
+        kind: service
+        x: 5.2
+        y: 2.4
+        label: router
+        sub: prefs · caps · templates
+      prefs:
+        kind: cache
+        x: 5.2
+        y: 4.8
+        label: preferences
+      qp:
+        kind: queue
+        x: 8
+        y: 0.4
+        label: push queue
+      qe:
+        kind: queue
+        x: 8
+        y: 2.4
+        label: email queue
+      qs:
+        kind: queue
+        x: 8
+        y: 4.4
+        label: SMS queue
+      apns:
+        kind: gateway
+        x: 10.8
+        y: 0.4
+        label: APNs / FCM
+      mail:
+        kind: gateway
+        x: 10.8
+        y: 2.4
+        label: email providers
+      sms:
+        kind: gateway
+        x: 10.8
+        y: 4.4
+        label: SMS providers
+    links:
+      a:
+        from: svc
+        to: api
+      b:
+        from: api
+        to: router
+      c:
+        from: router
+        to: prefs
+        both: true
+      d:
+        from: router
+        to: qp
+      e:
+        from: router
+        to: qe
+      f:
+        from: router
+        to: qs
+      g:
+        from: qp
+        to: apns
+      h:
+        from: qe
+        to: mail
+      i:
+        from: qs
+        to: sms
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: req
+      bounce: true
+    - route:
+      - a
+      - b
+      - d
+      kind: data
+- short: Provider
+  chapter: problem
+  title: The SMS provider throttles
+  body:
+  - Back off with jitter, stop on permanent errors and switch provider for critical messages.
+  callout:
+    kind: staff
+    text: Deliverability and reputation are part of the design.
+  scene:
+    entities:
+      svc:
+        kind: service
+        x: 0
+        y: 2.4
+        label: internal services
+      api:
+        kind: service
+        x: 2.6
+        y: 2.4
+        label: notification API
+        sub: idempotency key
+      router:
+        kind: service
+        x: 5.2
+        y: 2.4
+        label: router
+        sub: prefs · caps · templates
+      prefs:
+        kind: cache
+        x: 5.2
+        y: 4.8
+        label: preferences
+      qp:
+        kind: queue
+        x: 8
+        y: 0.4
+        label: push queue
+      qe:
+        kind: queue
+        x: 8
+        y: 2.4
+        label: email queue
+      qs:
+        kind: queue
+        x: 8
+        y: 4.4
+        label: SMS queue
+        state: hot
+      apns:
+        kind: gateway
+        x: 10.8
+        y: 0.4
+        label: APNs / FCM
+      mail:
+        kind: gateway
+        x: 10.8
+        y: 2.4
+        label: email providers
+      sms:
+        kind: gateway
+        x: 10.8
+        y: 4.4
+        label: SMS providers
+    links:
+      a:
+        from: svc
+        to: api
+      b:
+        from: api
+        to: router
+      c:
+        from: router
+        to: prefs
+        both: true
+      d:
+        from: router
+        to: qp
+      e:
+        from: router
+        to: qe
+      f:
+        from: router
+        to: qs
+      g:
+        from: qp
+        to: apns
+      h:
+        from: qe
+        to: mail
+      i:
+        from: qs
+        to: sms
+    flows:
+    - route:
+      - h
+      kind: err
+    - route:
+      - g
+      - h
+      - i
+      kind: req

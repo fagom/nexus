@@ -1,0 +1,48 @@
+title: Reverse a Linked List
+difficulty: easy
+topics: [linked-list]
+statement: Given the head of a singly linked list, reverse it in place and return the new head.
+signature:
+  function: reverseList
+  params: [{name: head, type: ListNode}]
+  returns: ListNode
+examples:
+  - {input: "head = [1, 2, 3, 4, 5]", output: "[5, 4, 3, 2, 1]"}
+  - {input: "head = []", output: "[]"}
+constraints: ["0 ≤ number of nodes ≤ 5000"]
+hints: ["Walk the list keeping three pointers: previous, current, next."]
+editorial: Iterate with `prev = null`, `cur = head`; save `cur.next`, point `cur.next` at `prev`, then advance both. `prev` ends as the new head. Recursion also works but uses O(n) stack.
+complexity: "O(n) time, O(1) space"
+tests:
+  - {args: [[1, 2, 3, 4, 5]], expected: [5, 4, 3, 2, 1]}
+  - {args: [[1, 2]], expected: [2, 1]}
+  - {args: [[]], expected: []}
+hidden:
+  - {args: [[7]], expected: [7]}
+  - {args: [[1, 1, 2, 2]], expected: [2, 2, 1, 1]}
+solutions:
+  python: |
+    class Solution:
+        def reverseList(self, head: Optional[ListNode]) -> Optional[ListNode]:
+            prev = None
+            while head:
+                head.next, prev, head = prev, head, head.next
+            return prev
+  go: |
+    func reverseList(head *ListNode) *ListNode {
+    	var prev *ListNode
+    	for head != nil {
+    		next := head.Next
+    		head.Next = prev
+    		prev, head = head, next
+    	}
+    	return prev
+    }
+  java: |
+    class Solution {
+        public ListNode reverseList(ListNode head) {
+            ListNode prev = null;
+            while (head != null) { ListNode next = head.next; head.next = prev; prev = head; head = next; }
+            return prev;
+        }
+    }

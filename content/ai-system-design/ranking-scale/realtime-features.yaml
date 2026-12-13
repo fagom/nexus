@@ -1,0 +1,634 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    ev:
+      kind: service
+      x: 0.0
+      y: 2.5
+      label: events
+    log:
+      kind: stream
+      x: 3.5
+      y: 2.5
+      label: event log
+    str:
+      kind: worker
+      x: 7.0
+      y: 0.6
+      label: stream job
+    bat:
+      kind: worker
+      x: 7.0
+      y: 4.4
+      label: batch job
+    'on':
+      kind: cache
+      x: 10.5
+      y: 0.6
+      label: online store
+    'off':
+      kind: blob
+      x: 10.5
+      y: 4.4
+      label: offline history
+    model:
+      kind: llm
+      x: 14.0
+      y: 0.6
+      label: model server
+    train:
+      kind: gpu
+      x: 14.0
+      y: 4.4
+      label: training
+  links:
+    a:
+      from: ev
+      to: log
+    b:
+      from: log
+      to: str
+    c:
+      from: log
+      to: bat
+    d:
+      from: str
+      to: 'on'
+    e:
+      from: bat
+      to: 'off'
+    f:
+      from: bat
+      to: 'on'
+    g:
+      from: 'on'
+      to: model
+    h:
+      from: 'off'
+      to: train
+    i:
+      from: model
+      to: 'off'
+      style: dashed
+      label: served values
+    j:
+      from: str
+      to: 'off'
+      style: faint
+  flows: []
+title: Real-time Feature Platform
+level: staff
+minutes: 40
+summary: Fresh features that match between training and serving — two stores, one definition, logging and monitoring.
+key_points:
+- One definition feeds online and offline stores.
+- Log the served feature values and train on them.
+- Point-in-time joins for new features.
+- Freshness costs money; measure the lift.
+- Monitor distributions, not only job health.
+interview:
+- q: What is training–serving skew?
+  a: The model sees different values in production than it learned from.
+  level: advanced
+- q: A pipeline is green but the model got worse. Where do you look?
+  a: Feature distributions, defaults, coverage and late data.
+  level: advanced
+further_reading:
+- title: 'Monolith: Real Time Recommendation System With Collisionless Embedding Table'
+  url: https://arxiv.org/abs/2209.07663
+  source: arXiv
+goals:
+- text: Eliminate training–serving skew
+  step: 2
+- text: Compute windows at scale
+  step: 4
+- text: Decide which features are worth real time
+  step: 5
+steps:
+- short: Need
+  chapter: setup
+  title: '"Clicks in the last five minutes"'
+  body:
+  - The model wants fresh numbers, identical in training and serving.
+  scene:
+    entities:
+      ev:
+        kind: service
+        x: 0.0
+        y: 2.5
+        label: events
+      model:
+        kind: llm
+        x: 14.0
+        y: 0.6
+        label: model server
+    links: {}
+    flows: []
+- short: Compute
+  chapter: technique
+  title: Batch and streaming
+  body:
+  - Slow features daily, fast ones from the event stream.
+  scene:
+    entities:
+      ev:
+        kind: service
+        x: 0.0
+        y: 2.5
+        label: events
+      log:
+        kind: stream
+        x: 3.5
+        y: 2.5
+        label: event log
+        state: new
+      str:
+        kind: worker
+        x: 7.0
+        y: 0.6
+        label: stream job
+        state: new
+      bat:
+        kind: worker
+        x: 7.0
+        y: 4.4
+        label: batch job
+        state: new
+      model:
+        kind: llm
+        x: 14.0
+        y: 0.6
+        label: model server
+    links:
+      a:
+        from: ev
+        to: log
+      b:
+        from: log
+        to: str
+      c:
+        from: log
+        to: bat
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+    - route:
+      - a
+      - c
+      kind: data
+- short: Stores
+  chapter: solution
+  title: Latest values and full history
+  body:
+  - Serving reads the online store; training reads timestamped history.
+  changes:
+  - + one definition, two stores
+  scene:
+    entities:
+      ev:
+        kind: service
+        x: 0.0
+        y: 2.5
+        label: events
+      log:
+        kind: stream
+        x: 3.5
+        y: 2.5
+        label: event log
+      str:
+        kind: worker
+        x: 7.0
+        y: 0.6
+        label: stream job
+      bat:
+        kind: worker
+        x: 7.0
+        y: 4.4
+        label: batch job
+      'on':
+        kind: cache
+        x: 10.5
+        y: 0.6
+        label: online store
+        state: new
+      'off':
+        kind: blob
+        x: 10.5
+        y: 4.4
+        label: offline history
+        state: new
+      model:
+        kind: llm
+        x: 14.0
+        y: 0.6
+        label: model server
+    links:
+      a:
+        from: ev
+        to: log
+      b:
+        from: log
+        to: str
+      c:
+        from: log
+        to: bat
+      d:
+        from: str
+        to: 'on'
+      e:
+        from: bat
+        to: 'off'
+      f:
+        from: bat
+        to: 'on'
+      g:
+        from: 'on'
+        to: model
+      i:
+        from: model
+        to: 'off'
+        style: dashed
+        label: served values
+      j:
+        from: str
+        to: 'off'
+        style: faint
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      - g
+      kind: data
+    - route:
+      - a
+      - c
+      - e
+      kind: data
+    - route:
+      - f
+      kind: data
+    - route:
+      - j
+      kind: req
+- short: Skew
+  chapter: problem
+  title: Two code paths disagree
+  body:
+  - Late events and different defaults teach the model things it never sees.
+  scene:
+    entities:
+      ev:
+        kind: service
+        x: 0.0
+        y: 2.5
+        label: events
+      log:
+        kind: stream
+        x: 3.5
+        y: 2.5
+        label: event log
+      str:
+        kind: worker
+        x: 7.0
+        y: 0.6
+        label: stream job
+      bat:
+        kind: worker
+        x: 7.0
+        y: 4.4
+        label: batch job
+      'on':
+        kind: cache
+        x: 10.5
+        y: 0.6
+        label: online store
+      'off':
+        kind: blob
+        x: 10.5
+        y: 4.4
+        label: offline history
+      model:
+        kind: llm
+        x: 14.0
+        y: 0.6
+        label: model server
+      train:
+        kind: gpu
+        x: 14.0
+        y: 4.4
+        label: training
+        state: hot
+    links:
+      a:
+        from: ev
+        to: log
+      b:
+        from: log
+        to: str
+      c:
+        from: log
+        to: bat
+      d:
+        from: str
+        to: 'on'
+      e:
+        from: bat
+        to: 'off'
+      f:
+        from: bat
+        to: 'on'
+      g:
+        from: 'on'
+        to: model
+      h:
+        from: 'off'
+        to: train
+      i:
+        from: model
+        to: 'off'
+        style: dashed
+        label: served values
+      j:
+        from: str
+        to: 'off'
+        style: faint
+    flows:
+    - route:
+      - h
+      kind: data
+- short: Log
+  chapter: solution
+  title: Record what was served
+  body:
+  - Write the exact vector with each impression and train on that.
+  callout:
+    kind: tip
+    text: Logged values cannot disagree with production.
+  scene:
+    entities:
+      ev:
+        kind: service
+        x: 0.0
+        y: 2.5
+        label: events
+      log:
+        kind: stream
+        x: 3.5
+        y: 2.5
+        label: event log
+      str:
+        kind: worker
+        x: 7.0
+        y: 0.6
+        label: stream job
+      bat:
+        kind: worker
+        x: 7.0
+        y: 4.4
+        label: batch job
+      'on':
+        kind: cache
+        x: 10.5
+        y: 0.6
+        label: online store
+      'off':
+        kind: blob
+        x: 10.5
+        y: 4.4
+        label: offline history
+      model:
+        kind: llm
+        x: 14.0
+        y: 0.6
+        label: model server
+      train:
+        kind: gpu
+        x: 14.0
+        y: 4.4
+        label: training
+    links:
+      a:
+        from: ev
+        to: log
+      b:
+        from: log
+        to: str
+      c:
+        from: log
+        to: bat
+      d:
+        from: str
+        to: 'on'
+      e:
+        from: bat
+        to: 'off'
+      f:
+        from: bat
+        to: 'on'
+      g:
+        from: 'on'
+        to: model
+      h:
+        from: 'off'
+        to: train
+      i:
+        from: model
+        to: 'off'
+        style: dashed
+        label: served values
+      j:
+        from: str
+        to: 'off'
+        style: faint
+    flows:
+    - route:
+      - g
+      - i
+      kind: data
+    - route:
+      - h
+      kind: data
+- short: Cost
+  chapter: tradeoff
+  title: Not everything must be real time
+  body:
+  - Keep the fresh path for features that measurably help.
+  scene:
+    entities:
+      ev:
+        kind: service
+        x: 0.0
+        y: 2.5
+        label: events
+      log:
+        kind: stream
+        x: 3.5
+        y: 2.5
+        label: event log
+      str:
+        kind: worker
+        x: 7.0
+        y: 0.6
+        label: stream job
+      bat:
+        kind: worker
+        x: 7.0
+        y: 4.4
+        label: batch job
+      'on':
+        kind: cache
+        x: 10.5
+        y: 0.6
+        label: online store
+        tags:
+        - text: hot + costly
+          tone: amber
+      'off':
+        kind: blob
+        x: 10.5
+        y: 4.4
+        label: offline history
+      model:
+        kind: llm
+        x: 14.0
+        y: 0.6
+        label: model server
+      train:
+        kind: gpu
+        x: 14.0
+        y: 4.4
+        label: training
+    links:
+      a:
+        from: ev
+        to: log
+      b:
+        from: log
+        to: str
+      c:
+        from: log
+        to: bat
+      d:
+        from: str
+        to: 'on'
+      e:
+        from: bat
+        to: 'off'
+      f:
+        from: bat
+        to: 'on'
+      g:
+        from: 'on'
+        to: model
+      h:
+        from: 'off'
+        to: train
+      i:
+        from: model
+        to: 'off'
+        style: dashed
+        label: served values
+      j:
+        from: str
+        to: 'off'
+        style: faint
+    flows:
+    - route:
+      - b
+      - d
+      - g
+      kind: req
+- short: Watch
+  chapter: insight
+  title: A healthy job can emit nonsense
+  body:
+  - Alert on staleness, missing rates and distribution shifts.
+  callout:
+    kind: staff
+    text: Know which models use a feature before anyone changes it.
+  scene:
+    entities:
+      ev:
+        kind: service
+        x: 0.0
+        y: 2.5
+        label: events
+      log:
+        kind: stream
+        x: 3.5
+        y: 2.5
+        label: event log
+      str:
+        kind: worker
+        x: 7.0
+        y: 0.6
+        label: stream job
+        state: dead
+      bat:
+        kind: worker
+        x: 7.0
+        y: 4.4
+        label: batch job
+      'on':
+        kind: cache
+        x: 10.5
+        y: 0.6
+        label: online store
+      'off':
+        kind: blob
+        x: 10.5
+        y: 4.4
+        label: offline history
+      model:
+        kind: llm
+        x: 14.0
+        y: 0.6
+        label: model server
+      train:
+        kind: gpu
+        x: 14.0
+        y: 4.4
+        label: training
+    links:
+      a:
+        from: ev
+        to: log
+      b:
+        from: log
+        to: str
+      c:
+        from: log
+        to: bat
+      d:
+        from: str
+        to: 'on'
+      e:
+        from: bat
+        to: 'off'
+      f:
+        from: bat
+        to: 'on'
+      g:
+        from: 'on'
+        to: model
+      h:
+        from: 'off'
+        to: train
+      i:
+        from: model
+        to: 'off'
+        style: dashed
+        label: served values
+      j:
+        from: str
+        to: 'off'
+        style: faint
+    flows:
+    - route:
+      - c
+      - f
+      - g
+      kind: data

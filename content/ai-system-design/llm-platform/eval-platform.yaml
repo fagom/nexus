@@ -1,0 +1,546 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    dev:
+      kind: client
+      x: 0.0
+      y: 2.5
+      label: team change
+    run:
+      kind: service
+      x: 3.5
+      y: 2.5
+      label: run orchestrator
+    ds:
+      kind: db
+      x: 3.5
+      y: 0.0
+      label: datasets + graders
+    sys:
+      kind: llm
+      x: 7.0
+      y: 2.5
+      label: system under test
+    judge:
+      kind: llm
+      x: 10.5
+      y: 1.0
+      label: judge model
+    res:
+      kind: db
+      x: 10.5
+      y: 4.0
+      label: results store
+    gate:
+      kind: guardrail
+      x: 7.0
+      y: 5.4
+      label: release gate
+    prod:
+      kind: server
+      x: 0.0
+      y: 5.4
+      label: production traces
+  links:
+    a:
+      from: dev
+      to: run
+    b:
+      from: ds
+      to: run
+    c:
+      from: run
+      to: sys
+      both: true
+    d:
+      from: sys
+      to: judge
+    e:
+      from: judge
+      to: res
+    f:
+      from: res
+      to: gate
+    g:
+      from: prod
+      to: ds
+      style: dashed
+      label: new cases
+    h:
+      from: gate
+      to: dev
+      style: dashed
+  flows: []
+title: Evaluation Platform
+level: staff
+minutes: 40
+summary: Tell whether a change is better — datasets, graders, statistics, CI gates and the loop from production.
+key_points:
+- Version datasets, systems and graders.
+- Code checks first, calibrated judges next, humans to audit.
+- Compare paired results and report flips.
+- Tier runs by cost and speed.
+- Production failures become cases.
+interview:
+- q: 82% against 80% on 200 cases. Better?
+  a: Not established; the interval is about five points. Compare paired flips or add cases.
+  level: advanced
+- q: How do you trust a model judge?
+  a: Measure agreement with human labels and recheck when it changes.
+  level: advanced
+goals:
+- text: Design datasets, runs and graders with versions
+  step: 2
+- text: Know when a difference is noise
+  step: 4
+- text: Connect offline gates to production
+  step: 5
+steps:
+- short: Ask
+  chapter: setup
+  title: Is the new version better?
+  body:
+  - Trying a few examples by hand cannot answer it.
+  scene:
+    entities:
+      dev:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: team change
+      sys:
+        kind: llm
+        x: 7.0
+        y: 2.5
+        label: system under test
+    links: {}
+    flows: []
+- short: Set
+  chapter: technique
+  title: Cases that stay put
+  body:
+  - Versioned inputs drawn from real use, with tags for slicing.
+  scene:
+    entities:
+      dev:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: team change
+      run:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: run orchestrator
+        state: new
+      ds:
+        kind: db
+        x: 3.5
+        y: 0.0
+        label: datasets + graders
+        state: new
+      sys:
+        kind: llm
+        x: 7.0
+        y: 2.5
+        label: system under test
+    links:
+      a:
+        from: dev
+        to: run
+      b:
+        from: ds
+        to: run
+      c:
+        from: run
+        to: sys
+        both: true
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - b
+      kind: data
+    - route:
+      - c
+      kind: req
+      bounce: true
+- short: Grade
+  chapter: solution
+  title: Cheapest check that works
+  body:
+  - Code where possible, a judge with a rubric elsewhere, people to calibrate.
+  changes:
+  - + layered graders and results store
+  scene:
+    entities:
+      dev:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: team change
+      run:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: run orchestrator
+      ds:
+        kind: db
+        x: 3.5
+        y: 0.0
+        label: datasets + graders
+      sys:
+        kind: llm
+        x: 7.0
+        y: 2.5
+        label: system under test
+      judge:
+        kind: llm
+        x: 10.5
+        y: 1.0
+        label: judge model
+        state: new
+      res:
+        kind: db
+        x: 10.5
+        y: 4.0
+        label: results store
+        state: new
+    links:
+      a:
+        from: dev
+        to: run
+      b:
+        from: ds
+        to: run
+      c:
+        from: run
+        to: sys
+        both: true
+      d:
+        from: sys
+        to: judge
+      e:
+        from: judge
+        to: res
+    flows:
+    - route:
+      - c
+      kind: req
+      bounce: true
+    - route:
+      - d
+      - e
+      kind: data
+- short: Noise
+  chapter: insight
+  title: Small differences are not real
+  body:
+  - Compare the same cases side by side and count which flipped each way.
+  scene:
+    entities:
+      dev:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: team change
+      run:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: run orchestrator
+      ds:
+        kind: db
+        x: 3.5
+        y: 0.0
+        label: datasets + graders
+      sys:
+        kind: llm
+        x: 7.0
+        y: 2.5
+        label: system under test
+      judge:
+        kind: llm
+        x: 10.5
+        y: 1.0
+        label: judge model
+      res:
+        kind: db
+        x: 10.5
+        y: 4.0
+        label: results store
+        tags:
+        - text: paired diff
+          tone: amber
+    links:
+      a:
+        from: dev
+        to: run
+      b:
+        from: ds
+        to: run
+      c:
+        from: run
+        to: sys
+        both: true
+      d:
+        from: sys
+        to: judge
+      e:
+        from: judge
+        to: res
+    flows:
+    - route:
+      - d
+      - e
+      kind: data
+- short: Gate
+  chapter: solution
+  title: Block what regresses
+  body:
+  - A small set on each commit, the full set before release.
+  scene:
+    entities:
+      dev:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: team change
+      run:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: run orchestrator
+      ds:
+        kind: db
+        x: 3.5
+        y: 0.0
+        label: datasets + graders
+      sys:
+        kind: llm
+        x: 7.0
+        y: 2.5
+        label: system under test
+      judge:
+        kind: llm
+        x: 10.5
+        y: 1.0
+        label: judge model
+      res:
+        kind: db
+        x: 10.5
+        y: 4.0
+        label: results store
+      gate:
+        kind: guardrail
+        x: 7.0
+        y: 5.4
+        label: release gate
+        state: new
+    links:
+      a:
+        from: dev
+        to: run
+      b:
+        from: ds
+        to: run
+      c:
+        from: run
+        to: sys
+        both: true
+      d:
+        from: sys
+        to: judge
+      e:
+        from: judge
+        to: res
+      f:
+        from: res
+        to: gate
+      h:
+        from: gate
+        to: dev
+        style: dashed
+    flows:
+    - route:
+      - c
+      kind: req
+      bounce: true
+    - route:
+      - d
+      - e
+      - f
+      kind: req
+    - route:
+      - h
+      kind: res
+- short: Loop
+  chapter: technique
+  title: Production feeds the set
+  body:
+  - Sampled traces and every incident become cases.
+  scene:
+    entities:
+      dev:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: team change
+      run:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: run orchestrator
+      ds:
+        kind: db
+        x: 3.5
+        y: 0.0
+        label: datasets + graders
+      sys:
+        kind: llm
+        x: 7.0
+        y: 2.5
+        label: system under test
+      judge:
+        kind: llm
+        x: 10.5
+        y: 1.0
+        label: judge model
+      res:
+        kind: db
+        x: 10.5
+        y: 4.0
+        label: results store
+      gate:
+        kind: guardrail
+        x: 7.0
+        y: 5.4
+        label: release gate
+      prod:
+        kind: server
+        x: 0.0
+        y: 5.4
+        label: production traces
+        state: new
+    links:
+      a:
+        from: dev
+        to: run
+      b:
+        from: ds
+        to: run
+      c:
+        from: run
+        to: sys
+        both: true
+      d:
+        from: sys
+        to: judge
+      e:
+        from: judge
+        to: res
+      f:
+        from: res
+        to: gate
+      g:
+        from: prod
+        to: ds
+        style: dashed
+        label: new cases
+      h:
+        from: gate
+        to: dev
+        style: dashed
+    flows:
+    - route:
+      - g
+      kind: data
+- short: Rot
+  chapter: tradeoff
+  title: Sets and judges age
+  body:
+  - Refresh cases, hold some out and pin judge versions.
+  callout:
+    kind: staff
+    text: 'Adoption is the metric: make the first evaluation take an hour, not a week.'
+  scene:
+    entities:
+      dev:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: team change
+      run:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: run orchestrator
+      ds:
+        kind: db
+        x: 3.5
+        y: 0.0
+        label: datasets + graders
+      sys:
+        kind: llm
+        x: 7.0
+        y: 2.5
+        label: system under test
+      judge:
+        kind: llm
+        x: 10.5
+        y: 1.0
+        label: judge model
+        state: hot
+      res:
+        kind: db
+        x: 10.5
+        y: 4.0
+        label: results store
+      gate:
+        kind: guardrail
+        x: 7.0
+        y: 5.4
+        label: release gate
+      prod:
+        kind: server
+        x: 0.0
+        y: 5.4
+        label: production traces
+    links:
+      a:
+        from: dev
+        to: run
+      b:
+        from: ds
+        to: run
+      c:
+        from: run
+        to: sys
+        both: true
+      d:
+        from: sys
+        to: judge
+      e:
+        from: judge
+        to: res
+      f:
+        from: res
+        to: gate
+      g:
+        from: prod
+        to: ds
+        style: dashed
+        label: new cases
+      h:
+        from: gate
+        to: dev
+        style: dashed
+    flows:
+    - route:
+      - a
+      - c
+      - d
+      - e
+      - f
+      kind: req

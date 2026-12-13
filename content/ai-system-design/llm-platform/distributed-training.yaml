@@ -1,0 +1,541 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    data:
+      kind: blob
+      x: 0.0
+      y: 2.5
+      label: token shards
+    load:
+      kind: worker
+      x: 3.0
+      y: 2.5
+      label: data loaders
+    n1:
+      kind: gpu
+      x: 7.0
+      y: 0.5
+      label: node 1
+      sub: tensor parallel
+    n2:
+      kind: gpu
+      x: 7.0
+      y: 2.5
+      label: node 2
+    n3:
+      kind: gpu
+      x: 7.0
+      y: 4.5
+      label: node 3
+    ckpt:
+      kind: blob
+      x: 11.0
+      y: 2.5
+      label: checkpoints
+    sched:
+      kind: service
+      x: 11.0
+      y: 0.5
+      label: job scheduler
+    eval:
+      kind: search
+      x: 11.0
+      y: 5.0
+      label: evaluation
+  links:
+    a:
+      from: data
+      to: load
+    b:
+      from: load
+      to: n1
+    c:
+      from: load
+      to: n2
+    d:
+      from: load
+      to: n3
+    e:
+      from: n1
+      to: n2
+      both: true
+      label: all-reduce
+    f:
+      from: n2
+      to: n3
+      both: true
+    g:
+      from: n2
+      to: ckpt
+    h:
+      from: sched
+      to: n2
+      style: dashed
+    i:
+      from: ckpt
+      to: eval
+      style: dashed
+  flows: []
+title: Distributed Training
+level: staff
+minutes: 45
+summary: Fit a huge model and its optimiser across thousands of GPUs, keep them fed, and survive daily failures.
+key_points:
+- Training needs many times the weight size in memory.
+- ZeRO/FSDP partitions state across data-parallel workers.
+- Tensor parallel within a node; pipeline or data parallel across.
+- Asynchronous sharded checkpoints and automatic restart.
+- Measure useful tokens per GPU-hour.
+interview:
+- q: How often should you checkpoint?
+  a: Balance save cost against expected lost work from the failure rate.
+  level: advanced
+- q: One slow GPU. Why care?
+  a: Synchronous steps run at the pace of the slowest member.
+  level: advanced
+further_reading:
+- title: 'ZeRO: Memory Optimizations Toward Training Trillion Parameter Models'
+  url: https://arxiv.org/abs/1910.02054
+  source: arXiv
+goals:
+- text: Estimate memory and time for a training run
+  step: 2
+- text: Choose a parallelism mix and match it to the network
+  step: 4
+- text: Design checkpointing and recovery
+  step: 5
+steps:
+- short: Size
+  chapter: setup
+  title: The model doesn't fit
+  body:
+  - Weights plus gradients and optimiser state for 70B parameters come to about a terabyte.
+  scene:
+    entities:
+      n1:
+        kind: gpu
+        x: 7.0
+        y: 0.5
+        label: node 1
+        sub: tensor parallel
+        tags:
+        - text: ~1 TB needed
+          tone: red
+    links: {}
+    flows: []
+- short: Split
+  chapter: technique
+  title: Partition the state
+  body:
+  - Each worker holds a slice of parameters, gradients and optimiser state and gathers what it needs.
+  changes:
+  - + sharded data parallelism
+  scene:
+    entities:
+      n1:
+        kind: gpu
+        x: 7.0
+        y: 0.5
+        label: node 1
+        sub: tensor parallel
+      n2:
+        kind: gpu
+        x: 7.0
+        y: 2.5
+        label: node 2
+        state: new
+      n3:
+        kind: gpu
+        x: 7.0
+        y: 4.5
+        label: node 3
+        state: new
+    links:
+      e:
+        from: n1
+        to: n2
+        both: true
+        label: all-reduce
+      f:
+        from: n2
+        to: n3
+        both: true
+    flows:
+    - route:
+      - e
+      kind: data
+      bounce: true
+    - route:
+      - f
+      kind: data
+      bounce: true
+- short: Layout
+  chapter: insight
+  title: Chatty splits on fast wires
+  body:
+  - Split matrices inside a node; split batches or layers across nodes.
+  callout:
+    kind: interview
+    text: Draw the network before choosing.
+  scene:
+    entities:
+      n1:
+        kind: gpu
+        x: 7.0
+        y: 0.5
+        label: node 1
+        sub: tensor parallel
+      n2:
+        kind: gpu
+        x: 7.0
+        y: 2.5
+        label: node 2
+      n3:
+        kind: gpu
+        x: 7.0
+        y: 4.5
+        label: node 3
+    links:
+      e:
+        from: n1
+        to: n2
+        both: true
+        label: all-reduce
+      f:
+        from: n2
+        to: n3
+        both: true
+    flows:
+    - route:
+      - e
+      kind: data
+      bounce: true
+    - route:
+      - f
+      kind: data
+      bounce: true
+- short: Feed
+  chapter: technique
+  title: Never starve a GPU
+  body:
+  - Streamed, pre-tokenised shards with a resumable position.
+  scene:
+    entities:
+      data:
+        kind: blob
+        x: 0.0
+        y: 2.5
+        label: token shards
+        state: new
+      load:
+        kind: worker
+        x: 3.0
+        y: 2.5
+        label: data loaders
+        state: new
+      n1:
+        kind: gpu
+        x: 7.0
+        y: 0.5
+        label: node 1
+        sub: tensor parallel
+      n2:
+        kind: gpu
+        x: 7.0
+        y: 2.5
+        label: node 2
+      n3:
+        kind: gpu
+        x: 7.0
+        y: 4.5
+        label: node 3
+    links:
+      a:
+        from: data
+        to: load
+      b:
+        from: load
+        to: n1
+      c:
+        from: load
+        to: n2
+      d:
+        from: load
+        to: n3
+      e:
+        from: n1
+        to: n2
+        both: true
+        label: all-reduce
+      f:
+        from: n2
+        to: n3
+        both: true
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+    - route:
+      - a
+      - c
+      kind: data
+    - route:
+      - a
+      - d
+      kind: data
+- short: Save
+  chapter: solution
+  title: Checkpoint without stopping
+  body:
+  - Each worker writes its shard in the background.
+  scene:
+    entities:
+      data:
+        kind: blob
+        x: 0.0
+        y: 2.5
+        label: token shards
+      load:
+        kind: worker
+        x: 3.0
+        y: 2.5
+        label: data loaders
+      n1:
+        kind: gpu
+        x: 7.0
+        y: 0.5
+        label: node 1
+        sub: tensor parallel
+      n2:
+        kind: gpu
+        x: 7.0
+        y: 2.5
+        label: node 2
+      n3:
+        kind: gpu
+        x: 7.0
+        y: 4.5
+        label: node 3
+      ckpt:
+        kind: blob
+        x: 11.0
+        y: 2.5
+        label: checkpoints
+        state: new
+    links:
+      a:
+        from: data
+        to: load
+      b:
+        from: load
+        to: n1
+      c:
+        from: load
+        to: n2
+      d:
+        from: load
+        to: n3
+      e:
+        from: n1
+        to: n2
+        both: true
+        label: all-reduce
+      f:
+        from: n2
+        to: n3
+        both: true
+      g:
+        from: n2
+        to: ckpt
+    flows:
+    - route:
+      - b
+      kind: req
+    - route:
+      - c
+      kind: req
+    - route:
+      - d
+      kind: req
+    - route:
+      - g
+      kind: data
+- short: Fail
+  chapter: problem
+  title: Something breaks every day
+  body:
+  - The whole job stops; restart from the last checkpoint on a spare node.
+  callout:
+    kind: warning
+    text: Keep several checkpoints; the newest may be corrupt or post-divergence.
+  scene:
+    entities:
+      data:
+        kind: blob
+        x: 0.0
+        y: 2.5
+        label: token shards
+      load:
+        kind: worker
+        x: 3.0
+        y: 2.5
+        label: data loaders
+      n1:
+        kind: gpu
+        x: 7.0
+        y: 0.5
+        label: node 1
+        sub: tensor parallel
+      n2:
+        kind: gpu
+        x: 7.0
+        y: 2.5
+        label: node 2
+      n3:
+        kind: gpu
+        x: 7.0
+        y: 4.5
+        label: node 3
+        state: dead
+      ckpt:
+        kind: blob
+        x: 11.0
+        y: 2.5
+        label: checkpoints
+      sched:
+        kind: service
+        x: 11.0
+        y: 0.5
+        label: job scheduler
+        state: new
+    links:
+      a:
+        from: data
+        to: load
+      b:
+        from: load
+        to: n1
+      c:
+        from: load
+        to: n2
+      d:
+        from: load
+        to: n3
+      e:
+        from: n1
+        to: n2
+        both: true
+        label: all-reduce
+      f:
+        from: n2
+        to: n3
+        both: true
+      g:
+        from: n2
+        to: ckpt
+      h:
+        from: sched
+        to: n2
+        style: dashed
+    flows:
+    - route:
+      - h
+      kind: ping
+    - route:
+      - g
+      kind: res
+- short: Watch
+  chapter: tradeoff
+  title: Silent trouble
+  body:
+  - Stragglers, loss spikes and bad hardware are caught by monitors and side evaluation.
+  callout:
+    kind: staff
+    text: The number that matters is useful tokens per GPU-hour across the whole run.
+  scene:
+    entities:
+      data:
+        kind: blob
+        x: 0.0
+        y: 2.5
+        label: token shards
+      load:
+        kind: worker
+        x: 3.0
+        y: 2.5
+        label: data loaders
+      n1:
+        kind: gpu
+        x: 7.0
+        y: 0.5
+        label: node 1
+        sub: tensor parallel
+      n2:
+        kind: gpu
+        x: 7.0
+        y: 2.5
+        label: node 2
+        state: hot
+      n3:
+        kind: gpu
+        x: 7.0
+        y: 4.5
+        label: node 3
+      ckpt:
+        kind: blob
+        x: 11.0
+        y: 2.5
+        label: checkpoints
+      sched:
+        kind: service
+        x: 11.0
+        y: 0.5
+        label: job scheduler
+      eval:
+        kind: search
+        x: 11.0
+        y: 5.0
+        label: evaluation
+        state: new
+    links:
+      a:
+        from: data
+        to: load
+      b:
+        from: load
+        to: n1
+      c:
+        from: load
+        to: n2
+      d:
+        from: load
+        to: n3
+      e:
+        from: n1
+        to: n2
+        both: true
+        label: all-reduce
+      f:
+        from: n2
+        to: n3
+        both: true
+      g:
+        from: n2
+        to: ckpt
+      h:
+        from: sched
+        to: n2
+        style: dashed
+      i:
+        from: ckpt
+        to: eval
+        style: dashed
+    flows:
+    - route:
+      - i
+      kind: data
+    - route:
+      - e
+      kind: req
+      bounce: true

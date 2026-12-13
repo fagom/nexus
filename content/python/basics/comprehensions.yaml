@@ -1,0 +1,125 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: dataset
+      x: 0.0
+      y: 1.0
+      label: input
+    n1:
+      kind: service
+      x: 6.0
+      y: 2.6
+      label: transform + filter
+    n2:
+      kind: dataset
+      x: 12.0
+      y: 1.0
+      label: output
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+  flows: []
+title: Comprehensions
+level: beginner
+minutes: 20
+summary: Build lists, dicts and sets in one readable expression, and know when not to.
+key_points:
+- A comprehension is for building a value, not for side effects.
+- Generator expressions compute lazily.
+- If it needs two conditions and two loops, a plain loop is clearer.
+interview:
+- q: List comprehension or generator expression?
+  a: A list when you need to reuse or index the result; a generator to stream it once, for example inside sum.
+  level: advanced
+- q: Where does the filter go?
+  a: After the for clause; a conditional expression before it chooses between values.
+  level: advanced
+further_reading:
+- title: List comprehensions
+  url: https://docs.python.org/3/tutorial/datastructures.html#list-comprehensions
+  source: python.org
+goals:
+- text: Write comprehensions with filters
+  step: 1
+- text: Flatten nested data
+  step: 2
+steps:
+- short: Map
+  chapter: setup
+  title: One output per input
+  body:
+  - '`[price * 1.2 for price in prices]`'
+  scene:
+    entities:
+      n0:
+        kind: dataset
+        x: 0.0
+        y: 1.0
+        label: input
+    links: {}
+    flows: []
+- short: Filter
+  chapter: technique
+  title: Keep some
+  body:
+  - '`[p for p in prices if p > 10]`'
+  scene:
+    entities:
+      n0:
+        kind: dataset
+        x: 0.0
+        y: 1.0
+        label: input
+      n1:
+        kind: service
+        x: 6.0
+        y: 2.6
+        label: transform + filter
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+    flows:
+    - route:
+      - l0
+      kind: req
+- short: Shapes
+  chapter: insight
+  title: Dicts, sets, generators
+  body:
+  - 'The same syntax builds `{k: v for …}`, `{x for …}` and lazy `(x for …)`.'
+  scene:
+    entities:
+      n0:
+        kind: dataset
+        x: 0.0
+        y: 1.0
+        label: input
+      n1:
+        kind: service
+        x: 6.0
+        y: 2.6
+        label: transform + filter
+      n2:
+        kind: dataset
+        x: 12.0
+        y: 1.0
+        label: output
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req

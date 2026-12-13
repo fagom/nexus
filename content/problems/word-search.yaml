@@ -1,0 +1,79 @@
+title: Word Search
+difficulty: medium
+topics: [backtracking, matrix, dfs]
+statement: Return whether `word` can be traced in the letter grid by moving between horizontally or vertically adjacent cells, using each cell at most once.
+signature: {function: exist, params: [{name: board, type: "char[][]"}, {name: word, type: string}], returns: bool}
+examples:
+  - {input: 'board = [["A","B","C","E"],["S","F","C","S"],["A","D","E","E"]], word = "ABCCED"', output: "true"}
+constraints: ["1 ≤ rows, cols ≤ 6", "1 ≤ len(word) ≤ 15"]
+hints: ["DFS from every cell matching the first letter; mark cells visited on the way down and unmark on the way back."]
+editorial: Backtracking DFS. Temporarily overwrite a cell to mark it used, recurse into the four neighbours for the next character, then restore it. Prune early when the character doesn't match.
+complexity: "O(rows·cols·3^len) worst case"
+tests:
+  - {args: [[["A", "B", "C", "E"], ["S", "F", "C", "S"], ["A", "D", "E", "E"]], "ABCCED"], expected: true}
+  - {args: [[["A", "B", "C", "E"], ["S", "F", "C", "S"], ["A", "D", "E", "E"]], "SEE"], expected: true}
+  - {args: [[["A", "B", "C", "E"], ["S", "F", "C", "S"], ["A", "D", "E", "E"]], "ABCB"], expected: false}
+hidden:
+  - {args: [[["a"]], "a"], expected: true}
+  - {args: [[["a", "b"], ["c", "d"]], "abdc"], expected: true}
+  - {args: [[["a", "a"]], "aaa"], expected: false}
+solutions:
+  python: |
+    class Solution:
+        def exist(self, board: List[List[str]], word: str) -> bool:
+            R, C = len(board), len(board[0])
+            def dfs(r, c, i):
+                if i == len(word):
+                    return True
+                if not (0 <= r < R and 0 <= c < C) or board[r][c] != word[i]:
+                    return False
+                ch, board[r][c] = board[r][c], "#"
+                found = any(dfs(r + dr, c + dc, i + 1) for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+                board[r][c] = ch
+                return found
+            return any(dfs(r, c, 0) for r in range(R) for c in range(C))
+  go: |
+    func exist(board [][]byte, word string) bool {
+    	R, C := len(board), len(board[0])
+    	var dfs func(r, c, i int) bool
+    	dfs = func(r, c, i int) bool {
+    		if i == len(word) {
+    			return true
+    		}
+    		if r < 0 || r >= R || c < 0 || c >= C || board[r][c] != word[i] {
+    			return false
+    		}
+    		ch := board[r][c]
+    		board[r][c] = '#'
+    		found := dfs(r+1, c, i+1) || dfs(r-1, c, i+1) || dfs(r, c+1, i+1) || dfs(r, c-1, i+1)
+    		board[r][c] = ch
+    		return found
+    	}
+    	for r := 0; r < R; r++ {
+    		for c := 0; c < C; c++ {
+    			if dfs(r, c, 0) {
+    				return true
+    			}
+    		}
+    	}
+    	return false
+    }
+  java: |
+    class Solution {
+        public boolean exist(char[][] board, String word) {
+            for (int r = 0; r < board.length; r++)
+                for (int c = 0; c < board[0].length; c++)
+                    if (dfs(board, word, r, c, 0)) return true;
+            return false;
+        }
+
+        private boolean dfs(char[][] b, String w, int r, int c, int i) {
+            if (i == w.length()) return true;
+            if (r < 0 || r >= b.length || c < 0 || c >= b[0].length || b[r][c] != w.charAt(i)) return false;
+            char ch = b[r][c];
+            b[r][c] = '#';
+            boolean found = dfs(b, w, r + 1, c, i + 1) || dfs(b, w, r - 1, c, i + 1) || dfs(b, w, r, c + 1, i + 1) || dfs(b, w, r, c - 1, i + 1);
+            b[r][c] = ch;
+            return found;
+        }
+    }

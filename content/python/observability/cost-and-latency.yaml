@@ -1,0 +1,150 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: llm
+      x: 0.0
+      y: 1.0
+      label: calls
+    n1:
+      kind: doc
+      x: 4.0
+      y: 2.6
+      label: usage
+    n2:
+      kind: service
+      x: 8.0
+      y: 1.0
+      label: price
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: dashboard
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Cost and Latency
+level: intermediate
+minutes: 30
+summary: Count tokens, price them, look at percentiles and know which lever to pull.
+key_points:
+- Input and output tokens are priced differently.
+- Report p50 and p95 or p99, not the mean.
+- Prompt caching, smaller models and less context are the main levers.
+interview:
+- q: Why does an agent cost more than one call?
+  a: Each step resends the growing history, so input tokens rise roughly with the square of the steps.
+  level: advanced
+- q: How do you cut latency?
+  a: Stream, run independent calls in parallel, shorten context and use a smaller model where quality allows.
+  level: advanced
+further_reading:
+- title: Token and cost tracking
+  url: https://langfuse.com/docs/observability/features/token-and-cost-tracking
+  source: Langfuse docs
+goals:
+- text: Compute the cost of a run
+  step: 1
+- text: Report latency percentiles
+  step: 2
+steps:
+- short: Count
+  chapter: setup
+  title: usage_metadata
+  body:
+  - Every reply reports tokens.
+  scene:
+    entities:
+      n0:
+        kind: llm
+        x: 0.0
+        y: 1.0
+        label: calls
+    links: {}
+    flows: []
+- short: Price
+  chapter: technique
+  title: Per million
+  body:
+  - 'Keep prices in one table and date it: they change.'
+  scene:
+    entities:
+      n0:
+        kind: llm
+        x: 0.0
+        y: 1.0
+        label: calls
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: usage
+        state: new
+      n2:
+        kind: service
+        x: 8.0
+        y: 1.0
+        label: price
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Act
+  chapter: insight
+  title: The biggest first
+  body:
+  - Find which step spends the most before optimising.
+  scene:
+    entities:
+      n0:
+        kind: llm
+        x: 0.0
+        y: 1.0
+        label: calls
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: usage
+      n2:
+        kind: service
+        x: 8.0
+        y: 1.0
+        label: price
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: dashboard
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

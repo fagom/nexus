@@ -1,0 +1,624 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    trader:
+      kind: client
+      x: 0.0
+      y: 2.5
+      label: traders
+    gw:
+      kind: gateway
+      x: 3.0
+      y: 2.5
+      label: gateways
+    risk:
+      kind: guardrail
+      x: 3.0
+      y: 0.0
+      label: risk checks
+    seq:
+      kind: lock
+      x: 6.2
+      y: 2.5
+      label: sequencer
+    jour:
+      kind: stream
+      x: 6.2
+      y: 5.2
+      label: input journal
+    eng:
+      kind: service
+      x: 9.5
+      y: 2.5
+      label: matching engine
+      sub: 1 thread
+    rep:
+      kind: service
+      x: 9.5
+      y: 5.2
+      label: hot replica
+    md:
+      kind: queue
+      x: 9.5
+      y: 0.0
+      label: market data
+  links:
+    a:
+      from: trader
+      to: gw
+      both: true
+    b:
+      from: gw
+      to: risk
+      both: true
+    c:
+      from: gw
+      to: seq
+    d:
+      from: seq
+      to: jour
+    e:
+      from: seq
+      to: eng
+    f:
+      from: jour
+      to: rep
+    g:
+      from: eng
+      to: md
+    h:
+      from: md
+      to: trader
+    i:
+      from: eng
+      to: gw
+      style: dashed
+      label: fills
+  flows: []
+title: Stock Exchange Matching Engine
+level: staff
+minutes: 45
+summary: Fair, deterministic, microsecond matching — order books, a sequencer, single-threaded engines and replay-based
+  recovery.
+key_points:
+- Price–time priority with a FIFO queue per price level.
+- A sequencer gives total order and journals input.
+- A single-threaded, deterministic engine needs no locks.
+- Replicas replay the same input; recovery is replay.
+- Unique client order ids make retries safe.
+interview:
+- q: How do you scale matching?
+  a: Partition by symbol; one symbol stays sequential.
+  level: advanced
+- q: What is dangerous about deterministic replicas?
+  a: A bad input that crashes the primary crashes the replica too.
+  level: advanced
+further_reading:
+- title: The LMAX Architecture
+  url: https://martinfowler.com/articles/lmax.html
+  source: Martin Fowler
+goals:
+- text: Describe the order book and matching rules
+  step: 2
+- text: Explain why one thread and a sequenced log
+  step: 4
+- text: Fail over without losing or repeating orders
+  step: 6
+steps:
+- short: Market
+  chapter: setup
+  title: Buyers, sellers, one fair order
+  body:
+  - Best price first, then earliest arrival.
+  scene:
+    entities:
+      trader:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: traders
+      gw:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: gateways
+      eng:
+        kind: service
+        x: 9.5
+        y: 2.5
+        label: matching engine
+        sub: 1 thread
+    links:
+      a:
+        from: trader
+        to: gw
+        both: true
+      i:
+        from: eng
+        to: gw
+        style: dashed
+        label: fills
+    flows: []
+- short: Book
+  chapter: technique
+  title: Queues at each price
+  body:
+  - Add, cancel and match are effectively constant time with a map from order id to queue node.
+  scene:
+    entities:
+      trader:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: traders
+      gw:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: gateways
+      eng:
+        kind: service
+        x: 9.5
+        y: 2.5
+        label: matching engine
+        sub: 1 thread
+        tags:
+        - text: bids | asks
+          tone: blue
+    links:
+      a:
+        from: trader
+        to: gw
+        both: true
+      i:
+        from: eng
+        to: gw
+        style: dashed
+        label: fills
+    flows: []
+- short: Guard
+  chapter: technique
+  title: Check before matching
+  body:
+  - Funds, price bounds and rate limits, from state held in memory.
+  scene:
+    entities:
+      trader:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: traders
+      gw:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: gateways
+      risk:
+        kind: guardrail
+        x: 3.0
+        y: 0.0
+        label: risk checks
+        state: new
+      eng:
+        kind: service
+        x: 9.5
+        y: 2.5
+        label: matching engine
+        sub: 1 thread
+    links:
+      a:
+        from: trader
+        to: gw
+        both: true
+      b:
+        from: gw
+        to: risk
+        both: true
+      i:
+        from: eng
+        to: gw
+        style: dashed
+        label: fills
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+      bounce: true
+- short: Sequence
+  chapter: solution
+  title: One total order, written down
+  body:
+  - The sequencer numbers and journals every input before the engine sees it.
+  changes:
+  - + sequenced input journal
+  scene:
+    entities:
+      trader:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: traders
+      gw:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: gateways
+      risk:
+        kind: guardrail
+        x: 3.0
+        y: 0.0
+        label: risk checks
+      seq:
+        kind: lock
+        x: 6.2
+        y: 2.5
+        label: sequencer
+        state: new
+      jour:
+        kind: stream
+        x: 6.2
+        y: 5.2
+        label: input journal
+        state: new
+      eng:
+        kind: service
+        x: 9.5
+        y: 2.5
+        label: matching engine
+        sub: 1 thread
+    links:
+      a:
+        from: trader
+        to: gw
+        both: true
+      b:
+        from: gw
+        to: risk
+        both: true
+      c:
+        from: gw
+        to: seq
+      d:
+        from: seq
+        to: jour
+      e:
+        from: seq
+        to: eng
+      i:
+        from: eng
+        to: gw
+        style: dashed
+        label: fills
+    flows:
+    - route:
+      - a
+      - c
+      - d
+      kind: data
+    - route:
+      - e
+      kind: req
+- short: One thread
+  chapter: insight
+  title: No locks, predictable latency
+  body:
+  - In memory and with no I/O in the path, one core handles millions of orders a second.
+  callout:
+    kind: interview
+    text: Explain why adding threads would make it slower and unfair.
+  scene:
+    entities:
+      trader:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: traders
+      gw:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: gateways
+      risk:
+        kind: guardrail
+        x: 3.0
+        y: 0.0
+        label: risk checks
+      seq:
+        kind: lock
+        x: 6.2
+        y: 2.5
+        label: sequencer
+      jour:
+        kind: stream
+        x: 6.2
+        y: 5.2
+        label: input journal
+      eng:
+        kind: service
+        x: 9.5
+        y: 2.5
+        label: matching engine
+        sub: 1 thread
+    links:
+      a:
+        from: trader
+        to: gw
+        both: true
+      b:
+        from: gw
+        to: risk
+        both: true
+      c:
+        from: gw
+        to: seq
+      d:
+        from: seq
+        to: jour
+      e:
+        from: seq
+        to: eng
+      i:
+        from: eng
+        to: gw
+        style: dashed
+        label: fills
+    flows:
+    - route:
+      - a
+      - c
+      - e
+      kind: req
+- short: Publish
+  chapter: technique
+  title: Tell everyone at once
+  body:
+  - Numbered updates; a client that misses one asks again or takes a snapshot.
+  scene:
+    entities:
+      trader:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: traders
+      gw:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: gateways
+      risk:
+        kind: guardrail
+        x: 3.0
+        y: 0.0
+        label: risk checks
+      seq:
+        kind: lock
+        x: 6.2
+        y: 2.5
+        label: sequencer
+      jour:
+        kind: stream
+        x: 6.2
+        y: 5.2
+        label: input journal
+      eng:
+        kind: service
+        x: 9.5
+        y: 2.5
+        label: matching engine
+        sub: 1 thread
+      md:
+        kind: queue
+        x: 9.5
+        y: 0.0
+        label: market data
+        state: new
+    links:
+      a:
+        from: trader
+        to: gw
+        both: true
+      b:
+        from: gw
+        to: risk
+        both: true
+      c:
+        from: gw
+        to: seq
+      d:
+        from: seq
+        to: jour
+      e:
+        from: seq
+        to: eng
+      g:
+        from: eng
+        to: md
+      h:
+        from: md
+        to: trader
+      i:
+        from: eng
+        to: gw
+        style: dashed
+        label: fills
+    flows:
+    - route:
+      - e
+      - g
+      - h
+      kind: data
+    - route:
+      - i
+      kind: res
+- short: Failover
+  chapter: solution
+  title: A replica is always ready
+  body:
+  - It applied the same inputs, so it has the same state.
+  scene:
+    entities:
+      trader:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: traders
+      gw:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: gateways
+      risk:
+        kind: guardrail
+        x: 3.0
+        y: 0.0
+        label: risk checks
+      seq:
+        kind: lock
+        x: 6.2
+        y: 2.5
+        label: sequencer
+      jour:
+        kind: stream
+        x: 6.2
+        y: 5.2
+        label: input journal
+      eng:
+        kind: service
+        x: 9.5
+        y: 2.5
+        label: matching engine
+        sub: 1 thread
+        state: dead
+      rep:
+        kind: service
+        x: 9.5
+        y: 5.2
+        label: hot replica
+        state: new
+      md:
+        kind: queue
+        x: 9.5
+        y: 0.0
+        label: market data
+    links:
+      a:
+        from: trader
+        to: gw
+        both: true
+      b:
+        from: gw
+        to: risk
+        both: true
+      c:
+        from: gw
+        to: seq
+      d:
+        from: seq
+        to: jour
+      e:
+        from: seq
+        to: eng
+      f:
+        from: jour
+        to: rep
+      g:
+        from: eng
+        to: md
+      h:
+        from: md
+        to: trader
+      i:
+        from: eng
+        to: gw
+        style: dashed
+        label: fills
+    flows:
+    - route:
+      - d
+      - f
+      kind: data
+- short: Danger
+  chapter: tradeoff
+  title: Bugs replicate too
+  body:
+  - Validate strictly, and test releases by replaying real journals and comparing output.
+  callout:
+    kind: warning
+    text: No clocks or randomness inside the engine; they arrive as input.
+  scene:
+    entities:
+      trader:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: traders
+      gw:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: gateways
+      risk:
+        kind: guardrail
+        x: 3.0
+        y: 0.0
+        label: risk checks
+      seq:
+        kind: lock
+        x: 6.2
+        y: 2.5
+        label: sequencer
+      jour:
+        kind: stream
+        x: 6.2
+        y: 5.2
+        label: input journal
+      eng:
+        kind: service
+        x: 9.5
+        y: 2.5
+        label: matching engine
+        sub: 1 thread
+      rep:
+        kind: service
+        x: 9.5
+        y: 5.2
+        label: hot replica
+      md:
+        kind: queue
+        x: 9.5
+        y: 0.0
+        label: market data
+    links:
+      a:
+        from: trader
+        to: gw
+        both: true
+      b:
+        from: gw
+        to: risk
+        both: true
+      c:
+        from: gw
+        to: seq
+      d:
+        from: seq
+        to: jour
+      e:
+        from: seq
+        to: eng
+      f:
+        from: jour
+        to: rep
+      g:
+        from: eng
+        to: md
+      h:
+        from: md
+        to: trader
+      i:
+        from: eng
+        to: gw
+        style: dashed
+        label: fills
+    flows: []

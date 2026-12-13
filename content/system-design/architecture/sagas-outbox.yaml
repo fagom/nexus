@@ -1,0 +1,431 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    orch:
+      kind: service
+      x: 4.4
+      y: 0
+      label: saga orchestrator
+    orders:
+      kind: service
+      x: 0
+      y: 2.6
+      label: orders
+    odb:
+      kind: db
+      x: 0
+      y: 5
+      label: orders DB
+      sub: + outbox table
+    relay:
+      kind: worker
+      x: 2.4
+      y: 5
+      label: outbox relay
+      sub: CDC
+    bus:
+      kind: stream
+      x: 4.4
+      y: 5
+      label: event bus
+    pay:
+      kind: service
+      x: 4.4
+      y: 2.6
+      label: payments
+      sub: authorise / void
+    inv:
+      kind: service
+      x: 8.4
+      y: 2.6
+      label: inventory
+      sub: reserve fails
+      state: hot
+  links:
+    a:
+      from: orders
+      to: odb
+      label: one transaction
+    b:
+      from: odb
+      to: relay
+    c:
+      from: relay
+      to: bus
+    d:
+      from: bus
+      to: orch
+      style: dashed
+      via:
+      - - 6.4
+        - 5
+      - - 6.4
+        - 1.2
+    e:
+      from: orch
+      to: pay
+    f:
+      from: orch
+      to: inv
+    g:
+      from: orch
+      to: orders
+      label: compensate
+      via:
+      - - 0
+        - 0
+  flows:
+  - route:
+    - a
+    - b
+    - c
+    - d
+    kind: data
+    rate: 0.8
+  - route:
+    - f
+    kind: err
+    bounce: true
+    rate: 0.6
+  - route:
+    - e
+    kind: req
+    rate: 0.6
+goals:
+- text: Model a multi-service workflow as a saga
+  step: 2
+- text: Publish events reliably with the transactional outbox
+  step: 3
+steps:
+- short: Spread
+  chapter: problem
+  title: One business action, three databases
+  body:
+  - Placing an order writes to orders, payments and inventory. No single transaction covers them.
+  scene:
+    entities:
+      orders:
+        kind: service
+        x: 0
+        y: 2.6
+        label: orders
+      odb:
+        kind: db
+        x: 0
+        y: 5
+        label: orders DB
+      pay:
+        kind: service
+        x: 4.4
+        y: 2.6
+        label: payments
+        sub: authorise / void
+      inv:
+        kind: service
+        x: 8.4
+        y: 2.6
+        label: inventory
+        state: hot
+    links:
+      a:
+        from: orders
+        to: odb
+        label: one transaction
+    flows: []
+- short: Dual write
+  chapter: problem
+  title: Saving and publishing can disagree
+  body:
+  - If the service commits the order and then crashes before publishing, nobody else ever hears about it.
+  callout:
+    kind: warning
+    text: Never write to a database and a broker as two separate steps.
+  scene:
+    entities:
+      orders:
+        kind: service
+        x: 0
+        y: 2.6
+        label: orders
+        state: hot
+      odb:
+        kind: db
+        x: 0
+        y: 5
+        label: orders DB
+      bus:
+        kind: stream
+        x: 4.4
+        y: 5
+        label: event bus
+        state: new
+      pay:
+        kind: service
+        x: 4.4
+        y: 2.6
+        label: payments
+        sub: authorise / void
+      inv:
+        kind: service
+        x: 8.4
+        y: 2.6
+        label: inventory
+        state: hot
+    links:
+      a:
+        from: orders
+        to: odb
+        label: one transaction
+    flows:
+    - route:
+      - a
+      kind: req
+- short: Outbox
+  chapter: solution
+  title: Write the event in the same transaction
+  body:
+  - The order row and an outbox row commit together. A relay reads the outbox and publishes, at least once.
+  changes:
+  - + outbox table and relay
+  scene:
+    entities:
+      orders:
+        kind: service
+        x: 0
+        y: 2.6
+        label: orders
+      odb:
+        kind: db
+        x: 0
+        y: 5
+        label: orders DB
+        sub: + outbox table
+      relay:
+        kind: worker
+        x: 2.4
+        y: 5
+        label: outbox relay
+        sub: CDC
+        state: new
+      bus:
+        kind: stream
+        x: 4.4
+        y: 5
+        label: event bus
+      pay:
+        kind: service
+        x: 4.4
+        y: 2.6
+        label: payments
+        sub: authorise / void
+      inv:
+        kind: service
+        x: 8.4
+        y: 2.6
+        label: inventory
+        sub: reserve fails
+        state: hot
+    links:
+      a:
+        from: orders
+        to: odb
+        label: one transaction
+      b:
+        from: odb
+        to: relay
+      c:
+        from: relay
+        to: bus
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: data
+- short: Saga
+  chapter: technique
+  title: A sequence of local transactions
+  body:
+  - 'An orchestrator tells each service what to do next and remembers where it is: charge, then reserve stock, then
+    confirm.'
+  scene:
+    entities:
+      orch:
+        kind: service
+        x: 4.4
+        y: 0
+        label: saga orchestrator
+        state: new
+      orders:
+        kind: service
+        x: 0
+        y: 2.6
+        label: orders
+      odb:
+        kind: db
+        x: 0
+        y: 5
+        label: orders DB
+        sub: + outbox table
+      relay:
+        kind: worker
+        x: 2.4
+        y: 5
+        label: outbox relay
+        sub: CDC
+      bus:
+        kind: stream
+        x: 4.4
+        y: 5
+        label: event bus
+      pay:
+        kind: service
+        x: 4.4
+        y: 2.6
+        label: payments
+        sub: authorise / void
+      inv:
+        kind: service
+        x: 8.4
+        y: 2.6
+        label: inventory
+        sub: reserve fails
+        state: hot
+    links:
+      a:
+        from: orders
+        to: odb
+        label: one transaction
+      b:
+        from: odb
+        to: relay
+      c:
+        from: relay
+        to: bus
+      d:
+        from: bus
+        to: orch
+        style: dashed
+        via:
+        - - 6.4
+          - 5
+        - - 6.4
+          - 1.2
+      e:
+        from: orch
+        to: pay
+      f:
+        from: orch
+        to: inv
+      g:
+        from: orch
+        to: orders
+        label: compensate
+        via:
+        - - 0
+          - 0
+    flows:
+    - route:
+      - c
+      - d
+      kind: data
+    - route:
+      - e
+      kind: req
+    - route:
+      - f
+      kind: req
+- short: Undo
+  chapter: technique
+  title: Compensate instead of rollback
+  body:
+  - 'Out of stock after charging? Run the compensating action: refund. Every step must be idempotent, and others
+    can see intermediate states.'
+  callout:
+    kind: interview
+    text: Choreography is simpler for two or three steps; orchestration is clearer and observable beyond that.
+  scene:
+    entities:
+      orch:
+        kind: service
+        x: 4.4
+        y: 0
+        label: saga orchestrator
+      orders:
+        kind: service
+        x: 0
+        y: 2.6
+        label: orders
+      odb:
+        kind: db
+        x: 0
+        y: 5
+        label: orders DB
+        sub: + outbox table
+      relay:
+        kind: worker
+        x: 2.4
+        y: 5
+        label: outbox relay
+        sub: CDC
+      bus:
+        kind: stream
+        x: 4.4
+        y: 5
+        label: event bus
+      pay:
+        kind: service
+        x: 4.4
+        y: 2.6
+        label: payments
+        sub: authorise / void
+      inv:
+        kind: service
+        x: 8.4
+        y: 2.6
+        label: inventory
+        sub: reserve fails
+        state: hot
+    links:
+      a:
+        from: orders
+        to: odb
+        label: one transaction
+      b:
+        from: odb
+        to: relay
+      c:
+        from: relay
+        to: bus
+      d:
+        from: bus
+        to: orch
+        style: dashed
+        via:
+        - - 6.4
+          - 5
+        - - 6.4
+          - 1.2
+      e:
+        from: orch
+        to: pay
+      f:
+        from: orch
+        to: inv
+      g:
+        from: orch
+        to: orders
+        label: compensate
+        via:
+        - - 0
+          - 0
+    flows:
+    - route:
+      - f
+      kind: err
+    - route:
+      - e
+      kind: data
+    - route:
+      - g
+      kind: data

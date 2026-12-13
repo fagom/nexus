@@ -1,0 +1,82 @@
+title: Can You Finish the Courses?
+difficulty: medium
+topics: [graphs, topological-sort]
+statement: There are `n` courses labelled `0..n-1`. Each pair `[a, b]` in `prereqs` means you must take `b` before `a`. Return whether you can finish all courses.
+signature: {function: canFinish, params: [{name: n, type: int}, {name: prereqs, type: "int[][]"}], returns: bool}
+examples:
+  - {input: "n = 2, prereqs = [[1, 0]]", output: "true"}
+  - {input: "n = 2, prereqs = [[1, 0], [0, 1]]", output: "false", explanation: "a cycle"}
+constraints: ["1 ≤ n ≤ 2000", "0 ≤ len(prereqs) ≤ 5000"]
+hints: ["It's possible exactly when the dependency graph has no cycle.", "Kahn's algorithm — repeatedly take courses with no remaining prerequisites."]
+editorial: Build the graph and in-degrees. Queue all courses with in-degree 0; pop one, count it, decrement its dependents and queue any that reach 0. All `n` taken ⇔ no cycle. The same idea orders builds, migrations and workflow DAGs.
+complexity: "O(V + E) time and space"
+tests:
+  - {args: [2, [[1, 0]]], expected: true}
+  - {args: [2, [[1, 0], [0, 1]]], expected: false}
+  - {args: [1, []], expected: true}
+hidden:
+  - {args: [4, [[1, 0], [2, 1], [3, 2]]], expected: true}
+  - {args: [3, [[0, 1], [1, 2], [2, 0]]], expected: false}
+  - {args: [5, [[1, 0], [2, 0], [3, 1], [3, 2], [4, 3]]], expected: true}
+  - {args: [3, [[1, 1]]], expected: false}
+solutions:
+  python: |
+    class Solution:
+        def canFinish(self, n: int, prereqs: List[List[int]]) -> bool:
+            nxt, indeg = defaultdict(list), [0] * n
+            for a, b in prereqs:
+                nxt[b].append(a); indeg[a] += 1
+            q = deque(i for i in range(n) if indeg[i] == 0)
+            done = 0
+            while q:
+                c = q.popleft(); done += 1
+                for d in nxt[c]:
+                    indeg[d] -= 1
+                    if indeg[d] == 0:
+                        q.append(d)
+            return done == n
+  go: |
+    func canFinish(n int, prereqs [][]int) bool {
+    	nxt := make([][]int, n)
+    	indeg := make([]int, n)
+    	for _, p := range prereqs {
+    		nxt[p[1]] = append(nxt[p[1]], p[0])
+    		indeg[p[0]]++
+    	}
+    	q := []int{}
+    	for i := 0; i < n; i++ {
+    		if indeg[i] == 0 {
+    			q = append(q, i)
+    		}
+    	}
+    	done := 0
+    	for len(q) > 0 {
+    		c := q[0]
+    		q = q[1:]
+    		done++
+    		for _, d := range nxt[c] {
+    			indeg[d]--
+    			if indeg[d] == 0 {
+    				q = append(q, d)
+    			}
+    		}
+    	}
+    	return done == n
+    }
+  java: |
+    class Solution {
+        public boolean canFinish(int n, int[][] prereqs) {
+            List<List<Integer>> nxt = new ArrayList<>();
+            for (int i = 0; i < n; i++) nxt.add(new ArrayList<>());
+            int[] indeg = new int[n];
+            for (int[] p : prereqs) { nxt.get(p[1]).add(p[0]); indeg[p[0]]++; }
+            Deque<Integer> q = new ArrayDeque<>();
+            for (int i = 0; i < n; i++) if (indeg[i] == 0) q.add(i);
+            int done = 0;
+            while (!q.isEmpty()) {
+                int c = q.poll(); done++;
+                for (int d : nxt.get(c)) if (--indeg[d] == 0) q.add(d);
+            }
+            return done == n;
+        }
+    }

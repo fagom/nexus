@@ -1,0 +1,569 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    req:
+      kind: client
+      x: 0.0
+      y: 2.5
+      label: requests
+    router:
+      kind: gateway
+      x: 3.0
+      y: 2.5
+      label: length-aware router
+    moe:
+      kind: llm
+      x: 6.5
+      y: 2.5
+      label: MoE router
+    x1:
+      kind: gpu
+      x: 10.0
+      y: 0.0
+      label: experts 1–8
+    x2:
+      kind: gpu
+      x: 10.0
+      y: 2.5
+      label: experts 9–16
+    x3:
+      kind: gpu
+      x: 10.0
+      y: 5.0
+      label: experts 17–24
+    kv:
+      kind: cache
+      x: 6.5
+      y: 5.4
+      label: KV store tier
+  links:
+    a:
+      from: req
+      to: router
+    b:
+      from: router
+      to: moe
+    c:
+      from: moe
+      to: x1
+      both: true
+    d:
+      from: moe
+      to: x2
+      both: true
+    e:
+      from: moe
+      to: x3
+      both: true
+    f:
+      from: kv
+      to: moe
+      both: true
+  flows: []
+title: MoE and Long-context Serving
+level: staff
+minutes: 35
+summary: Models whose weights mostly sit idle and contexts bigger than the model — expert parallelism, imbalance
+  and KV memory.
+key_points:
+- 'MoE: memory for all experts, compute for a few.'
+- Large batches are needed to keep experts busy.
+- Expert parallelism makes the interconnect the limit.
+- KV memory grows with length and can exceed the weights.
+- Reuse prefixes; prefer retrieval when it is enough.
+interview:
+- q: Why can MoE be expensive at low traffic?
+  a: All weights must be resident while few are used.
+  level: advanced
+- q: One expert is very popular. Effect?
+  a: Every step waits for its GPU; replicate or rebalance it.
+  level: advanced
+further_reading:
+- title: 'Switch Transformers: Scaling to Trillion Parameter Models with Simple and Efficient Sparsity'
+  url: https://arxiv.org/abs/2101.03961
+  source: arXiv
+goals:
+- text: Explain why MoE changes the hardware picture
+  step: 2
+- text: Handle expert load imbalance
+  step: 4
+- text: Do the long-context memory arithmetic
+  step: 5
+steps:
+- short: Idea
+  chapter: setup
+  title: Many experts, a few per token
+  body:
+  - A router inside each layer picks which experts process a token.
+  scene:
+    entities:
+      req:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: requests
+      moe:
+        kind: llm
+        x: 6.5
+        y: 2.5
+        label: MoE router
+      x1:
+        kind: gpu
+        x: 10.0
+        y: 0.0
+        label: experts 1–8
+      x2:
+        kind: gpu
+        x: 10.0
+        y: 2.5
+        label: experts 9–16
+      x3:
+        kind: gpu
+        x: 10.0
+        y: 5.0
+        label: experts 17–24
+    links:
+      c:
+        from: moe
+        to: x1
+        both: true
+      d:
+        from: moe
+        to: x2
+        both: true
+      e:
+        from: moe
+        to: x3
+        both: true
+    flows: []
+- short: Sparse
+  chapter: technique
+  title: Pay memory for all, compute for some
+  body:
+  - Parameter count can grow while work per token stays flat.
+  scene:
+    entities:
+      req:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: requests
+      moe:
+        kind: llm
+        x: 6.5
+        y: 2.5
+        label: MoE router
+      x1:
+        kind: gpu
+        x: 10.0
+        y: 0.0
+        label: experts 1–8
+      x2:
+        kind: gpu
+        x: 10.0
+        y: 2.5
+        label: experts 9–16
+      x3:
+        kind: gpu
+        x: 10.0
+        y: 5.0
+        label: experts 17–24
+        tags:
+        - text: idle this step
+          tone: slate
+    links:
+      c:
+        from: moe
+        to: x1
+        both: true
+      d:
+        from: moe
+        to: x2
+        both: true
+      e:
+        from: moe
+        to: x3
+        both: true
+    flows:
+    - route:
+      - c
+      kind: req
+      bounce: true
+    - route:
+      - d
+      kind: req
+      bounce: true
+- short: Batch
+  chapter: solution
+  title: Keep experts busy
+  body:
+  - Many concurrent tokens spread across experts; a single user would leave most hardware idle.
+  scene:
+    entities:
+      req:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: requests
+      router:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: length-aware router
+        state: new
+      moe:
+        kind: llm
+        x: 6.5
+        y: 2.5
+        label: MoE router
+      x1:
+        kind: gpu
+        x: 10.0
+        y: 0.0
+        label: experts 1–8
+      x2:
+        kind: gpu
+        x: 10.0
+        y: 2.5
+        label: experts 9–16
+      x3:
+        kind: gpu
+        x: 10.0
+        y: 5.0
+        label: experts 17–24
+    links:
+      a:
+        from: req
+        to: router
+      b:
+        from: router
+        to: moe
+      c:
+        from: moe
+        to: x1
+        both: true
+      d:
+        from: moe
+        to: x2
+        both: true
+      e:
+        from: moe
+        to: x3
+        both: true
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: req
+      bounce: true
+    - route:
+      - a
+      - b
+      - d
+      kind: req
+      bounce: true
+    - route:
+      - a
+      - b
+      - e
+      kind: req
+      bounce: true
+- short: Skew
+  chapter: problem
+  title: A hot expert stalls the step
+  body:
+  - All GPUs wait for the busiest. Copy popular experts and rebalance from measurements.
+  scene:
+    entities:
+      req:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: requests
+      router:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: length-aware router
+      moe:
+        kind: llm
+        x: 6.5
+        y: 2.5
+        label: MoE router
+      x1:
+        kind: gpu
+        x: 10.0
+        y: 0.0
+        label: experts 1–8
+      x2:
+        kind: gpu
+        x: 10.0
+        y: 2.5
+        label: experts 9–16
+        state: hot
+      x3:
+        kind: gpu
+        x: 10.0
+        y: 5.0
+        label: experts 17–24
+    links:
+      a:
+        from: req
+        to: router
+      b:
+        from: router
+        to: moe
+      c:
+        from: moe
+        to: x1
+        both: true
+      d:
+        from: moe
+        to: x2
+        both: true
+      e:
+        from: moe
+        to: x3
+        both: true
+    flows:
+    - route:
+      - d
+      kind: req
+      bounce: true
+    - route:
+      - d
+      kind: req
+      bounce: true
+    - route:
+      - c
+      kind: req
+      bounce: true
+- short: Long
+  chapter: problem
+  title: The cache outgrows the model
+  body:
+  - Hundreds of kilobytes per token add up to hundreds of gigabytes for one very long request.
+  scene:
+    entities:
+      req:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: requests
+      router:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: length-aware router
+      moe:
+        kind: llm
+        x: 6.5
+        y: 2.5
+        label: MoE router
+      x1:
+        kind: gpu
+        x: 10.0
+        y: 0.0
+        label: experts 1–8
+      x2:
+        kind: gpu
+        x: 10.0
+        y: 2.5
+        label: experts 9–16
+      x3:
+        kind: gpu
+        x: 10.0
+        y: 5.0
+        label: experts 17–24
+      kv:
+        kind: cache
+        x: 6.5
+        y: 5.4
+        label: KV store tier
+        state: hot
+    links:
+      a:
+        from: req
+        to: router
+      b:
+        from: router
+        to: moe
+      c:
+        from: moe
+        to: x1
+        both: true
+      d:
+        from: moe
+        to: x2
+        both: true
+      e:
+        from: moe
+        to: x3
+        both: true
+      f:
+        from: kv
+        to: moe
+        both: true
+    flows:
+    - route:
+      - f
+      kind: data
+      bounce: true
+- short: Tame
+  chapter: solution
+  title: Smaller entries, reuse, separate pools
+  body:
+  - Fewer KV heads, 8-bit entries, prefix caching and routing by length.
+  callout:
+    kind: interview
+    text: Ask whether retrieval would do the job for a tenth of the tokens.
+  changes:
+  - + KV store tier and length classes
+  scene:
+    entities:
+      req:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: requests
+      router:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: length-aware router
+      moe:
+        kind: llm
+        x: 6.5
+        y: 2.5
+        label: MoE router
+      x1:
+        kind: gpu
+        x: 10.0
+        y: 0.0
+        label: experts 1–8
+      x2:
+        kind: gpu
+        x: 10.0
+        y: 2.5
+        label: experts 9–16
+      x3:
+        kind: gpu
+        x: 10.0
+        y: 5.0
+        label: experts 17–24
+      kv:
+        kind: cache
+        x: 6.5
+        y: 5.4
+        label: KV store tier
+    links:
+      a:
+        from: req
+        to: router
+      b:
+        from: router
+        to: moe
+      c:
+        from: moe
+        to: x1
+        both: true
+      d:
+        from: moe
+        to: x2
+        both: true
+      e:
+        from: moe
+        to: x3
+        both: true
+      f:
+        from: kv
+        to: moe
+        both: true
+    flows:
+    - route:
+      - f
+      kind: data
+      bounce: true
+    - route:
+      - a
+      - b
+      - d
+      kind: req
+      bounce: true
+- short: Failure
+  chapter: tradeoff
+  title: A big group is a big failure domain
+  body:
+  - One lost GPU stops the whole model instance.
+  callout:
+    kind: staff
+    text: Keep a spare group and measure reload time.
+  scene:
+    entities:
+      req:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: requests
+      router:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: length-aware router
+      moe:
+        kind: llm
+        x: 6.5
+        y: 2.5
+        label: MoE router
+      x1:
+        kind: gpu
+        x: 10.0
+        y: 0.0
+        label: experts 1–8
+      x2:
+        kind: gpu
+        x: 10.0
+        y: 2.5
+        label: experts 9–16
+      x3:
+        kind: gpu
+        x: 10.0
+        y: 5.0
+        label: experts 17–24
+        state: dead
+      kv:
+        kind: cache
+        x: 6.5
+        y: 5.4
+        label: KV store tier
+    links:
+      a:
+        from: req
+        to: router
+      b:
+        from: router
+        to: moe
+      c:
+        from: moe
+        to: x1
+        both: true
+      d:
+        from: moe
+        to: x2
+        both: true
+      e:
+        from: moe
+        to: x3
+        both: true
+      f:
+        from: kv
+        to: moe
+        both: true
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: req
+      bounce: true

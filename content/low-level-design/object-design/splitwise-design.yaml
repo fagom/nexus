@@ -1,0 +1,506 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    u:
+      kind: client
+      x: 0.0
+      y: 2.4
+      label: member
+    exp:
+      kind: panel
+      x: 3.6
+      y: 0.0
+      label: Expense
+      w: 3.4
+      h: 1.6
+      lines:
+      - payer, amount
+      - shares[]
+    split:
+      kind: panel
+      x: 3.6
+      y: 2.4
+      label: SplitStrategy
+      w: 3.4
+      h: 1.9
+      lines:
+      - equal
+      - exact
+      - percent
+    led:
+      kind: db
+      x: 8.0
+      y: 1.2
+      label: ledger
+      sub: append only
+    bal:
+      kind: cache
+      x: 8.0
+      y: 3.8
+      label: balances
+    simp:
+      kind: worker
+      x: 11.4
+      y: 3.8
+      label: settle-up
+    group:
+      kind: doc
+      x: 3.6
+      y: 4.8
+      label: group
+  links:
+    a:
+      from: u
+      to: exp
+    b:
+      from: exp
+      to: split
+    c:
+      from: exp
+      to: led
+    d:
+      from: led
+      to: bal
+    e:
+      from: bal
+      to: simp
+    f:
+      from: u
+      to: group
+  flows: []
+title: Design an Expense Splitter
+level: advanced
+minutes: 35
+summary: Splitwise — expenses, split strategies, balances that always sum to zero, and simplifying debts.
+key_points:
+- Store expenses as facts; derive balances.
+- Shares must add up to the total, to the cent.
+- Net balances across a group sum to zero.
+- Debt simplification changes who pays whom, not anyone's net.
+interview:
+- q: How do you edit an old expense?
+  a: Record a reversal and a new entry, or version the expense, then recompute. Never patch balances by hand.
+  level: advanced
+- q: Is the greedy settlement optimal?
+  a: It needs at most n−1 payments. Finding the true minimum is NP-hard, since it means finding subsets that sum
+    to zero.
+  level: advanced
+practice:
+- expense-splitter
+goals:
+- text: Model splits as strategies
+  step: 2
+- text: Keep a ledger you can rebuild balances from
+  step: 4
+- text: Simplify debts and know its limits
+  step: 5
+steps:
+- short: Scope
+  chapter: setup
+  title: Groups, expenses, balances
+  body:
+  - Add an expense with a split, see who owes whom, settle up. Currencies and receipts can wait.
+  scene:
+    entities:
+      u:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: member
+      group:
+        kind: doc
+        x: 3.6
+        y: 4.8
+        label: group
+    links:
+      f:
+        from: u
+        to: group
+    flows: []
+- short: Expense
+  chapter: technique
+  title: A fact that happened
+  body:
+  - Who paid, how much, and each participant's share. Shares are computed once and stored, so later rule changes
+    do not rewrite history.
+  scene:
+    entities:
+      u:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: member
+      exp:
+        kind: panel
+        x: 3.6
+        y: 0.0
+        label: Expense
+        w: 3.4
+        h: 1.6
+        lines:
+        - payer, amount
+        - shares[]
+        state: new
+      group:
+        kind: doc
+        x: 3.6
+        y: 4.8
+        label: group
+    links:
+      a:
+        from: u
+        to: exp
+      f:
+        from: u
+        to: group
+    flows:
+    - route:
+      - a
+      kind: req
+- short: Splits
+  chapter: solution
+  title: One strategy per method
+  body:
+  - Equal, exact amounts and percentages each produce a list of shares and validate that they total the expense.
+  callout:
+    kind: warning
+    text: 100 split three ways leaves a cent. Decide who gets it and always the same way.
+  changes:
+  - + SplitStrategy
+  scene:
+    entities:
+      u:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: member
+      exp:
+        kind: panel
+        x: 3.6
+        y: 0.0
+        label: Expense
+        w: 3.4
+        h: 1.6
+        lines:
+        - payer, amount
+        - shares[]
+      split:
+        kind: panel
+        x: 3.6
+        y: 2.4
+        label: SplitStrategy
+        w: 3.4
+        h: 1.9
+        lines:
+        - equal
+        - exact
+        - percent
+        state: new
+      group:
+        kind: doc
+        x: 3.6
+        y: 4.8
+        label: group
+    links:
+      a:
+        from: u
+        to: exp
+      b:
+        from: exp
+        to: split
+      f:
+        from: u
+        to: group
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+- short: Ledger
+  chapter: solution
+  title: Append, never edit
+  body:
+  - Entries are only added. A correction is a new entry, so the history explains every balance.
+  scene:
+    entities:
+      u:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: member
+      exp:
+        kind: panel
+        x: 3.6
+        y: 0.0
+        label: Expense
+        w: 3.4
+        h: 1.6
+        lines:
+        - payer, amount
+        - shares[]
+      split:
+        kind: panel
+        x: 3.6
+        y: 2.4
+        label: SplitStrategy
+        w: 3.4
+        h: 1.9
+        lines:
+        - equal
+        - exact
+        - percent
+      led:
+        kind: db
+        x: 8.0
+        y: 1.2
+        label: ledger
+        sub: append only
+        state: new
+      group:
+        kind: doc
+        x: 3.6
+        y: 4.8
+        label: group
+    links:
+      a:
+        from: u
+        to: exp
+      b:
+        from: exp
+        to: split
+      c:
+        from: exp
+        to: led
+      f:
+        from: u
+        to: group
+    flows:
+    - route:
+      - c
+      kind: req
+- short: Balances
+  chapter: tradeoff
+  title: Cache of the ledger
+  body:
+  - Keep a net figure per member for fast reads, updated in the same transaction and rebuildable from scratch.
+  scene:
+    entities:
+      u:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: member
+      exp:
+        kind: panel
+        x: 3.6
+        y: 0.0
+        label: Expense
+        w: 3.4
+        h: 1.6
+        lines:
+        - payer, amount
+        - shares[]
+      split:
+        kind: panel
+        x: 3.6
+        y: 2.4
+        label: SplitStrategy
+        w: 3.4
+        h: 1.9
+        lines:
+        - equal
+        - exact
+        - percent
+      led:
+        kind: db
+        x: 8.0
+        y: 1.2
+        label: ledger
+        sub: append only
+      bal:
+        kind: cache
+        x: 8.0
+        y: 3.8
+        label: balances
+        state: new
+      group:
+        kind: doc
+        x: 3.6
+        y: 4.8
+        label: group
+    links:
+      a:
+        from: u
+        to: exp
+      b:
+        from: exp
+        to: split
+      c:
+        from: exp
+        to: led
+      d:
+        from: led
+        to: bal
+      f:
+        from: u
+        to: group
+    flows:
+    - route:
+      - d
+      kind: req
+- short: Settle
+  chapter: technique
+  title: Fewer payments
+  body:
+  - Match the largest creditor with the largest debtor until everyone is zero. A heap on each side does it.
+  scene:
+    entities:
+      u:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: member
+      exp:
+        kind: panel
+        x: 3.6
+        y: 0.0
+        label: Expense
+        w: 3.4
+        h: 1.6
+        lines:
+        - payer, amount
+        - shares[]
+      split:
+        kind: panel
+        x: 3.6
+        y: 2.4
+        label: SplitStrategy
+        w: 3.4
+        h: 1.9
+        lines:
+        - equal
+        - exact
+        - percent
+      led:
+        kind: db
+        x: 8.0
+        y: 1.2
+        label: ledger
+        sub: append only
+      bal:
+        kind: cache
+        x: 8.0
+        y: 3.8
+        label: balances
+      simp:
+        kind: worker
+        x: 11.4
+        y: 3.8
+        label: settle-up
+        state: new
+      group:
+        kind: doc
+        x: 3.6
+        y: 4.8
+        label: group
+    links:
+      a:
+        from: u
+        to: exp
+      b:
+        from: exp
+        to: split
+      c:
+        from: exp
+        to: led
+      d:
+        from: led
+        to: bal
+      e:
+        from: bal
+        to: simp
+      f:
+        from: u
+        to: group
+    flows:
+    - route:
+      - e
+      kind: req
+- short: Recap
+  chapter: recap
+  title: Follow-ups
+  body:
+  - Multiple currencies need a rate captured at the time of the expense. Concurrent edits need a version number
+    on the expense.
+  callout:
+    kind: staff
+    text: 'Money systems need idempotency keys: a retried "add expense" must not double-charge the group.'
+  scene:
+    entities:
+      u:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: member
+      exp:
+        kind: panel
+        x: 3.6
+        y: 0.0
+        label: Expense
+        w: 3.4
+        h: 1.6
+        lines:
+        - payer, amount
+        - shares[]
+      split:
+        kind: panel
+        x: 3.6
+        y: 2.4
+        label: SplitStrategy
+        w: 3.4
+        h: 1.9
+        lines:
+        - equal
+        - exact
+        - percent
+      led:
+        kind: db
+        x: 8.0
+        y: 1.2
+        label: ledger
+        sub: append only
+      bal:
+        kind: cache
+        x: 8.0
+        y: 3.8
+        label: balances
+      simp:
+        kind: worker
+        x: 11.4
+        y: 3.8
+        label: settle-up
+      group:
+        kind: doc
+        x: 3.6
+        y: 4.8
+        label: group
+    links:
+      a:
+        from: u
+        to: exp
+      b:
+        from: exp
+        to: split
+      c:
+        from: exp
+        to: led
+      d:
+        from: led
+        to: bal
+      e:
+        from: bal
+        to: simp
+      f:
+        from: u
+        to: group
+    flows: []

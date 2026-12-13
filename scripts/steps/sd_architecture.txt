@@ -1,0 +1,134 @@
+@system-design/architecture/monolith-microservices
+> Monolith | setup | One deployable, one database
+Simple to build, test and run: a function call instead of a network call, and one transaction instead of a distributed one.
+= gw mono db
+f: a c <>
+sub: gw
+cut: mono shrinking
+> Pain | problem | What actually hurts as it grows
+PDF generation starves web requests of CPU, search needs different scaling, and every team waits for the same release.
+hot: mono
+tag: mono red slow deploys
+sub: gw
+cut: mono shrinking
+> Extract | technique | Take out the part with a different shape
+Route search requests to a new service with its own index. The rest stays put. This is the **strangler fig**: move traffic piece by piece.
++ search idx
+f: a c <>; b d <>
+ch: + search service with its own data
+> Workers | technique | Move heavy work off the request path
+PDF jobs go to a queue and separate workers. No new synchronous dependency is introduced.
++ q pdf
+f: a c <>; e f ~data
+> Cost | tradeoff | What you now own
+Network failures, versioned contracts, separate deploys, tracing and data that can't be joined. Split for team independence or scaling needs, not for fashion.
+*
+warn: Services sharing one database are still coupled, with extra network hops.
+
+@system-design/architecture/service-discovery
+> Moving | problem | Where is the payments service now?
+Instances appear and disappear with every deploy and autoscale. Hard-coded addresses can't keep up.
+= checkout pay inv
+f:
+sub: checkout
+sub: pay
+sub: inv
+> Registry | solution | Instances register, callers look up
+A registry holds the healthy instances of each service. Instances register and heartbeat; dead ones drop out.
++ reg
+f: e ~ping
+sub: checkout
+sub: pay
+sub: inv
+> Gateway | technique | One front door for clients
+The API gateway handles authentication, rate limits and routing, so clients know one address and services don't repeat that work.
++ client gw
+f: a b c <>; b d <>
+sub: checkout
+sub: pay
+sub: inv
+> Sidecar | technique | A mesh moves networking out of the code
+A proxy beside each instance does discovery, load balancing, mTLS, retries and telemetry, configured by a control plane.
+f: a b c <>; e ~ping
+tip: If the control plane fails, proxies should keep their last known configuration.
+> Weigh | tradeoff | Is a mesh worth it?
+It gives uniform security and telemetry across languages, and costs latency, memory and operational skill. With a handful of services, a library or the platform's DNS is enough.
+*
+int: Distinguish north-south traffic (gateway) from east-west (mesh or client-side balancing).
+
+@system-design/architecture/sagas-outbox
+> Spread | problem | One business action, three databases
+Placing an order writes to orders, payments and inventory. No single transaction covers them.
+= orders pay inv odb
+f:
+sub: odb
+sub: inv
+> Dual write | problem | Saving and publishing can disagree
+If the service commits the order and then crashes before publishing, nobody else ever hears about it.
++ bus
+hot: orders
+f: a
+warn: Never write to a database and a broker as two separate steps.
+sub: odb
+sub: inv
+> Outbox | solution | Write the event in the same transaction
+The order row and an outbox row commit together. A relay reads the outbox and publishes, at least once.
++ relay
+f: a b c ~data
+ch: + outbox table and relay
+> Saga | technique | A sequence of local transactions
+An orchestrator tells each service what to do next and remembers where it is: charge, then reserve stock, then confirm.
++ orch
+f: c d ~data; e; f
+> Undo | technique | Compensate instead of rollback
+Out of stock after charging? Run the compensating action: refund. Every step must be idempotent, and others can see intermediate states.
+*
+hot: inv
+f: f ~err; e ~data; g ~data
+int: Choreography is simpler for two or three steps; orchestration is clearer and observable beyond that.
+
+@system-design/architecture/batch-stream
+> Events | setup | A stream of rides and locations
+Apps emit events continuously. Append them to a durable log that every consumer can read.
+= apps log
+f: a ~data
+> Stream | technique | Surge pricing needs seconds
+A stream job computes demand per zone over sliding windows and writes the result to a fast key-value store.
++ flink kv
+f: a b c ~data
+> Late | problem | Events arrive out of order
+A phone in a tunnel reports a minute late. Window on **event time** and use watermarks to decide when a window is complete.
+hot: flink
+tip: Checkpoint operator state so a restart resumes without double counting.
+> Batch | technique | The warehouse needs completeness
+The same events land in a data lake. A nightly job reads everything and produces exact, reprocessable tables.
++ lake spark wh
+f: a d ~data; e f ~data
+> Choose | tradeoff | Fresh or simple?
+Batch is simpler and easy to rerun; streaming is fresher and harder to operate. Running both (lambda) doubles the logic; replaying the log through one streaming code path (kappa) avoids that.
+*
+int: Ask how stale the answer may be before choosing streaming.
+
+@system-design/architecture/cqrs-event-sourcing
+> Tension | problem | Writes and reads want different shapes
+A ledger needs strict writes; balance screens and history pages need fast, denormalised reads. One schema serves neither well.
+= user es bal hist
+f:
+> Events | technique | Store what happened, not just the result
+Commands are validated and appended as immutable events: `MoneyDeposited`, `MoneyWithdrawn`. Current state is the fold of those events.
++ cmd
+f: a b ~data
+> Project | solution | Build read models from the events
+Projectors consume the events and maintain tables shaped for each query.
++ proj ledger
+f: a b c d ~data; e ~data; f ~data
+ch: + separate read models
+> Query | technique | Reads never touch the write path
+The query service reads projections, which scale independently and can be rebuilt by replaying events.
++ q
+f: g h <>
+warn: Projections lag. After a command, show the user their own change from the write response.
+> Price | tradeoff | Use it where history is the point
+Event schemas must evolve for years, snapshots are needed for long streams, and deleting personal data is awkward. Ledgers and audit trails justify it; most CRUD doesn't.
+*
+int: CQRS without event sourcing is common and much cheaper.

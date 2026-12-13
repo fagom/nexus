@@ -1,0 +1,306 @@
+sql-vs-nosql:
+  title: SQL vs NoSQL
+  level: intermediate
+  minutes: 20
+  summary: Relational, key-value, document, wide-column, graph — what each data model is good at, and how to pick one from access patterns instead of fashion.
+  goals:
+    - text: Match data models to access patterns
+    - text: Explain what you give up for horizontal scale
+  key_points:
+    - "**Relational:** flexible queries, joins, constraints and transactions. Scales up easily and out with effort (replicas, sharding, or distributed SQL like Spanner/CockroachDB)."
+    - "**Key-value** (DynamoDB, Redis): O(1) by key, partitions naturally; you design tables around queries."
+    - "**Document** (MongoDB): nested JSON per entity; good when you read whole aggregates together."
+    - "**Wide-column** (Cassandra, Bigtable): huge write throughput, rows sorted by key inside a partition — time series, feeds, messages."
+    - "**Graph** (Neo4j): many-hop relationship queries."
+    - Start from the queries and their rates, consistency needs and growth. "Postgres until proven otherwise" is a defensible default.
+  videos:
+    - {youtube_id: W2Z7fbCLSTw, title: "7 Database Paradigms", channel: "Fireship"}
+    - {youtube_id: zsjvFFKOm3c, title: "SQL Explained in 100 Seconds", channel: "Fireship"}
+  further_reading:
+    - {title: "Types of databases", url: "https://bytebytego.com/guides/types-of-databases", source: ByteByteGo}
+  interview:
+    - q: For a chat app storing billions of messages, would you pick SQL or NoSQL?
+      a: The dominant query is "latest N messages in a conversation", write-heavy, append-only. A wide-column store partitioned by conversation id and clustered by message time (Cassandra/HBase style) fits that exactly and scales writes horizontally. User accounts and billing can still live in a relational database.
+      level: intermediate
+
+indexes:
+  title: Indexes
+  level: intermediate
+  minutes: 20
+  summary: How databases find a row among billions without reading them all — B-tree indexes, composite keys, covering indexes and what every index costs on write.
+  goals:
+    - text: Explain how a B-tree index speeds up lookups and ranges
+    - text: Design composite indexes from query shapes
+    - text: Weigh read speed against write and storage cost
+  key_points:
+    - A B-tree index keeps keys sorted in a shallow tree (3–4 levels for billions of rows), so equality and range lookups take a few page reads.
+    - 'Composite indexes follow the leftmost-prefix rule: an index on (user_id, created_at) serves "user''s recent items" but not "everything since Tuesday".'
+    - A covering index includes every column the query needs, so the table is never touched.
+    - Every index slows writes and takes space; low-selectivity columns (booleans) rarely deserve one.
+    - Read the query plan (EXPLAIN) instead of guessing.
+  videos:
+    - {youtube_id: -qNSXK7s7_w, title: "Database Indexing Explained (with PostgreSQL)", channel: "Hussein Nasser"}
+  further_reading:
+    - {title: "B-tree vs LSM-tree", url: "https://bytebytego.com/guides/b-tree-vs", source: ByteByteGo}
+  interview:
+    - q: "A query filters by status = 'open' and sorts by created_at DESC LIMIT 20, and it's slow. What index helps?"
+      a: A composite index on (status, created_at DESC). The database jumps to the 'open' range and reads the first 20 entries already in order — no sort, no scan.
+      level: intermediate
+
+storage-engines:
+  title: Storage Engines — B-trees and LSM-trees
+  level: intermediate
+  minutes: 20
+  summary: The two designs under almost every database — update-in-place B-trees and append-then-merge LSM-trees — and why one favours reads and the other writes.
+  goals:
+    - text: Describe how an LSM-tree writes, reads and compacts
+    - text: Compare write, read and space amplification
+  key_points:
+    - "**B-tree** (Postgres, MySQL InnoDB): pages updated in place, with a write-ahead log for durability. Predictable reads."
+    - "**LSM-tree** (RocksDB, Cassandra, LevelDB): writes go to a log and an in-memory table, flushed as sorted immutable files (SSTables) and merged in the background."
+    - LSM reads may check several files; Bloom filters skip files that can't contain the key.
+    - 'Trade-off triangle: write amplification, read amplification and space amplification — compaction strategy picks the balance.'
+    - The write-ahead log is what makes "committed" survive a crash in both designs.
+  videos:
+    - {youtube_id: mBUCF1WGI_I, title: "Distributed Systems 5.1: Replication", channel: "Martin Kleppmann", why: "Background on durability and logs used in the next lessons."}
+  further_reading:
+    - {title: "B-tree vs LSM-tree", url: "https://bytebytego.com/guides/b-tree-vs", source: ByteByteGo}
+  interview:
+    - q: Why do write-heavy systems such as metrics stores often use LSM-trees?
+      a: LSM-trees turn random writes into sequential appends and batch them into sorted files, giving very high write throughput. The cost — extra read work and background compaction — is acceptable when reads are mostly recent ranges.
+      level: intermediate
+
+replication:
+  title: Replication
+  level: intermediate
+  minutes: 25
+  summary: Keep copies of data on several machines for availability and read scale — leader-follower, multi-leader and leaderless — and the anomalies replication lag creates.
+  goals:
+    - text: Compare single-leader, multi-leader and leaderless replication
+    - text: Explain synchronous vs asynchronous replication
+    - text: Handle read-your-writes and other lag anomalies
+  key_points:
+    - "**Single leader:** all writes go to one node, followers replay its log. Simple, the norm for SQL."
+    - "**Async** replication is fast but can lose recent writes on failover; **sync** to at least one follower (semi-sync) bounds the loss."
+    - "Lag anomalies: a user doesn't see their own post (fix: read your own writes from the leader for a while), or sees time go backwards (fix: monotonic reads, stick to one replica)."
+    - "**Multi-leader** (multi-region writes) needs conflict resolution: last-writer-wins, merge functions, CRDTs."
+    - "**Leaderless** (Dynamo-style) writes to W and reads from R of N replicas; R + W > N gives overlapping quorums."
+    - Failover is the risky moment — split brain, lost writes, stale clients. Fencing tokens and consensus-based leader election help.
+  videos:
+    - {youtube_id: mBUCF1WGI_I, title: "Distributed Systems 5.1: Replication", channel: "Martin Kleppmann"}
+  further_reading:
+    - {title: "Top 7 most-used distributed system patterns", url: "https://bytebytego.com/guides/top-7-most-used-distributed-system-patterns", source: ByteByteGo}
+  interview:
+    - q: A user updates their profile, refreshes, and sees the old version. What happened and how do you fix it?
+      a: The read went to a follower that hadn't applied the write yet (replication lag). Route that user's reads to the leader for a short window after they write, or pass the write's log position and read only from replicas that have caught up to it.
+      level: intermediate
+    - q: With N=3, what do R=2, W=2 buy you?
+      a: Any read quorum overlaps any write quorum (2 + 2 > 3), so a read sees at least one replica with the latest acknowledged write, and the system tolerates one node down for both reads and writes. It isn't full linearizability without extra steps such as read repair.
+      level: advanced
+
+sharding:
+  title: Sharding (Partitioning)
+  level: intermediate
+  minutes: 25
+  summary: Split data across machines when one can't hold it or keep up — choosing the key, range vs hash partitioning, hot spots, and rebalancing.
+  goals:
+    - text: Choose a shard key from access patterns
+    - text: Compare range and hash partitioning
+    - text: Plan for hot spots, cross-shard queries and resharding
+  key_points:
+    - The shard key decides everything. Good keys spread load evenly and keep each common query on one shard.
+    - "**Range** partitioning keeps scans cheap but creates hot spots on sequential keys (timestamps). **Hash** spreads load but loses range scans."
+    - Cross-shard joins and transactions are expensive; denormalise or design so they're rare.
+    - Celebrity or tenant hot spots need special handling — split the key, add a random suffix, or give big tenants their own shards.
+    - Use many small logical partitions mapped onto fewer machines, so rebalancing moves partitions instead of rehashing everything.
+  videos:
+    - {youtube_id: 5faMjKuB9bc, title: "What is DATABASE SHARDING?", channel: "Gaurav Sen"}
+  further_reading:
+    - {title: "A crash course in database sharding", url: "https://bytebytego.com/guides/a-crash-course-in-database-sharding", source: ByteByteGo}
+  interview:
+    - q: You shard orders by order_id. Now "all orders for a user" is slow. Options?
+      a: Either reshard by user_id (if most queries are per user), or keep order_id sharding and maintain a secondary index table keyed by user_id → order ids (updated on write, possibly asynchronously). The choice follows which query dominates.
+      level: intermediate
+
+consistent-hashing:
+  title: Consistent Hashing
+  level: intermediate
+  minutes: 20
+  summary: Map keys to servers so adding or removing a server moves only a small slice of keys — the ring, virtual nodes, and where it is used.
+  goals:
+    - text: Explain why hash(key) mod N breaks on resize
+    - text: Describe the hash ring and virtual nodes
+  key_points:
+    - With mod N, changing N remaps almost every key — a cache cluster resize becomes a cache wipe.
+    - On a ring, a key belongs to the first server clockwise; adding a server moves only the keys between it and its predecessor (~1/N).
+    - Virtual nodes (many points per server) smooth the load and let bigger servers take more.
+    - Used in Dynamo/Cassandra partitioning, memcached clients, CDNs and load balancers; rendezvous (highest-random-weight) hashing is a simpler alternative.
+  code:
+    - title: A hash ring with virtual nodes
+      python: |
+        import bisect, hashlib
+        from collections import Counter
+
+        def h(s): return int(hashlib.md5(s.encode()).hexdigest(), 16)
+
+        class Ring:
+            def __init__(self, nodes, vnodes=100):
+                self.ring = sorted((h(f"{n}#{i}"), n) for n in nodes for i in range(vnodes))
+                self.keys = [k for k, _ in self.ring]
+            def node(self, key):
+                i = bisect.bisect(self.keys, h(key)) % len(self.ring)
+                return self.ring[i][1]
+
+        keys = [f"user{i}" for i in range(10_000)]
+        a = Ring(["A", "B", "C"]); b = Ring(["A", "B", "C", "D"])
+        moved = sum(a.node(k) != b.node(k) for k in keys)
+        print("load:", Counter(a.node(k) for k in keys))
+        print(f"moved after adding D: {moved / len(keys):.0%} (mod-N would move ~75%)")
+  videos:
+    - {youtube_id: zaRkONvyGr8, title: "What is CONSISTENT HASHING and Where is it used?", channel: "Gaurav Sen"}
+    - {youtube_id: UF9Iqmg94tk, title: "Consistent Hashing | Algorithms You Should Know #1", channel: "ByteByteGo"}
+  further_reading:
+    - {title: "Consistent hashing", url: "https://bytebytego.com/guides/consistent-hashing", source: ByteByteGo}
+  interview:
+    - q: Why use virtual nodes?
+      a: With one point per server, arcs are uneven and one server can own far more keys; removing a server dumps all its keys onto a single neighbour. Many virtual points per server even out the load, spread a departed server's keys across all the others, and allow weighting by capacity.
+      level: intermediate
+
+unique-ids:
+  title: Unique ID Generation
+  level: intermediate
+  minutes: 15
+  summary: Generate IDs across many machines without collisions or a bottleneck — UUIDs, Snowflake-style IDs, and database ranges.
+  goals:
+    - text: Compare UUIDv4, UUIDv7, Snowflake and ticket-server IDs
+    - text: Choose based on ordering, size and coordination
+  key_points:
+    - "**UUIDv4**: random 128-bit, no coordination, but unordered — poor B-tree locality."
+    - "**UUIDv7 / ULID**: time-ordered prefix plus randomness, friendly to indexes."
+    - "**Snowflake** (64-bit): timestamp + machine id + per-ms sequence — sortable, compact, ~4,096 IDs per ms per machine; needs unique machine ids and sane clocks."
+    - "**Range allocation**: a central counter hands out blocks of IDs; nodes use them locally."
+    - Watch for clock moving backwards (Snowflake must wait or refuse) and for IDs that leak business volumes.
+  code:
+    - title: A Snowflake-style generator
+      python: |
+        import time
+
+        EPOCH = 1_700_000_000_000
+        class Snowflake:
+            def __init__(self, machine): self.m, self.last, self.seq = machine, -1, 0
+            def next(self):
+                now = int(time.time() * 1000)
+                if now == self.last:
+                    self.seq = (self.seq + 1) & 0xFFF
+                    if self.seq == 0:
+                        while now <= self.last: now = int(time.time() * 1000)
+                else:
+                    self.seq = 0
+                self.last = now
+                return ((now - EPOCH) << 22) | (self.m << 12) | self.seq
+
+        g = Snowflake(machine=7)
+        ids = [g.next() for _ in range(5)]
+        print(ids, ids == sorted(ids))
+  further_reading:
+    - {title: "Unique ID generator", url: "https://bytebytego.com/guides/unique-id-generator", source: ByteByteGo}
+    - {title: "Explaining 5 unique ID generators", url: "https://bytebytego.com/guides/explaining-5-unique-id-generators-in-distributed-systems", source: ByteByteGo}
+  interview:
+    - q: Why not just use the database's auto-increment?
+      a: With one database it's fine. With many shards or regions, a single sequence becomes a bottleneck and a single point of failure, and per-shard sequences collide. Snowflake-style or range-allocated IDs remove the coordination while staying roughly time-ordered.
+      level: intermediate
+
+cap-pacelc:
+  title: CAP and PACELC
+  level: intermediate
+  minutes: 15
+  summary: What you can promise when the network splits — and the latency-versus-consistency trade-off you make every day when it doesn't.
+  goals:
+    - text: State CAP precisely and avoid common misreadings
+    - text: Use PACELC to describe real databases
+  key_points:
+    - CAP is about behaviour during a network partition — keep answering (A) and risk stale or conflicting data, or refuse some requests to stay consistent (C).
+    - '"Pick two of three" is misleading: partitions aren''t optional, so the real choice is C or A while partitioned.'
+    - "**PACELC** adds: Else (no partition), choose Latency or Consistency. Dynamo-style stores are PA/EL; Spanner is PC/EC."
+    - Consistency is a spectrum — linearizable, sequential, causal, read-your-writes, eventual. Name the one you need per feature.
+  videos:
+    - {youtube_id: BHqjEjzAicA, title: "CAP Theorem Simplified", channel: "ByteByteGo"}
+  further_reading:
+    - {title: "CAP theorem — one of the most misunderstood terms", url: "https://bytebytego.com/guides/cap-theorem-one-of-the-most-misunderstood-terms", source: ByteByteGo}
+  interview:
+    - q: Should a shopping cart be CP or AP?
+      a: AP — always let people add items, even during a partition, and merge carts afterwards (union of adds). The cost is an occasional resurrected deleted item. Checkout and payment, by contrast, need strong consistency.
+      level: intermediate
+
+consensus:
+  title: Consensus and Raft
+  level: advanced
+  minutes: 25
+  summary: How a group of machines agrees on one value or one ordered log despite crashes — leader election, log replication, quorums, and where you rely on it.
+  goals:
+    - text: Explain leader election and log replication in Raft
+    - text: Know where consensus is used and what it costs
+  key_points:
+    - Consensus keeps a replicated log identical on a majority of nodes; with 2f + 1 nodes it tolerates f failures.
+    - "Raft: nodes are followers, candidates or a leader; terms number the leaders; a candidate needs a majority vote; the leader appends entries and commits once a majority stores them."
+    - A minority side of a partition cannot elect a leader or commit — that's what prevents split brain.
+    - Used for metadata and coordination (etcd, ZooKeeper, Consul), leader election, locks with fencing tokens, and inside distributed databases per shard.
+    - Each write costs a majority round trip — keep consensus groups small and avoid putting them on the hot data path across regions.
+  videos:
+    - {youtube_id: vYp4LYbnnW8, title: "Designing for Understandability: The Raft Consensus Algorithm", channel: "Diego Ongaro"}
+    - {youtube_id: uXEYuDwm7e4, title: "Distributed Systems 6.2: Raft", channel: "Martin Kleppmann"}
+  further_reading:
+    - {title: "Top 7 most-used distributed system patterns", url: "https://bytebytego.com/guides/top-7-most-used-distributed-system-patterns", source: ByteByteGo}
+  interview:
+    - q: Why do consensus clusters use 3 or 5 nodes and not 4?
+      a: A majority of 4 is 3, so 4 nodes tolerate one failure — the same as 3 — while adding cost and write latency. Odd sizes maximise fault tolerance per node.
+      level: advanced
+    - q: Why is a distributed lock unsafe without fencing tokens?
+      a: A lock holder can pause (GC, network) past its lease, another client gets the lock, and the first one wakes and writes anyway. A monotonically increasing token issued with the lock lets the storage reject writes from older holders.
+      level: staff
+
+transactions-isolation:
+  title: Transactions and Isolation Levels
+  level: advanced
+  minutes: 25
+  summary: What ACID really promises, which anomalies each isolation level allows, and how transactions work — or don't — across services.
+  goals:
+    - text: Name the anomalies (dirty read, lost update, write skew, phantom)
+    - text: Map them to isolation levels
+    - text: Pick an approach for cross-service consistency
+  key_points:
+    - "Read committed (most defaults) prevents dirty reads/writes but allows lost updates and write skew."
+    - Snapshot isolation (Postgres repeatable read) gives each transaction a consistent snapshot; write skew is still possible.
+    - Serializable prevents all of them, via locks (2PL) or optimistic checks (SSI); costs throughput and retries.
+    - Fix lost updates with atomic updates (SET x = x + 1), SELECT … FOR UPDATE, or compare-and-set with a version column.
+    - Across services, two-phase commit blocks on coordinator failure; prefer sagas with compensations and the outbox pattern.
+  videos:
+    - {youtube_id: 5ZjhNTM8XU8, title: "Transactions: myths, surprises and opportunities", channel: "Martin Kleppmann"}
+    - {youtube_id: -_rdWB9hN1c, title: "Distributed Systems 7.1: Two-phase commit", channel: "Martin Kleppmann"}
+  further_reading:
+    - {title: "What are database isolation levels?", url: "https://bytebytego.com/guides/what-are-database-isolation-levels", source: ByteByteGo}
+  interview:
+    - q: Two doctors both go off call at the same moment and the rule says at least one must stay on call. How can that break under snapshot isolation?
+      a: Each transaction reads that two doctors are on call, decides it's safe, and removes itself — different rows, so no write conflict. Both commit and nobody is on call (write skew). Fix with serializable isolation or by locking the rows read (SELECT … FOR UPDATE).
+      level: advanced
+
+blob-storage:
+  title: Blob and Object Storage
+  level: intermediate
+  minutes: 15
+  summary: Store photos, videos, backups and logs cheaply and durably — how object stores work, and the upload/download patterns that keep big bytes off your servers.
+  goals:
+    - text: Know when to use object storage instead of a database
+    - text: Use pre-signed URLs, multipart upload and storage tiers
+  key_points:
+    - Object stores (S3, GCS) offer huge durability (erasure coding across zones) and flat key namespaces; metadata goes in a database.
+    - Clients upload and download directly with pre-signed URLs, so app servers never stream big files.
+    - Multipart upload makes large files resumable and parallel.
+    - Lifecycle rules move cold data to cheaper tiers; egress and request counts often dominate cost.
+    - Put a CDN in front for public or hot content.
+  further_reading:
+    - {title: "Types of databases", url: "https://bytebytego.com/guides/types-of-databases", source: ByteByteGo}
+  interview:
+    - q: How would users upload 2 GB videos without overloading your API servers?
+      a: The API authorises the upload and returns pre-signed multipart URLs; the client uploads parts directly to object storage in parallel, with retries per part, and the API records completion (or a storage event triggers processing).
+      level: intermediate

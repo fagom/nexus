@@ -1,0 +1,367 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    client:
+      kind: client
+      x: 0
+      y: 2.2
+      label: client
+      sub: SET x = 5
+    leader:
+      kind: server
+      x: 3.4
+      y: 2.2
+      label: leader
+      sub: term 7
+      lines:
+      - 'log: … x=4  x=5'
+      tags:
+      - text: leader
+        tone: amber
+    f1:
+      kind: server
+      x: 7
+      y: 0.4
+      label: follower 1
+      sub: zone b
+    f2:
+      kind: server
+      x: 7
+      y: 4
+      label: follower 2
+      sub: zone c
+      state: dead
+    note:
+      kind: note
+      x: 9.8
+      y: 2.2
+      label: 2 of 3 stored → committed
+  links:
+    a:
+      from: client
+      to: leader
+    b:
+      from: leader
+      to: f1
+      label: AppendEntries
+      both: true
+    c:
+      from: leader
+      to: f2
+      style: dashed
+  flows:
+  - route:
+    - a
+    kind: req
+    bounce: true
+    rate: 0.8
+  - route:
+    - b
+    kind: data
+    bounce: true
+    rate: 1
+goals:
+- text: Explain leader election and log replication in Raft
+  step: 2
+- text: Know where consensus is used and what it costs
+  step: 3
+steps:
+- short: Problem
+  chapter: setup
+  title: Which value did we agree on?
+  body:
+  - Three nodes must agree on a sequence of writes even when one crashes or messages are delayed.
+  scene:
+    entities:
+      client:
+        kind: client
+        x: 0
+        y: 2.2
+        label: client
+        sub: SET x = 5
+      leader:
+        kind: server
+        x: 3.4
+        y: 2.2
+        label: leader
+        sub: term 7
+        lines:
+        - 'log: … x=4  x=5'
+        tags:
+        - text: leader
+          tone: amber
+      f1:
+        kind: server
+        x: 7
+        y: 0.4
+        label: follower 1
+        sub: zone b
+      f2:
+        kind: server
+        x: 7
+        y: 4
+        label: follower 2
+        sub: zone c
+        state: dead
+    links:
+      a:
+        from: client
+        to: leader
+      b:
+        from: leader
+        to: f1
+        label: AppendEntries
+        both: true
+      c:
+        from: leader
+        to: f2
+        style: dashed
+    flows: []
+- short: Elect
+  chapter: technique
+  title: One leader at a time
+  body:
+  - Nodes vote for a leader in a numbered **term**. A node votes once per term, so two leaders can't both win the
+    same one.
+  scene:
+    entities:
+      client:
+        kind: client
+        x: 0
+        y: 2.2
+        label: client
+        sub: SET x = 5
+      leader:
+        kind: server
+        x: 3.4
+        y: 2.2
+        label: leader
+        sub: term 7
+        lines:
+        - 'log: … x=4  x=5'
+        tags:
+        - text: leader
+          tone: amber
+        state: hot
+      f1:
+        kind: server
+        x: 7
+        y: 0.4
+        label: follower 1
+        sub: zone b
+      f2:
+        kind: server
+        x: 7
+        y: 4
+        label: follower 2
+        sub: zone c
+        state: dead
+    links:
+      a:
+        from: client
+        to: leader
+      b:
+        from: leader
+        to: f1
+        label: AppendEntries
+        both: true
+      c:
+        from: leader
+        to: f2
+        style: dashed
+    flows:
+    - route:
+      - b
+      kind: ping
+    - route:
+      - c
+      kind: ping
+- short: Replicate
+  chapter: solution
+  title: The leader appends and copies
+  body:
+  - A client write goes to the leader, which sends the entry to its followers.
+  scene:
+    entities:
+      client:
+        kind: client
+        x: 0
+        y: 2.2
+        label: client
+        sub: SET x = 5
+      leader:
+        kind: server
+        x: 3.4
+        y: 2.2
+        label: leader
+        sub: term 7
+        lines:
+        - 'log: … x=4  x=5'
+        tags:
+        - text: leader
+          tone: amber
+      f1:
+        kind: server
+        x: 7
+        y: 0.4
+        label: follower 1
+        sub: zone b
+      f2:
+        kind: server
+        x: 7
+        y: 4
+        label: follower 2
+        sub: zone c
+        state: dead
+    links:
+      a:
+        from: client
+        to: leader
+      b:
+        from: leader
+        to: f1
+        label: AppendEntries
+        both: true
+      c:
+        from: leader
+        to: f2
+        style: dashed
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - b
+      kind: data
+    - route:
+      - c
+      kind: data
+- short: Commit
+  chapter: technique
+  title: Committed once a majority has it
+  body:
+  - With 2 of 3 copies stored, the write survives any single failure and the leader answers the client.
+  scene:
+    entities:
+      client:
+        kind: client
+        x: 0
+        y: 2.2
+        label: client
+        sub: SET x = 5
+      leader:
+        kind: server
+        x: 3.4
+        y: 2.2
+        label: leader
+        sub: term 7
+        lines:
+        - 'log: … x=4  x=5'
+        tags:
+        - text: leader
+          tone: amber
+      f1:
+        kind: server
+        x: 7
+        y: 0.4
+        label: follower 1
+        sub: zone b
+      f2:
+        kind: server
+        x: 7
+        y: 4
+        label: follower 2
+        sub: zone c
+        state: dead
+      note:
+        kind: note
+        x: 9.8
+        y: 2.2
+        label: 2 of 3 stored → committed
+        state: new
+    links:
+      a:
+        from: client
+        to: leader
+      b:
+        from: leader
+        to: f1
+        label: AppendEntries
+        both: true
+      c:
+        from: leader
+        to: f2
+        style: dashed
+    flows:
+    - route:
+      - a
+      kind: req
+      bounce: true
+    - route:
+      - b
+      kind: data
+      bounce: true
+- short: Failure
+  chapter: tradeoff
+  title: Lose the majority, stop writing
+  body:
+  - If two of three nodes are unreachable, the survivor cannot make progress. That is the price of never diverging.
+  callout:
+    kind: interview
+    text: Use a proven implementation (etcd, ZooKeeper) for leader election, config and locks. Don't write your
+      own.
+  scene:
+    entities:
+      client:
+        kind: client
+        x: 0
+        y: 2.2
+        label: client
+        sub: SET x = 5
+      leader:
+        kind: server
+        x: 3.4
+        y: 2.2
+        label: leader
+        sub: term 7
+        lines:
+        - 'log: … x=4  x=5'
+        tags:
+        - text: leader
+          tone: amber
+      f1:
+        kind: server
+        x: 7
+        y: 0.4
+        label: follower 1
+        sub: zone b
+        state: dead
+      f2:
+        kind: server
+        x: 7
+        y: 4
+        label: follower 2
+        sub: zone c
+        state: dead
+      note:
+        kind: note
+        x: 9.8
+        y: 2.2
+        label: 2 of 3 stored → committed
+    links:
+      a:
+        from: client
+        to: leader
+      b:
+        from: leader
+        to: f1
+        label: AppendEntries
+        both: true
+      c:
+        from: leader
+        to: f2
+        style: dashed
+    flows:
+    - route:
+      - a
+      kind: req

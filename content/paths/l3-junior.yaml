@@ -1,0 +1,135 @@
+# Learning path. Generated once, then hand-edited freely.
+title: Junior engineer (L3)
+level: L3
+summary: 'The building blocks: how requests flow, scaling a web app, databases and caches, plus the coding fundamentals.'
+expectations:
+- 'Solid coding: easy and some medium problems, clean code, tests in mind.'
+- System design is light or absent; when asked, explain a simple web app end to end.
+- Know what a load balancer, cache, database index and queue are for.
+items:
+- kind: lesson
+  ref: system-design/foundations/request-lifecycle
+  week: 1
+- kind: lesson
+  ref: system-design/foundations/latency-throughput
+  week: 1
+- kind: lesson
+  ref: system-design/foundations/napkin-math
+  week: 1
+- kind: lesson
+  ref: dsa/foundations/big-o
+  week: 1
+- kind: problem
+  ref: two-sum
+  week: 1
+- kind: lesson
+  ref: system-design/foundations/networking-protocols
+  week: 1
+- kind: milestone
+  ref: week-1
+  week: 1
+  note: End of week 1 — review anything marked shaky.
+- kind: lesson
+  ref: system-design/scaling/vertical-horizontal
+  week: 2
+- kind: lesson
+  ref: system-design/scaling/load-balancing
+  week: 2
+- kind: problem
+  ref: contains-duplicate
+  week: 2
+- kind: lesson
+  ref: system-design/scaling/stateless-services
+  week: 2
+- kind: lesson
+  ref: system-design/scaling/caching
+  week: 2
+- kind: milestone
+  ref: week-2
+  week: 2
+  note: End of week 2 — review anything marked shaky.
+- kind: lesson
+  ref: system-design/scaling/cdn
+  week: 3
+- kind: lesson
+  ref: dsa/arrays-hashing/frequency-grouping
+  week: 3
+- kind: problem
+  ref: valid-anagram
+  week: 3
+- kind: lesson
+  ref: system-design/data/sql-vs-nosql
+  week: 3
+- kind: lesson
+  ref: system-design/data/indexes
+  week: 3
+- kind: lesson
+  ref: system-design/data/replication
+  week: 3
+- kind: lesson
+  ref: dsa/two-pointers/opposite-ends
+  week: 3
+- kind: problem
+  ref: valid-palindrome
+  week: 3
+- kind: milestone
+  ref: week-3
+  week: 3
+  note: End of week 3 — review anything marked shaky.
+- kind: lesson
+  ref: system-design/communication/api-styles
+  week: 4
+- kind: lesson
+  ref: system-design/communication/message-queues
+  week: 4
+- kind: lesson
+  ref: system-design/interview-craft/sd-framework
+  week: 4
+- kind: lesson
+  ref: dsa/foundations/arrays-memory
+  week: 4
+- kind: problem
+  ref: move-zeroes
+  week: 4
+- kind: lesson
+  ref: system-design/interview-craft/estimation-drill
+  week: 4
+- kind: milestone
+  ref: week-4
+  week: 4
+  note: End of week 4 — review anything marked shaky.
+- kind: lesson
+  ref: system-design/case-studies/url-shortener
+  week: 5
+- kind: lesson
+  ref: ai-system-design/ml-foundations/what-is-ml
+  week: 5
+- kind: lesson
+  ref: dsa/sliding-window/variable-window
+  week: 5
+- kind: problem
+  ref: best-time-to-buy-sell
+  week: 5
+- kind: lesson
+  ref: ai-system-design/ml-foundations/training-loop
+  week: 5
+- kind: milestone
+  ref: week-5
+  week: 5
+  note: End of week 5 — review anything marked shaky.
+- kind: lesson
+  ref: ai-system-design/ml-foundations/generalization
+  week: 6
+- kind: lesson
+  ref: ai-system-design/ml-foundations/eval-metrics
+  week: 6
+- kind: lesson
+  ref: dsa/stacks-queues/stacks
+  week: 6
+- kind: problem
+  ref: valid-parentheses
+  week: 6
+- kind: milestone
+  ref: week-6
+  week: 6
+  note: Path complete — run a full mock interview loop.

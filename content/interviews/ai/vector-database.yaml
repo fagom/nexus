@@ -1,0 +1,47 @@
+kind: ai-system-design
+title: Design a billion-scale vector database
+level: L5–L7
+lesson: ai-system-design/llm-platform/vector-db-at-scale
+prompt: Design a service for similarity search over a billion embeddings with metadata filters and live updates.
+scope_notes:
+- Recall above 95%.
+- Tens of milliseconds.
+- Many tenants.
+rubric:
+- id: index
+  title: Index choice and memory
+  weight: 1.5
+  must_mention:
+  - memory arithmetic
+  - HNSW, IVF-PQ or disk graph
+  - rescoring
+- id: sharding
+  title: Sharding and tenancy
+  weight: 1.0
+  must_mention:
+  - scatter-gather
+  - tenant partitioning
+  - replicas
+- id: updates
+  title: Writes and deletes
+  weight: 1.25
+  must_mention:
+  - mutable segment
+  - compaction
+  - tombstones
+  - durability log
+- id: filtering
+  title: Filtering
+  weight: 1.25
+  must_mention:
+  - pre versus post filter
+  - selectivity planning
+- id: lifecycle
+  title: Model changes and quality
+  weight: 1.0
+  must_mention:
+  - re-embedding and dual index
+  - recall monitoring
+reference_answer: Quantised codes in memory and full vectors on SSD; new writes in a small mutable index merged into immutable
+  segments; a router plans filters and fans out to shards; monitor recall against exact search and rebuild alongside when
+  the embedding model changes.

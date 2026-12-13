@@ -1,0 +1,377 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    r:
+      kind: note
+      x: 0
+      y: 0
+      label: 1 · requirements
+      sub: 5–8 min
+    e:
+      kind: note
+      x: 2.8
+      y: 0
+      label: 2 · estimates
+      sub: 3–5 min
+    a:
+      kind: note
+      x: 5.6
+      y: 0
+      label: 3 · API
+      sub: 3–5 min
+    d:
+      kind: note
+      x: 8.4
+      y: 0
+      label: 4 · data model
+      sub: 3–5 min
+    h:
+      kind: note
+      x: 8.4
+      y: 3
+      label: 5 · high-level design
+      sub: 10 min
+    dd:
+      kind: note
+      x: 4.2
+      y: 3
+      label: 6 · deep dives
+      sub: 15–20 min
+    w:
+      kind: note
+      x: 0
+      y: 3
+      label: 7 · wrap-up
+      sub: risks · next steps
+  links:
+    l1:
+      from: r
+      to: e
+    l2:
+      from: e
+      to: a
+    l3:
+      from: a
+      to: d
+    l4:
+      from: d
+      to: h
+    l5:
+      from: h
+      to: dd
+    l6:
+      from: dd
+      to: w
+  flows:
+  - route:
+    - l1
+    - l2
+    - l3
+    - l4
+    - l5
+    - l6
+    kind: req
+    rate: 0.6
+goals:
+- text: Run the interview in clear phases
+  step: 2
+- text: Spend time where the signal is
+  step: 4
+steps:
+- short: Scope
+  chapter: setup
+  title: Start with requirements
+  body:
+  - Spend about five minutes agreeing what it must do, what it need not, and the targets for scale, latency and
+    availability.
+  scene:
+    entities:
+      r:
+        kind: note
+        x: 0
+        y: 0
+        label: 1 · requirements
+        sub: 5–8 min
+    links: {}
+    flows: []
+- short: Numbers
+  chapter: technique
+  title: Estimate only what decides something
+  body:
+  - Peak requests, storage growth, bandwidth. Say what each number implies.
+  scene:
+    entities:
+      r:
+        kind: note
+        x: 0
+        y: 0
+        label: 1 · requirements
+        sub: 5–8 min
+      e:
+        kind: note
+        x: 2.8
+        y: 0
+        label: 2 · estimates
+        sub: 3–5 min
+        state: new
+    links:
+      l1:
+        from: r
+        to: e
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Contract
+  chapter: technique
+  title: API and data model
+  body:
+  - A few endpoints and the main records with their access patterns. This pins down the design.
+  scene:
+    entities:
+      r:
+        kind: note
+        x: 0
+        y: 0
+        label: 1 · requirements
+        sub: 5–8 min
+      e:
+        kind: note
+        x: 2.8
+        y: 0
+        label: 2 · estimates
+        sub: 3–5 min
+      a:
+        kind: note
+        x: 5.6
+        y: 0
+        label: 3 · API
+        sub: 3–5 min
+        state: new
+      d:
+        kind: note
+        x: 8.4
+        y: 0
+        label: 4 · data model
+        sub: 3–5 min
+        state: new
+    links:
+      l1:
+        from: r
+        to: e
+      l2:
+        from: e
+        to: a
+      l3:
+        from: a
+        to: d
+    flows:
+    - route:
+      - l1
+      - l2
+      - l3
+      kind: req
+- short: Boxes
+  chapter: solution
+  title: High-level design
+  body:
+  - Draw the path of a write and of a read, end to end, before optimising anything.
+  scene:
+    entities:
+      r:
+        kind: note
+        x: 0
+        y: 0
+        label: 1 · requirements
+        sub: 5–8 min
+      e:
+        kind: note
+        x: 2.8
+        y: 0
+        label: 2 · estimates
+        sub: 3–5 min
+      a:
+        kind: note
+        x: 5.6
+        y: 0
+        label: 3 · API
+        sub: 3–5 min
+      d:
+        kind: note
+        x: 8.4
+        y: 0
+        label: 4 · data model
+        sub: 3–5 min
+      h:
+        kind: note
+        x: 8.4
+        y: 3
+        label: 5 · high-level design
+        sub: 10 min
+        state: new
+    links:
+      l1:
+        from: r
+        to: e
+      l2:
+        from: e
+        to: a
+      l3:
+        from: a
+        to: d
+      l4:
+        from: d
+        to: h
+    flows:
+    - route:
+      - l1
+      - l2
+      - l3
+      - l4
+      kind: req
+- short: Depth
+  chapter: insight
+  title: Where the interview is decided
+  body:
+  - 'Pick the riskiest parts and go deep: bottlenecks, failure, consistency. At senior levels you choose them.'
+  scene:
+    entities:
+      r:
+        kind: note
+        x: 0
+        y: 0
+        label: 1 · requirements
+        sub: 5–8 min
+      e:
+        kind: note
+        x: 2.8
+        y: 0
+        label: 2 · estimates
+        sub: 3–5 min
+      a:
+        kind: note
+        x: 5.6
+        y: 0
+        label: 3 · API
+        sub: 3–5 min
+      d:
+        kind: note
+        x: 8.4
+        y: 0
+        label: 4 · data model
+        sub: 3–5 min
+      h:
+        kind: note
+        x: 8.4
+        y: 3
+        label: 5 · high-level design
+        sub: 10 min
+      dd:
+        kind: note
+        x: 4.2
+        y: 3
+        label: 6 · deep dives
+        sub: 15–20 min
+        state: hot
+    links:
+      l1:
+        from: r
+        to: e
+      l2:
+        from: e
+        to: a
+      l3:
+        from: a
+        to: d
+      l4:
+        from: d
+        to: h
+      l5:
+        from: h
+        to: dd
+    flows:
+    - route:
+      - l5
+      kind: req
+- short: Wrap
+  chapter: recap
+  title: Summarise and be honest
+  body:
+  - Restate the trade-offs, what you would do next and what could break.
+  callout:
+    kind: interview
+    text: 'Keep checking in: "I''d go deeper on fan-out next, unless you prefer storage."'
+  scene:
+    entities:
+      r:
+        kind: note
+        x: 0
+        y: 0
+        label: 1 · requirements
+        sub: 5–8 min
+      e:
+        kind: note
+        x: 2.8
+        y: 0
+        label: 2 · estimates
+        sub: 3–5 min
+      a:
+        kind: note
+        x: 5.6
+        y: 0
+        label: 3 · API
+        sub: 3–5 min
+      d:
+        kind: note
+        x: 8.4
+        y: 0
+        label: 4 · data model
+        sub: 3–5 min
+      h:
+        kind: note
+        x: 8.4
+        y: 3
+        label: 5 · high-level design
+        sub: 10 min
+      dd:
+        kind: note
+        x: 4.2
+        y: 3
+        label: 6 · deep dives
+        sub: 15–20 min
+      w:
+        kind: note
+        x: 0
+        y: 3
+        label: 7 · wrap-up
+        sub: risks · next steps
+        state: new
+    links:
+      l1:
+        from: r
+        to: e
+      l2:
+        from: e
+        to: a
+      l3:
+        from: a
+        to: d
+      l4:
+        from: d
+        to: h
+      l5:
+        from: h
+        to: dd
+      l6:
+        from: dd
+        to: w
+    flows:
+    - route:
+      - l1
+      - l2
+      - l3
+      - l4
+      - l5
+      - l6
+      kind: req
+      rate: 0.6

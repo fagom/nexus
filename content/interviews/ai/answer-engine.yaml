@@ -1,0 +1,50 @@
+kind: ai-system-design
+title: Design an AI answer engine
+level: L5–L7
+lesson: ai-system-design/llm-platform/ai-answer-search
+prompt: Design a product that answers questions from the web with citations.
+scope_notes:
+- First words within about a second.
+- Fresh events must be covered.
+- Pages may be spam or contain instructions.
+rubric:
+- id: retrieval
+  title: Retrieval
+  weight: 1.5
+  must_mention:
+  - query rewriting
+  - hybrid search
+  - freshness path
+  - reranking
+- id: generation
+  title: Grounded generation
+  weight: 1.25
+  must_mention:
+  - cite passage ids
+  - say when unsupported
+  - streaming
+- id: latency
+  title: Latency and cost
+  weight: 1.25
+  must_mention:
+  - parallel deadlines
+  - caching
+  - model routing
+  staff_signals:
+  - cost per query
+- id: safety
+  title: Safety
+  weight: 1.0
+  must_mention:
+  - prompt injection
+  - output link restrictions
+  - content policy
+- id: eval
+  title: Evaluation
+  weight: 1.0
+  must_mention:
+  - citation support rate
+  - retrieval recall
+  - online satisfaction
+reference_answer: Rewrite the question, retrieve in parallel from lexical, vector and fresh indexes, rerank to a few passages,
+  generate a streamed cited answer, verify claims and links, cache where safe and fall back to plain results when unsure.

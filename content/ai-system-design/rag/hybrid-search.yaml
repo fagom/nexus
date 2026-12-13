@@ -1,0 +1,341 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    q:
+      kind: user
+      x: 0
+      y: 2.2
+      label: query
+      sub: '"ERR_QUOTA_429 meaning"'
+    bm25:
+      kind: search
+      x: 3.4
+      y: 0.4
+      label: BM25 index
+      sub: exact tokens
+    vec:
+      kind: vectordb
+      x: 3.4
+      y: 4
+      label: vector index
+      sub: meaning
+    rrf:
+      kind: service
+      x: 6.6
+      y: 2.2
+      label: RRF fusion
+      sub: Σ 1/(60 + rank)
+    rr:
+      kind: reranker
+      x: 9.4
+      y: 2.2
+      label: reranker
+      sub: top 50 → 8
+    llm:
+      kind: llm
+      x: 12
+      y: 2.2
+      label: LLM
+  links:
+    a:
+      from: q
+      to: bm25
+    b:
+      from: q
+      to: vec
+    c:
+      from: bm25
+      to: rrf
+    d:
+      from: vec
+      to: rrf
+    e:
+      from: rrf
+      to: rr
+    f:
+      from: rr
+      to: llm
+  flows:
+  - route:
+    - a
+    - c
+    - e
+    - f
+    kind: req
+    rate: 0.8
+  - route:
+    - b
+    - d
+    kind: req
+    rate: 0.8
+goals:
+- text: Know where BM25 beats embeddings and vice versa
+  step: 2
+- text: Fuse rankings with reciprocal rank fusion
+  step: 3
+steps:
+- short: Two
+  chapter: setup
+  title: Words and meaning
+  body:
+  - Keyword search finds exact terms and codes. Vector search finds paraphrases.
+  scene:
+    entities:
+      q:
+        kind: user
+        x: 0
+        y: 2.2
+        label: query
+        sub: '"ERR_QUOTA_429 meaning"'
+      bm25:
+        kind: search
+        x: 3.4
+        y: 0.4
+        label: BM25 index
+        sub: exact tokens
+      vec:
+        kind: vectordb
+        x: 3.4
+        y: 4
+        label: vector index
+        sub: meaning
+    links:
+      a:
+        from: q
+        to: bm25
+      b:
+        from: q
+        to: vec
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - b
+      kind: req
+- short: Miss
+  chapter: problem
+  title: Each fails where the other works
+  body:
+  - An error code means nothing to an embedding; a synonym means nothing to keyword matching.
+  scene:
+    entities:
+      q:
+        kind: user
+        x: 0
+        y: 2.2
+        label: query
+        sub: '"ERR_QUOTA_429 meaning"'
+      bm25:
+        kind: search
+        x: 3.4
+        y: 0.4
+        label: BM25 index
+        sub: exact tokens
+        state: hot
+      vec:
+        kind: vectordb
+        x: 3.4
+        y: 4
+        label: vector index
+        sub: meaning
+        state: hot
+    links:
+      a:
+        from: q
+        to: bm25
+      b:
+        from: q
+        to: vec
+    flows: []
+- short: Fuse
+  chapter: solution
+  title: Reciprocal rank fusion
+  body:
+  - Add 1/(k + rank) from each list. It needs no comparable scores.
+  scene:
+    entities:
+      q:
+        kind: user
+        x: 0
+        y: 2.2
+        label: query
+        sub: '"ERR_QUOTA_429 meaning"'
+      bm25:
+        kind: search
+        x: 3.4
+        y: 0.4
+        label: BM25 index
+        sub: exact tokens
+      vec:
+        kind: vectordb
+        x: 3.4
+        y: 4
+        label: vector index
+        sub: meaning
+      rrf:
+        kind: service
+        x: 6.6
+        y: 2.2
+        label: RRF fusion
+        sub: Σ 1/(60 + rank)
+        state: new
+    links:
+      a:
+        from: q
+        to: bm25
+      b:
+        from: q
+        to: vec
+      c:
+        from: bm25
+        to: rrf
+      d:
+        from: vec
+        to: rrf
+    flows:
+    - route:
+      - a
+      - c
+      kind: data
+    - route:
+      - b
+      - d
+      kind: data
+- short: Rerank
+  chapter: technique
+  title: Order the shortlist properly
+  body:
+  - A cross-encoder reads query and passage together for the top few dozen.
+  scene:
+    entities:
+      q:
+        kind: user
+        x: 0
+        y: 2.2
+        label: query
+        sub: '"ERR_QUOTA_429 meaning"'
+      bm25:
+        kind: search
+        x: 3.4
+        y: 0.4
+        label: BM25 index
+        sub: exact tokens
+      vec:
+        kind: vectordb
+        x: 3.4
+        y: 4
+        label: vector index
+        sub: meaning
+      rrf:
+        kind: service
+        x: 6.6
+        y: 2.2
+        label: RRF fusion
+        sub: Σ 1/(60 + rank)
+      rr:
+        kind: reranker
+        x: 9.4
+        y: 2.2
+        label: reranker
+        sub: top 50 → 8
+        state: new
+    links:
+      a:
+        from: q
+        to: bm25
+      b:
+        from: q
+        to: vec
+      c:
+        from: bm25
+        to: rrf
+      d:
+        from: vec
+        to: rrf
+      e:
+        from: rrf
+        to: rr
+    flows:
+    - route:
+      - a
+      - c
+      - e
+      kind: req
+    - route:
+      - b
+      - d
+      - e
+      kind: req
+- short: Answer
+  chapter: tradeoff
+  title: Give the model the best few
+  body:
+  - More passages add cost and distraction.
+  callout:
+    kind: interview
+    text: 'Say when you would skip the reranker: tight latency and easy queries.'
+  scene:
+    entities:
+      q:
+        kind: user
+        x: 0
+        y: 2.2
+        label: query
+        sub: '"ERR_QUOTA_429 meaning"'
+      bm25:
+        kind: search
+        x: 3.4
+        y: 0.4
+        label: BM25 index
+        sub: exact tokens
+      vec:
+        kind: vectordb
+        x: 3.4
+        y: 4
+        label: vector index
+        sub: meaning
+      rrf:
+        kind: service
+        x: 6.6
+        y: 2.2
+        label: RRF fusion
+        sub: Σ 1/(60 + rank)
+      rr:
+        kind: reranker
+        x: 9.4
+        y: 2.2
+        label: reranker
+        sub: top 50 → 8
+      llm:
+        kind: llm
+        x: 12
+        y: 2.2
+        label: LLM
+        state: new
+    links:
+      a:
+        from: q
+        to: bm25
+      b:
+        from: q
+        to: vec
+      c:
+        from: bm25
+        to: rrf
+      d:
+        from: vec
+        to: rrf
+      e:
+        from: rrf
+        to: rr
+      f:
+        from: rr
+        to: llm
+    flows:
+    - route:
+      - a
+      - c
+      - e
+      - f
+      kind: req

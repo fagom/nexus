@@ -1,0 +1,676 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    act:
+      kind: client
+      x: 0.0
+      y: 2.5
+      label: action
+    rules:
+      kind: guardrail
+      x: 3.5
+      y: 2.5
+      label: rules + reputation
+    model:
+      kind: llm
+      x: 7.0
+      y: 2.5
+      label: real-time model
+    feat:
+      kind: cache
+      x: 7.0
+      y: 0.0
+      label: velocity features
+    dec:
+      kind: service
+      x: 10.5
+      y: 2.5
+      label: decision
+    graph:
+      kind: db
+      x: 7.0
+      y: 5.4
+      label: graph analysis
+    human:
+      kind: client
+      x: 14.0
+      y: 2.5
+      label: reviewers
+    log:
+      kind: stream
+      x: 10.5
+      y: 5.4
+      label: event log
+  links:
+    a:
+      from: act
+      to: rules
+    b:
+      from: rules
+      to: model
+    c:
+      from: feat
+      to: model
+    d:
+      from: model
+      to: dec
+    e:
+      from: dec
+      to: human
+      style: dashed
+      label: uncertain
+    f:
+      from: dec
+      to: log
+    g:
+      from: log
+      to: graph
+    h:
+      from: graph
+      to: rules
+      style: dashed
+      label: clusters
+    i:
+      from: human
+      to: rules
+      style: dashed
+      label: labels
+  flows: []
+title: Spam and Bot Detection
+level: staff
+minutes: 40
+summary: Adversarial classification at scale — layered defences, graded actions, graph signals and honest measurement.
+key_points:
+- Tiny false-positive rates still hurt many people.
+- Friction and reach limits before bans.
+- Behaviour and graph features are harder to fake than content.
+- Hold out or review a random slice to measure precision.
+- Shadow new rules before enforcing.
+interview:
+- q: Why not simply block above a threshold?
+  a: Errors are costly and uneven; graded friction recovers legitimate users.
+  level: advanced
+- q: How do you know blocks were right?
+  a: Appeals, random review and a tiny holdout.
+  level: advanced
+further_reading:
+- title: 'PinSage: graph convolutional networks for web-scale recommendation'
+  url: https://arxiv.org/abs/1806.01973
+  source: arXiv
+- title: 'TwHIN: Embedding the Twitter Heterogeneous Information Network'
+  url: https://arxiv.org/abs/2202.05387
+  source: arXiv
+goals:
+- text: Layer cheap and expensive detection
+  step: 2
+- text: Match the action to the confidence
+  step: 4
+- text: Measure precision when blocking hides the truth
+  step: 6
+steps:
+- short: Adversary
+  chapter: setup
+  title: They react to what you do
+  body:
+  - Scores, actions and data all shift once you act.
+  scene:
+    entities:
+      act:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: action
+      dec:
+        kind: service
+        x: 10.5
+        y: 2.5
+        label: decision
+    links: {}
+    flows: []
+- short: Layers
+  chapter: solution
+  title: Cheap filters first
+  body:
+  - Known bad signals are refused at once; the model judges the rest with velocity features.
+  changes:
+  - + rules then model
+  scene:
+    entities:
+      act:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: action
+      rules:
+        kind: guardrail
+        x: 3.5
+        y: 2.5
+        label: rules + reputation
+        state: new
+      model:
+        kind: llm
+        x: 7.0
+        y: 2.5
+        label: real-time model
+        state: new
+      feat:
+        kind: cache
+        x: 7.0
+        y: 0.0
+        label: velocity features
+        state: new
+      dec:
+        kind: service
+        x: 10.5
+        y: 2.5
+        label: decision
+    links:
+      a:
+        from: act
+        to: rules
+      b:
+        from: rules
+        to: model
+      c:
+        from: feat
+        to: model
+      d:
+        from: model
+        to: dec
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      kind: req
+    - route:
+      - c
+      kind: data
+- short: Actions
+  chapter: technique
+  title: Friction, not just bans
+  body:
+  - Allow, limit reach, challenge, hold or suspend according to confidence.
+  scene:
+    entities:
+      act:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: action
+      rules:
+        kind: guardrail
+        x: 3.5
+        y: 2.5
+        label: rules + reputation
+      model:
+        kind: llm
+        x: 7.0
+        y: 2.5
+        label: real-time model
+      feat:
+        kind: cache
+        x: 7.0
+        y: 0.0
+        label: velocity features
+      dec:
+        kind: service
+        x: 10.5
+        y: 2.5
+        label: decision
+        tags:
+        - text: graded
+          tone: amber
+    links:
+      a:
+        from: act
+        to: rules
+      b:
+        from: rules
+        to: model
+      c:
+        from: feat
+        to: model
+      d:
+        from: model
+        to: dec
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      kind: req
+- short: Graph
+  chapter: technique
+  title: Rings look normal alone
+  body:
+  - Shared devices and behaviour reveal coordinated groups.
+  scene:
+    entities:
+      act:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: action
+      rules:
+        kind: guardrail
+        x: 3.5
+        y: 2.5
+        label: rules + reputation
+      model:
+        kind: llm
+        x: 7.0
+        y: 2.5
+        label: real-time model
+      feat:
+        kind: cache
+        x: 7.0
+        y: 0.0
+        label: velocity features
+      dec:
+        kind: service
+        x: 10.5
+        y: 2.5
+        label: decision
+      graph:
+        kind: db
+        x: 7.0
+        y: 5.4
+        label: graph analysis
+        state: new
+      log:
+        kind: stream
+        x: 10.5
+        y: 5.4
+        label: event log
+        state: new
+    links:
+      a:
+        from: act
+        to: rules
+      b:
+        from: rules
+        to: model
+      c:
+        from: feat
+        to: model
+      d:
+        from: model
+        to: dec
+      f:
+        from: dec
+        to: log
+      g:
+        from: log
+        to: graph
+      h:
+        from: graph
+        to: rules
+        style: dashed
+        label: clusters
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      - f
+      kind: req
+    - route:
+      - g
+      - h
+      kind: data
+- short: Review
+  chapter: technique
+  title: People on the hard cases
+  body:
+  - Their verdicts and appeals become labels.
+  scene:
+    entities:
+      act:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: action
+      rules:
+        kind: guardrail
+        x: 3.5
+        y: 2.5
+        label: rules + reputation
+      model:
+        kind: llm
+        x: 7.0
+        y: 2.5
+        label: real-time model
+      feat:
+        kind: cache
+        x: 7.0
+        y: 0.0
+        label: velocity features
+      dec:
+        kind: service
+        x: 10.5
+        y: 2.5
+        label: decision
+      graph:
+        kind: db
+        x: 7.0
+        y: 5.4
+        label: graph analysis
+      human:
+        kind: client
+        x: 14.0
+        y: 2.5
+        label: reviewers
+        state: new
+      log:
+        kind: stream
+        x: 10.5
+        y: 5.4
+        label: event log
+    links:
+      a:
+        from: act
+        to: rules
+      b:
+        from: rules
+        to: model
+      c:
+        from: feat
+        to: model
+      d:
+        from: model
+        to: dec
+      e:
+        from: dec
+        to: human
+        style: dashed
+        label: uncertain
+      f:
+        from: dec
+        to: log
+      g:
+        from: log
+        to: graph
+      h:
+        from: graph
+        to: rules
+        style: dashed
+        label: clusters
+      i:
+        from: human
+        to: rules
+        style: dashed
+        label: labels
+    flows:
+    - route:
+      - e
+      - i
+      kind: data
+- short: Blind
+  chapter: problem
+  title: Blocked actions teach nothing
+  body:
+  - Review a random slice to know your real precision.
+  callout:
+    kind: warning
+    text: User reports can be weaponised against victims.
+  scene:
+    entities:
+      act:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: action
+      rules:
+        kind: guardrail
+        x: 3.5
+        y: 2.5
+        label: rules + reputation
+      model:
+        kind: llm
+        x: 7.0
+        y: 2.5
+        label: real-time model
+      feat:
+        kind: cache
+        x: 7.0
+        y: 0.0
+        label: velocity features
+      dec:
+        kind: service
+        x: 10.5
+        y: 2.5
+        label: decision
+        state: hot
+      graph:
+        kind: db
+        x: 7.0
+        y: 5.4
+        label: graph analysis
+      human:
+        kind: client
+        x: 14.0
+        y: 2.5
+        label: reviewers
+      log:
+        kind: stream
+        x: 10.5
+        y: 5.4
+        label: event log
+    links:
+      a:
+        from: act
+        to: rules
+      b:
+        from: rules
+        to: model
+      c:
+        from: feat
+        to: model
+      d:
+        from: model
+        to: dec
+      e:
+        from: dec
+        to: human
+        style: dashed
+        label: uncertain
+      f:
+        from: dec
+        to: log
+      g:
+        from: log
+        to: graph
+      h:
+        from: graph
+        to: rules
+        style: dashed
+        label: clusters
+      i:
+        from: human
+        to: rules
+        style: dashed
+        label: labels
+    flows:
+    - route:
+      - e
+      kind: data
+- short: Adapt
+  chapter: tradeoff
+  title: Attackers probe thresholds
+  body:
+  - Shadow new rules, ramp, and watch for sudden shifts.
+  scene:
+    entities:
+      act:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: action
+      rules:
+        kind: guardrail
+        x: 3.5
+        y: 2.5
+        label: rules + reputation
+        state: hot
+      model:
+        kind: llm
+        x: 7.0
+        y: 2.5
+        label: real-time model
+      feat:
+        kind: cache
+        x: 7.0
+        y: 0.0
+        label: velocity features
+      dec:
+        kind: service
+        x: 10.5
+        y: 2.5
+        label: decision
+      graph:
+        kind: db
+        x: 7.0
+        y: 5.4
+        label: graph analysis
+      human:
+        kind: client
+        x: 14.0
+        y: 2.5
+        label: reviewers
+      log:
+        kind: stream
+        x: 10.5
+        y: 5.4
+        label: event log
+    links:
+      a:
+        from: act
+        to: rules
+      b:
+        from: rules
+        to: model
+      c:
+        from: feat
+        to: model
+      d:
+        from: model
+        to: dec
+      e:
+        from: dec
+        to: human
+        style: dashed
+        label: uncertain
+      f:
+        from: dec
+        to: log
+      g:
+        from: log
+        to: graph
+      h:
+        from: graph
+        to: rules
+        style: dashed
+        label: clusters
+      i:
+        from: human
+        to: rules
+        style: dashed
+        label: labels
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      kind: req
+- short: Outage
+  chapter: insight
+  title: Features disappear
+  body:
+  - Fail open with tight rate limits rather than blocking everyone.
+  callout:
+    kind: staff
+    text: Report prevalence users see, alongside appeal overturns.
+  scene:
+    entities:
+      act:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: action
+      rules:
+        kind: guardrail
+        x: 3.5
+        y: 2.5
+        label: rules + reputation
+      model:
+        kind: llm
+        x: 7.0
+        y: 2.5
+        label: real-time model
+      feat:
+        kind: cache
+        x: 7.0
+        y: 0.0
+        label: velocity features
+        state: dead
+      dec:
+        kind: service
+        x: 10.5
+        y: 2.5
+        label: decision
+      graph:
+        kind: db
+        x: 7.0
+        y: 5.4
+        label: graph analysis
+      human:
+        kind: client
+        x: 14.0
+        y: 2.5
+        label: reviewers
+      log:
+        kind: stream
+        x: 10.5
+        y: 5.4
+        label: event log
+    links:
+      a:
+        from: act
+        to: rules
+      b:
+        from: rules
+        to: model
+      c:
+        from: feat
+        to: model
+      d:
+        from: model
+        to: dec
+      e:
+        from: dec
+        to: human
+        style: dashed
+        label: uncertain
+      f:
+        from: dec
+        to: log
+      g:
+        from: log
+        to: graph
+      h:
+        from: graph
+        to: rules
+        style: dashed
+        label: clusters
+      i:
+        from: human
+        to: rules
+        style: dashed
+        label: labels
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      kind: req

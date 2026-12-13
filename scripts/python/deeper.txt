@@ -1,0 +1,239 @@
+# Deeper Python.
+=== iterators-and-generators
+title: Iterators and Generators
+level: intermediate
+minutes: 30
+summary: The iteration protocol, yield, lazy pipelines and itertools.
+goal: Write generators that stream data
+goal: Compose lazy pipelines
+kp: An iterator yields values once; an iterable can give you a new iterator.
+kp: yield pauses a function and keeps its local state.
+kp: Lazy pipelines process large inputs in constant memory.
+qa: Why did my generator give nothing the second time? || It was already exhausted. Create a new one, or keep a list if you need to reread.
+qa: When is a generator the right tool? || When data is large or endless, or the consumer may stop early.
+ref: itertools | https://docs.python.org/3/library/itertools.html | python.org
+flow: dataset:source > service:generator > service:generator > note:consumer
+> Protocol | setup | next until StopIteration
+A `for` loop calls `iter` once and `next` until the iterator is exhausted.
+> Yield | technique | Pause and resume
+A function with `yield` returns a generator that runs only as values are pulled.
+> Pipeline | insight | Nothing runs until asked
+Chain generators and each item flows through all stages before the next is read.
+--- md
+## Generators
+
+`yield` hands back a value and suspends. State lives in the function's local variables.
+
+## itertools
+
+`islice`, `chain`, `groupby`, `accumulate`, `batched` and `count` cover common streaming shapes. `groupby` groups only adjacent items, so sort first if needed.
+--- lab
+# %% [lab] 25 | Lazy pipelines
+# %%
+def numbers():
+    n = 0
+    while True:
+        print("producing", n)
+        yield n
+        n += 1
+
+from itertools import islice
+evens = (n for n in numbers() if n % 2 == 0)
+list(islice(evens, 3))
+# %%
+from itertools import accumulate, batched
+list(batched("abcdefg", 3)), list(accumulate([3, 1, 4, 1]))
+# %% [task] A moving average stream
+# Write the generator `moving_average(values, k)` yielding the average of the last `k` values, starting
+# once `k` values have arrived. It must work on an endless input.
+# %% [starter]
+def moving_average(values, k):
+    yield from values
+# %% [hint]
+# `collections.deque(maxlen=k)` keeps exactly the last `k`.
+# %% [solution]
+from collections import deque
+
+def moving_average(values, k):
+    window = deque(maxlen=k)
+    for v in values:
+        window.append(v)
+        if len(window) == k:
+            yield sum(window) / k
+# %% [check]
+from itertools import count, islice
+assert list(moving_average([1, 2, 3, 4], 2)) == [1.5, 2.5, 3.5]
+assert list(islice(moving_average(count(), 3), 3)) == [1, 2, 3], "It must not read the whole input first"
+assert list(moving_average([1], 2)) == []
+=== decorators
+title: Decorators and Context Managers
+level: intermediate
+minutes: 30
+summary: Wrap functions to add behaviour, decorators with arguments, and writing your own context managers.
+goal: Write a decorator that keeps the wrapped function's identity
+goal: Build a context manager with contextlib
+kp: A decorator is a function that takes a function and returns one.
+kp: functools.wraps keeps the name and docstring.
+kp: A generator with one yield makes a context manager.
+qa: How does a decorator with arguments work? || It is a function returning a decorator: three levels, arguments, then function, then call.
+qa: Name a decorator you use for performance. || functools.cache, which memoises a pure function by its arguments.
+ref: functools | https://docs.python.org/3/library/functools.html | python.org
+flow: user:caller > gateway:wrapper > service:function
+> Wrap | setup | Before and after
+The wrapper runs code around the original call.
+> Configure | technique | Decorators with arguments
+`@retry(times=3)` calls `retry` first, then decorates with what it returns.
+> Scope | insight | Context managers
+The same before-and-after idea for a block of code.
+--- md
+## Common uses
+
+Timing, caching, retries, access checks and registration. Keep them small and transparent about errors.
+
+## Context managers
+
+`@contextmanager` turns a generator into one: code before `yield` is setup, the `finally` after it is teardown.
+--- lab
+# %% [lab] 30 | Retry and measure
+# %%
+import functools, time
+
+def logged(fn):
+    @functools.wraps(fn)
+    def inner(*args, **kwargs):
+        print(f"{fn.__name__}{args}")
+        return fn(*args, **kwargs)
+    return inner
+
+@logged
+def add(a, b):
+    return a + b
+
+add(2, 3), add.__name__
+# %%
+from contextlib import contextmanager
+
+@contextmanager
+def timed(label):
+    start = time.perf_counter()
+    try:
+        yield
+    finally:
+        print(label, f"{(time.perf_counter() - start) * 1000:.1f} ms")
+
+with timed("sleep"):
+    time.sleep(0.02)
+# %% [task] Write retry
+# Write `retry(times)` so a function is called up to `times` times until it does not raise. If every
+# attempt fails, raise the last error. Keep the function's name.
+# %% [starter]
+def retry(times):
+    def decorate(fn):
+        return fn
+    return decorate
+# %% [solution]
+def retry(times):
+    def decorate(fn):
+        @functools.wraps(fn)
+        def inner(*args, **kwargs):
+            for attempt in range(times):
+                try:
+                    return fn(*args, **kwargs)
+                except Exception:
+                    if attempt == times - 1:
+                        raise
+        return inner
+    return decorate
+# %% [check]
+calls = []
+@retry(3)
+def flaky():
+    calls.append(1)
+    if len(calls) < 3:
+        raise ValueError("not yet")
+    return "ok"
+assert flaky() == "ok" and len(calls) == 3, "Retry until it succeeds"
+assert flaky.__name__ == "flaky", "Use functools.wraps"
+@retry(2)
+def broken():
+    raise KeyError("always")
+try:
+    broken()
+except KeyError:
+    pass
+else:
+    raise AssertionError("After the last attempt the error should be raised")
+=== asyncio
+title: Async Python
+level: intermediate
+minutes: 35
+summary: Coroutines, the event loop, gather, limits and timeouts — how LLM applications fan out calls.
+goal: Run I/O concurrently with gather
+goal: Bound concurrency and time
+kp: await yields control while waiting; CPU work still blocks the loop.
+kp: gather runs awaitables concurrently and keeps result order.
+kp: A semaphore limits how many run at once.
+qa: When does async help? || For many concurrent waits on I/O, such as model or HTTP calls. Not for CPU-bound work.
+qa: What is the risk of unbounded gather? || Thousands of simultaneous requests: rate limits, memory and a slow failure. Limit with a semaphore.
+ref: asyncio | https://docs.python.org/3/library/asyncio.html | python.org
+flow: user:caller > service:event loop > worker:task A > worker:task B
+> Coroutine | setup | Define and await
+`async def` creates a coroutine; `await` runs it and waits.
+> Gather | technique | Overlap the waiting
+Three one-second calls take about one second together.
+> Limit | insight | Semaphores and timeouts
+`asyncio.Semaphore` caps concurrency and `asyncio.timeout` caps waiting.
+--- md
+## The loop
+
+One thread switches between coroutines at each `await`. A blocking call inside a coroutine stops all of them; move it to `asyncio.to_thread`.
+
+## Failures
+
+`gather(..., return_exceptions=True)` collects errors instead of losing the other results. `TaskGroup` cancels siblings when one fails.
+--- lab
+# %% [lab] 30 | Fan out, politely
+# Labs allow `await` at the top level, as notebooks do.
+# %%
+import asyncio, time
+
+async def call(name, seconds):
+    await asyncio.sleep(seconds)
+    return name
+
+start = time.perf_counter()
+print(await asyncio.gather(call("a", 0.2), call("b", 0.2), call("c", 0.2)))
+round(time.perf_counter() - start, 1)
+# %%
+try:
+    async with asyncio.timeout(0.1):
+        await call("slow", 1)
+except TimeoutError:
+    print("gave up")
+# %% [task] A bounded map
+# Write `async bounded_map(fn, items, limit)` returning `fn(item)` for each item **in order**, with at
+# most `limit` running at once.
+# %% [starter]
+async def bounded_map(fn, items, limit):
+    return [await fn(i) for i in items]
+# %% [solution]
+async def bounded_map(fn, items, limit):
+    gate = asyncio.Semaphore(limit)
+
+    async def one(item):
+        async with gate:
+            return await fn(item)
+
+    return await asyncio.gather(*(one(i) for i in items))
+# %% [check]
+running, peak = 0, 0
+async def work(i):
+    global running, peak
+    running += 1
+    peak = max(peak, running)
+    await asyncio.sleep(0.02)
+    running -= 1
+    return i * 2
+out = await bounded_map(work, range(12), 4)
+assert list(out) == [i * 2 for i in range(12)], "Keep the input order"
+assert peak == 4, f"Exactly 4 should run at once, saw {peak}"

@@ -1,0 +1,57 @@
+title: Valid Anagram
+difficulty: easy
+topics: [strings, hashing]
+statement: |
+  Return `true` if string `t` uses exactly the same letters as `s`, each the same number of times (in any order),
+  and `false` otherwise. Both strings contain lowercase English letters only.
+signature:
+  function: isAnagram
+  params: [{name: s, type: string}, {name: t, type: string}]
+  returns: bool
+examples:
+  - {input: 's = "anagram", t = "nagaram"', output: "true"}
+  - {input: 's = "rat", t = "car"', output: "false"}
+constraints: ["1 ≤ len(s), len(t) ≤ 5·10⁴"]
+hints: ["Different lengths can never match.", "Count letters: 26 counters are enough."]
+editorial: Count each letter of `s` up and each letter of `t` down in a 26-slot array; the strings are anagrams iff every counter ends at zero. Sorting both strings also works in O(n log n).
+complexity: "O(n) time, O(1) extra space"
+tests:
+  - {args: ["anagram", "nagaram"], expected: true}
+  - {args: ["rat", "car"], expected: false}
+  - {args: ["a", "ab"], expected: false}
+hidden:
+  - {args: ["aacc", "ccac"], expected: false}
+  - {args: ["listen", "silent"], expected: true}
+  - {args: ["z", "z"], expected: true}
+solutions:
+  python: |
+    class Solution:
+        def isAnagram(self, s: str, t: str) -> bool:
+            return len(s) == len(t) and Counter(s) == Counter(t)
+  go: |
+    func isAnagram(s string, t string) bool {
+    	if len(s) != len(t) {
+    		return false
+    	}
+    	var c [26]int
+    	for i := 0; i < len(s); i++ {
+    		c[s[i]-'a']++
+    		c[t[i]-'a']--
+    	}
+    	for _, v := range c {
+    		if v != 0 {
+    			return false
+    		}
+    	}
+    	return true
+    }
+  java: |
+    class Solution {
+        public boolean isAnagram(String s, String t) {
+            if (s.length() != t.length()) return false;
+            int[] c = new int[26];
+            for (int i = 0; i < s.length(); i++) { c[s.charAt(i) - 'a']++; c[t.charAt(i) - 'a']--; }
+            for (int v : c) if (v != 0) return false;
+            return true;
+        }
+    }

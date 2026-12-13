@@ -1,0 +1,159 @@
+@system-design/distributed/multi-region
+> Far | problem | One region, users worldwide
+Users on other continents pay hundreds of milliseconds per request, and a regional outage takes everyone down.
+= users dns usdb
+f: a b
+> Route | technique | Send users to a nearby region
+Geo-routing picks a region by location and health.
++ eudb apdb
+f: a b; a c; a d
+> Home | solution | Give each tenant a home region
+All writes for a tenant go to one region. No cross-region write conflicts, and data stays where law requires.
+tag: eudb blue EU data
+f: a c <>
+> Replicate | technique | Copy asynchronously for disaster recovery
+If a region is lost, promote the replica. The last few seconds of writes may be missing: that is your RPO.
++ dr us eu ap
+f: e ~data; f ~data
+dead: usdb
+> Active | tradeoff | Active-active for everything?
+Concurrent writes in two places need conflict resolution or cross-region consensus and its latency. Do it only for data that truly needs it.
+*
+int: Ask first which failures and which latency targets justify the cost.
+
+@system-design/distributed/clocks-ordering
+> Edits | setup | Two devices edit offline
+A phone and a laptop change the same note, then both sync.
+= p l s
+f: a; b
+> Clocks | problem | Wall clocks lie
+Device clocks drift by seconds or more. "Latest timestamp wins" can silently discard the newer edit.
+hot: p
+warn: Never order events across machines by wall clock when correctness depends on it.
+> Lamport | technique | Count causality
+Each node keeps a counter, sends it with messages and takes the maximum. If A caused B, A's number is smaller. The reverse isn't guaranteed.
+f: a ~data; b ~data
+> Vectors | solution | Detect concurrent edits
+A version vector keeps one counter per device. If neither vector dominates, the edits were **concurrent** and must be merged, not overwritten.
++ cmp
+f: a c ~data; b c ~data
+> Server | tradeoff | Or let one place decide
+A server that assigns sequence numbers gives a total order simply, at the price of needing to reach it. Hybrid logical clocks combine wall time with counters.
+*
+int: Ask whether you need total order, causal order or just conflict detection.
+
+@system-design/distributed/crdts
+> Offline | setup | Two replicas, no coordinator
+Both accept changes while disconnected and must end up identical.
+= a b
+f:
+> Naive | problem | Overwriting loses work
+Sending whole values and keeping the last one drops the other person's edit.
+hot: a b
+> Merge | solution | Design the data so merging is safe
+A CRDT's merge is commutative, associative and idempotent: order and duplicates don't matter.
++ m
+f: z <> ~data
+> Counter | technique | A grow-only counter
+Each replica increments only its own slot. Merge takes the maximum per slot; the value is the sum.
++ relay
+f: x ~data; y ~data; w ~data
+> Cost | tradeoff | Metadata and meaning
+Sets and text CRDTs keep identifiers and tombstones that grow. They guarantee convergence, not that the result is what the user intended.
+*
+int: Invariants such as "balance never negative" can't be kept by a CRDT alone.
+
+@system-design/distributed/tail-latency
+> Fan-out | setup | One query, many shards
+The root asks every shard and waits for all of them.
+= user root s1 s2 s3 s4
+f: a; b <>; c <>; d <>; f <>
+> Tail | problem | The slowest shard decides
+If each shard is slow 1% of the time, a query touching 100 shards is slow **63%** of the time.
+hot: s3
+> Hedge | solution | Ask a second replica
+If a shard hasn't answered by its p95, send the same request to another replica and take whichever returns first. A few percent more load cuts the tail sharply.
++ s3b
+f: d; e <> ~ping
+warn: Only hedge idempotent reads, and stop when the system is overloaded.
+> Partial | technique | Answer without the stragglers
+Set a deadline and return results from the shards that replied, marking them partial.
+faded: s3
+f: b <>; c <>; e <>; f <>; a
+> Causes | insight | Where the tail comes from
+Queueing, garbage collection, compaction and noisy neighbours. Keep utilisation moderate: queueing delay climbs steeply near full.
+*
+int: Quote percentiles, not averages.
+
+@system-design/distributed/backpressure-load-shedding
+> Spike | problem | 120,000 requests a second
+Capacity is far lower. Accepting everything means queues grow, everything times out, and useful throughput falls to nearly zero.
+= crowd gw co
+f: c ~err
+hot: gw
+sub: gw
+> Limit | technique | Bound every queue
+A full queue must reject. A request that has waited past its deadline is dropped, because nobody is waiting for the answer.
+f: c <>
+tag: gw amber queue full → 503
+sub: gw
+> Room | solution | Admit at a rate you can serve
+A waiting room holds the crowd and lets them in gradually.
++ room
+f: a b c <>
+ch: + admission control
+> Shed | technique | Drop the less important work first
+Checkout keeps its capacity; product pages get cached copies and recommendations are switched off.
++ pp rec
+f: a b c <>; d ~res
+faded: rec
+> Signal | insight | Push the pressure upstream
+Callers need to see rejections and back off. Retries without backoff turn a spike into an outage that sustains itself.
+*
+int: Rank your features before the incident, not during it.
+
+@system-design/distributed/cell-architecture
+> Shared | problem | One bad deploy hits everyone
+A single shared stack means one poison request or bad release affects every customer.
+= users a1
+f:
+hot: a1
+> Cells | solution | Many complete, independent copies
+Each cell has its own app, database and cache and serves a slice of customers.
++ c1 c2 c3 a2 a3
+f:
+> Router | technique | A thin layer picks the cell
+It maps each workspace to its cell. It must be very simple, because it is the one shared part.
++ router
+f: a b; a c; a d
+> Contain | insight | Failure stays in its box
+A bad deploy to one cell affects 2% of customers. Roll out cell by cell and stop at the first sign of trouble.
++ note
+dead: a2
+f: a b <>; a d <>
+> Cost | tradeoff | What cells cost
+More infrastructure, tooling to move tenants between cells, and no easy queries across all of them.
+*
+int: State the blast radius as a number: "one cell, about 2%".
+
+@system-design/distributed/capacity-cost
+> Demand | setup | Start from the load
+Estimate peak requests per second from users and behaviour, not the daily average.
+= demand fleet
+f: a ~data
+> Unit | technique | Measure what one server can do
+Load-test one instance until latency breaks the target. Fleet size is peak ÷ per-instance rate, divided by a target utilisation such as 60%.
+hot: fleet
+> Redundancy | solution | Add room for a lost zone
+With three zones, two must carry the whole peak, so provision 1.5 times what you need.
++ lb z1 z2 z3
+f: c; d; e
+dead: z3
+> Cost | technique | Cost per unit of business
+Track cost per order or per thousand requests. It shows whether growth is getting cheaper or more expensive.
++ cost
+f: a b ~data
+> Levers | tradeoff | Where the money goes
+Right-size, autoscale the daily curve, commit to a baseline, use spot for retryable work, and check data transfer and storage tiers.
+*
+staff: Bring a number and a lever: what it costs, what halves it, what risk that adds.

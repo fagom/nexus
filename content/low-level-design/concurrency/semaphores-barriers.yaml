@@ -1,0 +1,550 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    w1:
+      kind: worker
+      x: 0.0
+      y: 0.0
+      label: worker 1
+    w2:
+      kind: worker
+      x: 0.0
+      y: 2.0
+      label: worker 2
+    w3:
+      kind: worker
+      x: 0.0
+      y: 4.0
+      label: worker 3
+    sem:
+      kind: gateway
+      x: 4.0
+      y: 2.0
+      label: semaphore
+      sub: 3 permits
+    db:
+      kind: db
+      x: 8.0
+      y: 2.0
+      label: database
+    gate:
+      kind: lock
+      x: 4.0
+      y: 5.0
+      label: barrier
+    next:
+      kind: worker
+      x: 8.0
+      y: 5.0
+      label: next phase
+  links:
+    a:
+      from: w1
+      to: sem
+    b:
+      from: w2
+      to: sem
+    c:
+      from: w3
+      to: sem
+    d:
+      from: sem
+      to: db
+    e:
+      from: w1
+      to: gate
+      style: dashed
+    f:
+      from: w2
+      to: gate
+      style: dashed
+    g:
+      from: w3
+      to: gate
+      style: dashed
+    h:
+      from: gate
+      to: next
+  flows: []
+title: Semaphores, Latches and Barriers
+level: advanced
+minutes: 30
+summary: Counting permits and meeting points — limiting concurrency and coordinating phases.
+key_points:
+- A semaphore holds N permits; it has no owner.
+- A latch opens once; a barrier resets and is reused.
+- Release permits in finally.
+- A buffered channel is a counting semaphore in Go.
+interview:
+- q: Semaphore of one versus a mutex?
+  a: A mutex is owned and released by its holder; a semaphore may be released by anyone, which makes it a signal.
+  level: advanced
+- q: What happens if one thread never reaches the barrier?
+  a: Everyone waits. Use a timeout, and treat the barrier as broken.
+  level: advanced
+code:
+- title: Permits and a barrier
+  note: Five threads, never more than three inside.
+  python: |
+    import threading
+    import time
+
+    permits = threading.Semaphore(3)          # at most three "connections" at once
+    barrier = threading.Barrier(5)            # five threads start the work together
+    lock, active, peak = threading.Lock(), 0, 0
+
+    def query():
+        global active, peak
+        barrier.wait()
+        for _ in range(3):
+            with permits:
+                with lock:
+                    active += 1
+                    peak = max(peak, active)
+                time.sleep(0.02)
+                with lock:
+                    active -= 1
+
+    threads = [threading.Thread(target=query) for _ in range(5)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    print("peak concurrent queries:", peak)
+  go: "package main\n\nimport (\n\t\"fmt\"\n\t\"sync\"\n\t\"time\"\n)\n\nfunc main() {\n\tpermits := make(chan struct{},\
+    \ 3) // a buffered channel is a counting semaphore\n\tvar (\n\t\tmu           sync.Mutex\n\t\twg           sync.WaitGroup\n\
+    \t\tactive, peak int\n\t)\n\tfor range 5 {\n\t\twg.Add(1)\n\t\tgo func() {\n\t\t\tdefer wg.Done()\n\t\t\tfor\
+    \ range 3 {\n\t\t\t\tpermits <- struct{}{}\n\t\t\t\tmu.Lock()\n\t\t\t\tactive++\n\t\t\t\tpeak = max(peak, active)\n\
+    \t\t\t\tmu.Unlock()\n\t\t\t\ttime.Sleep(20 * time.Millisecond)\n\t\t\t\tmu.Lock()\n\t\t\t\tactive--\n\t\t\t\t\
+    mu.Unlock()\n\t\t\t\t<-permits\n\t\t\t}\n\t\t}()\n\t}\n\twg.Wait()\n\tfmt.Println(\"peak concurrent queries:\"\
+    , peak)\n}\n"
+  java: |
+    import java.util.concurrent.*;
+    import java.util.concurrent.atomic.AtomicInteger;
+
+    public class Main {
+        public static void main(String[] args) throws Exception {
+            var permits = new Semaphore(3);
+            var barrier = new CyclicBarrier(5);
+            var active = new AtomicInteger();
+            var peak = new AtomicInteger();
+            try (var pool = Executors.newFixedThreadPool(5)) {
+                for (int i = 0; i < 5; i++) pool.submit(() -> {
+                    barrier.await();
+                    for (int k = 0; k < 3; k++) {
+                        permits.acquire();
+                        try {
+                            peak.accumulateAndGet(active.incrementAndGet(), Math::max);
+                            Thread.sleep(20);
+                            active.decrementAndGet();
+                        } finally {
+                            permits.release();
+                        }
+                    }
+                    return null;
+                });
+            }
+            System.out.println("peak concurrent queries: " + peak.get());
+        }
+    }
+practice:
+- connection-pool
+- building-h2o
+- print-foobar-alternately
+- print-in-order
+goals:
+- text: Limit concurrency with a semaphore
+  step: 2
+- text: Tell latch and barrier apart
+  step: 4
+- text: Express ordering between threads
+  step: 5
+steps:
+- short: Limit
+  chapter: problem
+  title: Too many at once
+  body:
+  - A hundred threads hitting a database that serves three connections well makes everything slow.
+  scene:
+    entities:
+      w1:
+        kind: worker
+        x: 0.0
+        y: 0.0
+        label: worker 1
+      w2:
+        kind: worker
+        x: 0.0
+        y: 2.0
+        label: worker 2
+      w3:
+        kind: worker
+        x: 0.0
+        y: 4.0
+        label: worker 3
+      db:
+        kind: db
+        x: 8.0
+        y: 2.0
+        label: database
+    links: {}
+    flows: []
+- short: Permits
+  chapter: solution
+  title: Acquire, use, release
+  body:
+  - The semaphore counts free slots. A thread waits when there are none.
+  changes:
+  - + bounded concurrency
+  scene:
+    entities:
+      w1:
+        kind: worker
+        x: 0.0
+        y: 0.0
+        label: worker 1
+      w2:
+        kind: worker
+        x: 0.0
+        y: 2.0
+        label: worker 2
+      w3:
+        kind: worker
+        x: 0.0
+        y: 4.0
+        label: worker 3
+      sem:
+        kind: gateway
+        x: 4.0
+        y: 2.0
+        label: semaphore
+        sub: 3 permits
+        state: new
+      db:
+        kind: db
+        x: 8.0
+        y: 2.0
+        label: database
+    links:
+      a:
+        from: w1
+        to: sem
+      b:
+        from: w2
+        to: sem
+      c:
+        from: w3
+        to: sem
+      d:
+        from: sem
+        to: db
+    flows:
+    - route:
+      - a
+      - d
+      kind: req
+    - route:
+      - b
+      - d
+      kind: req
+    - route:
+      - c
+      - d
+      kind: req
+- short: Leaks
+  chapter: problem
+  title: The forgotten release
+  body:
+  - An error path that skips release shrinks the pool a little each time until nothing runs.
+  callout:
+    kind: warning
+    text: acquire just before the try, release in finally.
+  scene:
+    entities:
+      w1:
+        kind: worker
+        x: 0.0
+        y: 0.0
+        label: worker 1
+      w2:
+        kind: worker
+        x: 0.0
+        y: 2.0
+        label: worker 2
+      w3:
+        kind: worker
+        x: 0.0
+        y: 4.0
+        label: worker 3
+      sem:
+        kind: gateway
+        x: 4.0
+        y: 2.0
+        label: semaphore
+        sub: 3 permits
+        state: hot
+      db:
+        kind: db
+        x: 8.0
+        y: 2.0
+        label: database
+    links:
+      a:
+        from: w1
+        to: sem
+      b:
+        from: w2
+        to: sem
+      c:
+        from: w3
+        to: sem
+      d:
+        from: sem
+        to: db
+    flows: []
+- short: Signalling
+  chapter: technique
+  title: Order with zero permits
+  body:
+  - 'Start at zero: the waiter blocks until another thread releases. This expresses "B runs after A".'
+  scene:
+    entities:
+      w1:
+        kind: worker
+        x: 0.0
+        y: 0.0
+        label: worker 1
+      w2:
+        kind: worker
+        x: 0.0
+        y: 2.0
+        label: worker 2
+      sem:
+        kind: gateway
+        x: 4.0
+        y: 2.0
+        label: semaphore
+        sub: 3 permits
+    links:
+      a:
+        from: w1
+        to: sem
+      b:
+        from: w2
+        to: sem
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - b
+      kind: req
+- short: Latch
+  chapter: technique
+  title: Wait for N events
+  body:
+  - The main thread blocks until every worker has reported once. It never resets.
+  scene:
+    entities:
+      w1:
+        kind: worker
+        x: 0.0
+        y: 0.0
+        label: worker 1
+      w2:
+        kind: worker
+        x: 0.0
+        y: 2.0
+        label: worker 2
+      w3:
+        kind: worker
+        x: 0.0
+        y: 4.0
+        label: worker 3
+        state: new
+      gate:
+        kind: lock
+        x: 4.0
+        y: 5.0
+        label: barrier
+        state: new
+      next:
+        kind: worker
+        x: 8.0
+        y: 5.0
+        label: next phase
+        state: new
+    links:
+      e:
+        from: w1
+        to: gate
+        style: dashed
+      f:
+        from: w2
+        to: gate
+        style: dashed
+      g:
+        from: w3
+        to: gate
+        style: dashed
+      h:
+        from: gate
+        to: next
+    flows:
+    - route:
+      - e
+      kind: req
+    - route:
+      - f
+      kind: req
+    - route:
+      - g
+      kind: req
+    - route:
+      - h
+      kind: req
+- short: Barrier
+  chapter: technique
+  title: Wait for each other
+  body:
+  - All parties arrive, all leave, and the barrier is ready for the next round. Good for simulation steps.
+  scene:
+    entities:
+      w1:
+        kind: worker
+        x: 0.0
+        y: 0.0
+        label: worker 1
+      w2:
+        kind: worker
+        x: 0.0
+        y: 2.0
+        label: worker 2
+      w3:
+        kind: worker
+        x: 0.0
+        y: 4.0
+        label: worker 3
+      gate:
+        kind: lock
+        x: 4.0
+        y: 5.0
+        label: barrier
+        tags:
+        - text: cyclic
+          tone: blue
+      next:
+        kind: worker
+        x: 8.0
+        y: 5.0
+        label: next phase
+    links:
+      e:
+        from: w1
+        to: gate
+        style: dashed
+      f:
+        from: w2
+        to: gate
+        style: dashed
+      g:
+        from: w3
+        to: gate
+        style: dashed
+      h:
+        from: gate
+        to: next
+    flows:
+    - route:
+      - e
+      kind: req
+    - route:
+      - f
+      kind: req
+    - route:
+      - g
+      kind: req
+- short: Choose
+  chapter: recap
+  title: Which tool
+  body:
+  - 'Capacity: semaphore. Completion: latch or wait group. Phases: barrier. Mutual exclusion: mutex.'
+  scene:
+    entities:
+      w1:
+        kind: worker
+        x: 0.0
+        y: 0.0
+        label: worker 1
+      w2:
+        kind: worker
+        x: 0.0
+        y: 2.0
+        label: worker 2
+      w3:
+        kind: worker
+        x: 0.0
+        y: 4.0
+        label: worker 3
+      sem:
+        kind: gateway
+        x: 4.0
+        y: 2.0
+        label: semaphore
+        sub: 3 permits
+        state: new
+      db:
+        kind: db
+        x: 8.0
+        y: 2.0
+        label: database
+        state: new
+      gate:
+        kind: lock
+        x: 4.0
+        y: 5.0
+        label: barrier
+      next:
+        kind: worker
+        x: 8.0
+        y: 5.0
+        label: next phase
+    links:
+      a:
+        from: w1
+        to: sem
+      b:
+        from: w2
+        to: sem
+      c:
+        from: w3
+        to: sem
+      d:
+        from: sem
+        to: db
+      e:
+        from: w1
+        to: gate
+        style: dashed
+      f:
+        from: w2
+        to: gate
+        style: dashed
+      g:
+        from: w3
+        to: gate
+        style: dashed
+      h:
+        from: gate
+        to: next
+    flows:
+    - route:
+      - a
+      - d
+      kind: req
+    - route:
+      - b
+      kind: req
+    - route:
+      - c
+      kind: req

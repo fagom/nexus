@@ -1,0 +1,57 @@
+title: Zeros to the Back
+difficulty: easy
+topics:
+- arrays
+- two-pointers
+statement: Move every `0` in `nums` to the end **in place**, keeping the other values in their original order. The judge checks
+  `nums` after your function returns.
+signature:
+  function: moveZeroes
+  params:
+  - name: nums
+    type: int[]
+  returns: void
+  output_param: nums
+examples:
+- input: nums = [0, 3, 0, 5, 12]
+  output: '[3, 5, 12, 0, 0]'
+constraints:
+- 1 ≤ len(nums) ≤ 10⁴
+hints:
+- Keep a write index for the next non-zero value.
+editorial: Copy each non-zero to `nums[w]` and advance `w`; then fill the rest with zeros. (Or swap `nums[i]` with `nums[w]`
+  to do it in one pass.)
+complexity: O(n) time, O(1) space
+tests:
+  - {args: [[0, 3, 0, 5, 12]], expected: [3, 5, 12, 0, 0]}
+  - {args: [[0]], expected: [0]}
+  - {args: [[1, 2, 3]], expected: [1, 2, 3]}
+hidden:
+  - {args: [[0, 0, 1]], expected: [1, 0, 0]}
+  - {args: [[4, 0, -2, 0, 0, 7, 0, 9]], expected: [4, -2, 7, 9, 0, 0, 0, 0]}
+solutions:
+  python: |
+    class Solution:
+        def moveZeroes(self, nums: List[int]) -> None:
+            w = 0
+            for i in range(len(nums)):
+                if nums[i] != 0:
+                    nums[w], nums[i] = nums[i], nums[w]
+                    w += 1
+  go: |
+    func moveZeroes(nums []int) {
+    	w := 0
+    	for i := range nums {
+    		if nums[i] != 0 {
+    			nums[w], nums[i] = nums[i], nums[w]
+    			w++
+    		}
+    	}
+    }
+  java: |
+    class Solution {
+        public void moveZeroes(int[] nums) {
+            int w = 0;
+            for (int i = 0; i < nums.length; i++) if (nums[i] != 0) { int t = nums[w]; nums[w] = nums[i]; nums[i] = t; w++; }
+        }
+    }

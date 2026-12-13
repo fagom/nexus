@@ -1,0 +1,97 @@
+# Step-through lesson; summary, key points, code, videos and Q&A come from _outline.yaml.
+metrics:
+  - {id: tokens, label: "Sequence length"}
+  - {id: ops, label: "Attention scores"}
+  - {id: heads, label: "Heads"}
+goals:
+  - {text: "Explain queries, keys and values", step: 1}
+  - {text: "Walk through scaled dot-product attention", step: 2}
+  - {text: "Know why attention costs O(n²)", step: 4}
+steps:
+  - short: Context
+    chapter: problem
+    title: Words need context
+    body:
+      - "In *\"The server crashed because **it** ran out of memory\"*, \"it\" means the server. In *\"The server rejected the request because **it** was malformed\"*, \"it\" means the request."
+      - A word's meaning depends on other words, sometimes far away. Older sequence models passed information step by step and forgot distant context. <span class="term">Attention</span> lets every word look directly at every other word.
+    metrics: {tokens: 10, ops: null, heads: null}
+    scene:
+      entities:
+        s: {kind: panel, x: 0.5, y: 0.4, w: 9, h: 1.4, label: "sentence", lines: ["The server crashed because it ran out of memory"]}
+        it: {kind: note, x: 5.2, y: 3.4, label: "it = ?"}
+        srv: {kind: note, x: 1.5, y: 3.4, label: "server"}
+      links:
+        a: {from: it, to: srv, label: "should attend here"}
+
+  - short: Q K V
+    chapter: technique
+    title: Queries, keys and values
+    body:
+      - "Each token's embedding is multiplied by three learned matrices to produce a **query** (what am I looking for?), a **key** (what do I contain?) and a **value** (what do I pass on if chosen?)."
+      - It works like a soft dictionary lookup. The query is compared with every key, and the best-matching values are blended together.
+    metrics: {tokens: 10, ops: null, heads: 1}
+    scene:
+      entities:
+        it: {kind: embedder, x: 0, y: 2.2, label: '"it"'}
+        q: {kind: note, x: 3.6, y: 0.6, label: "query: a noun that can fail?"}
+        k1: {kind: note, x: 7.4, y: 0.6, label: "key(server) ✓"}
+        k2: {kind: note, x: 7.4, y: 2.2, label: "key(memory) ~"}
+        k3: {kind: note, x: 7.4, y: 3.8, label: "key(because) ✗"}
+      links:
+        a: {from: it, to: q, label: "W_Q"}
+        b: {from: q, to: k1, label: "high match"}
+        c: {from: q, to: k2, style: dashed}
+        d: {from: q, to: k3, style: faint}
+
+  - short: Scores
+    chapter: technique
+    title: Scores → weights → blend
+    body:
+      - "Take the dot product of the query with every key, divide by √d (so softmax doesn't saturate), and apply **softmax** to turn the scores into weights that sum to 1."
+      - "The output is the weighted sum of the values: `softmax(QKᵀ/√d) · V`. For \"it\", most of the weight lands on \"server\", so its new representation carries the server's meaning."
+    callout: {kind: insight, text: "All of this is matrix multiplication done for every token at once. That parallelism is why transformers train so much faster than RNNs on GPUs."}
+    metrics: {tokens: 10, ops: 100, heads: 1}
+    scene:
+      entities:
+        w: {kind: panel, x: 0.5, y: 0.2, w: 9, h: 4.4, label: "attention weights for \"it\"", lines: ["server    ████████████ 0.62", "memory    ███ 0.14", "crashed   ██ 0.09", "ran       █ 0.06", "others    █ 0.09"]}
+
+  - short: Multi-head
+    chapter: solution
+    title: Many heads, many relations
+    body:
+      - One attention pattern can only capture one kind of relationship. **Multi-head attention** runs several (e.g. 32) in parallel with different learned matrices. One head tracks what pronouns refer to, another subject–verb links, another nearby words. Their outputs are concatenated and mixed.
+      - "In decoder (GPT-style) models, a **causal mask** stops each token from attending to later tokens, so the model can't peek at the word it's predicting."
+    changes: ["~ 1 head → 32 heads", "+ causal mask"]
+    metrics: {tokens: 10, ops: 3200, heads: 32}
+    scene:
+      entities:
+        x: {kind: embedder, x: 0, y: 2.2, label: "tokens"}
+        h1: {kind: model, x: 3.6, y: 0.4, label: "head 1", sub: "coreference"}
+        h2: {kind: model, x: 3.6, y: 2.2, label: "head 2", sub: "syntax"}
+        h3: {kind: model, x: 3.6, y: 4, label: "head 32", sub: "position"}
+        cat: {kind: model, x: 7.4, y: 2.2, label: "concat + mix"}
+      links:
+        a: {from: x, to: h1}
+        b: {from: x, to: h2}
+        c: {from: x, to: h3}
+        d: {from: h1, to: cat}
+        e: {from: h2, to: cat}
+        f: {from: h3, to: cat}
+      flows:
+        - {route: [a, d], kind: data, rate: 0.8}
+        - {route: [b, e], kind: data, rate: 0.8}
+        - {route: [c, f], kind: data, rate: 0.8}
+
+  - short: Quadratic
+    chapter: tradeoff
+    title: The quadratic cost
+    body:
+      - Every token scores every other token, so a sequence of n tokens needs n² scores per head per layer. 1,000 tokens means 1M scores; 100,000 tokens means 10 billion.
+      - "That's why long context is expensive. It has driven tricks like FlashAttention (the same math with far less memory traffic), sliding-window and sparse attention, and caching keys and values during generation (the **KV cache**)."
+    callout: {kind: interview, text: "When long context comes up, mention the O(n²) attention cost and the KV-cache memory that grows linearly with context length."}
+    metrics: {tokens: 100000, ops: 10B, heads: 32}
+    scene:
+      entities:
+        a: {kind: panel, x: 0, y: 0.4, w: 3, h: 3.6, label: "1k tokens", lines: ["1M scores"]}
+        b: {kind: panel, x: 3.4, y: 0.4, w: 3, h: 3.6, label: "10k tokens", lines: ["100M scores"]}
+        c: {kind: panel, x: 6.8, y: 0.4, w: 3, h: 3.6, label: "100k tokens", lines: ["10B scores", "per head, per layer"]}

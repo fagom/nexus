@@ -1,0 +1,393 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    alice:
+      kind: user
+      x: 0
+      y: 2.2
+      label: alice
+      sub: tenant = acme
+    gw:
+      kind: gateway
+      x: 2.6
+      y: 2.2
+      label: gateway
+      sub: authenticated?
+    docs:
+      kind: service
+      x: 5.4
+      y: 2.2
+      label: docs service
+      sub: can alice view doc:plan?
+    authz:
+      kind: panel
+      x: 4.4
+      y: -0.6
+      w: 3.6
+      h: 1.9
+      label: authz service
+      lines:
+      - doc:plan → folder:q3
+      - folder:q3 viewer org:acme
+      - alice ∈ org:acme ✓
+    db:
+      kind: db
+      x: 8.6
+      y: 2.2
+      label: documents
+      sub: row-level security
+  links:
+    a:
+      from: alice
+      to: gw
+    b:
+      from: gw
+      to: docs
+    c:
+      from: docs
+      to: authz
+      label: check
+      both: true
+    d:
+      from: docs
+      to: db
+      label: tenant_id = acme
+  flows:
+  - route:
+    - a
+    - b
+    - d
+    kind: req
+    rate: 1
+  - route:
+    - c
+    kind: ping
+    bounce: true
+    rate: 1
+goals:
+- text: Compare RBAC, ABAC and ReBAC
+  step: 2
+- text: Enforce tenant isolation and least privilege
+  step: 3
+steps:
+- short: Question
+  chapter: setup
+  title: May Alice edit document 42?
+  body:
+  - Alice is authenticated. That says nothing yet about this document.
+  scene:
+    entities:
+      alice:
+        kind: user
+        x: 0
+        y: 2.2
+        label: alice
+        sub: tenant = acme
+      gw:
+        kind: gateway
+        x: 2.6
+        y: 2.2
+        label: gateway
+        sub: authenticated?
+      docs:
+        kind: service
+        x: 5.4
+        y: 2.2
+        label: docs service
+        sub: can alice view doc:plan?
+      db:
+        kind: db
+        x: 8.6
+        y: 2.2
+        label: documents
+        sub: row-level security
+    links:
+      a:
+        from: alice
+        to: gw
+      b:
+        from: gw
+        to: docs
+      d:
+        from: docs
+        to: db
+        label: tenant_id = acme
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+      bounce: true
+- short: Scattered
+  chapter: problem
+  title: Checks buried in every service
+  body:
+  - Copies of the rules drift apart, and one forgotten check exposes other people's data.
+  callout:
+    kind: warning
+    text: Checking the role but not the object is the most common serious API bug.
+  scene:
+    entities:
+      alice:
+        kind: user
+        x: 0
+        y: 2.2
+        label: alice
+        sub: tenant = acme
+      gw:
+        kind: gateway
+        x: 2.6
+        y: 2.2
+        label: gateway
+        sub: authenticated?
+      docs:
+        kind: service
+        x: 5.4
+        y: 2.2
+        label: docs service
+        sub: can alice view doc:plan?
+        state: hot
+      db:
+        kind: db
+        x: 8.6
+        y: 2.2
+        label: documents
+        sub: row-level security
+    links:
+      a:
+        from: alice
+        to: gw
+      b:
+        from: gw
+        to: docs
+      d:
+        from: docs
+        to: db
+        label: tenant_id = acme
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      kind: req
+      rate: 1
+- short: Central
+  chapter: solution
+  title: Ask one authorisation service
+  body:
+  - The service sends (user, action, object) and enforces the answer.
+  changes:
+  - + policy decision service
+  scene:
+    entities:
+      alice:
+        kind: user
+        x: 0
+        y: 2.2
+        label: alice
+        sub: tenant = acme
+      gw:
+        kind: gateway
+        x: 2.6
+        y: 2.2
+        label: gateway
+        sub: authenticated?
+      docs:
+        kind: service
+        x: 5.4
+        y: 2.2
+        label: docs service
+        sub: can alice view doc:plan?
+      authz:
+        kind: panel
+        x: 4.4
+        y: -0.6
+        w: 3.6
+        h: 1.9
+        label: authz service
+        lines:
+        - doc:plan → folder:q3
+        - folder:q3 viewer org:acme
+        - alice ∈ org:acme ✓
+        state: new
+      db:
+        kind: db
+        x: 8.6
+        y: 2.2
+        label: documents
+        sub: row-level security
+    links:
+      a:
+        from: alice
+        to: gw
+      b:
+        from: gw
+        to: docs
+      c:
+        from: docs
+        to: authz
+        label: check
+        both: true
+      d:
+        from: docs
+        to: db
+        label: tenant_id = acme
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+    - route:
+      - c
+      kind: ping
+      bounce: true
+    - route:
+      - d
+      kind: req
+      bounce: true
+- short: Models
+  chapter: technique
+  title: Roles, attributes, relationships
+  body:
+  - '**RBAC** grants by role. **ABAC** evaluates attributes such as region or time. **ReBAC** follows relationships:
+    Alice is in a team that owns the folder that holds the document.'
+  scene:
+    entities:
+      alice:
+        kind: user
+        x: 0
+        y: 2.2
+        label: alice
+        sub: tenant = acme
+      gw:
+        kind: gateway
+        x: 2.6
+        y: 2.2
+        label: gateway
+        sub: authenticated?
+      docs:
+        kind: service
+        x: 5.4
+        y: 2.2
+        label: docs service
+        sub: can alice view doc:plan?
+      authz:
+        kind: panel
+        x: 4.4
+        y: -0.6
+        w: 3.6
+        h: 1.9
+        label: authz service
+        lines:
+        - doc:plan → folder:q3
+        - folder:q3 viewer org:acme
+        - alice ∈ org:acme ✓
+        state: hot
+      db:
+        kind: db
+        x: 8.6
+        y: 2.2
+        label: documents
+        sub: row-level security
+    links:
+      a:
+        from: alice
+        to: gw
+      b:
+        from: gw
+        to: docs
+      c:
+        from: docs
+        to: authz
+        label: check
+        both: true
+      d:
+        from: docs
+        to: db
+        label: tenant_id = acme
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      kind: req
+      rate: 1
+    - route:
+      - c
+      kind: ping
+      bounce: true
+      rate: 1
+- short: Fresh
+  chapter: tradeoff
+  title: Caching decisions
+  body:
+  - Caching keeps latency low, but a removed permission must not linger. Keep TTLs short or invalidate on change,
+    and fail closed.
+  callout:
+    kind: interview
+    text: 'List queries are the hard part: "show all documents Alice can see" needs the filter inside the query.'
+  scene:
+    entities:
+      alice:
+        kind: user
+        x: 0
+        y: 2.2
+        label: alice
+        sub: tenant = acme
+      gw:
+        kind: gateway
+        x: 2.6
+        y: 2.2
+        label: gateway
+        sub: authenticated?
+      docs:
+        kind: service
+        x: 5.4
+        y: 2.2
+        label: docs service
+        sub: can alice view doc:plan?
+      authz:
+        kind: panel
+        x: 4.4
+        y: -0.6
+        w: 3.6
+        h: 1.9
+        label: authz service
+        lines:
+        - doc:plan → folder:q3
+        - folder:q3 viewer org:acme
+        - alice ∈ org:acme ✓
+      db:
+        kind: db
+        x: 8.6
+        y: 2.2
+        label: documents
+        sub: row-level security
+    links:
+      a:
+        from: alice
+        to: gw
+      b:
+        from: gw
+        to: docs
+      c:
+        from: docs
+        to: authz
+        label: check
+        both: true
+      d:
+        from: docs
+        to: db
+        label: tenant_id = acme
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      kind: req
+      rate: 1
+    - route:
+      - c
+      kind: ping
+      bounce: true
+      rate: 1

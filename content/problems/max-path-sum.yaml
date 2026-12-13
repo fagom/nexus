@@ -1,0 +1,76 @@
+title: Heaviest Path in a Tree
+difficulty: hard
+topics:
+- trees
+- dfs
+- dynamic-programming
+statement: A path is any sequence of nodes connected by edges, each used once; it need not pass through the root. Return the
+  largest sum of node values on any non-empty path. Values may be negative.
+signature:
+  function: maxPathSum
+  params:
+  - name: root
+    type: TreeNode
+  returns: int
+examples:
+- input: root = [-10, 9, 20, null, null, 15, 7]
+  output: '42'
+  explanation: 15 → 20 → 7
+constraints:
+- 1 ≤ nodes ≤ 3·10⁴
+- -1000 ≤ val ≤ 1000
+hints:
+- For each node, compute the best path that goes down from it on one side — and ignore negative contributions.
+- The best path that bends at a node is node + left gain + right gain.
+editorial: DFS returns each node's best downward gain `val + max(0, left, right)`. At every node, update the answer with `val
+  + max(0, left) + max(0, right)`. Initialise the answer to −∞ so all-negative trees work.
+complexity: O(n) time, O(h) stack
+tests:
+  - {args: [[1, 2, 3]], expected: 6}
+  - {args: [[-10, 9, 20, null, null, 15, 7]], expected: 42}
+  - {args: [[-3]], expected: -3}
+hidden:
+  - {args: [[2, -1]], expected: 2}
+  - {args: [[-1, -2, -3]], expected: -1}
+  - {args: [[5, 4, 8, 11, null, 13, 4, 7, 2, null, null, null, 1]], expected: 48}
+solutions:
+  python: |
+    class Solution:
+        def maxPathSum(self, root: Optional[TreeNode]) -> int:
+            best = -inf
+            def gain(n):
+                nonlocal best
+                if not n: return 0
+                l, r = max(0, gain(n.left)), max(0, gain(n.right))
+                best = max(best, n.val + l + r)
+                return n.val + max(l, r)
+            gain(root)
+            return best
+  go: |
+    import "math"
+
+    func maxPathSum(root *TreeNode) int {
+    	best := math.MinInt
+    	var gain func(n *TreeNode) int
+    	gain = func(n *TreeNode) int {
+    		if n == nil {
+    			return 0
+    		}
+    		l, r := max(0, gain(n.Left)), max(0, gain(n.Right))
+    		best = max(best, n.Val+l+r)
+    		return n.Val + max(l, r)
+    	}
+    	gain(root)
+    	return best
+    }
+  java: |
+    class Solution {
+        private int best;
+        public int maxPathSum(TreeNode root) { best = Integer.MIN_VALUE; gain(root); return best; }
+        private int gain(TreeNode n) {
+            if (n == null) return 0;
+            int l = Math.max(0, gain(n.left)), r = Math.max(0, gain(n.right));
+            best = Math.max(best, n.val + l + r);
+            return n.val + Math.max(l, r);
+        }
+    }

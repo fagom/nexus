@@ -1,0 +1,148 @@
+neural-networks:
+  title: Neural Networks
+  level: intermediate
+  minutes: 20
+  summary: Layers of weighted sums and non-linearities that can approximate almost any function — neurons, activations, depth, and what "parameters" means.
+  goals:
+    - text: Explain a forward pass through a multilayer network
+    - text: Know why non-linear activations and depth matter
+  key_points:
+    - Each layer computes outputs = activation(W · inputs + b); stacking layers builds features of features.
+    - Without non-linear activations (ReLU, GELU), any stack collapses to one linear layer.
+    - Parameters are the weights and biases — billions in LLMs; memory ≈ parameters × bytes per parameter.
+    - Normalisation (LayerNorm) and residual connections make deep networks trainable.
+  videos:
+    - {youtube_id: aircAruvnKk, title: "But what is a neural network?", channel: "3Blue1Brown"}
+    - {youtube_id: VMj-3S1tku0, title: "The spelled-out intro to neural networks and backpropagation: building micrograd", channel: "Andrej Karpathy"}
+  interview:
+    - q: How much memory do the weights of a 7B-parameter model need in fp16?
+      a: 7 × 10⁹ × 2 bytes ≈ 14 GB, before activations, KV cache or (for training) gradients and optimiser state — training with Adam in mixed precision needs roughly 16 bytes per parameter, ~112 GB.
+      level: intermediate
+
+embeddings:
+  title: Embeddings
+  level: intermediate
+  minutes: 20
+  summary: Represent words, documents, users and items as vectors where similar things are close — how they're learned and how similarity search uses them.
+  goals:
+    - text: Explain what an embedding is and how it's trained
+    - text: Use cosine similarity for search and recommendations
+  key_points:
+    - An embedding maps an item to a dense vector (e.g. 384–3,072 dims) so that distance reflects similarity.
+    - Learned by contrastive objectives — pull related pairs together, push unrelated apart (word2vec, sentence-transformers, two-tower recommenders).
+    - Cosine similarity (dot product of normalised vectors) is the usual measure.
+    - Uses — semantic search, RAG retrieval, recommendations, deduplication, clustering, classification features.
+    - Embeddings from different models aren't comparable; changing models means re-embedding the corpus.
+  code:
+    - title: Cosine similarity
+      python: |
+        import math
+
+        def cos(a, b):
+            dot = sum(x * y for x, y in zip(a, b))
+            return dot / (math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b)))
+
+        # toy 3-d "embeddings"
+        vec = {"cat": [0.9, 0.1, 0.0], "kitten": [0.85, 0.2, 0.05], "car": [0.1, 0.9, 0.3]}
+        for w in ["kitten", "car"]:
+            print(f"cat vs {w}: {cos(vec['cat'], vec[w]):.3f}")
+  videos:
+    - {youtube_id: viZrOnJclY0, title: "Word Embedding and Word2Vec, Clearly Explained!!!", channel: "StatQuest with Josh Starmer"}
+    - {youtube_id: klTvEwg3oJ4, title: "Vector databases are so hot right now. WTF are they?", channel: "Fireship"}
+  further_reading:
+    - {title: "Efficient Estimation of Word Representations in Vector Space (word2vec)", url: "https://arxiv.org/abs/1301.3781", source: arXiv}
+  interview:
+    - q: You switch to a better embedding model. What has to happen?
+      a: Re-embed the whole corpus (vectors from different models live in different spaces), build a new index alongside the old one, backfill, evaluate retrieval quality on a golden set, then cut over — with the query side switching at the same moment.
+      level: intermediate
+
+attention:
+  title: Attention
+  level: intermediate
+  minutes: 25
+  summary: Each token builds its representation by looking at every other token with learned queries, keys and values — the mechanism behind transformers, and why its cost grows with context length.
+  goals:
+    - text: Walk through scaled dot-product attention
+    - text: Explain multi-head and causal attention and their cost
+  key_points:
+    - Each token produces a query, key and value; attention weights = softmax(QKᵀ / √d), output = weights · V.
+    - Multi-head attention runs several attention patterns in parallel (syntax, coreference, position…).
+    - Causal masking stops tokens attending to the future — required for next-token generation.
+    - Compute and memory grow with the square of sequence length; FlashAttention makes it IO-efficient, not cheaper in FLOPs.
+    - Grouped-query and multi-query attention share keys/values across heads to shrink the KV cache.
+  code:
+    - title: Attention in a dozen lines
+      python: |
+        import math
+
+        def softmax(xs):
+            m = max(xs); e = [math.exp(x - m) for x in xs]; s = sum(e)
+            return [v / s for v in e]
+
+        # 3 tokens, 2-d queries/keys/values
+        Q = [[1, 0], [0, 1], [1, 1]]
+        K = [[1, 0], [0, 1], [1, 1]]
+        V = [[1, 2], [3, 4], [5, 6]]
+        d = 2
+        for i, q in enumerate(Q):
+            scores = [sum(a * b for a, b in zip(q, k)) / math.sqrt(d) for k in K[: i + 1]]  # causal
+            w = softmax(scores)
+            out = [sum(w[j] * V[j][c] for j in range(len(w))) for c in range(2)]
+            print(f"token {i}: weights {[round(x, 2) for x in w]} -> {[round(x, 2) for x in out]}")
+  videos:
+    - {youtube_id: eMlx5fFNoYc, title: "Attention in transformers, step-by-step", channel: "3Blue1Brown"}
+    - {youtube_id: iDulhoQ2pro, title: "Attention Is All You Need", channel: "Yannic Kilcher"}
+  further_reading:
+    - {title: "Attention Is All You Need", url: "https://arxiv.org/abs/1706.03762", source: arXiv}
+    - {title: "FlashAttention", url: "https://arxiv.org/abs/2205.14135", source: arXiv}
+  interview:
+    - q: Why divide by √d in attention?
+      a: Dot products of d-dimensional vectors grow with d, pushing softmax into saturated regions with tiny gradients. Scaling by √d keeps the scores' variance roughly constant.
+      level: advanced
+
+transformers:
+  title: Transformers
+  level: intermediate
+  minutes: 25
+  summary: The architecture behind modern LLMs — embeddings, stacked attention and MLP blocks with residuals, positional information, and decoder-only generation.
+  goals:
+    - text: Draw a decoder-only transformer block
+    - text: Explain how generation works token by token
+  key_points:
+    - A block = attention (mixing information across tokens) + MLP (processing each token), each with normalisation and a residual connection.
+    - Positional information is added via learned or rotary embeddings (RoPE), so order matters.
+    - Decoder-only models (GPT, Claude, Llama) predict the next token; encoder models (BERT) produce representations for classification and retrieval.
+    - Generation repeats — run the model, pick a token, append, repeat — which is why output length drives latency.
+    - Mixture-of-experts layers route each token to a few expert MLPs, increasing parameters without proportional compute.
+  videos:
+    - {youtube_id: wjZofJX0v4M, title: "Transformers, the tech behind LLMs", channel: "3Blue1Brown"}
+    - {youtube_id: zxQyTK8quyY, title: "Transformer Neural Networks, ChatGPT's foundation, Clearly Explained!!!", channel: "StatQuest with Josh Starmer"}
+    - {youtube_id: kCc8FmEb1nY, title: "Let's build GPT: from scratch, in code, spelled out.", channel: "Andrej Karpathy"}
+  further_reading:
+    - {title: "Attention Is All You Need", url: "https://arxiv.org/abs/1706.03762", source: arXiv}
+  interview:
+    - q: Why can a transformer train on a whole sequence in parallel but must generate one token at a time?
+      a: During training the full target sequence is known, so causal masking lets every position predict its next token in one pass. At inference each new token depends on the previous one being chosen, so decoding is sequential.
+      level: intermediate
+
+tokenization:
+  title: Tokenization
+  level: intermediate
+  minutes: 15
+  summary: Models read tokens, not characters — byte-pair encoding, vocabulary trade-offs, and why tokenization explains odd LLM behaviour and your bill.
+  goals:
+    - text: Explain how BPE builds a vocabulary
+    - text: Estimate token counts and their cost and latency impact
+  key_points:
+    - BPE starts from bytes and repeatedly merges the most frequent pair into a new token, up to a vocabulary size (~50k–200k).
+    - Rough rule — 1 token ≈ ¾ of an English word; code, numbers and many non-English languages use more tokens.
+    - Pricing, context limits and latency are all counted in tokens.
+    - Tokenization causes quirks — trouble counting letters, arithmetic on long numbers, sensitivity to spaces.
+  videos:
+    - {youtube_id: zduSFxRajkE, title: "Let's build the GPT Tokenizer", channel: "Andrej Karpathy"}
+  further_reading:
+    - {title: "Neural Machine Translation of Rare Words with Subword Units (BPE)", url: "https://arxiv.org/abs/1508.07909", source: arXiv}
+  interview:
+    - q: Why might the same prompt cost more in Hindi than in English?
+      a: Tokenizers trained mostly on English text split other scripts into more, smaller tokens, so the same content uses more tokens — raising cost, latency and context usage.
+      level: intermediate

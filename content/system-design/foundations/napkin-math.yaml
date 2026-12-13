@@ -1,0 +1,113 @@
+# Step-through lesson; summary, key points, code, videos and Q&A come from _outline.yaml.
+metrics:
+  - {id: dau, label: "Daily users"}
+  - {id: qps, label: "Peak QPS"}
+  - {id: storage, label: "Storage / year"}
+  - {id: bw, label: "Egress"}
+goals:
+  - {text: "Turn users into requests per second", step: 1}
+  - {text: "Estimate storage and bandwidth", step: 3}
+  - {text: "Use the numbers to make design decisions", step: 5}
+steps:
+  - short: The prompt
+    chapter: setup
+    title: "\"Design a photo-sharing app\""
+    body:
+      - Before drawing any boxes, find out how big the thing is. A system for 10,000 users and one for 100 million users look completely different.
+      - "Say the interviewer gives you: **50 million daily active users**, each viewing 30 photos and uploading 0.2 photos a day; an average photo is 2 MB."
+    metrics: {dau: 50M, qps: null, storage: null, bw: null}
+    scene:
+      entities:
+        brief: {kind: panel, x: 1.5, y: 0.4, w: 7, h: 3.6, label: "what we know", lines: ["50M daily active users", "30 photo views / user / day", "0.2 uploads / user / day", "2 MB per photo"]}
+
+  - short: Per second
+    chapter: technique
+    title: Per day → per second
+    body:
+      - "A day has 86,400 seconds. Round it to **~100,000 (10⁵)** and the division becomes a shift of the decimal point."
+      - "Views: 50M × 30 = 1.5B per day ÷ 10⁵ ≈ **15,000 reads/s** on average."
+      - "Uploads: 50M × 0.2 = 10M per day ÷ 10⁵ ≈ **100 writes/s**."
+      - Peaks are typically 2–3× the average, so plan for **~40,000 reads/s** and ~300 writes/s.
+    callout: {kind: tip, text: "Rounding is a feature. Interviewers want the right order of magnitude quickly, not four significant figures."}
+    changes: ["+ reads ≈ 15k/s avg, 40k/s peak", "+ writes ≈ 100/s avg"]
+    metrics: {dau: 50M, qps: "40k", storage: null, bw: null}
+    scene:
+      entities:
+        users: {kind: crowd, x: 0, y: 2, label: "50M DAU", count: 9}
+        r: {kind: panel, x: 3.6, y: 0.2, w: 5.8, h: 1.8, label: "reads", lines: ["1.5B / day ÷ 10⁵ ≈ 15k/s", "peak ×2.5 ≈ 40k/s"]}
+        w: {kind: panel, x: 3.6, y: 2.8, w: 5.8, h: 1.8, label: "writes", lines: ["10M / day ÷ 10⁵ ≈ 100/s", "read:write ≈ 150:1"]}
+
+  - short: Ratio
+    chapter: insight
+    title: The read/write ratio shapes the design
+    body:
+      - At 150 reads per write, this is a **read-heavy** system. Caching, CDNs and read replicas will pay off enormously, and the write path can stay simple.
+      - A chat app or a metrics pipeline would be the opposite (write-heavy), which pushes you toward log-structured storage and partitioning writes.
+    metrics: {dau: 50M, qps: "40k", storage: null, bw: null}
+    scene:
+      entities:
+        rd: {kind: cdn, x: 1, y: 1, label: "reads", sub: "150×", tags: [{text: "cache + CDN", tone: green}]}
+        wr: {kind: db, x: 7, y: 3, label: "writes", sub: "1×"}
+      links:
+        a: {from: rd, to: wr, style: faint}
+
+  - short: Storage
+    chapter: technique
+    title: Storage and bandwidth
+    body:
+      - "Storage: 10M photos/day × 2 MB = **20 TB per day**, about **7 PB per year**, before replication (×3) and thumbnails. That's object storage, not a database."
+      - "Egress: 15,000 views/s × ~200 KB (a resized image, not the original) = **3 GB/s**, roughly 24 Gbit/s on average. That's why a CDN is mandatory."
+    callout: {kind: warning, text: "Units are where estimates go wrong. Write them down (MB vs Mb, per day vs per second) and sanity-check each result."}
+    changes: ["+ storage ≈ 7 PB / year", "+ egress ≈ 3 GB/s"]
+    metrics: {dau: 50M, qps: "40k", storage: 7 PB, bw: 3 GB/s}
+    scene:
+      entities:
+        up: {kind: client, x: 0, y: 1, label: "uploads", sub: "20 TB/day"}
+        blob: {kind: blob, x: 4, y: 1, label: "object storage", sub: "7 PB/yr × 3 replicas"}
+        cdn: {kind: cdn, x: 4, y: 3.8, label: "CDN", sub: "3 GB/s out"}
+        view: {kind: crowd, x: 8.5, y: 3.8, label: "viewers", count: 9}
+      links:
+        a: {from: up, to: blob}
+        b: {from: blob, to: cdn, label: "cache fill"}
+        c: {from: cdn, to: view}
+      flows:
+        - {route: [a], kind: data, rate: 0.5}
+        - {route: [c], kind: res, rate: 2, count: 3}
+
+  - short: Numbers
+    chapter: technique
+    title: Numbers worth memorising
+    body:
+      - "A few rough numbers carry most estimates: a memory read ~100 ns; an SSD read ~100 µs; a same-datacenter round trip ~0.5 ms; a cross-continent round trip ~100 ms."
+      - "One well-tuned server handles roughly 10k–100k simple requests/s; a single Postgres primary around 10k writes/s; Redis around 100k ops/s per core."
+    metrics: {dau: 50M, qps: "40k", storage: 7 PB, bw: 3 GB/s}
+    scene:
+      entities:
+        t: {kind: panel, x: 0, y: 0.2, w: 4.6, h: 4.4, label: "latency", lines: ["memory read ~100 ns", "SSD random read ~100 µs", "same-DC round trip ~0.5 ms", "cross-continent ~100 ms"]}
+        c: {kind: panel, x: 5.2, y: 0.2, w: 4.6, h: 4.4, label: "capacity", lines: ["app server 10k–100k req/s", "Postgres ~10k writes/s", "Redis ~100k ops/s/core", "1 Gbit/s ≈ 125 MB/s"]}
+
+  - short: Decide
+    chapter: solution
+    title: Let the numbers drive the design
+    body:
+      - 40k reads/s is too much for one database but easy for a cache plus a CDN. 300 writes/s is fine for one primary. 7 PB/year means object storage with lifecycle tiers. 3 GB/s of egress means a CDN and resized images.
+      - Each estimate removed options and justified a component. That is exactly what interviewers want to hear.
+    metrics: {dau: 50M, qps: "40k", storage: 7 PB, bw: 3 GB/s}
+    scene:
+      entities:
+        users: {kind: crowd, x: 0, y: 2.2, label: "users", count: 9}
+        cdn: {kind: cdn, x: 2.8, y: 0.6, label: "CDN", tags: [{text: "3 GB/s", tone: blue}]}
+        app: {kind: server, x: 2.8, y: 3.8, label: "API", count: 3}
+        cache: {kind: cache, x: 5.8, y: 2.4, label: "cache", tags: [{text: "40k reads/s", tone: green}]}
+        db: {kind: db, x: 8.6, y: 3.8, label: "metadata DB", sub: "300 w/s"}
+        blob: {kind: blob, x: 8.6, y: 0.6, label: "object store", sub: "7 PB/yr"}
+      links:
+        a: {from: users, to: cdn}
+        b: {from: users, to: app}
+        c: {from: app, to: cache}
+        d: {from: app, to: db}
+        e: {from: cdn, to: blob}
+      flows:
+        - {route: [a, e], kind: res, rate: 1.5}
+        - {route: [b, c], kind: req, rate: 1.2}
+        - {route: [b, d], kind: data, rate: 0.3}

@@ -1,0 +1,42 @@
+title: Climbing Stairs
+difficulty: easy
+topics: [dynamic-programming]
+statement: You climb a staircase of `n` steps, taking 1 or 2 steps at a time. In how many distinct ways can you reach the top?
+signature: {function: climbStairs, params: [{name: n, type: int}], returns: int}
+examples:
+  - {input: "n = 3", output: "3", explanation: "1+1+1, 1+2, 2+1"}
+constraints: ["1 ≤ n ≤ 45"]
+hints: ["The last move was either 1 step or 2 steps."]
+editorial: "ways(n) = ways(n−1) + ways(n−2) — the Fibonacci recurrence. Iterate with two variables instead of recursion."
+complexity: "O(n) time, O(1) space"
+tests:
+  - {args: [2], expected: 2}
+  - {args: [3], expected: 3}
+  - {args: [1], expected: 1}
+hidden:
+  - {args: [5], expected: 8}
+  - {args: [45], expected: 1836311903}
+solutions:
+  python: |
+    class Solution:
+        def climbStairs(self, n: int) -> int:
+            a, b = 1, 1
+            for _ in range(n):
+                a, b = b, a + b
+            return a
+  go: |
+    func climbStairs(n int) int {
+    	a, b := 1, 1
+    	for i := 0; i < n; i++ {
+    		a, b = b, a+b
+    	}
+    	return a
+    }
+  java: |
+    class Solution {
+        public int climbStairs(int n) {
+            int a = 1, b = 1;
+            for (int i = 0; i < n; i++) { int t = a + b; a = b; b = t; }
+            return a;
+        }
+    }

@@ -1,0 +1,338 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    agent:
+      kind: agent
+      x: 0
+      y: 2.2
+      label: coding agent
+    vm:
+      kind: zone
+      x: 2.4
+      y: 0.4
+      w: 4
+      h: 3.6
+      label: microVM · 30 min · 8 GB
+    ws:
+      kind: doc
+      x: 4.4
+      y: 1.6
+      label: repo workspace
+      sub: no secrets
+    proxy:
+      kind: guardrail
+      x: 8
+      y: 0.8
+      label: egress proxy
+      sub: allow-list + logs
+    reg:
+      kind: blob
+      x: 11
+      y: 0.8
+      label: package mirror
+    gh:
+      kind: tool
+      x: 8
+      y: 3.6
+      label: code host
+      sub: scoped token · PR only
+    human:
+      kind: user
+      x: 11
+      y: 3.6
+      label: reviewer
+      sub: merges
+  links:
+    a:
+      from: agent
+      to: ws
+    b:
+      from: ws
+      to: proxy
+    c:
+      from: proxy
+      to: reg
+    d:
+      from: ws
+      to: gh
+      label: open PR
+    e:
+      from: gh
+      to: human
+  flows:
+  - route:
+    - a
+    kind: req
+    rate: 1
+  - route:
+    - b
+    - c
+    kind: data
+    rate: 0.5
+  - route:
+    - d
+    - e
+    kind: data
+    rate: 0.4
+goals:
+- text: Design an isolated execution environment for agents
+  step: 2
+- text: Apply least privilege and approval gates
+  step: 3
+steps:
+- short: Risk
+  chapter: problem
+  title: The agent runs code you didn't write
+  body:
+  - It may be wrong, or following injected instructions.
+  scene:
+    entities:
+      agent:
+        kind: agent
+        x: 0
+        y: 2.2
+        label: coding agent
+      ws:
+        kind: doc
+        x: 4.4
+        y: 1.6
+        label: repo workspace
+        sub: no secrets
+        state: hot
+    links:
+      a:
+        from: agent
+        to: ws
+    flows:
+    - route:
+      - a
+      kind: req
+- short: Isolate
+  chapter: solution
+  title: A short-lived microVM per task
+  body:
+  - Its own kernel, resource limits and a fresh workspace, destroyed afterwards.
+  scene:
+    entities:
+      agent:
+        kind: agent
+        x: 0
+        y: 2.2
+        label: coding agent
+      vm:
+        kind: zone
+        x: 2.4
+        y: 0.4
+        w: 4
+        h: 3.6
+        label: microVM · 30 min · 8 GB
+        state: new
+      ws:
+        kind: doc
+        x: 4.4
+        y: 1.6
+        label: repo workspace
+        sub: no secrets
+    links:
+      a:
+        from: agent
+        to: ws
+    flows:
+    - route:
+      - a
+      kind: req
+      bounce: true
+- short: Egress
+  chapter: technique
+  title: Allow only what's needed
+  body:
+  - All traffic goes through a proxy with an allow-list.
+  changes:
+  - + egress allow-list
+  scene:
+    entities:
+      agent:
+        kind: agent
+        x: 0
+        y: 2.2
+        label: coding agent
+      vm:
+        kind: zone
+        x: 2.4
+        y: 0.4
+        w: 4
+        h: 3.6
+        label: microVM · 30 min · 8 GB
+      ws:
+        kind: doc
+        x: 4.4
+        y: 1.6
+        label: repo workspace
+        sub: no secrets
+      proxy:
+        kind: guardrail
+        x: 8
+        y: 0.8
+        label: egress proxy
+        sub: allow-list + logs
+        state: new
+      reg:
+        kind: blob
+        x: 11
+        y: 0.8
+        label: package mirror
+        state: new
+    links:
+      a:
+        from: agent
+        to: ws
+      b:
+        from: ws
+        to: proxy
+      c:
+        from: proxy
+        to: reg
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - b
+      - c
+      kind: req
+      bounce: true
+- short: Least
+  chapter: technique
+  title: A narrow, short-lived token
+  body:
+  - Push to one branch and open a pull request, nothing more.
+  scene:
+    entities:
+      agent:
+        kind: agent
+        x: 0
+        y: 2.2
+        label: coding agent
+      vm:
+        kind: zone
+        x: 2.4
+        y: 0.4
+        w: 4
+        h: 3.6
+        label: microVM · 30 min · 8 GB
+      ws:
+        kind: doc
+        x: 4.4
+        y: 1.6
+        label: repo workspace
+        sub: no secrets
+      proxy:
+        kind: guardrail
+        x: 8
+        y: 0.8
+        label: egress proxy
+        sub: allow-list + logs
+      reg:
+        kind: blob
+        x: 11
+        y: 0.8
+        label: package mirror
+      gh:
+        kind: tool
+        x: 8
+        y: 3.6
+        label: code host
+        sub: scoped token · PR only
+        state: new
+    links:
+      a:
+        from: agent
+        to: ws
+      b:
+        from: ws
+        to: proxy
+      c:
+        from: proxy
+        to: reg
+      d:
+        from: ws
+        to: gh
+        label: open PR
+    flows:
+    - route:
+      - d
+      kind: data
+- short: Review
+  chapter: tradeoff
+  title: A person approves
+  body:
+  - Output is a proposal until reviewed.
+  callout:
+    kind: interview
+    text: Assume the model can be tricked and limit what a tricked agent can reach.
+  scene:
+    entities:
+      agent:
+        kind: agent
+        x: 0
+        y: 2.2
+        label: coding agent
+      vm:
+        kind: zone
+        x: 2.4
+        y: 0.4
+        w: 4
+        h: 3.6
+        label: microVM · 30 min · 8 GB
+      ws:
+        kind: doc
+        x: 4.4
+        y: 1.6
+        label: repo workspace
+        sub: no secrets
+      proxy:
+        kind: guardrail
+        x: 8
+        y: 0.8
+        label: egress proxy
+        sub: allow-list + logs
+      reg:
+        kind: blob
+        x: 11
+        y: 0.8
+        label: package mirror
+      gh:
+        kind: tool
+        x: 8
+        y: 3.6
+        label: code host
+        sub: scoped token · PR only
+      human:
+        kind: user
+        x: 11
+        y: 3.6
+        label: reviewer
+        sub: merges
+        state: new
+    links:
+      a:
+        from: agent
+        to: ws
+      b:
+        from: ws
+        to: proxy
+      c:
+        from: proxy
+        to: reg
+      d:
+        from: ws
+        to: gh
+        label: open PR
+      e:
+        from: gh
+        to: human
+    flows:
+    - route:
+      - d
+      - e
+      kind: req

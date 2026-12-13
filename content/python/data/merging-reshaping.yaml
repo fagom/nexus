@@ -1,0 +1,150 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: dataset
+      x: 0.0
+      y: 1.0
+      label: orders
+    n1:
+      kind: service
+      x: 4.0
+      y: 2.6
+      label: merge on key
+    n2:
+      kind: dataset
+      x: 8.0
+      y: 1.0
+      label: customers
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: joined
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Joins and Reshaping
+level: intermediate
+minutes: 35
+summary: merge, join kinds, concat, melt and pivot.
+key_points:
+- 'Know the join kind: inner, left, right, outer.'
+- A many-to-many key silently multiplies rows; validate the relationship.
+- melt goes wide to long, pivot goes long to wide.
+interview:
+- q: Why did my row count explode after a merge?
+  a: Duplicate keys on both sides. Pass validate= to fail loudly.
+  level: advanced
+- q: How do you find rows with no match?
+  a: A left merge with indicator=True and filter on left_only.
+  level: advanced
+further_reading:
+- title: Merge, join, concatenate
+  url: https://pandas.pydata.org/docs/user_guide/merging.html
+  source: pandas.pydata.org
+goals:
+- text: Join tables and check the row count
+  step: 1
+- text: Move between long and wide layouts
+  step: 2
+steps:
+- short: Join
+  chapter: setup
+  title: On a key
+  body:
+  - '`orders.merge(customers, on="customer_id", how="left")`'
+  scene:
+    entities:
+      n0:
+        kind: dataset
+        x: 0.0
+        y: 1.0
+        label: orders
+    links: {}
+    flows: []
+- short: Stack
+  chapter: technique
+  title: concat
+  body:
+  - Append tables with the same columns.
+  scene:
+    entities:
+      n0:
+        kind: dataset
+        x: 0.0
+        y: 1.0
+        label: orders
+      n1:
+        kind: service
+        x: 4.0
+        y: 2.6
+        label: merge on key
+        state: new
+      n2:
+        kind: dataset
+        x: 8.0
+        y: 1.0
+        label: customers
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Shape
+  chapter: insight
+  title: Long and wide
+  body:
+  - Most analysis and plotting prefers long form.
+  scene:
+    entities:
+      n0:
+        kind: dataset
+        x: 0.0
+        y: 1.0
+        label: orders
+      n1:
+        kind: service
+        x: 4.0
+        y: 2.6
+        label: merge on key
+      n2:
+        kind: dataset
+        x: 8.0
+        y: 1.0
+        label: customers
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: joined
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

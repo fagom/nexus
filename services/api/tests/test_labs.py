@@ -1,0 +1,100 @@
+"""Labs: parsing, program building, output parsing, the API (real sandbox) and the live-model bridge."""
+import pytest
+from fastapi.testclient import TestClient
+from langchain_core.language_models.fake_chat_models import FakeListChatModel
+
+from nexus import labs, live
+from nexus.ai.llm import AIConfig, override
+from nexus.api.app import create_app
+from nexus.runner import MARK_PREFIX
+from tests.test_account import test_engine  # noqa: F401  (a throwaway, seeded database)
+
+LAB = """# %% [lab] 5 | Tiny
+# Intro.
+# %%
+base = 10
+print("earlier output")
+# %% [task] Add one
+# Write `add`.
+# %% [starter]
+def add(x):
+    return x
+# %% [solution]
+def add(x):
+    return x + 1
+# %% [check]
+assert add(base) == 11, "add one"
+# %%
+print(add(1))
+"""
+
+
+def test_parse_and_blocks():
+    lab = labs.parse(LAB)
+    assert [i["type"] for i in lab["items"]] == ["md", "code", "task", "code"]
+    later = labs.blocks_until(lab, 3, {})
+    assert [b["name"] for b in later] == ["cell 1", "earlier task 'Add one'", "cell 2"]
+    assert "x + 1" in later[1]["src"]                       # an unpassed task falls back to the solution
+    assert "x + 5" in labs.blocks_until(lab, 3, {2: "def add(x):\n    return x + 5"})[1]["src"]
+
+
+@pytest.mark.parametrize("bad", [
+    "# %% [lab] 5 | No task\n# %%\nx = 1\n",
+    "# %% [lab] 5 | Half\n# %% [task] T\n# do\n# %% [starter]\nx = 1\n",
+    "# %% [lab] 5 | Broken\n# %% [task] T\n# do\n# %% [starter]\n(\n# %% [solution]\n1\n# %% [check]\n1\n",
+])
+def test_bad_labs_are_rejected(bad):
+    with pytest.raises(labs.LabError):
+        labs.parse(bad)
+
+
+def test_output_is_separated_from_api_messages():
+    out = labs.split_output(f'hi{MARK_PREFIX}{{"image": "abc"}}\nbye\n{MARK_PREFIX}{{"result": {{"passed": true}}}}')
+    assert out.stdout == "hi\nbye" and out.images == ["abc"] and out.result == {"passed": True}
+
+
+async def test_bridge_answers_and_enforces_the_call_limit():
+    bridge = live.Bridge(AIConfig("anthropic", "test-model"))
+    with override(FakeListChatModel(responses=["pong"])):
+        request = {"messages": [{"type": "human", "data": {"content": "ping"}}], "tools": []}
+        assert (await bridge(request))["content"] == "pong"
+        bridge.calls = live.MAX_CALLS
+        assert "limit" in (await bridge(request))["error"]
+
+
+@pytest.mark.docker
+def test_run_check_and_progress(test_engine, content):  # noqa: F811
+    lab_id = "ai-system-design/agents/agent-loops"
+    client = TestClient(create_app(test_engine, checkpointer=object()))
+    r = client.get(f"/api/labs/{lab_id}/detail")
+    assert r.status_code == 200, r.text
+    detail = r.json()
+    task = next(i for i, x in enumerate(detail["items"]) if x["type"] == "task")
+    assert all("solution" not in x and "check" not in x for x in detail["items"])
+
+    wrong = client.post(f"/api/labs/{lab_id}/check", json={"item": task, "code": {}}).json()
+    assert wrong["result"]["passed"] is False
+    good = client.get(f"/api/labs/{lab_id}/solution/{task}").json()["solution"]
+    right = client.post(f"/api/labs/{lab_id}/check", json={"item": task, "code": {task: good}}).json()
+    assert right["result"] == {"passed": True, "message": "All checks passed."}
+    assert "delayed" in right["stdout"]
+    assert next(x for x in client.get("/api/labs").json() if x["id"] == lab_id)["passed"] == 1
+
+    client.post("/api/reset", json={"scopes": ["submissions"], "confirm": "RESET"})
+    assert next(x for x in client.get("/api/labs").json() if x["id"] == lab_id)["passed"] == 0
+
+
+@pytest.mark.docker
+async def test_live_run_talks_to_the_model_through_the_bridge():
+    from nexus.runner import Runner
+
+    lab = labs.parse("# %% [lab] 1 | L\n# %% [task] t\n# t\n# %% [starter]\n"
+                     "import nexus_lab\nprint(nexus_lab.model(['scripted']).invoke('ping').content)\n"
+                     "# %% [solution]\n1\n# %% [check]\nassert 0\n")
+    bridge = live.Bridge(AIConfig("anthropic", "test-model"))
+    source = labs.program(labs.blocks_until(lab, 0, {}), mode="live")
+    with override(FakeListChatModel(responses=["from the bridge"])):
+        res = await Runner().run("python-ds", source, bridge=bridge, timeout_s=90)
+    assert res.exit_code == 0, res.stderr
+    assert labs.split_output(res.stdout).stdout.strip() == "from the bridge"
+    assert bridge.usage()["calls"] == 1

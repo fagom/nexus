@@ -1,0 +1,563 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    author:
+      kind: client
+      x: 0.0
+      y: 2.0
+      label: engineer
+    repo:
+      kind: db
+      x: 3.0
+      y: 2.0
+      label: config repo
+      sub: code + review
+    canary:
+      kind: gateway
+      x: 6.0
+      y: 2.0
+      label: canary service
+    store:
+      kind: db
+      x: 9.0
+      y: 2.0
+      label: versioned store
+    obs:
+      kind: service
+      x: 12.0
+      y: 2.0
+      label: regional observers
+    proxy:
+      kind: worker
+      x: 12.0
+      y: 4.8
+      label: host proxy
+      sub: disk cache
+    app:
+      kind: server
+      x: 9.0
+      y: 4.8
+      label: application
+      sub: in-memory read
+    health:
+      kind: search
+      x: 6.0
+      y: 4.8
+      label: health metrics
+  links:
+    a:
+      from: author
+      to: repo
+      label: change
+    b:
+      from: repo
+      to: canary
+      label: validate
+    c:
+      from: canary
+      to: store
+      label: promote
+    d:
+      from: store
+      to: obs
+    e:
+      from: obs
+      to: proxy
+      both: true
+      label: watch
+    f:
+      from: proxy
+      to: app
+    g:
+      from: canary
+      to: health
+      style: dashed
+      label: compare
+  flows: []
+title: Global Config and Feature Flags
+level: staff
+minutes: 40
+summary: Push configuration to hundreds of thousands of hosts in seconds without letting one edit take everything
+  down.
+key_points:
+- 'Config is code: typed, reviewed, versioned and validated.'
+- A distribution tree and an on-host proxy; flags are evaluated locally.
+- Canary and stage config changes like binary releases.
+- Cache the last good value on disk; the system is a soft dependency.
+- Hash flag and user for stable percentage rollouts.
+interview:
+- q: How is a config change more dangerous than a deploy?
+  a: It can reach everything in seconds without build or test stages unless you force it through them.
+  level: advanced
+- q: What if the config service is down at process start?
+  a: Use the last value on disk, else compiled defaults. Never block start-up on it.
+  level: advanced
+further_reading:
+- title: Holistic Configuration Management at Facebook (SOSP 2015)
+  url: https://sigops.org/s/conferences/sosp/2015/current/2015-Monterey/printable/008-tang.pdf
+  source: ACM SIGOPS
+goals:
+- text: Design a distribution tree with local evaluation
+  step: 2
+- text: Stop a bad change before it reaches the fleet
+  step: 4
+- text: Keep services running when the config system is down
+  step: 5
+steps:
+- short: Stakes
+  chapter: problem
+  title: One edit, every server
+  body:
+  - A configuration change can reach the whole fleet in seconds. That speed is the feature and the hazard.
+  scene:
+    entities:
+      author:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: engineer
+      app:
+        kind: server
+        x: 9.0
+        y: 4.8
+        label: application
+        sub: in-memory read
+    links: {}
+    flows: []
+- short: Code
+  chapter: technique
+  title: Config lives in version control
+  body:
+  - Typed definitions compile to the values servers read. Validators encode invariants and a second person reviews.
+  scene:
+    entities:
+      author:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: engineer
+      repo:
+        kind: db
+        x: 3.0
+        y: 2.0
+        label: config repo
+        sub: code + review
+        state: new
+      app:
+        kind: server
+        x: 9.0
+        y: 4.8
+        label: application
+        sub: in-memory read
+    links:
+      a:
+        from: author
+        to: repo
+        label: change
+    flows:
+    - route:
+      - a
+      kind: req
+- short: Tree
+  chapter: solution
+  title: Fan out in layers
+  body:
+  - The store replicates to observers in each cluster; a proxy on each host holds one watch and receives deltas.
+  changes:
+  - + distribution tree
+  scene:
+    entities:
+      author:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: engineer
+      repo:
+        kind: db
+        x: 3.0
+        y: 2.0
+        label: config repo
+        sub: code + review
+      store:
+        kind: db
+        x: 9.0
+        y: 2.0
+        label: versioned store
+        state: new
+      obs:
+        kind: service
+        x: 12.0
+        y: 2.0
+        label: regional observers
+        state: new
+      proxy:
+        kind: worker
+        x: 12.0
+        y: 4.8
+        label: host proxy
+        sub: disk cache
+        state: new
+      app:
+        kind: server
+        x: 9.0
+        y: 4.8
+        label: application
+        sub: in-memory read
+    links:
+      a:
+        from: author
+        to: repo
+        label: change
+      d:
+        from: store
+        to: obs
+      e:
+        from: obs
+        to: proxy
+        both: true
+        label: watch
+      f:
+        from: proxy
+        to: app
+    flows:
+    - route:
+      - d
+      - e
+      kind: data
+- short: Local
+  chapter: insight
+  title: Reading a flag costs nothing
+  body:
+  - The application reads from memory, fed by the proxy. There is never a network call per check.
+  callout:
+    kind: interview
+    text: Say the flag-check rate and why remote evaluation is impossible.
+  scene:
+    entities:
+      author:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: engineer
+      repo:
+        kind: db
+        x: 3.0
+        y: 2.0
+        label: config repo
+        sub: code + review
+      store:
+        kind: db
+        x: 9.0
+        y: 2.0
+        label: versioned store
+      obs:
+        kind: service
+        x: 12.0
+        y: 2.0
+        label: regional observers
+      proxy:
+        kind: worker
+        x: 12.0
+        y: 4.8
+        label: host proxy
+        sub: disk cache
+      app:
+        kind: server
+        x: 9.0
+        y: 4.8
+        label: application
+        sub: in-memory read
+    links:
+      a:
+        from: author
+        to: repo
+        label: change
+      d:
+        from: store
+        to: obs
+      e:
+        from: obs
+        to: proxy
+        both: true
+        label: watch
+      f:
+        from: proxy
+        to: app
+    flows:
+    - route:
+      - f
+      kind: res
+- short: Canary
+  chapter: solution
+  title: Prove it on a few machines
+  body:
+  - Apply to a small set, compare health with the rest, then widen in stages with soak time and automatic revert.
+  changes:
+  - + staged rollout with health gates
+  scene:
+    entities:
+      author:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: engineer
+      repo:
+        kind: db
+        x: 3.0
+        y: 2.0
+        label: config repo
+        sub: code + review
+      canary:
+        kind: gateway
+        x: 6.0
+        y: 2.0
+        label: canary service
+        state: new
+      store:
+        kind: db
+        x: 9.0
+        y: 2.0
+        label: versioned store
+      obs:
+        kind: service
+        x: 12.0
+        y: 2.0
+        label: regional observers
+      proxy:
+        kind: worker
+        x: 12.0
+        y: 4.8
+        label: host proxy
+        sub: disk cache
+      app:
+        kind: server
+        x: 9.0
+        y: 4.8
+        label: application
+        sub: in-memory read
+      health:
+        kind: search
+        x: 6.0
+        y: 4.8
+        label: health metrics
+        state: new
+    links:
+      a:
+        from: author
+        to: repo
+        label: change
+      b:
+        from: repo
+        to: canary
+        label: validate
+      c:
+        from: canary
+        to: store
+        label: promote
+      d:
+        from: store
+        to: obs
+      e:
+        from: obs
+        to: proxy
+        both: true
+        label: watch
+      f:
+        from: proxy
+        to: app
+      g:
+        from: canary
+        to: health
+        style: dashed
+        label: compare
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+    - route:
+      - g
+      kind: ping
+      bounce: true
+    - route:
+      - c
+      - d
+      kind: data
+- short: Outage
+  chapter: tradeoff
+  title: The config system fails
+  body:
+  - Hosts keep the last good values on disk. Authoring stops; serving does not.
+  callout:
+    kind: warning
+    text: The config system must not need its own config to recover.
+  scene:
+    entities:
+      author:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: engineer
+      repo:
+        kind: db
+        x: 3.0
+        y: 2.0
+        label: config repo
+        sub: code + review
+      canary:
+        kind: gateway
+        x: 6.0
+        y: 2.0
+        label: canary service
+      store:
+        kind: db
+        x: 9.0
+        y: 2.0
+        label: versioned store
+        state: dead
+      obs:
+        kind: service
+        x: 12.0
+        y: 2.0
+        label: regional observers
+      proxy:
+        kind: worker
+        x: 12.0
+        y: 4.8
+        label: host proxy
+        sub: disk cache
+      app:
+        kind: server
+        x: 9.0
+        y: 4.8
+        label: application
+        sub: in-memory read
+      health:
+        kind: search
+        x: 6.0
+        y: 4.8
+        label: health metrics
+    links:
+      a:
+        from: author
+        to: repo
+        label: change
+      b:
+        from: repo
+        to: canary
+        label: validate
+      c:
+        from: canary
+        to: store
+        label: promote
+      d:
+        from: store
+        to: obs
+      e:
+        from: obs
+        to: proxy
+        both: true
+        label: watch
+      f:
+        from: proxy
+        to: app
+      g:
+        from: canary
+        to: health
+        style: dashed
+        label: compare
+    flows:
+    - route:
+      - f
+      kind: req
+- short: Flags
+  chapter: technique
+  title: Percentage rollouts
+  body:
+  - 'Bucket with a hash of flag name and user id: stable for each user, independent across flags. Give every flag
+    an owner and an end date.'
+  callout:
+    kind: staff
+    text: Track incidents caused by config. That number decides how much friction is worth it.
+  scene:
+    entities:
+      author:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: engineer
+      repo:
+        kind: db
+        x: 3.0
+        y: 2.0
+        label: config repo
+        sub: code + review
+      canary:
+        kind: gateway
+        x: 6.0
+        y: 2.0
+        label: canary service
+      store:
+        kind: db
+        x: 9.0
+        y: 2.0
+        label: versioned store
+      obs:
+        kind: service
+        x: 12.0
+        y: 2.0
+        label: regional observers
+      proxy:
+        kind: worker
+        x: 12.0
+        y: 4.8
+        label: host proxy
+        sub: disk cache
+        tags:
+        - text: hash(flag+user)
+          tone: blue
+      app:
+        kind: server
+        x: 9.0
+        y: 4.8
+        label: application
+        sub: in-memory read
+      health:
+        kind: search
+        x: 6.0
+        y: 4.8
+        label: health metrics
+    links:
+      a:
+        from: author
+        to: repo
+        label: change
+      b:
+        from: repo
+        to: canary
+        label: validate
+      c:
+        from: canary
+        to: store
+        label: promote
+      d:
+        from: store
+        to: obs
+      e:
+        from: obs
+        to: proxy
+        both: true
+        label: watch
+      f:
+        from: proxy
+        to: app
+      g:
+        from: canary
+        to: health
+        style: dashed
+        label: compare
+    flows:
+    - route:
+      - e
+      - f
+      kind: req

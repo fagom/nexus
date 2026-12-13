@@ -1,0 +1,105 @@
+title: Spreading Outage
+difficulty: medium
+topics:
+- graphs
+- bfs
+- matrix
+statement: 'A grid of servers: `0` empty rack, `1` healthy, `2` failed. Each minute, every failed server takes down its healthy
+  4-directional neighbours. Return the minutes until no healthy server remains, or `-1` if some never fail.'
+signature:
+  function: orangesRotting
+  params:
+  - name: grid
+    type: int[][]
+  returns: int
+examples:
+- input: grid = [[2,1,1],[1,1,0],[0,1,1]]
+  output: '4'
+constraints:
+- 1 ≤ rows, cols ≤ 10
+hints:
+- Start a BFS from all failed servers at once (multi-source BFS).
+editorial: Queue every `2` at time 0 and count healthy cells. BFS layer by layer, failing neighbours and decrementing the
+  healthy count. If healthy cells remain, return −1; otherwise the number of layers processed.
+complexity: O(rows·cols) time
+tests:
+  - {args: [[[2, 1, 1], [1, 1, 0], [0, 1, 1]]], expected: 4}
+  - {args: [[[2, 1, 1], [0, 1, 1], [1, 0, 1]]], expected: -1}
+  - {args: [[[0, 2]]], expected: 0}
+hidden:
+  - {args: [[[0]]], expected: 0}
+  - {args: [[[1]]], expected: -1}
+  - {args: [[[2, 1, 1, 1, 1], [1, 0, 0, 0, 1], [1, 1, 1, 0, 1], [0, 0, 1, 1, 2]]], expected: 3}
+solutions:
+  python: |
+    class Solution:
+        def orangesRotting(self, grid: List[List[int]]) -> int:
+            R, C = len(grid), len(grid[0])
+            q = deque((r, c) for r in range(R) for c in range(C) if grid[r][c] == 2)
+            fresh = sum(row.count(1) for row in grid); t = 0
+            while q and fresh:
+                for _ in range(len(q)):
+                    r, c = q.popleft()
+                    for nr, nc in ((r+1, c), (r-1, c), (r, c+1), (r, c-1)):
+                        if 0 <= nr < R and 0 <= nc < C and grid[nr][nc] == 1:
+                            grid[nr][nc] = 2; fresh -= 1; q.append((nr, nc))
+                t += 1
+            return -1 if fresh else t
+  go: |
+    func orangesRotting(grid [][]int) int {
+    	R, C := len(grid), len(grid[0])
+    	q := [][2]int{}
+    	fresh := 0
+    	for r := 0; r < R; r++ {
+    		for c := 0; c < C; c++ {
+    			if grid[r][c] == 2 {
+    				q = append(q, [2]int{r, c})
+    			} else if grid[r][c] == 1 {
+    				fresh++
+    			}
+    		}
+    	}
+    	t := 0
+    	dirs := [][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}
+    	for len(q) > 0 && fresh > 0 {
+    		next := [][2]int{}
+    		for _, p := range q {
+    			for _, d := range dirs {
+    				nr, nc := p[0]+d[0], p[1]+d[1]
+    				if nr >= 0 && nr < R && nc >= 0 && nc < C && grid[nr][nc] == 1 {
+    					grid[nr][nc] = 2
+    					fresh--
+    					next = append(next, [2]int{nr, nc})
+    				}
+    			}
+    		}
+    		q = next
+    		t++
+    	}
+    	if fresh > 0 {
+    		return -1
+    	}
+    	return t
+    }
+  java: |
+    class Solution {
+        public int orangesRotting(int[][] grid) {
+            int R = grid.length, C = grid[0].length, fresh = 0, t = 0;
+            Deque<int[]> q = new ArrayDeque<>();
+            for (int r = 0; r < R; r++) for (int c = 0; c < C; c++) {
+                if (grid[r][c] == 2) q.add(new int[]{r, c}); else if (grid[r][c] == 1) fresh++;
+            }
+            int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+            while (!q.isEmpty() && fresh > 0) {
+                for (int s = q.size(); s > 0; s--) {
+                    int[] p = q.poll();
+                    for (int[] d : dirs) {
+                        int nr = p[0] + d[0], nc = p[1] + d[1];
+                        if (nr >= 0 && nr < R && nc >= 0 && nc < C && grid[nr][nc] == 1) { grid[nr][nc] = 2; fresh--; q.add(new int[]{nr, nc}); }
+                    }
+                }
+                t++;
+            }
+            return fresh > 0 ? -1 : t;
+        }
+    }

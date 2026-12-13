@@ -1,0 +1,188 @@
+# Step-through lesson; summary, key points, videos and Q&A come from _outline.yaml.
+metrics:
+  - {id: rps, label: "Traffic", unit: req/s}
+  - {id: servers, label: "Healthy servers"}
+  - {id: p99, label: "p99 latency", unit: ms}
+  - {id: errors, label: "Errors", unit: "%"}
+goals:
+  - {text: "Compare round robin, least connections and hashing", step: 3}
+  - {text: "Explain health checks and connection draining", step: 4}
+  - {text: "Tell L4 and L7 load balancers apart", step: 6}
+steps:
+  - short: One server
+    chapter: problem
+    title: One server, too many users
+    body:
+      - The shop runs on a single web server. On a normal day it handles 800 requests a second comfortably.
+      - Then a sale starts and traffic triples. The CPU sits at 100%, requests queue up, and p99 latency climbs from 120 ms to several seconds. Some requests time out.
+    callout: {kind: insight, text: "A saturated server doesn't just get a bit slower. Queues build up, and latency explodes as utilisation nears 100%."}
+    metrics: {rps: 2400, servers: 1, p99: 3200, errors: 6}
+    scene:
+      entities:
+        users: {kind: crowd, x: 0, y: 2, label: "shoppers", count: 9}
+        web: {kind: server, x: 5, y: 2, label: "web-1", state: hot, load: 1, tags: [{text: "CPU 100%", tone: red}]}
+        db: {kind: db, x: 9, y: 2, label: "database"}
+      links:
+        a: {from: users, to: web, label: "2,400 req/s"}
+        b: {from: web, to: db}
+      flows:
+        - {route: [a], kind: req, rate: 2.2, count: 4}
+        - {route: [a], kind: err, rate: 0.5}
+
+  - short: Add servers
+    chapter: technique
+    title: Run several identical servers
+    body:
+      - The web servers are stateless (sessions live in a shared store), so we can run three copies of the same code.
+      - But users still type one address. Something has to stand at that address and hand each request to one of the servers.
+    changes: ["+ web-2", "+ web-3"]
+    metrics: {rps: 2400, servers: 3, p99: null, errors: null}
+    scene:
+      entities:
+        users: {kind: crowd, x: 0, y: 2, label: "shoppers", count: 9}
+        web1: {kind: server, x: 5, y: 0, label: "web-1"}
+        web2: {kind: server, x: 5, y: 2, label: "web-2", state: new}
+        web3: {kind: server, x: 5, y: 4, label: "web-3", state: new}
+        db: {kind: db, x: 9, y: 2, label: "database"}
+        q: {kind: note, x: 2, y: 4.5, label: "which one do I call?"}
+      links:
+        a: {from: users, to: web1, style: dashed}
+        d1: {from: web1, to: db, style: faint}
+        d2: {from: web2, to: db, style: faint}
+        d3: {from: web3, to: db, style: faint}
+
+  - short: Load balancer
+    chapter: solution
+    title: Put a load balancer in front
+    body:
+      - A <span class="term">load balancer</span> owns the public address. Each incoming request is forwarded to one healthy server, and the response flows back through it.
+      - Each server now sees about 800 req/s. Latency returns to normal.
+    changes: ["+ load balancer", "~ each server: ~800 req/s"]
+    metrics: {rps: 2400, servers: 3, p99: 130, errors: 0}
+    scene:
+      entities:
+        users: {kind: crowd, x: 0, y: 2, label: "shoppers", count: 9}
+        lb: {kind: lb, x: 3, y: 2, label: "load balancer", state: new}
+        web1: {kind: server, x: 6, y: 0, label: "web-1", load: 0.35}
+        web2: {kind: server, x: 6, y: 2, label: "web-2", load: 0.35}
+        web3: {kind: server, x: 6, y: 4, label: "web-3", load: 0.35}
+        db: {kind: db, x: 9.5, y: 2, label: "database"}
+      links:
+        a: {from: users, to: lb, label: "shop.example"}
+        l1: {from: lb, to: web1}
+        l2: {from: lb, to: web2}
+        l3: {from: lb, to: web3}
+        d1: {from: web1, to: db, style: faint}
+        d2: {from: web2, to: db, style: faint}
+        d3: {from: web3, to: db, style: faint}
+      flows:
+        - {route: [a, l1], kind: req, rate: 0.9}
+        - {route: [a, l2], kind: req, rate: 0.9}
+        - {route: [a, l3], kind: req, rate: 0.9}
+
+  - short: Algorithms
+    chapter: technique
+    title: Choosing a server for each request
+    body:
+      - "**Round robin** takes turns: 1, 2, 3, 1, 2, 3… It's simple, but it ignores how busy each server is."
+      - "**Least outstanding requests** sends each request to the server with the fewest in flight. That adapts when some requests are slow (a big search) and others are fast."
+      - "**Power of two choices** picks two servers at random and sends to the less busy one. It costs almost nothing and works nearly as well."
+      - "**Hashing** on a key (user id, URL) always sends the same key to the same server, which helps when servers keep a local cache."
+    callout: {kind: interview, text: "Interviewers like hearing why round robin breaks with uneven request costs, and what you'd use instead."}
+    metrics: {rps: 2400, servers: 3, p99: 120, errors: 0}
+    scene:
+      entities:
+        users: {kind: crowd, x: 0, y: 2, label: "shoppers", count: 9}
+        lb: {kind: lb, x: 3, y: 2, label: "load balancer", tags: [{text: "least outstanding", tone: blue}]}
+        web1: {kind: server, x: 6, y: 0, label: "web-1", load: 0.7, tags: [{text: "12 in flight", tone: amber}]}
+        web2: {kind: server, x: 6, y: 2, label: "web-2", load: 0.3, tags: [{text: "3 in flight", tone: green}]}
+        web3: {kind: server, x: 6, y: 4, label: "web-3", load: 0.4, tags: [{text: "5 in flight", tone: slate}]}
+      links:
+        a: {from: users, to: lb}
+        l1: {from: lb, to: web1, style: faint}
+        l2: {from: lb, to: web2}
+        l3: {from: lb, to: web3, style: faint}
+      flows:
+        - {route: [a, l2], kind: req, rate: 1.4, count: 2}
+
+  - short: Health checks
+    chapter: technique
+    title: A server dies
+    body:
+      - web-3 crashes. If the load balancer kept sending it a third of the traffic, a third of users would see errors.
+      - Instead it probes every server with a <span class="term">health check</span> (say `GET /healthz` every 5 s). After a few failures it takes web-3 out of rotation and the other two absorb its share.
+      - When deploying, the balancer does the reverse gracefully. It stops sending new requests to a server, lets in-flight ones finish (<span class="term">draining</span>), and only then is the server restarted.
+    callout: {kind: warning, text: "Two servers now carry 1,200 req/s each. If they can't handle that, the outage spreads. Keep enough headroom to lose a server (N+1)."}
+    changes: ["- web-3 (failed health checks)", "~ web-1, web-2: ~1,200 req/s each"]
+    metrics: {rps: 2400, servers: 2, p99: 180, errors: 0}
+    scene:
+      entities:
+        users: {kind: crowd, x: 0, y: 2, label: "shoppers", count: 9}
+        lb: {kind: lb, x: 3, y: 2, label: "load balancer"}
+        web1: {kind: server, x: 6, y: 0, label: "web-1", load: 0.6}
+        web2: {kind: server, x: 6, y: 2, label: "web-2", load: 0.6}
+        web3: {kind: server, x: 6, y: 4, label: "web-3", state: dead, tags: [{text: "health check ✗", tone: red}]}
+      links:
+        a: {from: users, to: lb}
+        l1: {from: lb, to: web1}
+        l2: {from: lb, to: web2}
+        l3: {from: lb, to: web3, style: dashed, label: "/healthz"}
+      flows:
+        - {route: [a, l1], kind: req, rate: 1.1}
+        - {route: [a, l2], kind: req, rate: 1.1}
+        - {route: [l3], kind: err, rate: 0.4}
+
+  - short: Redundant LB
+    chapter: tradeoff
+    title: Who balances the balancer?
+    body:
+      - The load balancer is now a single point of failure. Production setups run at least two, as an active/standby pair sharing a floating IP or as several nodes behind anycast or DNS. Managed cloud load balancers do this for you.
+      - Across regions, DNS (GeoDNS) or anycast sends each user to the nearest healthy region first.
+    changes: ["+ standby load balancer"]
+    metrics: {rps: 2400, servers: 3, p99: 120, errors: 0}
+    scene:
+      entities:
+        users: {kind: crowd, x: 0, y: 2, label: "shoppers", count: 9}
+        lb: {kind: lb, x: 3, y: 1.2, label: "LB active"}
+        lb2: {kind: lb, x: 3, y: 3.6, label: "LB standby", state: faded}
+        web1: {kind: server, x: 6.5, y: 0, label: "web-1", load: 0.35}
+        web2: {kind: server, x: 6.5, y: 2, label: "web-2", load: 0.35}
+        web3: {kind: server, x: 6.5, y: 4, label: "web-3", load: 0.35}
+      links:
+        a: {from: users, to: lb, label: "floating IP"}
+        hb: {from: lb, to: lb2, style: dashed, label: "heartbeat", both: true}
+        l1: {from: lb, to: web1}
+        l2: {from: lb, to: web2}
+        l3: {from: lb, to: web3}
+      flows:
+        - {route: [a, l2], kind: req, rate: 0.9}
+        - {route: [hb], kind: ping, bounce: true, rate: 0.5}
+
+  - short: L4 vs L7
+    chapter: insight
+    title: L4 or L7?
+    body:
+      - "An **L4** (transport-layer) balancer forwards TCP/UDP connections without reading them. It's very fast and works for any protocol, but every request on a connection goes to the same server."
+      - "An **L7** (application-layer) balancer understands HTTP. It can terminate TLS, route `/api` and `/images` to different pools, retry failed requests, add headers and rate-limit. It costs more CPU per request."
+      - A common shape is an L4 layer at the edge in front of a fleet of L7 proxies (Envoy, NGINX).
+    callout: {kind: staff, text: "Long-lived connections (gRPC, WebSockets) through an L4 balancer stay pinned to one server, so load becomes uneven after scale-ups. L7 or client-side balancing fixes it."}
+    metrics: {rps: 2400, servers: 3, p99: 120, errors: 0}
+    scene:
+      entities:
+        users: {kind: crowd, x: 0, y: 2, label: "clients", count: 9}
+        l4: {kind: lb, x: 2.6, y: 2, label: "L4", sub: "TCP"}
+        l7a: {kind: gateway, x: 5.2, y: 1, label: "L7 proxy"}
+        l7b: {kind: gateway, x: 5.2, y: 3, label: "L7 proxy"}
+        api: {kind: service, x: 8.5, y: 0.5, label: "/api pool"}
+        img: {kind: service, x: 8.5, y: 3.5, label: "/images pool"}
+      links:
+        a: {from: users, to: l4}
+        b1: {from: l4, to: l7a}
+        b2: {from: l4, to: l7b}
+        c1: {from: l7a, to: api, label: "/api"}
+        c2: {from: l7b, to: img, label: "/images"}
+        c3: {from: l7a, to: img, style: faint}
+        c4: {from: l7b, to: api, style: faint}
+      flows:
+        - {route: [a, b1, c1], kind: req, rate: 0.9}
+        - {route: [a, b2, c2], kind: req, rate: 0.7}

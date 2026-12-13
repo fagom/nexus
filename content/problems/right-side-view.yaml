@@ -1,0 +1,78 @@
+title: View From the Right
+difficulty: medium
+topics:
+- trees
+- bfs
+statement: Standing to the right of a binary tree, list the values you can see from top to bottom (the last node on each level).
+signature:
+  function: rightSideView
+  params:
+  - name: root
+    type: TreeNode
+  returns: list<int>
+examples:
+- input: root = [1, 2, 3, null, 5, null, 4]
+  output: '[1, 3, 4]'
+constraints:
+- 0 ≤ nodes ≤ 100
+hints:
+- Process the tree level by level and keep the last value of each level.
+editorial: BFS with a queue, one level at a time; append the last node's value. Or DFS visiting right before left and record
+  the first node seen at each new depth.
+complexity: O(n) time
+tests:
+  - {args: [[1, 2, 3, null, 5, null, 4]], expected: [1, 3, 4]}
+  - {args: [[1, null, 3]], expected: [1, 3]}
+  - {args: [[]], expected: []}
+hidden:
+  - {args: [[1, 2, 3, 4]], expected: [1, 3, 4]}
+  - {args: [[1, 2, 3, null, 5, null, null, 6]], expected: [1, 3, 5, 6]}
+solutions:
+  python: |
+    class Solution:
+        def rightSideView(self, root: Optional[TreeNode]) -> List[int]:
+            out, level = [], [root] if root else []
+            while level:
+                out.append(level[-1].val)
+                level = [c for n in level for c in (n.left, n.right) if c]
+            return out
+  go: |
+    func rightSideView(root *TreeNode) []int {
+    	out := []int{}
+    	level := []*TreeNode{}
+    	if root != nil {
+    		level = append(level, root)
+    	}
+    	for len(level) > 0 {
+    		out = append(out, level[len(level)-1].Val)
+    		next := []*TreeNode{}
+    		for _, n := range level {
+    			if n.Left != nil {
+    				next = append(next, n.Left)
+    			}
+    			if n.Right != nil {
+    				next = append(next, n.Right)
+    			}
+    		}
+    		level = next
+    	}
+    	return out
+    }
+  java: |
+    class Solution {
+        public List<Integer> rightSideView(TreeNode root) {
+            List<Integer> out = new ArrayList<>();
+            Deque<TreeNode> q = new ArrayDeque<>();
+            if (root != null) q.add(root);
+            while (!q.isEmpty()) {
+                int size = q.size();
+                for (int i = 0; i < size; i++) {
+                    TreeNode n = q.poll();
+                    if (i == size - 1) out.add(n.val);
+                    if (n.left != null) q.add(n.left);
+                    if (n.right != null) q.add(n.right);
+                }
+            }
+            return out;
+        }
+    }

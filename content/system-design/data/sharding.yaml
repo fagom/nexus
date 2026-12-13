@@ -1,0 +1,143 @@
+# Step-through lesson; summary, key points, videos and Q&A come from _outline.yaml.
+metrics:
+  - {id: data, label: "Data", unit: TB}
+  - {id: writes, label: "Writes", unit: /s}
+  - {id: shards, label: "Shards"}
+  - {id: hottest, label: "Hottest shard load", unit: "%"}
+goals:
+  - {text: "Choose a shard key from access patterns", step: 2}
+  - {text: "Compare range and hash partitioning", step: 3}
+  - {text: "Plan for hot spots, cross-shard queries and resharding", step: 5}
+steps:
+  - short: Too big
+    chapter: problem
+    title: One database can't keep up
+    body:
+      - An orders database holds 12 TB and takes 40,000 writes a second. Replicas help with reads, but every write still lands on the one primary, and the data no longer fits one machine comfortably.
+      - We need to split the data so that each machine owns only part of it.
+    metrics: {data: 12, writes: 40000, shards: 1, hottest: 100}
+    scene:
+      entities:
+        app: {kind: service, x: 0.5, y: 2, label: "order service"}
+        db: {kind: db, x: 6, y: 2, label: "orders DB", state: hot, load: 1, tags: [{text: "12 TB · 40k w/s", tone: red}]}
+      links:
+        w: {from: app, to: db, label: "writes"}
+      flows:
+        - {route: [w], kind: data, rate: 2.2, count: 4}
+
+  - short: Split
+    chapter: solution
+    title: Split rows across shards
+    body:
+      - "<span class=\"term\">Sharding</span> (horizontal partitioning) puts each row on exactly one of several databases. A routing layer decides which shard owns a row: `shard = f(shard_key)`."
+      - With 4 shards, each holds ~3 TB and takes ~10,000 writes a second.
+    changes: ["+ router", "+ shards 1–4"]
+    metrics: {data: 12, writes: 40000, shards: 4, hottest: 26}
+    scene:
+      entities:
+        app: {kind: service, x: 0.5, y: 2.5, label: "order service"}
+        router: {kind: gateway, x: 3.5, y: 2.5, label: "shard router", state: new}
+        s1: {kind: db, x: 7, y: 0, label: "shard 1", load: 0.25}
+        s2: {kind: db, x: 7, y: 1.7, label: "shard 2", load: 0.25}
+        s3: {kind: db, x: 7, y: 3.4, label: "shard 3", load: 0.25}
+        s4: {kind: db, x: 7, y: 5.1, label: "shard 4", load: 0.25}
+      links:
+        a: {from: app, to: router}
+        r1: {from: router, to: s1}
+        r2: {from: router, to: s2}
+        r3: {from: router, to: s3}
+        r4: {from: router, to: s4}
+      flows:
+        - {route: [a, r1], kind: data, rate: 0.8}
+        - {route: [a, r2], kind: data, rate: 0.8}
+        - {route: [a, r3], kind: data, rate: 0.8}
+        - {route: [a, r4], kind: data, rate: 0.8}
+
+  - short: Shard key
+    chapter: technique
+    title: The shard key decides everything
+    body:
+      - The most common query is "show this customer's orders". If we shard by `customer_id`, all of a customer's orders live on one shard, and that query touches one machine.
+      - If we sharded by `order_id`, the same query would have to ask every shard and merge the results (scatter-gather).
+    callout: {kind: interview, text: "Say the dominant query out loud and pick the key that keeps it on one shard. Then name the query that becomes expensive."}
+    metrics: {data: 12, writes: 40000, shards: 4, hottest: 27}
+    scene:
+      entities:
+        app: {kind: service, x: 0.5, y: 2.5, label: "order service", tags: [{text: "orders of customer 81", tone: blue}]}
+        router: {kind: gateway, x: 3.5, y: 2.5, label: "shard router", sub: "by customer_id"}
+        s1: {kind: db, x: 7, y: 0, label: "shard 1", state: faded}
+        s2: {kind: db, x: 7, y: 1.7, label: "shard 2", tags: [{text: "customer 81 ✓", tone: green}]}
+        s3: {kind: db, x: 7, y: 3.4, label: "shard 3", state: faded}
+        s4: {kind: db, x: 7, y: 5.1, label: "shard 4", state: faded}
+      links:
+        a: {from: app, to: router}
+        r2: {from: router, to: s2, label: "1 shard"}
+      flows:
+        - {route: [a, r2], kind: req, bounce: true, rate: 1}
+
+  - short: Range vs hash
+    chapter: technique
+    title: Range or hash partitioning?
+    body:
+      - "**Range** partitioning gives each shard a contiguous key range (A–F, G–M…). Range scans are cheap, but sequential keys such as timestamps all land on the newest shard."
+      - "**Hash** partitioning sends `hash(key) mod N` (or a hash ring) to each shard. Load spreads evenly, but range scans have to visit every shard."
+      - Many systems hash a leading key (customer) and keep rows sorted by a second key (order time) inside each shard. That gets both properties for the common queries.
+    metrics: {data: 12, writes: 40000, shards: 4, hottest: 26}
+    scene:
+      entities:
+        rng: {kind: panel, x: 0, y: 0, w: 4.4, h: 2.4, label: "range by created_at", lines: ["shard 1: Jan–Mar", "shard 2: Apr–Jun", "shard 3: Jul–Sep", "shard 4: Oct–now ← all new writes"]}
+        hsh: {kind: panel, x: 5.2, y: 0, w: 4.4, h: 2.4, label: "hash by customer_id", lines: ["hash(c81) → shard 2", "hash(c17) → shard 4", "hash(c05) → shard 1", "writes spread evenly"]}
+        hot: {kind: db, x: 1.6, y: 3.6, label: "shard 4", state: hot, load: 0.95}
+        even: {kind: db, x: 6.8, y: 3.6, label: "shards 1–4", count: 4, load: 0.25}
+
+  - short: Hot spot
+    chapter: problem
+    title: A celebrity customer
+    body:
+      - A wholesale customer places 30% of all orders. Sharding by customer sends all of them to shard 3, which melts while the others idle.
+      - Even a good key can have a few keys that are far hotter than the rest.
+    metrics: {data: 12, writes: 40000, shards: 4, hottest: 95}
+    scene:
+      entities:
+        app: {kind: service, x: 0.5, y: 2.5, label: "order service"}
+        router: {kind: gateway, x: 3.5, y: 2.5, label: "shard router"}
+        s1: {kind: db, x: 7, y: 0, label: "shard 1", load: 0.2}
+        s2: {kind: db, x: 7, y: 1.7, label: "shard 2", load: 0.2}
+        s3: {kind: db, x: 7, y: 3.4, label: "shard 3", state: hot, load: 0.95, tags: [{text: "big customer", tone: red}]}
+        s4: {kind: db, x: 7, y: 5.1, label: "shard 4", load: 0.2}
+      links:
+        a: {from: app, to: router}
+        r3: {from: router, to: s3}
+      flows:
+        - {route: [a, r3], kind: data, rate: 2.4, count: 4}
+
+  - short: Fixes
+    chapter: solution
+    title: Splitting hot keys and resharding
+    body:
+      - "**Split the hot key:** write the big customer's orders under `customer#0…customer#7` (a suffix), spread over shards, and read all eight when needed."
+      - "**Dedicated shards:** give the largest tenants their own shards."
+      - "**Logical partitions:** use many more partitions than machines (say 1,024 partitions on 4 hosts). Growing means moving whole partitions to new hosts, not rehashing every row."
+    callout: {kind: staff, text: "Plan resharding on day one. Moving partitions online needs dual writes or a change-data-capture backfill, plus a cut-over with verification."}
+    changes: ["+ 1,024 logical partitions", "+ key suffix for big tenants"]
+    metrics: {data: 12, writes: 40000, shards: 6, hottest: 35}
+    scene:
+      entities:
+        router: {kind: gateway, x: 0.8, y: 2.5, label: "router", sub: "partition map"}
+        s1: {kind: db, x: 5, y: 0, label: "host A", sub: "p0–p255", load: 0.3}
+        s2: {kind: db, x: 5, y: 1.7, label: "host B", sub: "p256–p511", load: 0.3}
+        s3: {kind: db, x: 5, y: 3.4, label: "host C", sub: "p512–p767", load: 0.35}
+        s4: {kind: db, x: 5, y: 5.1, label: "host D", sub: "p768–p1023", load: 0.3}
+        s5: {kind: db, x: 8.8, y: 1.7, label: "host E", state: new, sub: "big#0–3"}
+        s6: {kind: db, x: 8.8, y: 3.4, label: "host F", state: new, sub: "big#4–7"}
+      links:
+        r1: {from: router, to: s1}
+        r2: {from: router, to: s2}
+        r3: {from: router, to: s3}
+        r4: {from: router, to: s4}
+        r5: {from: router, to: s5, via: [[3, 0.9]], style: dashed}
+        r6: {from: router, to: s6, via: [[3, 4.3]], style: dashed}
+      flows:
+        - {route: [r3], kind: data, rate: 0.8}
+        - {route: [r5], kind: data, rate: 0.6}
+        - {route: [r6], kind: data, rate: 0.6}

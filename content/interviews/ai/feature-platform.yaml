@@ -1,0 +1,50 @@
+kind: ai-system-design
+title: Design a real-time feature platform
+level: L5–L7
+lesson: ai-system-design/ranking-scale/realtime-features
+prompt: Design the platform that serves features to ranking models and produces their training data.
+scope_notes:
+- Some features must reflect the last minute.
+- 100k model requests a second.
+- Offline and online disagreement has hurt before.
+rubric:
+- id: definitions
+  title: Feature definitions
+  weight: 1.0
+  must_mention:
+  - batch, streaming and request features
+  - one definition
+  - ownership
+- id: serving
+  title: Online serving
+  weight: 1.0
+  must_mention:
+  - low-latency key-value
+  - batched reads
+  - hot keys
+- id: skew
+  title: Training-serving skew
+  weight: 1.5
+  must_mention:
+  - log served values
+  - point-in-time joins
+  - defaults
+- id: streaming
+  title: Freshness
+  weight: 1.25
+  must_mention:
+  - windowed aggregation
+  - late events
+  - cost of real time
+- id: ops
+  title: Monitoring
+  weight: 1.25
+  must_mention:
+  - staleness
+  - distribution shift
+  - backfills
+  staff_signals:
+  - lineage
+reference_answer: One definition compiles to batch and stream jobs writing an online store and timestamped history. Serving
+  logs the exact vector used, which training consumes; new features are backfilled with point-in-time joins. Monitor staleness,
+  coverage and distributions.

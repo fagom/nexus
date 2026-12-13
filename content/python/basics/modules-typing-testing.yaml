@@ -1,0 +1,128 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: doc
+      x: 0.0
+      y: 1.0
+      label: module
+    n1:
+      kind: service
+      x: 6.0
+      y: 2.6
+      label: function
+      sub: typed
+    n2:
+      kind: note
+      x: 12.0
+      y: 1.0
+      label: tests
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+  flows: []
+title: Modules, Type Hints and Testing
+level: intermediate
+minutes: 30
+summary: How code is organised into modules, what type hints buy you, and tests that pin behaviour.
+key_points:
+- Type hints document and are checked by tools, not at run time.
+- if __name__ == "__main__" separates running from importing.
+- 'Test behaviour at the boundaries: empty, one, many, invalid.'
+interview:
+- q: Do type hints change execution?
+  a: No, unless a library such as pydantic reads them to validate.
+  level: advanced
+- q: What makes a test useful?
+  a: It fails when behaviour changes and says why, and does not depend on implementation details.
+  level: advanced
+further_reading:
+- title: typing
+  url: https://docs.python.org/3/library/typing.html
+  source: python.org
+goals:
+- text: Annotate a function usefully
+  step: 1
+- text: Write tests that cover edges
+  step: 2
+steps:
+- short: Modules
+  chapter: setup
+  title: Files are namespaces
+  body:
+  - Import names explicitly and keep import time side-effect free.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: module
+    links: {}
+    flows: []
+- short: Types
+  chapter: technique
+  title: Say what goes in and out
+  body:
+  - '`def pick(xs: list[str], k: int = 1) -> list[str]:`'
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: module
+      n1:
+        kind: service
+        x: 6.0
+        y: 2.6
+        label: function
+        sub: typed
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+    flows:
+    - route:
+      - l0
+      kind: req
+- short: Tests
+  chapter: insight
+  title: Examples that run
+  body:
+  - '`assert` statements in test functions; in projects, a runner such as pytest collects them.'
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: module
+      n1:
+        kind: service
+        x: 6.0
+        y: 2.6
+        label: function
+        sub: typed
+      n2:
+        kind: note
+        x: 12.0
+        y: 1.0
+        label: tests
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req

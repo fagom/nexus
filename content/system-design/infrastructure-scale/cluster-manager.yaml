@@ -1,0 +1,645 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    user:
+      kind: client
+      x: 0.0
+      y: 2.0
+      label: user
+      sub: job spec
+    api:
+      kind: gateway
+      x: 3.0
+      y: 2.0
+      label: API server
+    store:
+      kind: db
+      x: 6.2
+      y: 0.0
+      label: state store
+      sub: consensus
+    ctrl:
+      kind: service
+      x: 3.0
+      y: 4.8
+      label: controllers
+    sched:
+      kind: service
+      x: 6.2
+      y: 2.0
+      label: scheduler
+      sub: filter · score
+    n1:
+      kind: server
+      x: 10.0
+      y: 0.0
+      label: node agent 1
+    n2:
+      kind: server
+      x: 10.0
+      y: 2.0
+      label: node agent 2
+    n3:
+      kind: server
+      x: 10.0
+      y: 4.8
+      label: node agent 3
+  links:
+    a:
+      from: user
+      to: api
+    b:
+      from: api
+      to: store
+      both: true
+    c:
+      from: ctrl
+      to: api
+      both: true
+      label: reconcile
+    d:
+      from: sched
+      to: api
+      both: true
+      label: watch pending
+    e:
+      from: api
+      to: n1
+      both: true
+    f:
+      from: api
+      to: n2
+      both: true
+    g:
+      from: api
+      to: n3
+      both: true
+  flows: []
+title: Cluster Manager (Borg)
+level: staff
+minutes: 40
+summary: Place containers on thousands of machines — desired state, scheduling, preemption and failure handling.
+key_points:
+- Controllers reconcile desired and observed state.
+- Scheduling is filter then score; cache and sample to scale.
+- Priority, quota, preemption and reclamation drive utilisation.
+- Running tasks must not depend on the control plane.
+- Rate-limit automated rescheduling; run many cells.
+interview:
+- q: A node stops reporting. Reschedule immediately?
+  a: Wait a grace period and limit the rate; it may be partitioned, and a wide failure must not trigger mass churn.
+  level: advanced
+- q: Why batch and services on the same machines?
+  a: Batch uses the slack that services reserve but rarely use, and can be evicted.
+  level: advanced
+further_reading:
+- title: Large-scale cluster management at Google with Borg
+  url: https://research.google.com/pubs/archive/43438.pdf
+  source: Google Research
+goals:
+- text: Explain declarative reconciliation
+  step: 2
+- text: Describe how a scheduler chooses a machine
+  step: 4
+- text: Raise utilisation without harming critical services
+  step: 5
+steps:
+- short: Declare
+  chapter: setup
+  title: Say what you want
+  body:
+  - 100 replicas with 2 CPU and 4 GB, spread over three zones. The system makes it so.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: user
+        sub: job spec
+      api:
+        kind: gateway
+        x: 3.0
+        y: 2.0
+        label: API server
+      store:
+        kind: db
+        x: 6.2
+        y: 0.0
+        label: state store
+        sub: consensus
+    links:
+      a:
+        from: user
+        to: api
+      b:
+        from: api
+        to: store
+        both: true
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - b
+      kind: req
+- short: Reconcile
+  chapter: technique
+  title: Loops compare and act
+  body:
+  - Controllers see 97 running against 100 wanted and create three. A missed event is fixed on the next pass.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: user
+        sub: job spec
+      api:
+        kind: gateway
+        x: 3.0
+        y: 2.0
+        label: API server
+      store:
+        kind: db
+        x: 6.2
+        y: 0.0
+        label: state store
+        sub: consensus
+      ctrl:
+        kind: service
+        x: 3.0
+        y: 4.8
+        label: controllers
+        state: new
+    links:
+      a:
+        from: user
+        to: api
+      b:
+        from: api
+        to: store
+        both: true
+      c:
+        from: ctrl
+        to: api
+        both: true
+        label: reconcile
+    flows:
+    - route:
+      - c
+      kind: ping
+      bounce: true
+    - route:
+      - b
+      kind: req
+- short: Schedule
+  chapter: solution
+  title: Filter, then score
+  body:
+  - Drop machines that don't fit, rank the rest, bind the task. Cache scores and sample feasible machines to stay
+    fast.
+  changes:
+  - + scheduler and node agents
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: user
+        sub: job spec
+      api:
+        kind: gateway
+        x: 3.0
+        y: 2.0
+        label: API server
+      store:
+        kind: db
+        x: 6.2
+        y: 0.0
+        label: state store
+        sub: consensus
+      ctrl:
+        kind: service
+        x: 3.0
+        y: 4.8
+        label: controllers
+      sched:
+        kind: service
+        x: 6.2
+        y: 2.0
+        label: scheduler
+        sub: filter · score
+        state: new
+      n1:
+        kind: server
+        x: 10.0
+        y: 0.0
+        label: node agent 1
+        state: new
+      n2:
+        kind: server
+        x: 10.0
+        y: 2.0
+        label: node agent 2
+        state: new
+      n3:
+        kind: server
+        x: 10.0
+        y: 4.8
+        label: node agent 3
+        state: new
+    links:
+      a:
+        from: user
+        to: api
+      b:
+        from: api
+        to: store
+        both: true
+      c:
+        from: ctrl
+        to: api
+        both: true
+        label: reconcile
+      d:
+        from: sched
+        to: api
+        both: true
+        label: watch pending
+      e:
+        from: api
+        to: n1
+        both: true
+      f:
+        from: api
+        to: n2
+        both: true
+      g:
+        from: api
+        to: n3
+        both: true
+    flows:
+    - route:
+      - d
+      kind: req
+      bounce: true
+    - route:
+      - e
+      kind: req
+    - route:
+      - f
+      kind: req
+    - route:
+      - g
+      kind: req
+- short: Priority
+  chapter: technique
+  title: Production beats batch
+  body:
+  - Higher priority work may evict lower. Unused reservations are lent to batch and taken back when needed.
+  callout:
+    kind: interview
+    text: Utilisation is the business case. Quantify it.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: user
+        sub: job spec
+      api:
+        kind: gateway
+        x: 3.0
+        y: 2.0
+        label: API server
+      store:
+        kind: db
+        x: 6.2
+        y: 0.0
+        label: state store
+        sub: consensus
+      ctrl:
+        kind: service
+        x: 3.0
+        y: 4.8
+        label: controllers
+      sched:
+        kind: service
+        x: 6.2
+        y: 2.0
+        label: scheduler
+        sub: filter · score
+      n1:
+        kind: server
+        x: 10.0
+        y: 0.0
+        label: node agent 1
+      n2:
+        kind: server
+        x: 10.0
+        y: 2.0
+        label: node agent 2
+        tags:
+        - text: batch preempted
+          tone: amber
+      n3:
+        kind: server
+        x: 10.0
+        y: 4.8
+        label: node agent 3
+    links:
+      a:
+        from: user
+        to: api
+      b:
+        from: api
+        to: store
+        both: true
+      c:
+        from: ctrl
+        to: api
+        both: true
+        label: reconcile
+      d:
+        from: sched
+        to: api
+        both: true
+        label: watch pending
+      e:
+        from: api
+        to: n1
+        both: true
+      f:
+        from: api
+        to: n2
+        both: true
+      g:
+        from: api
+        to: n3
+        both: true
+    flows:
+    - route:
+      - f
+      kind: req
+- short: Node loss
+  chapter: problem
+  title: Dead or just unreachable?
+  body:
+  - Wait, then replace, at a limited rate and within disruption budgets.
+  callout:
+    kind: warning
+    text: If half the fleet looks dead, suspect your own control plane and stop.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: user
+        sub: job spec
+      api:
+        kind: gateway
+        x: 3.0
+        y: 2.0
+        label: API server
+      store:
+        kind: db
+        x: 6.2
+        y: 0.0
+        label: state store
+        sub: consensus
+      ctrl:
+        kind: service
+        x: 3.0
+        y: 4.8
+        label: controllers
+      sched:
+        kind: service
+        x: 6.2
+        y: 2.0
+        label: scheduler
+        sub: filter · score
+      n1:
+        kind: server
+        x: 10.0
+        y: 0.0
+        label: node agent 1
+      n2:
+        kind: server
+        x: 10.0
+        y: 2.0
+        label: node agent 2
+      n3:
+        kind: server
+        x: 10.0
+        y: 4.8
+        label: node agent 3
+        state: dead
+    links:
+      a:
+        from: user
+        to: api
+      b:
+        from: api
+        to: store
+        both: true
+      c:
+        from: ctrl
+        to: api
+        both: true
+        label: reconcile
+      d:
+        from: sched
+        to: api
+        both: true
+        label: watch pending
+      e:
+        from: api
+        to: n1
+        both: true
+      f:
+        from: api
+        to: n2
+        both: true
+      g:
+        from: api
+        to: n3
+        both: true
+    flows:
+    - route:
+      - c
+      kind: req
+      bounce: true
+    - route:
+      - e
+      kind: req
+- short: Control down
+  chapter: insight
+  title: Tasks keep running
+  body:
+  - Node agents don't need the control plane to keep serving. You lose changes, not service.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: user
+        sub: job spec
+      api:
+        kind: gateway
+        x: 3.0
+        y: 2.0
+        label: API server
+        state: dead
+      store:
+        kind: db
+        x: 6.2
+        y: 0.0
+        label: state store
+        sub: consensus
+      ctrl:
+        kind: service
+        x: 3.0
+        y: 4.8
+        label: controllers
+      sched:
+        kind: service
+        x: 6.2
+        y: 2.0
+        label: scheduler
+        sub: filter · score
+      n1:
+        kind: server
+        x: 10.0
+        y: 0.0
+        label: node agent 1
+      n2:
+        kind: server
+        x: 10.0
+        y: 2.0
+        label: node agent 2
+      n3:
+        kind: server
+        x: 10.0
+        y: 4.8
+        label: node agent 3
+    links:
+      a:
+        from: user
+        to: api
+      b:
+        from: api
+        to: store
+        both: true
+      c:
+        from: ctrl
+        to: api
+        both: true
+        label: reconcile
+      d:
+        from: sched
+        to: api
+        both: true
+        label: watch pending
+      e:
+        from: api
+        to: n1
+        both: true
+      f:
+        from: api
+        to: n2
+        both: true
+      g:
+        from: api
+        to: n3
+        both: true
+    flows: []
+- short: Scale
+  chapter: tradeoff
+  title: Cells, not one giant cluster
+  body:
+  - Limit cell size to bound blast radius and control-plane load.
+  callout:
+    kind: staff
+    text: A global control plane is a global outage waiting to happen.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: user
+        sub: job spec
+      api:
+        kind: gateway
+        x: 3.0
+        y: 2.0
+        label: API server
+      store:
+        kind: db
+        x: 6.2
+        y: 0.0
+        label: state store
+        sub: consensus
+      ctrl:
+        kind: service
+        x: 3.0
+        y: 4.8
+        label: controllers
+      sched:
+        kind: service
+        x: 6.2
+        y: 2.0
+        label: scheduler
+        sub: filter · score
+      n1:
+        kind: server
+        x: 10.0
+        y: 0.0
+        label: node agent 1
+      n2:
+        kind: server
+        x: 10.0
+        y: 2.0
+        label: node agent 2
+      n3:
+        kind: server
+        x: 10.0
+        y: 4.8
+        label: node agent 3
+    links:
+      a:
+        from: user
+        to: api
+      b:
+        from: api
+        to: store
+        both: true
+      c:
+        from: ctrl
+        to: api
+        both: true
+        label: reconcile
+      d:
+        from: sched
+        to: api
+        both: true
+        label: watch pending
+      e:
+        from: api
+        to: n1
+        both: true
+      f:
+        from: api
+        to: n2
+        both: true
+      g:
+        from: api
+        to: n3
+        both: true
+    flows: []

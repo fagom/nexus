@@ -1,0 +1,669 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    c:
+      kind: client
+      x: 0.0
+      y: 2.0
+      label: client
+    fe:
+      kind: gateway
+      x: 3.0
+      y: 2.0
+      label: front end
+    meta:
+      kind: db
+      x: 6.5
+      y: 0.0
+      label: metadata
+      sub: range-partitioned
+    place:
+      kind: service
+      x: 3.0
+      y: 4.8
+      label: placement
+    d1:
+      kind: blob
+      x: 9.5
+      y: 0.5
+      label: node · rack 1
+    d2:
+      kind: blob
+      x: 9.5
+      y: 2.5
+      label: node · rack 2
+    d3:
+      kind: blob
+      x: 9.5
+      y: 4.5
+      label: node · rack 3
+    fix:
+      kind: worker
+      x: 6.5
+      y: 5.4
+      label: repair + scrub
+  links:
+    a:
+      from: c
+      to: fe
+      both: true
+    b:
+      from: fe
+      to: meta
+      both: true
+    c:
+      from: fe
+      to: d1
+    d:
+      from: fe
+      to: d2
+    e:
+      from: fe
+      to: d3
+    f:
+      from: place
+      to: fe
+      style: dashed
+      label: where
+    g:
+      from: fix
+      to: d1
+      style: dashed
+      both: true
+    h:
+      from: fix
+      to: d3
+      style: dashed
+      both: true
+  flows: []
+title: Object Store (S3)
+level: staff
+minutes: 45
+summary: Exabytes with very high durability — metadata partitioning, erasure coding, repair and garbage collection.
+key_points:
+- Commit metadata after data, so failures leave orphans not dangling names.
+- Erasure coding cuts overhead; local codes cut repair traffic.
+- Durability depends on repair speed and checksums, not only copies.
+- Range-partition metadata for ordered listing.
+- Guard destructive operations; most loss is human or software.
+interview:
+- q: Why is fast repair so important?
+  a: Loss needs more failures than the redundancy tolerates within the repair window; shorten the window.
+  level: advanced
+- q: Why pack small objects?
+  a: To avoid per-file seeks and metadata overhead.
+  level: advanced
+further_reading:
+- title: Erasure Coding in Windows Azure Storage
+  url: https://www.usenix.org/system/files/conference/atc12/atc12-final181_0.pdf
+  source: USENIX
+goals:
+- text: Separate the metadata and data planes
+  step: 2
+- text: Compare replication with erasure coding
+  step: 4
+- text: Explain what actually causes data loss
+  step: 5
+steps:
+- short: Planes
+  chapter: setup
+  title: Names in one place, bytes in another
+  body:
+  - Metadata is billions of tiny records. Data is exabytes. They scale differently.
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: client
+      fe:
+        kind: gateway
+        x: 3.0
+        y: 2.0
+        label: front end
+      meta:
+        kind: db
+        x: 6.5
+        y: 0.0
+        label: metadata
+        sub: range-partitioned
+    links:
+      a:
+        from: c
+        to: fe
+        both: true
+      b:
+        from: fe
+        to: meta
+        both: true
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+      bounce: true
+- short: Write
+  chapter: technique
+  title: Bytes first, name last
+  body:
+  - Stream to nodes in different racks, then commit the metadata. A crash leaves unreferenced bytes, never a broken
+    name.
+  changes:
+  - + replicated extents
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: client
+      fe:
+        kind: gateway
+        x: 3.0
+        y: 2.0
+        label: front end
+      meta:
+        kind: db
+        x: 6.5
+        y: 0.0
+        label: metadata
+        sub: range-partitioned
+      place:
+        kind: service
+        x: 3.0
+        y: 4.8
+        label: placement
+        state: new
+      d1:
+        kind: blob
+        x: 9.5
+        y: 0.5
+        label: node · rack 1
+        state: new
+      d2:
+        kind: blob
+        x: 9.5
+        y: 2.5
+        label: node · rack 2
+        state: new
+      d3:
+        kind: blob
+        x: 9.5
+        y: 4.5
+        label: node · rack 3
+        state: new
+    links:
+      a:
+        from: c
+        to: fe
+        both: true
+      b:
+        from: fe
+        to: meta
+        both: true
+      c:
+        from: fe
+        to: d1
+      d:
+        from: fe
+        to: d2
+      e:
+        from: fe
+        to: d3
+      f:
+        from: place
+        to: fe
+        style: dashed
+        label: where
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - f
+      kind: ping
+    - route:
+      - c
+      - d
+      - e
+      kind: data
+    - route:
+      - b
+      kind: req
+      bounce: true
+- short: Erasure
+  chapter: solution
+  title: Parity instead of copies
+  body:
+  - 'Sealed extents are recoded into data and parity fragments: similar safety at a fraction of the space.'
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: client
+      fe:
+        kind: gateway
+        x: 3.0
+        y: 2.0
+        label: front end
+      meta:
+        kind: db
+        x: 6.5
+        y: 0.0
+        label: metadata
+        sub: range-partitioned
+      place:
+        kind: service
+        x: 3.0
+        y: 4.8
+        label: placement
+      d1:
+        kind: blob
+        x: 9.5
+        y: 0.5
+        label: node · rack 1
+      d2:
+        kind: blob
+        x: 9.5
+        y: 2.5
+        label: node · rack 2
+      d3:
+        kind: blob
+        x: 9.5
+        y: 4.5
+        label: node · rack 3
+        tags:
+        - text: parity
+          tone: blue
+    links:
+      a:
+        from: c
+        to: fe
+        both: true
+      b:
+        from: fe
+        to: meta
+        both: true
+      c:
+        from: fe
+        to: d1
+      d:
+        from: fe
+        to: d2
+      e:
+        from: fe
+        to: d3
+      f:
+        from: place
+        to: fe
+        style: dashed
+        label: where
+    flows:
+    - route:
+      - c
+      - d
+      - e
+      kind: data
+- short: Repair
+  chapter: technique
+  title: Rebuild in parallel
+  body:
+  - When a disk dies, many others each rebuild a piece. Scrubbing finds silent corruption before you need the copy.
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: client
+      fe:
+        kind: gateway
+        x: 3.0
+        y: 2.0
+        label: front end
+      meta:
+        kind: db
+        x: 6.5
+        y: 0.0
+        label: metadata
+        sub: range-partitioned
+      place:
+        kind: service
+        x: 3.0
+        y: 4.8
+        label: placement
+      d1:
+        kind: blob
+        x: 9.5
+        y: 0.5
+        label: node · rack 1
+      d2:
+        kind: blob
+        x: 9.5
+        y: 2.5
+        label: node · rack 2
+      d3:
+        kind: blob
+        x: 9.5
+        y: 4.5
+        label: node · rack 3
+        state: dead
+      fix:
+        kind: worker
+        x: 6.5
+        y: 5.4
+        label: repair + scrub
+        state: new
+    links:
+      a:
+        from: c
+        to: fe
+        both: true
+      b:
+        from: fe
+        to: meta
+        both: true
+      c:
+        from: fe
+        to: d1
+      d:
+        from: fe
+        to: d2
+      e:
+        from: fe
+        to: d3
+      f:
+        from: place
+        to: fe
+        style: dashed
+        label: where
+      g:
+        from: fix
+        to: d1
+        style: dashed
+        both: true
+      h:
+        from: fix
+        to: d3
+        style: dashed
+        both: true
+    flows:
+    - route:
+      - g
+      - h
+      kind: data
+      bounce: true
+- short: Listing
+  chapter: tradeoff
+  title: Ordered keys, hot ranges
+  body:
+  - Range partitioning lists by prefix efficiently but timestamp keys pile onto one range. Split it.
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: client
+      fe:
+        kind: gateway
+        x: 3.0
+        y: 2.0
+        label: front end
+      meta:
+        kind: db
+        x: 6.5
+        y: 0.0
+        label: metadata
+        sub: range-partitioned
+        state: hot
+      place:
+        kind: service
+        x: 3.0
+        y: 4.8
+        label: placement
+      d1:
+        kind: blob
+        x: 9.5
+        y: 0.5
+        label: node · rack 1
+      d2:
+        kind: blob
+        x: 9.5
+        y: 2.5
+        label: node · rack 2
+      d3:
+        kind: blob
+        x: 9.5
+        y: 4.5
+        label: node · rack 3
+      fix:
+        kind: worker
+        x: 6.5
+        y: 5.4
+        label: repair + scrub
+    links:
+      a:
+        from: c
+        to: fe
+        both: true
+      b:
+        from: fe
+        to: meta
+        both: true
+      c:
+        from: fe
+        to: d1
+      d:
+        from: fe
+        to: d2
+      e:
+        from: fe
+        to: d3
+      f:
+        from: place
+        to: fe
+        style: dashed
+        label: where
+      g:
+        from: fix
+        to: d1
+        style: dashed
+        both: true
+      h:
+        from: fix
+        to: d3
+        style: dashed
+        both: true
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+      bounce: true
+- short: Small
+  chapter: problem
+  title: Billions of tiny objects
+  body:
+  - One record and one disk seek per small object is wasteful. Pack many into a large extent and keep each one's
+    offset and length.
+  callout:
+    kind: tip
+    text: Deletes leave holes, so compaction rewrites extents in the background.
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: client
+      fe:
+        kind: gateway
+        x: 3.0
+        y: 2.0
+        label: front end
+      meta:
+        kind: db
+        x: 6.5
+        y: 0.0
+        label: metadata
+        sub: range-partitioned
+        state: hot
+      place:
+        kind: service
+        x: 3.0
+        y: 4.8
+        label: placement
+      d1:
+        kind: blob
+        x: 9.5
+        y: 0.5
+        label: node · rack 1
+      d2:
+        kind: blob
+        x: 9.5
+        y: 2.5
+        label: node · rack 2
+      d3:
+        kind: blob
+        x: 9.5
+        y: 4.5
+        label: node · rack 3
+      fix:
+        kind: worker
+        x: 6.5
+        y: 5.4
+        label: repair + scrub
+    links:
+      a:
+        from: c
+        to: fe
+        both: true
+      b:
+        from: fe
+        to: meta
+        both: true
+      c:
+        from: fe
+        to: d1
+      d:
+        from: fe
+        to: d2
+      e:
+        from: fe
+        to: d3
+      f:
+        from: place
+        to: fe
+        style: dashed
+        label: where
+      g:
+        from: fix
+        to: d1
+        style: dashed
+        both: true
+      h:
+        from: fix
+        to: d3
+        style: dashed
+        both: true
+    flows:
+    - route:
+      - c
+      kind: data
+    - route:
+      - d
+      kind: data
+    - route:
+      - b
+      kind: req
+      bounce: true
+- short: Loss
+  chapter: insight
+  title: The real threats
+  body:
+  - A buggy cleanup job or wrong lifecycle rule destroys all copies faithfully. Version, delay deletes and rate
+    limit.
+  callout:
+    kind: interview
+    text: 'Show the overhead arithmetic: 3× against about 1.33× at exabyte scale.'
+  scene:
+    entities:
+      c:
+        kind: client
+        x: 0.0
+        y: 2.0
+        label: client
+      fe:
+        kind: gateway
+        x: 3.0
+        y: 2.0
+        label: front end
+      meta:
+        kind: db
+        x: 6.5
+        y: 0.0
+        label: metadata
+        sub: range-partitioned
+      place:
+        kind: service
+        x: 3.0
+        y: 4.8
+        label: placement
+      d1:
+        kind: blob
+        x: 9.5
+        y: 0.5
+        label: node · rack 1
+      d2:
+        kind: blob
+        x: 9.5
+        y: 2.5
+        label: node · rack 2
+      d3:
+        kind: blob
+        x: 9.5
+        y: 4.5
+        label: node · rack 3
+      fix:
+        kind: worker
+        x: 6.5
+        y: 5.4
+        label: repair + scrub
+    links:
+      a:
+        from: c
+        to: fe
+        both: true
+      b:
+        from: fe
+        to: meta
+        both: true
+      c:
+        from: fe
+        to: d1
+      d:
+        from: fe
+        to: d2
+      e:
+        from: fe
+        to: d3
+      f:
+        from: place
+        to: fe
+        style: dashed
+        label: where
+      g:
+        from: fix
+        to: d1
+        style: dashed
+        both: true
+      h:
+        from: fix
+        to: d3
+        style: dashed
+        both: true
+    flows: []

@@ -1,0 +1,446 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    ask:
+      kind: note
+      x: 0.0
+      y: 2.4
+      label: requirements
+    case:
+      kind: note
+      x: 3.0
+      y: 2.4
+      label: use cases
+    model:
+      kind: panel
+      x: 6.0
+      y: 0.0
+      label: Core classes
+      w: 3.4
+      h: 2.0
+      lines:
+      - Ticket
+      - Spot
+      - ParkingLot
+    seam:
+      kind: panel
+      x: 6.0
+      y: 3.0
+      label: Seams
+      w: 3.4
+      h: 1.6
+      lines:
+      - PricingPolicy
+      - SpotAllocator
+    code:
+      kind: service
+      x: 11.0
+      y: 2.4
+      label: code
+      sub: one use case
+    test:
+      kind: note
+      x: 11.0
+      y: 0.0
+      label: walk-through
+  links:
+    a:
+      from: ask
+      to: case
+    b:
+      from: case
+      to: model
+    c:
+      from: case
+      to: seam
+    d:
+      from: model
+      to: code
+    e:
+      from: code
+      to: test
+  flows: []
+title: Running a Low-Level Design Round
+level: intermediate
+minutes: 25
+summary: A repeatable way to go from a one-line prompt to classes, interfaces and working code in 45 minutes.
+key_points:
+- Agree on three to five use cases and write them down before designing.
+- Every class needs a sentence saying what it is responsible for.
+- Put an interface only where you can name the second implementation.
+- Walk one use case through your objects before writing code.
+interview:
+- q: How much of a design should be code?
+  a: The core use case end to end, in real code. Signatures and a sentence are enough for the rest.
+  level: advanced
+- q: The interviewer adds a requirement late. What do you do?
+  a: Say which class changes and which do not. If many change, name the missing seam and add it.
+  level: advanced
+practice:
+- parking-lot
+- vending-machine
+goals:
+- text: Pin down scope before naming a class
+  step: 2
+- text: Derive classes from behaviour, not from nouns alone
+  step: 4
+- text: Show how the design absorbs the follow-up
+  step: 5
+steps:
+- short: Scope
+  chapter: setup
+  title: Ask before you draw
+  body:
+  - The prompt is deliberately thin. Ask who uses it, what the three main actions are, and what is out of scope.
+  - Write the answers where both of you can see them.
+  callout:
+    kind: interview
+    text: Scoping is graded. A candidate who starts typing classes at once usually builds the wrong thing.
+  scene:
+    entities:
+      ask:
+        kind: note
+        x: 0.0
+        y: 2.4
+        label: requirements
+    links: {}
+    flows: []
+- short: Use cases
+  chapter: problem
+  title: Behaviour first
+  body:
+  - 'List actions as sentences: a driver parks, a driver pays, an attendant closes a level.'
+  - Verbs become methods; the objects that own the data for a verb become its home.
+  scene:
+    entities:
+      ask:
+        kind: note
+        x: 0.0
+        y: 2.4
+        label: requirements
+      case:
+        kind: note
+        x: 3.0
+        y: 2.4
+        label: use cases
+        state: new
+    links:
+      a:
+        from: ask
+        to: case
+    flows:
+    - route:
+      - a
+      kind: req
+- short: Classes
+  chapter: technique
+  title: Name things and their one job
+  body:
+  - Start from the nouns, then delete any that hold no data and make no decision.
+  - A ticket remembers when and where. A spot knows whether it is taken. The lot coordinates.
+  changes:
+  - + core classes
+  scene:
+    entities:
+      ask:
+        kind: note
+        x: 0.0
+        y: 2.4
+        label: requirements
+      case:
+        kind: note
+        x: 3.0
+        y: 2.4
+        label: use cases
+      model:
+        kind: panel
+        x: 6.0
+        y: 0.0
+        label: Core classes
+        w: 3.4
+        h: 2.0
+        lines:
+        - Ticket
+        - Spot
+        - ParkingLot
+        state: new
+    links:
+      a:
+        from: ask
+        to: case
+      b:
+        from: case
+        to: model
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+- short: Seams
+  chapter: solution
+  title: Interfaces where change is likely
+  body:
+  - Pricing and spot choice are the rules a follow-up will change, so they sit behind interfaces.
+  - Everything else stays concrete until a second implementation exists.
+  callout:
+    kind: staff
+    text: Say out loud which abstractions you are choosing not to build, and what would make you add them.
+  scene:
+    entities:
+      ask:
+        kind: note
+        x: 0.0
+        y: 2.4
+        label: requirements
+      case:
+        kind: note
+        x: 3.0
+        y: 2.4
+        label: use cases
+      model:
+        kind: panel
+        x: 6.0
+        y: 0.0
+        label: Core classes
+        w: 3.4
+        h: 2.0
+        lines:
+        - Ticket
+        - Spot
+        - ParkingLot
+      seam:
+        kind: panel
+        x: 6.0
+        y: 3.0
+        label: Seams
+        w: 3.4
+        h: 1.6
+        lines:
+        - PricingPolicy
+        - SpotAllocator
+        state: new
+    links:
+      a:
+        from: ask
+        to: case
+      b:
+        from: case
+        to: model
+      c:
+        from: case
+        to: seam
+    flows:
+    - route:
+      - c
+      kind: req
+- short: Code
+  chapter: technique
+  title: Make one path work
+  body:
+  - 'Write the parking use case fully: allocation, ticket creation and the failure when full.'
+  scene:
+    entities:
+      ask:
+        kind: note
+        x: 0.0
+        y: 2.4
+        label: requirements
+      case:
+        kind: note
+        x: 3.0
+        y: 2.4
+        label: use cases
+      model:
+        kind: panel
+        x: 6.0
+        y: 0.0
+        label: Core classes
+        w: 3.4
+        h: 2.0
+        lines:
+        - Ticket
+        - Spot
+        - ParkingLot
+      seam:
+        kind: panel
+        x: 6.0
+        y: 3.0
+        label: Seams
+        w: 3.4
+        h: 1.6
+        lines:
+        - PricingPolicy
+        - SpotAllocator
+      code:
+        kind: service
+        x: 11.0
+        y: 2.4
+        label: code
+        sub: one use case
+        state: new
+    links:
+      a:
+        from: ask
+        to: case
+      b:
+        from: case
+        to: model
+      c:
+        from: case
+        to: seam
+      d:
+        from: model
+        to: code
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      kind: req
+- short: Verify
+  chapter: insight
+  title: Trace an example
+  body:
+  - Run one scenario by hand, including the failing case. Most bugs surface here, not in review.
+  scene:
+    entities:
+      ask:
+        kind: note
+        x: 0.0
+        y: 2.4
+        label: requirements
+      case:
+        kind: note
+        x: 3.0
+        y: 2.4
+        label: use cases
+      model:
+        kind: panel
+        x: 6.0
+        y: 0.0
+        label: Core classes
+        w: 3.4
+        h: 2.0
+        lines:
+        - Ticket
+        - Spot
+        - ParkingLot
+      seam:
+        kind: panel
+        x: 6.0
+        y: 3.0
+        label: Seams
+        w: 3.4
+        h: 1.6
+        lines:
+        - PricingPolicy
+        - SpotAllocator
+      code:
+        kind: service
+        x: 11.0
+        y: 2.4
+        label: code
+        sub: one use case
+      test:
+        kind: note
+        x: 11.0
+        y: 0.0
+        label: walk-through
+        state: new
+    links:
+      a:
+        from: ask
+        to: case
+      b:
+        from: case
+        to: model
+      c:
+        from: case
+        to: seam
+      d:
+        from: model
+        to: code
+      e:
+        from: code
+        to: test
+    flows:
+    - route:
+      - d
+      - e
+      kind: req
+- short: Extend
+  chapter: recap
+  title: Answer the follow-up
+  body:
+  - 'Point at the class that changes. Then mention concurrency: which two calls could race, and which lock or atomic
+    update prevents it.'
+  scene:
+    entities:
+      ask:
+        kind: note
+        x: 0.0
+        y: 2.4
+        label: requirements
+      case:
+        kind: note
+        x: 3.0
+        y: 2.4
+        label: use cases
+      model:
+        kind: panel
+        x: 6.0
+        y: 0.0
+        label: Core classes
+        w: 3.4
+        h: 2.0
+        lines:
+        - Ticket
+        - Spot
+        - ParkingLot
+      seam:
+        kind: panel
+        x: 6.0
+        y: 3.0
+        label: Seams
+        w: 3.4
+        h: 1.6
+        lines:
+        - PricingPolicy
+        - SpotAllocator
+      code:
+        kind: service
+        x: 11.0
+        y: 2.4
+        label: code
+        sub: one use case
+      test:
+        kind: note
+        x: 11.0
+        y: 0.0
+        label: walk-through
+    links:
+      a:
+        from: ask
+        to: case
+      b:
+        from: case
+        to: model
+      c:
+        from: case
+        to: seam
+      d:
+        from: model
+        to: code
+      e:
+        from: code
+        to: test
+    flows:
+    - route:
+      - a
+      - c
+      kind: req
+    - route:
+      - b
+      - d
+      - e
+      kind: req

@@ -1,0 +1,56 @@
+title: Any Repeats?
+difficulty: easy
+topics:
+- arrays
+- hashing
+statement: Return `true` if any value appears at least twice in `nums`, otherwise `false`.
+signature:
+  function: containsDuplicate
+  params:
+  - name: nums
+    type: int[]
+  returns: bool
+examples:
+- input: nums = [4, 1, 7, 1]
+  output: 'true'
+- input: nums = [3, 2, 9]
+  output: 'false'
+constraints:
+- 1 ≤ len(nums) ≤ 10⁵
+hints:
+- A set remembers what you've seen in O(1) per lookup.
+editorial: Walk the array and keep a set of seen values; the first value already in the set is a repeat. Sorting also works
+  in O(n log n) with O(1) extra space.
+complexity: O(n) time, O(n) space
+tests:
+  - {args: [[4, 1, 7, 1]], expected: true}
+  - {args: [[3, 2, 9]], expected: false}
+  - {args: [[5]], expected: false}
+hidden:
+  - {args: [[-1, -1]], expected: true}
+  - {args: [[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]], expected: false}
+  - {args: [[1000000000, -1000000000, 0, 1000000000]], expected: true}
+solutions:
+  python: |
+    class Solution:
+        def containsDuplicate(self, nums: List[int]) -> bool:
+            return len(set(nums)) != len(nums)
+  go: |
+    func containsDuplicate(nums []int) bool {
+    	seen := map[int]bool{}
+    	for _, x := range nums {
+    		if seen[x] {
+    			return true
+    		}
+    		seen[x] = true
+    	}
+    	return false
+    }
+  java: |
+    class Solution {
+        public boolean containsDuplicate(int[] nums) {
+            Set<Integer> seen = new HashSet<>();
+            for (int x : nums) if (!seen.add(x)) return true;
+            return false;
+        }
+    }

@@ -1,0 +1,504 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    ctx:
+      kind: service
+      x: 0.0
+      y: 2.4
+      label: order
+    strat:
+      kind: panel
+      x: 3.8
+      y: 0.0
+      label: Pricing
+      w: 3.4
+      h: 1.3
+      lines:
+      - price(order)
+    state:
+      kind: panel
+      x: 3.8
+      y: 2.2
+      label: OrderState
+      w: 3.4
+      h: 1.6
+      lines:
+      - pay()
+      - cancel()
+    bus:
+      kind: queue
+      x: 3.8
+      y: 4.6
+      label: events
+    mail:
+      kind: service
+      x: 8.4
+      y: 3.8
+      label: email
+    stock:
+      kind: service
+      x: 8.4
+      y: 5.2
+      label: inventory
+    cmd:
+      kind: panel
+      x: 8.4
+      y: 0.0
+      label: Command
+      w: 3.2
+      h: 1.6
+      lines:
+      - do()
+      - undo()
+    hist:
+      kind: queue
+      x: 8.4
+      y: 2.2
+      label: history
+  links:
+    a:
+      from: ctx
+      to: strat
+    b:
+      from: ctx
+      to: state
+    c:
+      from: ctx
+      to: bus
+    d:
+      from: bus
+      to: mail
+    e:
+      from: bus
+      to: stock
+    f:
+      from: ctx
+      to: cmd
+    g:
+      from: cmd
+      to: hist
+  flows: []
+title: Behavioral Patterns
+level: intermediate
+minutes: 35
+summary: Strategy, observer, command, state and chain of responsibility — how objects divide work and react to change.
+key_points:
+- Strategy swaps an algorithm; state changes behaviour as the object's situation changes.
+- Observer lets new listeners arrive without touching the publisher.
+- A command is an action stored as an object, so it can be queued, logged or undone.
+- A chain passes a request until a handler deals with it.
+interview:
+- q: Strategy or state? Their diagrams match.
+  a: A strategy is chosen from outside and rarely changes. A state changes itself in response to events and decides
+    the next state.
+  level: advanced
+- q: What can go wrong with observers?
+  a: Listeners that are never removed, one slow listener blocking the rest, and surprising cascades where a listener
+    publishes again.
+  level: advanced
+practice:
+- undo-redo-editor
+- pub-sub-broker
+goals:
+- text: Replace conditionals with strategies and states
+  step: 2
+- text: Decouple publishers from subscribers
+  step: 4
+- text: Make actions undoable
+  step: 5
+steps:
+- short: Branches
+  chapter: problem
+  title: The same if, everywhere
+  body:
+  - pay, cancel, ship and refund each begin with a ladder on the order's status. Adding a status means finding them
+    all.
+  scene:
+    entities:
+      ctx:
+        kind: service
+        x: 0.0
+        y: 2.4
+        label: order
+    links: {}
+    flows: []
+- short: Strategy
+  chapter: solution
+  title: Swap the rule
+  body:
+  - Pricing is an object passed in. A holiday discount is a new strategy, chosen by whoever builds the order.
+  scene:
+    entities:
+      ctx:
+        kind: service
+        x: 0.0
+        y: 2.4
+        label: order
+      strat:
+        kind: panel
+        x: 3.8
+        y: 0.0
+        label: Pricing
+        w: 3.4
+        h: 1.3
+        lines:
+        - price(order)
+        state: new
+    links:
+      a:
+        from: ctx
+        to: strat
+    flows:
+    - route:
+      - a
+      kind: req
+- short: State
+  chapter: solution
+  title: Behaviour follows situation
+  body:
+  - Each status is a class that knows what is allowed from it and what comes next. Illegal moves fail in one obvious
+    place.
+  callout:
+    kind: tip
+    text: A transition table is often clearer than classes when states have little behaviour.
+  changes:
+  - '- status conditionals'
+  scene:
+    entities:
+      ctx:
+        kind: service
+        x: 0.0
+        y: 2.4
+        label: order
+      strat:
+        kind: panel
+        x: 3.8
+        y: 0.0
+        label: Pricing
+        w: 3.4
+        h: 1.3
+        lines:
+        - price(order)
+      state:
+        kind: panel
+        x: 3.8
+        y: 2.2
+        label: OrderState
+        w: 3.4
+        h: 1.6
+        lines:
+        - pay()
+        - cancel()
+        state: new
+    links:
+      a:
+        from: ctx
+        to: strat
+      b:
+        from: ctx
+        to: state
+    flows:
+    - route:
+      - b
+      kind: req
+- short: Observer
+  chapter: technique
+  title: Announce, do not call
+  body:
+  - The order publishes "paid". Email and inventory subscribe. A third listener needs no change to the order.
+  callout:
+    kind: warning
+    text: In one process this is synchronous unless you make it otherwise; across services it needs a durable log.
+  scene:
+    entities:
+      ctx:
+        kind: service
+        x: 0.0
+        y: 2.4
+        label: order
+      strat:
+        kind: panel
+        x: 3.8
+        y: 0.0
+        label: Pricing
+        w: 3.4
+        h: 1.3
+        lines:
+        - price(order)
+      state:
+        kind: panel
+        x: 3.8
+        y: 2.2
+        label: OrderState
+        w: 3.4
+        h: 1.6
+        lines:
+        - pay()
+        - cancel()
+      bus:
+        kind: queue
+        x: 3.8
+        y: 4.6
+        label: events
+        state: new
+      mail:
+        kind: service
+        x: 8.4
+        y: 3.8
+        label: email
+        state: new
+      stock:
+        kind: service
+        x: 8.4
+        y: 5.2
+        label: inventory
+        state: new
+    links:
+      a:
+        from: ctx
+        to: strat
+      b:
+        from: ctx
+        to: state
+      c:
+        from: ctx
+        to: bus
+      d:
+        from: bus
+        to: mail
+      e:
+        from: bus
+        to: stock
+    flows:
+    - route:
+      - c
+      - d
+      kind: req
+    - route:
+      - c
+      - e
+      kind: req
+- short: Command
+  chapter: technique
+  title: Actions as objects
+  body:
+  - Wrap each edit with what is needed to reverse it, and keep a stack. Undo and redo fall out; so do queues and
+    audit logs.
+  scene:
+    entities:
+      ctx:
+        kind: service
+        x: 0.0
+        y: 2.4
+        label: order
+      strat:
+        kind: panel
+        x: 3.8
+        y: 0.0
+        label: Pricing
+        w: 3.4
+        h: 1.3
+        lines:
+        - price(order)
+      state:
+        kind: panel
+        x: 3.8
+        y: 2.2
+        label: OrderState
+        w: 3.4
+        h: 1.6
+        lines:
+        - pay()
+        - cancel()
+      bus:
+        kind: queue
+        x: 3.8
+        y: 4.6
+        label: events
+      mail:
+        kind: service
+        x: 8.4
+        y: 3.8
+        label: email
+      stock:
+        kind: service
+        x: 8.4
+        y: 5.2
+        label: inventory
+      cmd:
+        kind: panel
+        x: 8.4
+        y: 0.0
+        label: Command
+        w: 3.2
+        h: 1.6
+        lines:
+        - do()
+        - undo()
+        state: new
+      hist:
+        kind: queue
+        x: 8.4
+        y: 2.2
+        label: history
+        state: new
+    links:
+      a:
+        from: ctx
+        to: strat
+      b:
+        from: ctx
+        to: state
+      c:
+        from: ctx
+        to: bus
+      d:
+        from: bus
+        to: mail
+      e:
+        from: bus
+        to: stock
+      f:
+        from: ctx
+        to: cmd
+      g:
+        from: cmd
+        to: hist
+    flows:
+    - route:
+      - f
+      - g
+      kind: req
+- short: Chain
+  chapter: technique
+  title: Handlers in a line
+  body:
+  - Authentication, rate limit and validation each either answer or pass on. Order is configuration, not code.
+  scene:
+    entities:
+      ctx:
+        kind: service
+        x: 0.0
+        y: 2.4
+        label: order
+      bus:
+        kind: queue
+        x: 3.8
+        y: 4.6
+        label: events
+      mail:
+        kind: service
+        x: 8.4
+        y: 3.8
+        label: email
+      stock:
+        kind: service
+        x: 8.4
+        y: 5.2
+        label: inventory
+    links:
+      c:
+        from: ctx
+        to: bus
+      d:
+        from: bus
+        to: mail
+      e:
+        from: bus
+        to: stock
+    flows:
+    - route:
+      - c
+      - d
+      kind: req
+- short: Judgment
+  chapter: insight
+  title: Name the pattern after the problem
+  body:
+  - Start with the change you expect. If a function and a dictionary solve it, that is a strategy already.
+  callout:
+    kind: staff
+    text: Interviewers reward the reason, not the pattern name.
+  scene:
+    entities:
+      ctx:
+        kind: service
+        x: 0.0
+        y: 2.4
+        label: order
+      strat:
+        kind: panel
+        x: 3.8
+        y: 0.0
+        label: Pricing
+        w: 3.4
+        h: 1.3
+        lines:
+        - price(order)
+        state: new
+      state:
+        kind: panel
+        x: 3.8
+        y: 2.2
+        label: OrderState
+        w: 3.4
+        h: 1.6
+        lines:
+        - pay()
+        - cancel()
+        state: new
+      bus:
+        kind: queue
+        x: 3.8
+        y: 4.6
+        label: events
+      mail:
+        kind: service
+        x: 8.4
+        y: 3.8
+        label: email
+      stock:
+        kind: service
+        x: 8.4
+        y: 5.2
+        label: inventory
+      cmd:
+        kind: panel
+        x: 8.4
+        y: 0.0
+        label: Command
+        w: 3.2
+        h: 1.6
+        lines:
+        - do()
+        - undo()
+        state: new
+      hist:
+        kind: queue
+        x: 8.4
+        y: 2.2
+        label: history
+        state: new
+    links:
+      a:
+        from: ctx
+        to: strat
+      b:
+        from: ctx
+        to: state
+      c:
+        from: ctx
+        to: bus
+      d:
+        from: bus
+        to: mail
+      e:
+        from: bus
+        to: stock
+      f:
+        from: ctx
+        to: cmd
+      g:
+        from: cmd
+        to: hist
+    flows: []

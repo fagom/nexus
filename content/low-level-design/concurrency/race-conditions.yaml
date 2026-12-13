@@ -1,0 +1,508 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    a:
+      kind: worker
+      x: 0.0
+      y: 1.0
+      label: thread A
+    b:
+      kind: worker
+      x: 0.0
+      y: 4.0
+      label: thread B
+    v:
+      kind: db
+      x: 6.0
+      y: 2.4
+      label: count = 7
+    la:
+      kind: note
+      x: 3.0
+      y: 1.0
+      label: read 7
+    lb:
+      kind: note
+      x: 3.0
+      y: 4.0
+      label: read 7
+    wr:
+      kind: note
+      x: 9.0
+      y: 2.4
+      label: both write 8
+    lk:
+      kind: lock
+      x: 6.0
+      y: 4.6
+      label: lock
+  links:
+    a:
+      from: a
+      to: v
+    b:
+      from: b
+      to: v
+    c:
+      from: a
+      to: la
+      style: faint
+    d:
+      from: b
+      to: lb
+      style: faint
+    e:
+      from: v
+      to: wr
+    f:
+      from: b
+      to: lk
+    g:
+      from: a
+      to: lk
+  flows: []
+title: Race Conditions and Atomics
+level: intermediate
+minutes: 35
+summary: Read–modify–write, check-then-act, and the tools that make a step indivisible.
+key_points:
+- A race exists when the result depends on timing and at least one access writes.
+- count += 1 is three steps.
+- Check-then-act must be one atomic step.
+- Atomics protect one variable; an invariant over two needs a lock.
+interview:
+- q: Is a volatile counter safe to increment?
+  a: No. Volatile gives visibility, not atomicity of read-modify-write.
+  level: advanced
+- q: How do you find races?
+  a: Review for shared mutable state, run the race detector (go test -race) or similar tools, and stress test. A
+    clean run proves only that nothing was observed.
+  level: advanced
+code:
+- title: Lost updates
+  note: The unguarded version loses most of its increments.
+  python: |
+    import threading
+    import time
+
+    def run(lock):
+        balance = 0
+        def deposit():
+            nonlocal balance
+            for _ in range(200):
+                if lock:
+                    lock.acquire()
+                seen = balance          # read
+                time.sleep(0)           # let another thread run, as the scheduler may at any time
+                balance = seen + 1      # write
+                if lock:
+                    lock.release()
+        threads = [threading.Thread(target=deposit) for _ in range(8)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        return balance
+
+    print("without lock:", run(None), "of 1600")
+    print("with lock:   ", run(threading.Lock()), "of 1600")
+  go: "package main\n\nimport (\n\t\"fmt\"\n\t\"runtime\"\n\t\"sync\"\n\t\"sync/atomic\"\n)\n\nfunc main() {\n\t\
+    var plain int\n\tvar safe atomic.Int64\n\tvar wg sync.WaitGroup\n\tfor range 8 {\n\t\twg.Add(1)\n\t\tgo func()\
+    \ {\n\t\t\tdefer wg.Done()\n\t\t\tfor range 1000 {\n\t\t\t\tseen := plain // read\n\t\t\t\truntime.Gosched()\n\
+    \t\t\t\tplain = seen + 1 // write: a data race, on purpose\n\t\t\t\tsafe.Add(1)      // one indivisible step\n\
+    \t\t\t}\n\t\t}()\n\t}\n\twg.Wait()\n\tfmt.Println(\"plain: \", plain, \"of 8000 (updates were lost)\")\n\tfmt.Println(\"\
+    atomic:\", safe.Load(), \"of 8000\")\n}\n"
+  java: |
+    import java.util.concurrent.atomic.AtomicInteger;
+
+    public class Main {
+        static int plain = 0;
+        static final AtomicInteger safe = new AtomicInteger();
+
+        public static void main(String[] args) throws Exception {
+            Thread[] threads = new Thread[8];
+            for (int i = 0; i < threads.length; i++) {
+                threads[i] = new Thread(() -> {
+                    for (int k = 0; k < 1000; k++) {
+                        int seen = plain;        // read
+                        Thread.yield();
+                        plain = seen + 1;        // write: a race
+                        safe.incrementAndGet();  // one indivisible step
+                    }
+                });
+                threads[i].start();
+            }
+            for (Thread t : threads) t.join();
+            System.out.println("plain:  " + plain + " of 8000");
+            System.out.println("atomic: " + safe.get() + " of 8000");
+        }
+    }
+practice:
+- single-flight-cache
+goals:
+- text: Spot the two common race shapes
+  step: 2
+- text: Choose between atomic operations and locks
+  step: 4
+- text: Make invariants spanning several fields safe
+  step: 5
+steps:
+- short: Shared
+  chapter: setup
+  title: Two threads, one counter
+  body:
+  - Both want to add one. The source line looks like a single operation.
+  scene:
+    entities:
+      a:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: thread A
+      b:
+        kind: worker
+        x: 0.0
+        y: 4.0
+        label: thread B
+      v:
+        kind: db
+        x: 6.0
+        y: 2.4
+        label: count = 7
+    links:
+      a:
+        from: a
+        to: v
+      b:
+        from: b
+        to: v
+    flows: []
+- short: Interleave
+  chapter: problem
+  title: Read, then write
+  body:
+  - Each reads 7, computes 8 and writes 8. One increment has vanished.
+  scene:
+    entities:
+      a:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: thread A
+      b:
+        kind: worker
+        x: 0.0
+        y: 4.0
+        label: thread B
+      v:
+        kind: db
+        x: 6.0
+        y: 2.4
+        label: count = 7
+        tags:
+        - text: lost update
+          tone: red
+      la:
+        kind: note
+        x: 3.0
+        y: 1.0
+        label: read 7
+        state: new
+      lb:
+        kind: note
+        x: 3.0
+        y: 4.0
+        label: read 7
+        state: new
+      wr:
+        kind: note
+        x: 9.0
+        y: 2.4
+        label: both write 8
+        state: new
+    links:
+      a:
+        from: a
+        to: v
+      b:
+        from: b
+        to: v
+      c:
+        from: a
+        to: la
+        style: faint
+      d:
+        from: b
+        to: lb
+        style: faint
+      e:
+        from: v
+        to: wr
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - b
+      kind: req
+    - route:
+      - e
+      kind: req
+- short: Why rare
+  chapter: insight
+  title: Timing decides
+  body:
+  - The window is tiny, so tests pass for weeks and production fails under load.
+  scene:
+    entities:
+      a:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: thread A
+      b:
+        kind: worker
+        x: 0.0
+        y: 4.0
+        label: thread B
+      v:
+        kind: db
+        x: 6.0
+        y: 2.4
+        label: count = 7
+        state: hot
+      la:
+        kind: note
+        x: 3.0
+        y: 1.0
+        label: read 7
+      lb:
+        kind: note
+        x: 3.0
+        y: 4.0
+        label: read 7
+      wr:
+        kind: note
+        x: 9.0
+        y: 2.4
+        label: both write 8
+    links:
+      a:
+        from: a
+        to: v
+      b:
+        from: b
+        to: v
+      c:
+        from: a
+        to: la
+        style: faint
+      d:
+        from: b
+        to: lb
+        style: faint
+      e:
+        from: v
+        to: wr
+    flows: []
+- short: Check-then-act
+  chapter: problem
+  title: The second shape
+  body:
+  - '"If the key is missing, create it." Two threads both find it missing and both create it.'
+  callout:
+    kind: warning
+    text: Calling two thread-safe methods in a row is not thread safe.
+  scene:
+    entities:
+      a:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: thread A
+      b:
+        kind: worker
+        x: 0.0
+        y: 4.0
+        label: thread B
+      v:
+        kind: db
+        x: 6.0
+        y: 2.4
+        label: count = 7
+    links:
+      a:
+        from: a
+        to: v
+      b:
+        from: b
+        to: v
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - b
+      kind: req
+- short: Atomic
+  chapter: solution
+  title: One indivisible instruction
+  body:
+  - An atomic add or compare-and-swap does the read and write as a unit. It suits single counters and flags.
+  scene:
+    entities:
+      a:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: thread A
+      b:
+        kind: worker
+        x: 0.0
+        y: 4.0
+        label: thread B
+      v:
+        kind: db
+        x: 6.0
+        y: 2.4
+        label: count = 7
+        sub: atomic add
+    links:
+      a:
+        from: a
+        to: v
+      b:
+        from: b
+        to: v
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+- short: Lock
+  chapter: solution
+  title: Protect the invariant
+  body:
+  - When two fields must change together, hold one lock across both, for readers as well as writers.
+  changes:
+  - + a lock covering the invariant
+  scene:
+    entities:
+      a:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: thread A
+      b:
+        kind: worker
+        x: 0.0
+        y: 4.0
+        label: thread B
+      v:
+        kind: db
+        x: 6.0
+        y: 2.4
+        label: count = 7
+      lk:
+        kind: lock
+        x: 6.0
+        y: 4.6
+        label: lock
+        state: new
+    links:
+      a:
+        from: a
+        to: v
+      b:
+        from: b
+        to: v
+      f:
+        from: b
+        to: lk
+      g:
+        from: a
+        to: lk
+    flows:
+    - route:
+      - g
+      - a
+      kind: req
+    - route:
+      - f
+      - b
+      kind: req
+- short: Avoid
+  chapter: recap
+  title: Share less
+  body:
+  - Give each thread its own data, pass ownership over a queue, or make data immutable. The safest race is the one
+    with nothing shared.
+  callout:
+    kind: staff
+    text: In a database the same shapes appear as lost updates and write skew; the fixes are conditional updates
+      and isolation.
+  scene:
+    entities:
+      a:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: thread A
+      b:
+        kind: worker
+        x: 0.0
+        y: 4.0
+        label: thread B
+      v:
+        kind: db
+        x: 6.0
+        y: 2.4
+        label: count = 7
+      la:
+        kind: note
+        x: 3.0
+        y: 1.0
+        label: read 7
+        state: new
+      lb:
+        kind: note
+        x: 3.0
+        y: 4.0
+        label: read 7
+        state: new
+      wr:
+        kind: note
+        x: 9.0
+        y: 2.4
+        label: both write 8
+        state: new
+      lk:
+        kind: lock
+        x: 6.0
+        y: 4.6
+        label: lock
+    links:
+      a:
+        from: a
+        to: v
+      b:
+        from: b
+        to: v
+      c:
+        from: a
+        to: la
+        style: faint
+      d:
+        from: b
+        to: lb
+        style: faint
+      e:
+        from: v
+        to: wr
+      f:
+        from: b
+        to: lk
+      g:
+        from: a
+        to: lk
+    flows: []

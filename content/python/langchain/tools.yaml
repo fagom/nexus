@@ -1,0 +1,150 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: llm
+      x: 0.0
+      y: 1.0
+      label: model
+    n1:
+      kind: doc
+      x: 4.0
+      y: 2.6
+      label: tool call
+    n2:
+      kind: tool
+      x: 8.0
+      y: 1.0
+      label: your function
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: tool message
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Tools
+level: intermediate
+minutes: 30
+summary: Turn functions into tools, read the schema the model sees, and handle tool errors.
+key_points:
+- A tool is a function plus a name, description and argument schema.
+- The model only proposes a call; your code runs it.
+- Return errors as results the model can act on.
+interview:
+- q: What makes a tool description good?
+  a: Says when to use it and when not, what arguments mean and what comes back.
+  level: advanced
+- q: Who is responsible for authorisation?
+  a: Your code, using the real user's identity, never arguments chosen by the model.
+  level: advanced
+further_reading:
+- title: Tools
+  url: https://docs.langchain.com/oss/python/langchain/tools
+  source: LangChain docs
+goals:
+- text: Define tools with clear descriptions
+  step: 1
+- text: Execute tool calls yourself
+  step: 2
+steps:
+- short: Define
+  chapter: setup
+  title: '@tool'
+  body:
+  - Type hints and the docstring become the schema.
+  scene:
+    entities:
+      n0:
+        kind: llm
+        x: 0.0
+        y: 1.0
+        label: model
+    links: {}
+    flows: []
+- short: Call
+  chapter: technique
+  title: The model asks
+  body:
+  - The reply carries `tool_calls` with a name, arguments and an id.
+  scene:
+    entities:
+      n0:
+        kind: llm
+        x: 0.0
+        y: 1.0
+        label: model
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: tool call
+        state: new
+      n2:
+        kind: tool
+        x: 8.0
+        y: 1.0
+        label: your function
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Run
+  chapter: insight
+  title: You execute
+  body:
+  - Answer each call with a `ToolMessage` carrying its id.
+  scene:
+    entities:
+      n0:
+        kind: llm
+        x: 0.0
+        y: 1.0
+        label: model
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: tool call
+      n2:
+        kind: tool
+        x: 8.0
+        y: 1.0
+        label: your function
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: tool message
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

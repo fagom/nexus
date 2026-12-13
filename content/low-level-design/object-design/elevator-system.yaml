@@ -1,0 +1,607 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    hall:
+      kind: client
+      x: 0.0
+      y: 2.4
+      label: hall button
+      sub: floor, up/down
+    disp:
+      kind: service
+      x: 3.6
+      y: 2.4
+      label: Dispatcher
+    pol:
+      kind: panel
+      x: 3.6
+      y: 0.0
+      label: Policy
+      w: 3.4
+      h: 1.3
+      lines:
+      - choose(cars, call)
+    a1:
+      kind: service
+      x: 8.0
+      y: 1.2
+      label: Car A
+      sub: controller
+    a2:
+      kind: service
+      x: 8.0
+      y: 3.8
+      label: Car B
+      sub: controller
+    door:
+      kind: panel
+      x: 11.6
+      y: 1.2
+      label: Car state
+      w: 3.0
+      h: 2.0
+      lines:
+      - idle
+      - moving
+      - doors open
+      - out of service
+    panel:
+      kind: client
+      x: 11.6
+      y: 4.4
+      label: car buttons
+  links:
+    a:
+      from: hall
+      to: disp
+    b:
+      from: disp
+      to: pol
+    c:
+      from: disp
+      to: a1
+    d:
+      from: disp
+      to: a2
+    e:
+      from: a1
+      to: door
+    f:
+      from: panel
+      to: a2
+  flows: []
+title: Design an Elevator System
+level: advanced
+minutes: 40
+summary: Cars, calls, a dispatcher and a state machine — and why the scheduling policy must be replaceable.
+key_points:
+- A hall call has a direction; a car call has only a floor.
+- Each car serves its own stops; the dispatcher only assigns.
+- Continue in the current direction before reversing.
+- Safety rules live in the car's state machine, not in the dispatcher.
+interview:
+- q: How does the dispatcher choose a car?
+  a: Estimate the added time for each car, preferring one moving towards the floor in the same direction, and keep
+    the policy behind an interface.
+  level: advanced
+- q: What stops one floor being starved?
+  a: SCAN bounds the wait to about two sweeps; an age term in the dispatch cost handles the rest.
+  level: advanced
+practice:
+- elevator-controller
+goals:
+- text: Separate the dispatcher from each car's controller
+  step: 2
+- text: Schedule stops with the SCAN rule
+  step: 4
+- text: Model doors, faults and priority modes as states
+  step: 5
+steps:
+- short: Scope
+  chapter: setup
+  title: A building, several cars
+  body:
+  - 'Agree on the number of floors and cars, the two kinds of request, and what may be ignored: weight limits and
+    fire mode can be extensions.'
+  scene:
+    entities:
+      hall:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: hall button
+        sub: floor, up/down
+      disp:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: Dispatcher
+      a1:
+        kind: service
+        x: 8.0
+        y: 1.2
+        label: Car A
+        sub: controller
+      a2:
+        kind: service
+        x: 8.0
+        y: 3.8
+        label: Car B
+        sub: controller
+    links:
+      a:
+        from: hall
+        to: disp
+      c:
+        from: disp
+        to: a1
+      d:
+        from: disp
+        to: a2
+    flows: []
+- short: Calls
+  chapter: technique
+  title: Two different requests
+  body:
+  - A hall call says "floor 7, going down". A car call says "take me to 2". Only the hall call needs choosing among
+    cars.
+  scene:
+    entities:
+      hall:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: hall button
+        sub: floor, up/down
+      disp:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: Dispatcher
+      a1:
+        kind: service
+        x: 8.0
+        y: 1.2
+        label: Car A
+        sub: controller
+      a2:
+        kind: service
+        x: 8.0
+        y: 3.8
+        label: Car B
+        sub: controller
+      panel:
+        kind: client
+        x: 11.6
+        y: 4.4
+        label: car buttons
+        state: new
+    links:
+      a:
+        from: hall
+        to: disp
+      c:
+        from: disp
+        to: a1
+      d:
+        from: disp
+        to: a2
+      f:
+        from: panel
+        to: a2
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - f
+      kind: req
+- short: One car
+  chapter: solution
+  title: Finish the direction first
+  body:
+  - A car keeps a set of stops. It serves those ahead in its direction, then turns. This is the SCAN rule from disk
+    scheduling.
+  callout:
+    kind: tip
+    text: First come, first served sends the car bouncing up and down and lengthens every wait.
+  changes:
+  - + per-car stop set and direction
+  scene:
+    entities:
+      hall:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: hall button
+        sub: floor, up/down
+      disp:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: Dispatcher
+      a1:
+        kind: service
+        x: 8.0
+        y: 1.2
+        label: Car A
+        sub: controller
+      a2:
+        kind: service
+        x: 8.0
+        y: 3.8
+        label: Car B
+        sub: controller
+      door:
+        kind: panel
+        x: 11.6
+        y: 1.2
+        label: Car state
+        w: 3.0
+        h: 2.0
+        lines:
+        - idle
+        - moving
+        - doors open
+        - out of service
+        state: new
+      panel:
+        kind: client
+        x: 11.6
+        y: 4.4
+        label: car buttons
+    links:
+      a:
+        from: hall
+        to: disp
+      c:
+        from: disp
+        to: a1
+      d:
+        from: disp
+        to: a2
+      e:
+        from: a1
+        to: door
+      f:
+        from: panel
+        to: a2
+    flows:
+    - route:
+      - e
+      kind: req
+- short: Dispatch
+  chapter: solution
+  title: Who takes the call
+  body:
+  - 'A dispatcher scores each car for a hall call: distance, direction, and stops already queued. The policy is
+    pluggable.'
+  scene:
+    entities:
+      hall:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: hall button
+        sub: floor, up/down
+      disp:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: Dispatcher
+      pol:
+        kind: panel
+        x: 3.6
+        y: 0.0
+        label: Policy
+        w: 3.4
+        h: 1.3
+        lines:
+        - choose(cars, call)
+        state: new
+      a1:
+        kind: service
+        x: 8.0
+        y: 1.2
+        label: Car A
+        sub: controller
+      a2:
+        kind: service
+        x: 8.0
+        y: 3.8
+        label: Car B
+        sub: controller
+      door:
+        kind: panel
+        x: 11.6
+        y: 1.2
+        label: Car state
+        w: 3.0
+        h: 2.0
+        lines:
+        - idle
+        - moving
+        - doors open
+        - out of service
+      panel:
+        kind: client
+        x: 11.6
+        y: 4.4
+        label: car buttons
+    links:
+      a:
+        from: hall
+        to: disp
+      b:
+        from: disp
+        to: pol
+      c:
+        from: disp
+        to: a1
+      d:
+        from: disp
+        to: a2
+      e:
+        from: a1
+        to: door
+      f:
+        from: panel
+        to: a2
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: req
+- short: State
+  chapter: technique
+  title: Make illegal moves impossible
+  body:
+  - Moving with doors open must not be expressible. The car's states allow only safe transitions, whatever the dispatcher
+    asks.
+  callout:
+    kind: warning
+    text: A faulty car must hand its hall calls back to the dispatcher.
+  scene:
+    entities:
+      hall:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: hall button
+        sub: floor, up/down
+      disp:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: Dispatcher
+      pol:
+        kind: panel
+        x: 3.6
+        y: 0.0
+        label: Policy
+        w: 3.4
+        h: 1.3
+        lines:
+        - choose(cars, call)
+      a1:
+        kind: service
+        x: 8.0
+        y: 1.2
+        label: Car A
+        sub: controller
+      a2:
+        kind: service
+        x: 8.0
+        y: 3.8
+        label: Car B
+        sub: controller
+      door:
+        kind: panel
+        x: 11.6
+        y: 1.2
+        label: Car state
+        w: 3.0
+        h: 2.0
+        lines:
+        - idle
+        - moving
+        - doors open
+        - out of service
+        state: hot
+      panel:
+        kind: client
+        x: 11.6
+        y: 4.4
+        label: car buttons
+    links:
+      a:
+        from: hall
+        to: disp
+      b:
+        from: disp
+        to: pol
+      c:
+        from: disp
+        to: a1
+      d:
+        from: disp
+        to: a2
+      e:
+        from: a1
+        to: door
+      f:
+        from: panel
+        to: a2
+    flows:
+    - route:
+      - e
+      kind: req
+- short: Concurrency
+  chapter: tradeoff
+  title: Buttons arrive while cars move
+  body:
+  - Requests go into a queue per car and one control loop owns the car's state, so no locks are needed inside it.
+  scene:
+    entities:
+      hall:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: hall button
+        sub: floor, up/down
+      disp:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: Dispatcher
+      pol:
+        kind: panel
+        x: 3.6
+        y: 0.0
+        label: Policy
+        w: 3.4
+        h: 1.3
+        lines:
+        - choose(cars, call)
+      a1:
+        kind: service
+        x: 8.0
+        y: 1.2
+        label: Car A
+        sub: controller
+      a2:
+        kind: service
+        x: 8.0
+        y: 3.8
+        label: Car B
+        sub: controller
+      door:
+        kind: panel
+        x: 11.6
+        y: 1.2
+        label: Car state
+        w: 3.0
+        h: 2.0
+        lines:
+        - idle
+        - moving
+        - doors open
+        - out of service
+      panel:
+        kind: client
+        x: 11.6
+        y: 4.4
+        label: car buttons
+    links:
+      a:
+        from: hall
+        to: disp
+      b:
+        from: disp
+        to: pol
+      c:
+        from: disp
+        to: a1
+      d:
+        from: disp
+        to: a2
+      e:
+        from: a1
+        to: door
+      f:
+        from: panel
+        to: a2
+    flows:
+    - route:
+      - a
+      - c
+      kind: req
+    - route:
+      - a
+      - d
+      kind: req
+    - route:
+      - f
+      kind: req
+- short: Extend
+  chapter: recap
+  title: Peak hours and priority
+  body:
+  - Morning traffic parks idle cars at the lobby; fire mode overrides the policy. Both change the policy or add
+    a state.
+  callout:
+    kind: staff
+    text: 'Say how you would compare policies: replay recorded traffic in a simulator and measure the 95th percentile
+      wait.'
+  scene:
+    entities:
+      hall:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: hall button
+        sub: floor, up/down
+      disp:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: Dispatcher
+      pol:
+        kind: panel
+        x: 3.6
+        y: 0.0
+        label: Policy
+        w: 3.4
+        h: 1.3
+        lines:
+        - choose(cars, call)
+      a1:
+        kind: service
+        x: 8.0
+        y: 1.2
+        label: Car A
+        sub: controller
+      a2:
+        kind: service
+        x: 8.0
+        y: 3.8
+        label: Car B
+        sub: controller
+      door:
+        kind: panel
+        x: 11.6
+        y: 1.2
+        label: Car state
+        w: 3.0
+        h: 2.0
+        lines:
+        - idle
+        - moving
+        - doors open
+        - out of service
+      panel:
+        kind: client
+        x: 11.6
+        y: 4.4
+        label: car buttons
+    links:
+      a:
+        from: hall
+        to: disp
+      b:
+        from: disp
+        to: pol
+      c:
+        from: disp
+        to: a1
+      d:
+        from: disp
+        to: a2
+      e:
+        from: a1
+        to: door
+      f:
+        from: panel
+        to: a2
+    flows: []

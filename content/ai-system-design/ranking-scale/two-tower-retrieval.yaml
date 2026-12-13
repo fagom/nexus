@@ -1,0 +1,616 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    req:
+      kind: client
+      x: 0.0
+      y: 2.5
+      label: request
+    ut:
+      kind: llm
+      x: 3.5
+      y: 2.5
+      label: user tower
+    ann:
+      kind: vectordb
+      x: 7.5
+      y: 2.5
+      label: ANN index
+    it:
+      kind: llm
+      x: 7.5
+      y: 0.0
+      label: item tower
+    items:
+      kind: db
+      x: 4.0
+      y: 0.0
+      label: item catalogue
+    other:
+      kind: service
+      x: 7.5
+      y: 5.2
+      label: other sources
+    rank:
+      kind: reranker
+      x: 11.5
+      y: 2.5
+      label: ranker
+    train:
+      kind: worker
+      x: 0.0
+      y: 0.0
+      label: training
+  links:
+    a:
+      from: req
+      to: ut
+    b:
+      from: ut
+      to: ann
+    c:
+      from: items
+      to: it
+    d:
+      from: it
+      to: ann
+      style: dashed
+      label: offline
+    e:
+      from: ann
+      to: rank
+    f:
+      from: other
+      to: rank
+    g:
+      from: train
+      to: it
+      style: dashed
+    h:
+      from: train
+      to: ut
+      style: dashed
+  flows: []
+title: Candidate Retrieval with Two Towers
+level: staff
+minutes: 40
+summary: From hundreds of millions of items to a few hundred candidates — two towers, biased negatives, index versioning
+  and cold start.
+key_points:
+- Item vectors are precomputed; only the user vector is computed online.
+- In-batch negatives need a sampling-bias correction.
+- Model and index version must switch together.
+- Several candidate sources beat one.
+- Content features and exploration handle new items.
+interview:
+- q: Why is the popular item penalised in-batch?
+  a: It appears as a negative far more often; subtract the log of its sampling probability.
+  level: advanced
+- q: What breaks if the model updates but the index does not?
+  a: User and item vectors live in different spaces and results are random.
+  level: advanced
+further_reading:
+- title: Sampling-bias-corrected neural modeling for large corpus item recommendations
+  url: https://research.google/pubs/sampling-bias-corrected-neural-modeling-for-large-corpus-item-recommendations/
+  source: Google Research
+goals:
+- text: Explain why the towers are separate
+  step: 2
+- text: Train with in-batch negatives without popularity bias
+  step: 4
+- text: Serve with fresh items and matching versions
+  step: 5
+steps:
+- short: Funnel
+  chapter: setup
+  title: Hundreds of millions down to hundreds
+  body:
+  - No heavy model can score everything, so a cheap stage picks candidates.
+  scene:
+    entities:
+      req:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: request
+      ann:
+        kind: vectordb
+        x: 7.5
+        y: 2.5
+        label: ANN index
+      rank:
+        kind: reranker
+        x: 11.5
+        y: 2.5
+        label: ranker
+    links:
+      e:
+        from: ann
+        to: rank
+    flows:
+    - route:
+      - e
+      kind: req
+- short: Towers
+  chapter: solution
+  title: Encode user and item separately
+  body:
+  - Item vectors are built in advance; only the user vector is computed per request.
+  changes:
+  - + two-tower model and ANN index
+  scene:
+    entities:
+      req:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: request
+      ut:
+        kind: llm
+        x: 3.5
+        y: 2.5
+        label: user tower
+        state: new
+      ann:
+        kind: vectordb
+        x: 7.5
+        y: 2.5
+        label: ANN index
+      it:
+        kind: llm
+        x: 7.5
+        y: 0.0
+        label: item tower
+        state: new
+      items:
+        kind: db
+        x: 4.0
+        y: 0.0
+        label: item catalogue
+        state: new
+      rank:
+        kind: reranker
+        x: 11.5
+        y: 2.5
+        label: ranker
+    links:
+      a:
+        from: req
+        to: ut
+      b:
+        from: ut
+        to: ann
+      c:
+        from: items
+        to: it
+      d:
+        from: it
+        to: ann
+        style: dashed
+        label: offline
+      e:
+        from: ann
+        to: rank
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+    - route:
+      - c
+      - d
+      kind: data
+    - route:
+      - e
+      kind: req
+- short: Negatives
+  chapter: problem
+  title: Popular items look bad
+  body:
+  - Other items in the batch act as negatives, and popular ones appear constantly. Correct for how often each is
+    sampled.
+  scene:
+    entities:
+      req:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: request
+      ut:
+        kind: llm
+        x: 3.5
+        y: 2.5
+        label: user tower
+      ann:
+        kind: vectordb
+        x: 7.5
+        y: 2.5
+        label: ANN index
+      it:
+        kind: llm
+        x: 7.5
+        y: 0.0
+        label: item tower
+      items:
+        kind: db
+        x: 4.0
+        y: 0.0
+        label: item catalogue
+      rank:
+        kind: reranker
+        x: 11.5
+        y: 2.5
+        label: ranker
+      train:
+        kind: worker
+        x: 0.0
+        y: 0.0
+        label: training
+        state: new
+    links:
+      a:
+        from: req
+        to: ut
+      b:
+        from: ut
+        to: ann
+      c:
+        from: items
+        to: it
+      d:
+        from: it
+        to: ann
+        style: dashed
+        label: offline
+      e:
+        from: ann
+        to: rank
+      g:
+        from: train
+        to: it
+        style: dashed
+      h:
+        from: train
+        to: ut
+        style: dashed
+    flows:
+    - route:
+      - g
+      - h
+      kind: data
+- short: Version
+  chapter: technique
+  title: Ship model and index together
+  body:
+  - Build the new index beside the old and switch both at once.
+  callout:
+    kind: warning
+    text: A mismatch returns confident nonsense.
+  scene:
+    entities:
+      req:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: request
+      ut:
+        kind: llm
+        x: 3.5
+        y: 2.5
+        label: user tower
+      ann:
+        kind: vectordb
+        x: 7.5
+        y: 2.5
+        label: ANN index
+        tags:
+        - text: version 42
+          tone: amber
+      it:
+        kind: llm
+        x: 7.5
+        y: 0.0
+        label: item tower
+      items:
+        kind: db
+        x: 4.0
+        y: 0.0
+        label: item catalogue
+      rank:
+        kind: reranker
+        x: 11.5
+        y: 2.5
+        label: ranker
+      train:
+        kind: worker
+        x: 0.0
+        y: 0.0
+        label: training
+    links:
+      a:
+        from: req
+        to: ut
+      b:
+        from: ut
+        to: ann
+      c:
+        from: items
+        to: it
+      d:
+        from: it
+        to: ann
+        style: dashed
+        label: offline
+      e:
+        from: ann
+        to: rank
+      g:
+        from: train
+        to: it
+        style: dashed
+      h:
+        from: train
+        to: ut
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      - e
+      kind: req
+    - route:
+      - d
+      kind: data
+- short: Sources
+  chapter: technique
+  title: Combine several generators
+  body:
+  - Trending, follows, co-engagement and content similarity fill the gaps.
+  scene:
+    entities:
+      req:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: request
+      ut:
+        kind: llm
+        x: 3.5
+        y: 2.5
+        label: user tower
+      ann:
+        kind: vectordb
+        x: 7.5
+        y: 2.5
+        label: ANN index
+      it:
+        kind: llm
+        x: 7.5
+        y: 0.0
+        label: item tower
+      items:
+        kind: db
+        x: 4.0
+        y: 0.0
+        label: item catalogue
+      other:
+        kind: service
+        x: 7.5
+        y: 5.2
+        label: other sources
+        state: new
+      rank:
+        kind: reranker
+        x: 11.5
+        y: 2.5
+        label: ranker
+      train:
+        kind: worker
+        x: 0.0
+        y: 0.0
+        label: training
+    links:
+      a:
+        from: req
+        to: ut
+      b:
+        from: ut
+        to: ann
+      c:
+        from: items
+        to: it
+      d:
+        from: it
+        to: ann
+        style: dashed
+        label: offline
+      e:
+        from: ann
+        to: rank
+      f:
+        from: other
+        to: rank
+      g:
+        from: train
+        to: it
+        style: dashed
+      h:
+        from: train
+        to: ut
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      - e
+      kind: req
+    - route:
+      - f
+      kind: req
+- short: New items
+  chapter: tradeoff
+  title: Nothing to learn from yet
+  body:
+  - Content features place them; a small exploration budget shows them.
+  scene:
+    entities:
+      req:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: request
+      ut:
+        kind: llm
+        x: 3.5
+        y: 2.5
+        label: user tower
+      ann:
+        kind: vectordb
+        x: 7.5
+        y: 2.5
+        label: ANN index
+      it:
+        kind: llm
+        x: 7.5
+        y: 0.0
+        label: item tower
+        state: hot
+      items:
+        kind: db
+        x: 4.0
+        y: 0.0
+        label: item catalogue
+      other:
+        kind: service
+        x: 7.5
+        y: 5.2
+        label: other sources
+      rank:
+        kind: reranker
+        x: 11.5
+        y: 2.5
+        label: ranker
+      train:
+        kind: worker
+        x: 0.0
+        y: 0.0
+        label: training
+    links:
+      a:
+        from: req
+        to: ut
+      b:
+        from: ut
+        to: ann
+      c:
+        from: items
+        to: it
+      d:
+        from: it
+        to: ann
+        style: dashed
+        label: offline
+      e:
+        from: ann
+        to: rank
+      f:
+        from: other
+        to: rank
+      g:
+        from: train
+        to: it
+        style: dashed
+      h:
+        from: train
+        to: ut
+        style: dashed
+    flows:
+    - route:
+      - c
+      - d
+      kind: data
+    - route:
+      - a
+      - b
+      - e
+      kind: req
+- short: Measure
+  chapter: insight
+  title: Recall offline, experiments online
+  body:
+  - Offline recall favours what the old system showed.
+  callout:
+    kind: staff
+    text: Measure each source's unique contribution and delete the ones that add none.
+  scene:
+    entities:
+      req:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: request
+      ut:
+        kind: llm
+        x: 3.5
+        y: 2.5
+        label: user tower
+      ann:
+        kind: vectordb
+        x: 7.5
+        y: 2.5
+        label: ANN index
+      it:
+        kind: llm
+        x: 7.5
+        y: 0.0
+        label: item tower
+      items:
+        kind: db
+        x: 4.0
+        y: 0.0
+        label: item catalogue
+      other:
+        kind: service
+        x: 7.5
+        y: 5.2
+        label: other sources
+      rank:
+        kind: reranker
+        x: 11.5
+        y: 2.5
+        label: ranker
+      train:
+        kind: worker
+        x: 0.0
+        y: 0.0
+        label: training
+    links:
+      a:
+        from: req
+        to: ut
+      b:
+        from: ut
+        to: ann
+      c:
+        from: items
+        to: it
+      d:
+        from: it
+        to: ann
+        style: dashed
+        label: offline
+      e:
+        from: ann
+        to: rank
+      f:
+        from: other
+        to: rank
+      g:
+        from: train
+        to: it
+        style: dashed
+      h:
+        from: train
+        to: ut
+        style: dashed
+    flows: []

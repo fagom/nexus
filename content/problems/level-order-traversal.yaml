@@ -1,0 +1,70 @@
+title: Tree Levels
+difficulty: medium
+topics: [trees, bfs]
+statement: Return the values of a binary tree level by level, left to right — a list per level.
+signature: {function: levelOrder, params: [{name: root, type: TreeNode}], returns: "list<list<int>>"}
+examples:
+  - {input: "root = [3, 9, 20, null, null, 15, 7]", output: "[[3], [9, 20], [15, 7]]"}
+constraints: ["0 ≤ nodes ≤ 2000"]
+hints: ["Breadth-first search with a queue; process the queue one level (its current length) at a time."]
+editorial: BFS. At the start of each round the queue holds exactly one level; pop that many nodes, record their values, push their children.
+complexity: "O(n) time, O(width) space"
+tests:
+  - {args: [[3, 9, 20, null, null, 15, 7]], expected: [[3], [9, 20], [15, 7]]}
+  - {args: [[1]], expected: [[1]]}
+  - {args: [[]], expected: []}
+hidden:
+  - {args: [[1, 2, 3, 4, null, null, 5]], expected: [[1], [2, 3], [4, 5]]}
+  - {args: [[1, 2, null, 3, null, 4]], expected: [[1], [2], [3], [4]]}
+solutions:
+  python: |
+    class Solution:
+        def levelOrder(self, root: Optional[TreeNode]) -> List[List[int]]:
+            out, level = [], [root] if root else []
+            while level:
+                out.append([n.val for n in level])
+                level = [c for n in level for c in (n.left, n.right) if c]
+            return out
+  go: |
+    func levelOrder(root *TreeNode) [][]int {
+    	out := [][]int{}
+    	if root == nil {
+    		return out
+    	}
+    	q := []*TreeNode{root}
+    	for len(q) > 0 {
+    		vals := []int{}
+    		next := []*TreeNode{}
+    		for _, n := range q {
+    			vals = append(vals, n.Val)
+    			if n.Left != nil {
+    				next = append(next, n.Left)
+    			}
+    			if n.Right != nil {
+    				next = append(next, n.Right)
+    			}
+    		}
+    		out = append(out, vals)
+    		q = next
+    	}
+    	return out
+    }
+  java: |
+    class Solution {
+        public List<List<Integer>> levelOrder(TreeNode root) {
+            List<List<Integer>> out = new ArrayList<>();
+            Deque<TreeNode> q = new ArrayDeque<>();
+            if (root != null) q.add(root);
+            while (!q.isEmpty()) {
+                List<Integer> vals = new ArrayList<>();
+                for (int n = q.size(); n > 0; n--) {
+                    TreeNode t = q.poll();
+                    vals.add(t.val);
+                    if (t.left != null) q.add(t.left);
+                    if (t.right != null) q.add(t.right);
+                }
+                out.add(vals);
+            }
+            return out;
+        }
+    }

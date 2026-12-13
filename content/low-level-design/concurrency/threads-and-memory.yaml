@@ -1,0 +1,613 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    proc:
+      kind: zone
+      x: 0.0
+      y: 0.0
+      label: process
+      w: 8.0
+      h: 5.0
+    heap:
+      kind: db
+      x: 3.0
+      y: 0.6
+      label: shared heap
+    t1:
+      kind: worker
+      x: 0.6
+      y: 3.0
+      label: thread 1
+      sub: own stack
+    t2:
+      kind: worker
+      x: 3.2
+      y: 3.0
+      label: thread 2
+      sub: own stack
+    t3:
+      kind: worker
+      x: 5.8
+      y: 3.0
+      label: thread 3
+      sub: own stack
+    cpu1:
+      kind: gpu
+      x: 10.0
+      y: 1.4
+      label: core 1
+    cpu2:
+      kind: gpu
+      x: 10.0
+      y: 3.4
+      label: core 2
+    cache:
+      kind: cache
+      x: 6.0
+      y: 0.6
+      label: core cache
+  links:
+    a:
+      from: t1
+      to: heap
+    b:
+      from: t2
+      to: heap
+    c:
+      from: t3
+      to: heap
+    d:
+      from: t1
+      to: cpu1
+      style: faint
+    e:
+      from: t3
+      to: cpu2
+      style: faint
+    f:
+      from: t3
+      to: cache
+    g:
+      from: cache
+      to: heap
+  flows: []
+title: Threads, Processes and Memory
+level: intermediate
+minutes: 35
+summary: What runs concurrently, what it shares, what it costs — threads, goroutines, virtual threads, the GIL and
+  visibility.
+key_points:
+- Threads of a process share memory; processes do not.
+- Concurrency is structure; parallelism is simultaneous execution.
+- The GIL allows one thread to run Python bytecode at a time but does not make your code atomic.
+- Without synchronisation there is no guarantee a write is seen, or seen in order.
+interview:
+- q: When do threads help in Python?
+  a: When the work waits on I/O, or calls C code that releases the GIL. For pure-Python CPU work use processes.
+  level: advanced
+- q: Why are goroutines cheap?
+  a: Small growable stacks and scheduling in user space, many goroutines per OS thread.
+  level: advanced
+code:
+- title: Overlapping waits
+  note: Five waits overlap instead of adding up.
+  python: |
+    import threading
+    import time
+
+    def task(name, seconds, out):
+        time.sleep(seconds)                      # stands in for waiting on the network or disk
+        out.append(f"{name} on {threading.current_thread().name}")
+
+    start, out = time.time(), []
+    threads = [threading.Thread(target=task, args=(f"job{i}", 0.2, out)) for i in range(5)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()                                 # wait for all of them
+    print(*sorted(out), sep="\n")
+    print(f"5 waits of 0.2 s took {time.time() - start:.1f} s: they overlapped")
+  go: "package main\n\nimport (\n\t\"fmt\"\n\t\"runtime\"\n\t\"sync\"\n\t\"time\"\n)\n\nfunc main() {\n\tstart :=\
+    \ time.Now()\n\tvar wg sync.WaitGroup\n\tresults := make([]string, 1000)\n\tfor i := range results {\n\t\twg.Add(1)\n\
+    \t\tgo func() { // a goroutine costs a few KB, not a whole OS thread stack\n\t\t\tdefer wg.Done()\n\t\t\ttime.Sleep(200\
+    \ * time.Millisecond)\n\t\t\tresults[i] = fmt.Sprintf(\"job%d\", i) // each writes its own slot: no lock needed\n\
+    \t\t}()\n\t}\n\tfmt.Println(\"goroutines alive:\", runtime.NumGoroutine())\n\twg.Wait()\n\tfmt.Println(len(results),\
+    \ \"jobs done in\", time.Since(start).Round(100*time.Millisecond))\n}\n"
+  java: |
+    import java.util.concurrent.*;
+    import java.util.stream.*;
+
+    public class Main {
+        public static void main(String[] args) throws Exception {
+            long start = System.nanoTime();
+            // Virtual threads (Java 21): cheap enough to use one per task.
+            try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+                var futures = IntStream.range(0, 1000).mapToObj(i -> pool.submit(() -> {
+                    Thread.sleep(200);
+                    return i;
+                })).toList();
+                long sum = 0;
+                for (var f : futures) sum += f.get();
+                System.out.println("sum of results: " + sum);
+            }
+            System.out.printf("1000 waits of 200 ms took %d ms%n", (System.nanoTime() - start) / 1_000_000);
+        }
+    }
+further_reading:
+- title: The Go Memory Model
+  url: https://go.dev/ref/mem
+  source: go.dev
+- title: Java Language Specification, chapter 17
+  url: https://docs.oracle.com/javase/specs/jls/se21/html/jls-17.html
+  source: Oracle
+goals:
+- text: Compare processes, threads and lightweight tasks
+  step: 2
+- text: Explain what the GIL does and does not protect
+  step: 4
+- text: Explain why one thread may not see another's write
+  step: 5
+steps:
+- short: Process
+  chapter: setup
+  title: An isolated address space
+  body:
+  - A process owns its memory. Another process cannot read it without asking the operating system to share something.
+  scene:
+    entities:
+      proc:
+        kind: zone
+        x: 0.0
+        y: 0.0
+        label: process
+        w: 8.0
+        h: 5.0
+      heap:
+        kind: db
+        x: 3.0
+        y: 0.6
+        label: shared heap
+    links: {}
+    flows: []
+- short: Threads
+  chapter: technique
+  title: Sharing by default
+  body:
+  - Threads have their own stacks and share the heap. That makes communication free and mistakes easy.
+  scene:
+    entities:
+      proc:
+        kind: zone
+        x: 0.0
+        y: 0.0
+        label: process
+        w: 8.0
+        h: 5.0
+      heap:
+        kind: db
+        x: 3.0
+        y: 0.6
+        label: shared heap
+      t1:
+        kind: worker
+        x: 0.6
+        y: 3.0
+        label: thread 1
+        sub: own stack
+        state: new
+      t2:
+        kind: worker
+        x: 3.2
+        y: 3.0
+        label: thread 2
+        sub: own stack
+        state: new
+      t3:
+        kind: worker
+        x: 5.8
+        y: 3.0
+        label: thread 3
+        sub: own stack
+        state: new
+    links:
+      a:
+        from: t1
+        to: heap
+      b:
+        from: t2
+        to: heap
+      c:
+        from: t3
+        to: heap
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+    - route:
+      - c
+      kind: req
+- short: Cores
+  chapter: insight
+  title: Concurrent is not parallel
+  body:
+  - Three threads on one core take turns; on several cores they truly run together. Correct code must survive both.
+  scene:
+    entities:
+      proc:
+        kind: zone
+        x: 0.0
+        y: 0.0
+        label: process
+        w: 8.0
+        h: 5.0
+      heap:
+        kind: db
+        x: 3.0
+        y: 0.6
+        label: shared heap
+      t1:
+        kind: worker
+        x: 0.6
+        y: 3.0
+        label: thread 1
+        sub: own stack
+      t2:
+        kind: worker
+        x: 3.2
+        y: 3.0
+        label: thread 2
+        sub: own stack
+      t3:
+        kind: worker
+        x: 5.8
+        y: 3.0
+        label: thread 3
+        sub: own stack
+      cpu1:
+        kind: gpu
+        x: 10.0
+        y: 1.4
+        label: core 1
+        state: new
+      cpu2:
+        kind: gpu
+        x: 10.0
+        y: 3.4
+        label: core 2
+        state: new
+    links:
+      a:
+        from: t1
+        to: heap
+      b:
+        from: t2
+        to: heap
+      c:
+        from: t3
+        to: heap
+      d:
+        from: t1
+        to: cpu1
+        style: faint
+      e:
+        from: t3
+        to: cpu2
+        style: faint
+    flows:
+    - route:
+      - d
+      kind: req
+    - route:
+      - e
+      kind: req
+- short: Cost
+  chapter: tradeoff
+  title: Heavy and light
+  body:
+  - An OS thread reserves a large stack and switches through the kernel. Goroutines and virtual threads are multiplexed
+    onto few threads.
+  callout:
+    kind: tip
+    text: Ten thousand blocked OS threads strain a server; ten thousand goroutines are routine.
+  scene:
+    entities:
+      proc:
+        kind: zone
+        x: 0.0
+        y: 0.0
+        label: process
+        w: 8.0
+        h: 5.0
+      heap:
+        kind: db
+        x: 3.0
+        y: 0.6
+        label: shared heap
+      t1:
+        kind: worker
+        x: 0.6
+        y: 3.0
+        label: thread 1
+        sub: own stack
+        state: hot
+      t2:
+        kind: worker
+        x: 3.2
+        y: 3.0
+        label: thread 2
+        sub: own stack
+        state: hot
+      t3:
+        kind: worker
+        x: 5.8
+        y: 3.0
+        label: thread 3
+        sub: own stack
+        state: hot
+      cpu1:
+        kind: gpu
+        x: 10.0
+        y: 1.4
+        label: core 1
+      cpu2:
+        kind: gpu
+        x: 10.0
+        y: 3.4
+        label: core 2
+    links:
+      a:
+        from: t1
+        to: heap
+      b:
+        from: t2
+        to: heap
+      c:
+        from: t3
+        to: heap
+      d:
+        from: t1
+        to: cpu1
+        style: faint
+      e:
+        from: t3
+        to: cpu2
+        style: faint
+    flows: []
+- short: GIL
+  chapter: problem
+  title: One bytecode at a time
+  body:
+  - Standard CPython runs one thread's Python code at any moment. It releases the lock while waiting, and it can
+    switch between your read and your write.
+  callout:
+    kind: warning
+    text: The GIL protects the interpreter, not your invariants.
+  scene:
+    entities:
+      proc:
+        kind: zone
+        x: 0.0
+        y: 0.0
+        label: process
+        w: 8.0
+        h: 5.0
+      heap:
+        kind: db
+        x: 3.0
+        y: 0.6
+        label: shared heap
+        state: hot
+      t1:
+        kind: worker
+        x: 0.6
+        y: 3.0
+        label: thread 1
+        sub: own stack
+      t2:
+        kind: worker
+        x: 3.2
+        y: 3.0
+        label: thread 2
+        sub: own stack
+      t3:
+        kind: worker
+        x: 5.8
+        y: 3.0
+        label: thread 3
+        sub: own stack
+      cpu1:
+        kind: gpu
+        x: 10.0
+        y: 1.4
+        label: core 1
+    links:
+      a:
+        from: t1
+        to: heap
+      b:
+        from: t2
+        to: heap
+      c:
+        from: t3
+        to: heap
+      d:
+        from: t1
+        to: cpu1
+        style: faint
+    flows: []
+- short: Visibility
+  chapter: problem
+  title: Writes can linger
+  body:
+  - Compilers and processors reorder and cache. Another thread may see a stale value, or two writes in the wrong
+    order.
+  scene:
+    entities:
+      proc:
+        kind: zone
+        x: 0.0
+        y: 0.0
+        label: process
+        w: 8.0
+        h: 5.0
+      heap:
+        kind: db
+        x: 3.0
+        y: 0.6
+        label: shared heap
+      t1:
+        kind: worker
+        x: 0.6
+        y: 3.0
+        label: thread 1
+        sub: own stack
+      t2:
+        kind: worker
+        x: 3.2
+        y: 3.0
+        label: thread 2
+        sub: own stack
+      t3:
+        kind: worker
+        x: 5.8
+        y: 3.0
+        label: thread 3
+        sub: own stack
+      cpu1:
+        kind: gpu
+        x: 10.0
+        y: 1.4
+        label: core 1
+      cpu2:
+        kind: gpu
+        x: 10.0
+        y: 3.4
+        label: core 2
+        state: new
+      cache:
+        kind: cache
+        x: 6.0
+        y: 0.6
+        label: core cache
+        state: new
+    links:
+      a:
+        from: t1
+        to: heap
+      b:
+        from: t2
+        to: heap
+      c:
+        from: t3
+        to: heap
+      d:
+        from: t1
+        to: cpu1
+        style: faint
+      e:
+        from: t3
+        to: cpu2
+        style: faint
+      f:
+        from: t3
+        to: cache
+      g:
+        from: cache
+        to: heap
+    flows:
+    - route:
+      - f
+      - g
+      kind: req
+- short: Ordering
+  chapter: solution
+  title: Synchronisation creates a guarantee
+  body:
+  - Unlocking and then locking, channel send and receive, or a volatile access establishes "happens before". Use
+    one of them.
+  callout:
+    kind: staff
+    text: '"It works on my machine" is not evidence: memory models differ between processor families.'
+  scene:
+    entities:
+      proc:
+        kind: zone
+        x: 0.0
+        y: 0.0
+        label: process
+        w: 8.0
+        h: 5.0
+      heap:
+        kind: db
+        x: 3.0
+        y: 0.6
+        label: shared heap
+      t1:
+        kind: worker
+        x: 0.6
+        y: 3.0
+        label: thread 1
+        sub: own stack
+      t2:
+        kind: worker
+        x: 3.2
+        y: 3.0
+        label: thread 2
+        sub: own stack
+      t3:
+        kind: worker
+        x: 5.8
+        y: 3.0
+        label: thread 3
+        sub: own stack
+      cpu1:
+        kind: gpu
+        x: 10.0
+        y: 1.4
+        label: core 1
+      cpu2:
+        kind: gpu
+        x: 10.0
+        y: 3.4
+        label: core 2
+      cache:
+        kind: cache
+        x: 6.0
+        y: 0.6
+        label: core cache
+    links:
+      a:
+        from: t1
+        to: heap
+      b:
+        from: t2
+        to: heap
+      c:
+        from: t3
+        to: heap
+      d:
+        from: t1
+        to: cpu1
+        style: faint
+      e:
+        from: t3
+        to: cpu2
+        style: faint
+      f:
+        from: t3
+        to: cache
+      g:
+        from: cache
+        to: heap
+    flows:
+    - route:
+      - f
+      - g
+      kind: req
+    - route:
+      - a
+      kind: req
+    - route:
+      - b
+      kind: req

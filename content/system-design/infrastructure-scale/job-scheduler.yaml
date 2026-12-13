@@ -1,0 +1,659 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    api:
+      kind: gateway
+      x: 0.0
+      y: 2.0
+      label: job API
+    db:
+      kind: db
+      x: 3.0
+      y: 2.0
+      label: jobs + runs
+      sub: next_run_at
+    sched:
+      kind: service
+      x: 6.0
+      y: 2.0
+      label: schedulers
+      sub: own shards
+    q:
+      kind: queue
+      x: 9.0
+      y: 2.0
+      label: priority queues
+    work:
+      kind: worker
+      x: 12.0
+      y: 2.0
+      label: workers
+      sub: leases
+    coord:
+      kind: lock
+      x: 6.0
+      y: 0.0
+      label: leader election
+    reap:
+      kind: worker
+      x: 9.0
+      y: 4.8
+      label: reaper
+    dlq:
+      kind: queue
+      x: 12.0
+      y: 4.8
+      label: dead letters
+  links:
+    a:
+      from: api
+      to: db
+      label: store job
+    b:
+      from: sched
+      to: db
+      both: true
+      label: claim due
+    c:
+      from: sched
+      to: q
+      label: enqueue
+    d:
+      from: work
+      to: q
+      both: true
+      label: pull · ack
+    e:
+      from: coord
+      to: sched
+      style: dashed
+      label: lease
+    f:
+      from: reap
+      to: q
+      style: dashed
+      label: requeue
+    g:
+      from: work
+      to: db
+      style: faint
+      label: report
+    h:
+      from: work
+      to: dlq
+      style: dashed
+      label: give up
+  flows: []
+title: Distributed Job Scheduler
+level: staff
+minutes: 40
+summary: Run millions of delayed and recurring jobs without losing or blindly duplicating them.
+key_points:
+- A run is (job, scheduled time) with a unique constraint.
+- Exactly-once side effects need idempotency in the handler.
+- Database index for truth, in-memory timing wheel for the near future.
+- Leases with heartbeats; fencing tokens for scheduler leadership.
+- Plan for the on-the-hour spike and for catch-up after outages.
+interview:
+- q: A worker dies after charging a card but before reporting. What now?
+  a: The run is retried; the handler passes the run id as an idempotency key so the charge is not repeated.
+  level: advanced
+- q: The scheduler was down an hour. Run everything missed?
+  a: 'Per-job policy: all, only the latest, or skip.'
+  level: advanced
+further_reading:
+- title: Distributed Periodic Scheduling with Cron
+  url: https://sre.google/sre-book/distributed-periodic-scheduling/
+  source: Google SRE
+goals:
+- text: Identify runs so retries are safe
+  step: 2
+- text: Find due work efficiently and survive failures
+  step: 4
+- text: Keep one tenant from starving the rest
+  step: 5
+steps:
+- short: Scope
+  chapter: setup
+  title: Run this later, or every night
+  body:
+  - Millions of jobs, fired on time, never silently lost.
+  scene:
+    entities:
+      api:
+        kind: gateway
+        x: 0.0
+        y: 2.0
+        label: job API
+      db:
+        kind: db
+        x: 3.0
+        y: 2.0
+        label: jobs + runs
+        sub: next_run_at
+      work:
+        kind: worker
+        x: 12.0
+        y: 2.0
+        label: workers
+        sub: leases
+    links:
+      a:
+        from: api
+        to: db
+        label: store job
+      g:
+        from: work
+        to: db
+        style: faint
+        label: report
+    flows:
+    - route:
+      - a
+      kind: req
+- short: Schedulers
+  chapter: technique
+  title: Claim what is due
+  body:
+  - Each scheduler owns shards and queries the index on next run time, then enqueues runs.
+  changes:
+  - + sharded schedulers and queues
+  scene:
+    entities:
+      api:
+        kind: gateway
+        x: 0.0
+        y: 2.0
+        label: job API
+      db:
+        kind: db
+        x: 3.0
+        y: 2.0
+        label: jobs + runs
+        sub: next_run_at
+      sched:
+        kind: service
+        x: 6.0
+        y: 2.0
+        label: schedulers
+        sub: own shards
+        state: new
+      q:
+        kind: queue
+        x: 9.0
+        y: 2.0
+        label: priority queues
+        state: new
+      work:
+        kind: worker
+        x: 12.0
+        y: 2.0
+        label: workers
+        sub: leases
+    links:
+      a:
+        from: api
+        to: db
+        label: store job
+      b:
+        from: sched
+        to: db
+        both: true
+        label: claim due
+      c:
+        from: sched
+        to: q
+        label: enqueue
+      d:
+        from: work
+        to: q
+        both: true
+        label: pull · ack
+      g:
+        from: work
+        to: db
+        style: faint
+        label: report
+    flows:
+    - route:
+      - a
+      kind: req
+    - route:
+      - b
+      kind: data
+      bounce: true
+    - route:
+      - c
+      - d
+      kind: data
+- short: Identity
+  chapter: solution
+  title: A unique run key
+  body:
+  - Insert the run keyed by job and scheduled time. Creating it twice fails harmlessly.
+  scene:
+    entities:
+      api:
+        kind: gateway
+        x: 0.0
+        y: 2.0
+        label: job API
+      db:
+        kind: db
+        x: 3.0
+        y: 2.0
+        label: jobs + runs
+        sub: next_run_at
+        tags:
+        - text: unique(job, time)
+          tone: green
+      sched:
+        kind: service
+        x: 6.0
+        y: 2.0
+        label: schedulers
+        sub: own shards
+      q:
+        kind: queue
+        x: 9.0
+        y: 2.0
+        label: priority queues
+      work:
+        kind: worker
+        x: 12.0
+        y: 2.0
+        label: workers
+        sub: leases
+    links:
+      a:
+        from: api
+        to: db
+        label: store job
+      b:
+        from: sched
+        to: db
+        both: true
+        label: claim due
+      c:
+        from: sched
+        to: q
+        label: enqueue
+      d:
+        from: work
+        to: q
+        both: true
+        label: pull · ack
+      g:
+        from: work
+        to: db
+        style: faint
+        label: report
+    flows:
+    - route:
+      - b
+      kind: req
+      bounce: true
+    - route:
+      - c
+      kind: req
+- short: Leases
+  chapter: technique
+  title: Workers hold a run for a while
+  body:
+  - A worker heartbeats while running. If the lease expires, the reaper requeues it, so **the job can run twice**.
+  callout:
+    kind: warning
+    text: Make handlers idempotent, or choose to skip uncertain runs.
+  scene:
+    entities:
+      api:
+        kind: gateway
+        x: 0.0
+        y: 2.0
+        label: job API
+      db:
+        kind: db
+        x: 3.0
+        y: 2.0
+        label: jobs + runs
+        sub: next_run_at
+      sched:
+        kind: service
+        x: 6.0
+        y: 2.0
+        label: schedulers
+        sub: own shards
+      q:
+        kind: queue
+        x: 9.0
+        y: 2.0
+        label: priority queues
+      work:
+        kind: worker
+        x: 12.0
+        y: 2.0
+        label: workers
+        sub: leases
+      reap:
+        kind: worker
+        x: 9.0
+        y: 4.8
+        label: reaper
+        state: new
+    links:
+      a:
+        from: api
+        to: db
+        label: store job
+      b:
+        from: sched
+        to: db
+        both: true
+        label: claim due
+      c:
+        from: sched
+        to: q
+        label: enqueue
+      d:
+        from: work
+        to: q
+        both: true
+        label: pull · ack
+      f:
+        from: reap
+        to: q
+        style: dashed
+        label: requeue
+      g:
+        from: work
+        to: db
+        style: faint
+        label: report
+    flows:
+    - route:
+      - d
+      kind: req
+      bounce: true
+    - route:
+      - f
+      kind: err
+- short: Failover
+  chapter: technique
+  title: One scheduler per shard
+  body:
+  - A lease picks the leader; its term is checked on writes so a paused old leader is refused.
+  scene:
+    entities:
+      api:
+        kind: gateway
+        x: 0.0
+        y: 2.0
+        label: job API
+      db:
+        kind: db
+        x: 3.0
+        y: 2.0
+        label: jobs + runs
+        sub: next_run_at
+      sched:
+        kind: service
+        x: 6.0
+        y: 2.0
+        label: schedulers
+        sub: own shards
+        state: dead
+      q:
+        kind: queue
+        x: 9.0
+        y: 2.0
+        label: priority queues
+      work:
+        kind: worker
+        x: 12.0
+        y: 2.0
+        label: workers
+        sub: leases
+      coord:
+        kind: lock
+        x: 6.0
+        y: 0.0
+        label: leader election
+        state: new
+      reap:
+        kind: worker
+        x: 9.0
+        y: 4.8
+        label: reaper
+    links:
+      a:
+        from: api
+        to: db
+        label: store job
+      b:
+        from: sched
+        to: db
+        both: true
+        label: claim due
+      c:
+        from: sched
+        to: q
+        label: enqueue
+      d:
+        from: work
+        to: q
+        both: true
+        label: pull · ack
+      e:
+        from: coord
+        to: sched
+        style: dashed
+        label: lease
+      f:
+        from: reap
+        to: q
+        style: dashed
+        label: requeue
+      g:
+        from: work
+        to: db
+        style: faint
+        label: report
+    flows:
+    - route:
+      - e
+      kind: ping
+- short: Spike
+  chapter: problem
+  title: Everyone runs at midnight
+  body:
+  - A hundred thousand jobs become due in one second. Smear flexible jobs across a window and pre-scale workers.
+  scene:
+    entities:
+      api:
+        kind: gateway
+        x: 0.0
+        y: 2.0
+        label: job API
+      db:
+        kind: db
+        x: 3.0
+        y: 2.0
+        label: jobs + runs
+        sub: next_run_at
+      sched:
+        kind: service
+        x: 6.0
+        y: 2.0
+        label: schedulers
+        sub: own shards
+      q:
+        kind: queue
+        x: 9.0
+        y: 2.0
+        label: priority queues
+        state: hot
+      work:
+        kind: worker
+        x: 12.0
+        y: 2.0
+        label: workers
+        sub: leases
+        state: hot
+      coord:
+        kind: lock
+        x: 6.0
+        y: 0.0
+        label: leader election
+      reap:
+        kind: worker
+        x: 9.0
+        y: 4.8
+        label: reaper
+    links:
+      a:
+        from: api
+        to: db
+        label: store job
+      b:
+        from: sched
+        to: db
+        both: true
+        label: claim due
+      c:
+        from: sched
+        to: q
+        label: enqueue
+      d:
+        from: work
+        to: q
+        both: true
+        label: pull · ack
+      e:
+        from: coord
+        to: sched
+        style: dashed
+        label: lease
+      f:
+        from: reap
+        to: q
+        style: dashed
+        label: requeue
+      g:
+        from: work
+        to: db
+        style: faint
+        label: report
+    flows:
+    - route:
+      - c
+      kind: req
+    - route:
+      - c
+      kind: req
+    - route:
+      - d
+      kind: req
+    - route:
+      - d
+      kind: req
+- short: Fairness
+  chapter: tradeoff
+  title: Tenants and poison jobs
+  body:
+  - Weighted queues and per-tenant limits stop starvation; repeated failures go to a dead-letter queue.
+  callout:
+    kind: interview
+    text: Your main SLI is start delay at p99, per priority class.
+  scene:
+    entities:
+      api:
+        kind: gateway
+        x: 0.0
+        y: 2.0
+        label: job API
+      db:
+        kind: db
+        x: 3.0
+        y: 2.0
+        label: jobs + runs
+        sub: next_run_at
+      sched:
+        kind: service
+        x: 6.0
+        y: 2.0
+        label: schedulers
+        sub: own shards
+      q:
+        kind: queue
+        x: 9.0
+        y: 2.0
+        label: priority queues
+      work:
+        kind: worker
+        x: 12.0
+        y: 2.0
+        label: workers
+        sub: leases
+      coord:
+        kind: lock
+        x: 6.0
+        y: 0.0
+        label: leader election
+      reap:
+        kind: worker
+        x: 9.0
+        y: 4.8
+        label: reaper
+      dlq:
+        kind: queue
+        x: 12.0
+        y: 4.8
+        label: dead letters
+        state: new
+    links:
+      a:
+        from: api
+        to: db
+        label: store job
+      b:
+        from: sched
+        to: db
+        both: true
+        label: claim due
+      c:
+        from: sched
+        to: q
+        label: enqueue
+      d:
+        from: work
+        to: q
+        both: true
+        label: pull · ack
+      e:
+        from: coord
+        to: sched
+        style: dashed
+        label: lease
+      f:
+        from: reap
+        to: q
+        style: dashed
+        label: requeue
+      g:
+        from: work
+        to: db
+        style: faint
+        label: report
+      h:
+        from: work
+        to: dlq
+        style: dashed
+        label: give up
+    flows:
+    - route:
+      - d
+      kind: req
+      bounce: true
+    - route:
+      - h
+      kind: err

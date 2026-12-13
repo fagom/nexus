@@ -1,0 +1,153 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: request
+    n1:
+      kind: agent
+      x: 4.0
+      y: 2.6
+      label: agent
+    n2:
+      kind: guardrail
+      x: 8.0
+      y: 1.0
+      label: middleware
+    n3:
+      kind: tool
+      x: 12.0
+      y: 2.6
+      label: tools
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Agents and Middleware
+level: advanced
+minutes: 40
+summary: create_agent, the agent loop, and middleware for limits, redaction and approval.
+key_points:
+- create_agent runs the model and tools in a loop until there are no tool calls.
+- Middleware hooks run around model and tool calls.
+- Put limits and approvals in middleware, not in the prompt.
+interview:
+- q: Why middleware rather than instructions?
+  a: Code enforces; a prompt only asks.
+  level: advanced
+- q: What would you always add in production?
+  a: Call limits, retries, logging, and approval for consequential tools.
+  level: advanced
+further_reading:
+- title: Agents
+  url: https://docs.langchain.com/oss/python/langchain/agents
+  source: LangChain docs
+- title: Custom middleware
+  url: https://docs.langchain.com/oss/python/langchain/middleware/custom
+  source: LangChain docs
+goals:
+- text: Build an agent with create_agent
+  step: 1
+- text: Change its behaviour with middleware
+  step: 2
+steps:
+- short: Agent
+  chapter: setup
+  title: Model plus tools
+  body:
+  - '`create_agent(model, tools, system_prompt=...)`'
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: request
+    links: {}
+    flows: []
+- short: Hooks
+  chapter: technique
+  title: Around each step
+  body:
+  - '`before_model`, `after_model`, `wrap_model_call`, `wrap_tool_call`.'
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: request
+      n1:
+        kind: agent
+        x: 4.0
+        y: 2.6
+        label: agent
+        state: new
+      n2:
+        kind: guardrail
+        x: 8.0
+        y: 1.0
+        label: middleware
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Guard
+  chapter: insight
+  title: Enforce in code
+  body:
+  - Limits and checks that a model cannot talk its way past.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: request
+      n1:
+        kind: agent
+        x: 4.0
+        y: 2.6
+        label: agent
+      n2:
+        kind: guardrail
+        x: 8.0
+        y: 1.0
+        label: middleware
+      n3:
+        kind: tool
+        x: 12.0
+        y: 2.6
+        label: tools
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

@@ -1,0 +1,68 @@
+title: Sprint — 8 weeks
+weeks: 8
+level: L5
+summary: The same arc compressed; skim what you know well and lean on case studies and mocks.
+phases:
+- title: Basics in a hurry
+  weeks: 2
+  focus: Foundations, scaling and data essentials; easy and medium coding.
+  modules:
+  - system-design/foundations
+  - dsa/arrays-hashing
+  - system-design/scaling
+  - dsa/two-pointers
+  - system-design/data
+  - dsa/sliding-window
+  - dsa/stacks-queues
+  problem_lists:
+  - warm-up
+  - core-75
+  problems_per_week: 6
+- title: Depth
+  weeks: 3
+  focus: Communication, reliability, LLMs and RAG.
+  modules:
+  - system-design/communication
+  - dsa/binary-search
+  - system-design/reliability
+  - dsa/linked-lists
+  - ai-system-design/llms
+  - dsa/trees
+  - ai-system-design/rag
+  - dsa/graphs
+  problem_lists:
+  - core-75
+  difficulties:
+  - medium
+  problems_per_week: 7
+  mocks_per_week: 1
+- title: Case studies and mocks
+  weeks: 3
+  focus: Practise full designs under time pressure.
+  modules:
+  - system-design/interview-craft
+  - dsa/heaps
+  - system-design/case-studies
+  - dsa/backtracking
+  - dsa/dynamic-programming
+  - dsa/greedy-intervals
+  difficulties:
+  - medium
+  - hard
+  problems_per_week: 6
+  mocks_per_week: 3
+optional:
+- dsa/greedy-intervals
+- dsa/dynamic-programming
+- dsa/backtracking
+- system-design/case-studies
+- dsa/heaps
+- system-design/interview-craft
+- dsa/graphs
+- ai-system-design/rag
+- dsa/trees
+- ai-system-design/llms
+- dsa/linked-lists
+- system-design/reliability
+- dsa/binary-search
+- system-design/communication

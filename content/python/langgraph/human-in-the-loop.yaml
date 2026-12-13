@@ -1,0 +1,150 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: agent
+      x: 0.0
+      y: 1.0
+      label: propose
+    n1:
+      kind: guardrail
+      x: 4.0
+      y: 2.6
+      label: interrupt
+    n2:
+      kind: user
+      x: 8.0
+      y: 1.0
+      label: human
+    n3:
+      kind: tool
+      x: 12.0
+      y: 2.6
+      label: act
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Human in the Loop
+level: advanced
+minutes: 35
+summary: Pause a graph with interrupt, show the person what will happen, and resume with their answer.
+key_points:
+- interrupt() saves state and returns control to the caller.
+- Command(resume=...) supplies the value that interrupt returns.
+- The node restarts from its beginning on resume, so do side effects after the interrupt.
+interview:
+- q: What happens to code before interrupt on resume?
+  a: It runs again. Keep it free of side effects or make it idempotent.
+  level: advanced
+- q: What is needed for interrupts to work?
+  a: A checkpointer and a thread id.
+  level: advanced
+further_reading:
+- title: Interrupts
+  url: https://docs.langchain.com/oss/python/langgraph/interrupts
+  source: LangChain docs
+goals:
+- text: Pause before a consequential action
+  step: 1
+- text: Resume with a decision
+  step: 2
+steps:
+- short: Pause
+  chapter: setup
+  title: interrupt
+  body:
+  - The graph stops and returns the question.
+  scene:
+    entities:
+      n0:
+        kind: agent
+        x: 0.0
+        y: 1.0
+        label: propose
+    links: {}
+    flows: []
+- short: Decide
+  chapter: technique
+  title: Out of band
+  body:
+  - It can wait days; state is saved.
+  scene:
+    entities:
+      n0:
+        kind: agent
+        x: 0.0
+        y: 1.0
+        label: propose
+      n1:
+        kind: guardrail
+        x: 4.0
+        y: 2.6
+        label: interrupt
+        state: new
+      n2:
+        kind: user
+        x: 8.0
+        y: 1.0
+        label: human
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Resume
+  chapter: insight
+  title: Command
+  body:
+  - The answer becomes the return value of `interrupt`.
+  scene:
+    entities:
+      n0:
+        kind: agent
+        x: 0.0
+        y: 1.0
+        label: propose
+      n1:
+        kind: guardrail
+        x: 4.0
+        y: 2.6
+        label: interrupt
+      n2:
+        kind: user
+        x: 8.0
+        y: 1.0
+        label: human
+      n3:
+        kind: tool
+        x: 12.0
+        y: 2.6
+        label: act
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

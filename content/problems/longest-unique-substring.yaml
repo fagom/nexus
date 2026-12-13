@@ -1,0 +1,64 @@
+title: Longest Substring Without Repeats
+difficulty: medium
+topics: [sliding-window, hashing, strings]
+statement: Return the length of the longest contiguous substring of `s` in which no character appears twice.
+signature:
+  function: lengthOfLongestSubstring
+  params: [{name: s, type: string}]
+  returns: int
+examples:
+  - {input: 's = "abcabcbb"', output: "3", explanation: '"abc"'}
+  - {input: 's = "pwwkew"', output: "3", explanation: '"wke" — a substring, so "pwke" does not count'}
+constraints: ["0 ≤ len(s) ≤ 5·10⁴", "s may contain letters, digits, symbols and spaces"]
+hints: ["Keep a window [left, right] with no repeats. When s[right] repeats, where must left jump to?"]
+editorial: Slide a window. Remember the last index of every character; when `s[r]` was last seen at or after `left`, move `left` just past it. The answer is the widest window seen.
+complexity: "O(n) time, O(alphabet) space"
+tests:
+  - {args: ["abcabcbb"], expected: 3}
+  - {args: ["bbbbb"], expected: 1}
+  - {args: ["pwwkew"], expected: 3}
+hidden:
+  - {args: [""], expected: 0}
+  - {args: [" "], expected: 1}
+  - {args: ["abba"], expected: 2}
+  - {args: ["dvdf"], expected: 3}
+solutions:
+  python: |
+    class Solution:
+        def lengthOfLongestSubstring(self, s: str) -> int:
+            last, left, best = {}, 0, 0
+            for r, ch in enumerate(s):
+                if last.get(ch, -1) >= left:
+                    left = last[ch] + 1
+                last[ch] = r
+                best = max(best, r - left + 1)
+            return best
+  go: |
+    func lengthOfLongestSubstring(s string) int {
+    	last := map[byte]int{}
+    	left, best := 0, 0
+    	for r := 0; r < len(s); r++ {
+    		if i, ok := last[s[r]]; ok && i >= left {
+    			left = i + 1
+    		}
+    		last[s[r]] = r
+    		if r-left+1 > best {
+    			best = r - left + 1
+    		}
+    	}
+    	return best
+    }
+  java: |
+    class Solution {
+        public int lengthOfLongestSubstring(String s) {
+            Map<Character, Integer> last = new HashMap<>();
+            int left = 0, best = 0;
+            for (int r = 0; r < s.length(); r++) {
+                Integer i = last.get(s.charAt(r));
+                if (i != null && i >= left) left = i + 1;
+                last.put(s.charAt(r), r);
+                best = Math.max(best, r - left + 1);
+            }
+            return best;
+        }
+    }

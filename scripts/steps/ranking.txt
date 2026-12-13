@@ -1,0 +1,605 @@
+@ai-system-design/ranking-scale/two-tower-retrieval
+title: Candidate Retrieval with Two Towers
+level: staff
+minutes: 40
+summary: From hundreds of millions of items to a few hundred candidates — two towers, biased negatives, index versioning and cold start.
+goal: Explain why the towers are separate
+goal: Train with in-batch negatives without popularity bias
+goal: Serve with fresh items and matching versions
+kp: Item vectors are precomputed; only the user vector is computed online.
+kp: In-batch negatives need a sampling-bias correction.
+kp: Model and index version must switch together.
+kp: Several candidate sources beat one.
+kp: Content features and exploration handle new items.
+qa: Why is the popular item penalised in-batch? || It appears as a negative far more often; subtract the log of its sampling probability.
+qa: What breaks if the model updates but the index does not? || User and item vectors live in different spaces and results are random.
+ref: Sampling-bias-corrected neural modeling for large corpus item recommendations | https://research.google/pubs/sampling-bias-corrected-neural-modeling-for-large-corpus-item-recommendations/ | Google Research
+e req client 0 2.5 request
+e ut llm 3.5 2.5 user tower
+e ann vectordb 7.5 2.5 ANN index
+e it llm 7.5 0 item tower
+e items db 4 0 item catalogue
+e other service 7.5 5.2 other sources
+e rank reranker 11.5 2.5 ranker
+e train worker 0 0 training
+l a req ut
+l b ut ann
+l c items it
+l d it ann ~dashed offline
+l e ann rank
+l f other rank
+l g train it ~dashed
+l h train ut ~dashed
+> Funnel | setup | Hundreds of millions down to hundreds
+No heavy model can score everything, so a cheap stage picks candidates.
+= req ann rank
+f: e
+> Towers | solution | Encode user and item separately
+Item vectors are built in advance; only the user vector is computed per request.
++ ut it items
+f: a b ~data; c d ~data; e
+ch: + two-tower model and ANN index
+> Negatives | problem | Popular items look bad
+Other items in the batch act as negatives, and popular ones appear constantly. Correct for how often each is sampled.
++ train
+f: g h ~data
+> Version | technique | Ship model and index together
+Build the new index beside the old and switch both at once.
+tag: ann amber version 42
+f: a b e; d ~data
+warn: A mismatch returns confident nonsense.
+> Sources | technique | Combine several generators
+Trending, follows, co-engagement and content similarity fill the gaps.
++ other
+f: a b e; f
+> New items | tradeoff | Nothing to learn from yet
+Content features place them; a small exploration budget shows them.
+*
+hot: it
+f: c d ~data; a b e
+> Measure | insight | Recall offline, experiments online
+Offline recall favours what the old system showed.
+*
+staff: Measure each source's unique contribution and delete the ones that add none.
+
+@ai-system-design/ranking-scale/multi-task-ranking
+title: Multi-task Ranking and Value Models
+level: staff
+minutes: 40
+summary: Predict many outcomes, combine them into value, keep them calibrated and remove position bias.
+goal: Design a multi-task ranker
+goal: Turn predictions into a value score
+goal: Keep probabilities calibrated and unbiased
+kp: One head per action, shared experts with per-task gates.
+kp: Value is a weighted sum, negatives included.
+kp: Down-sampled negatives need calibration correction.
+kp: Model position in training, remove it at serving.
+kp: Compute the user side once per request.
+qa: Offline AUC rose but online metrics fell. Why? || Calibration, feature skew, or the offline target differs from what matters.
+qa: Who sets the weights? || Product policy, tuned by experiments against long-term metrics.
+ref: Modeling Task Relationships in Multi-task Learning with Multi-gate Mixture-of-Experts | https://research.google/pubs/modeling-task-relationships-in-multi-task-learning-with-multi-gate-mixture-of-experts/ | Google Research
+e cand service 0 2.5 500 candidates
+e feat featurestore 3.5 0 features
+e pre worker 3.5 2.5 pre-ranker
+e exp llm 7 2.5 shared experts
+e h1 reranker 10.5 0.3 P(like)
+e h2 reranker 10.5 2.5 P(share)
+e h3 reranker 10.5 4.7 P(hide)
+e val service 14 2.5 value + rerank
+e log stream 7 5.6 impression log
+l a cand pre
+l b feat pre
+l c pre exp
+l d exp h1
+l e exp h2
+l f exp h3
+l g h1 val
+l h h2 val
+l i h3 val
+l j val log ~dashed
+> Value | setup | Clicks alone reward clickbait
+The goal is long-term value, which no single label captures.
+= cand val
+f:
+> Prune | technique | A light model first
+Cut hundreds to a shortlist the heavy model can afford.
++ pre feat
+f: a ~data; b ~data
+> Heads | solution | Predict several actions
+Shared experts feed one head per outcome, each with its own gate.
++ exp h1 h2 h3
+f: a c d g; a c e h; a c f i
+ch: + multi-task model with gates
+int: Explain negative transfer and why separate gates help.
+> Combine | technique | Weights express policy
+Positive actions add, harmful ones subtract.
+tag: val green w·p sum
+f: g; h; i
+> Calibrate | problem | 0.1 must mean 10%
+Sampling and drift skew probabilities; correct and monitor by segment.
+*
+hot: h1
+f: a c d g
+> Bias | tradeoff | Top items get clicked anyway
+Feed position in training only, and log it.
++ log
+f: j ~data; a c d g
+> Guard | insight | Diversity and safety after the score
+Explicit rules re-rank; experiments watch guardrails.
+*
+staff: Reuse the user-side computation across candidates; it is often the biggest saving.
+
+@ai-system-design/ranking-scale/sequential-recommenders
+title: Sequential and Generative Recommenders
+level: staff
+minutes: 35
+summary: Model what the user just did — attention over action sequences and generating item codes directly.
+goal: Use attention over behaviour sequences
+goal: Serve long sequences within budget
+goal: Explain generative retrieval and its problems
+kp: Order and recency carry strong signal.
+kp: Self-attention over actions beats pooling.
+kp: Precompute and update user state incrementally.
+kp: Semantic IDs let a model generate the next item.
+kp: Join sequences as of each moment to avoid leakage.
+qa: What can go wrong with generated IDs? || They may match no item or several; validate and map codes.
+qa: How do you serve 1,000-event histories? || Truncate, summarise old history or update state incrementally.
+ref: Self-Attentive Sequential Recommendation | https://arxiv.org/abs/1808.09781 | arXiv
+ref: Recommender Systems with Generative Retrieval | https://arxiv.org/abs/2305.05065 | arXiv
+e user client 0 2.5 user actions
+e ev stream 3.5 2.5 event stream
+e seq db 7 2.5 sequence store
+e enc llm 10.5 2.5 sequence encoder
+e ann vectordb 14 0.8 vector search
+e gen llm 14 4.2 ID generator
+e train worker 7 5.4 training
+l a user ev
+l b ev seq
+l c seq enc
+l d enc ann
+l e enc gen
+l f seq train ~dashed point-in-time
+l g train enc ~dashed
+> Now | setup | What you just did matters most
+A user who watched three recipes wants something different from their monthly average.
+= user enc
+f:
+> Stream | technique | Actions arrive in seconds
+Events flow into a per-user sequence, skips included.
++ ev seq
+f: a b ~data; c
+> Attend | solution | Weigh the relevant past
+Self-attention picks which earlier actions matter for the next one.
+f: a b c
+tag: enc blue attention
+ch: + sequence encoder
+> Use | technique | A vector or a ranking feature
+Search with the final state, or compare each candidate with history.
++ ann
+f: a b c d
+> Generate | insight | Predict the item's code
+Items get short content-based codes and the model writes the next one.
++ gen
+f: a b c e ~data
+warn: Generated codes must be checked against the live catalogue.
+> Leak | tradeoff | Don't train on the future
+Rebuild each sequence as it stood at that moment.
++ train
+f: f g ~data
+> Cost | recap | Long histories are expensive
+Truncate, summarise and update incrementally.
+*
+hot: enc
+f: a b c d; a b c e
+int: Say what a skip tells you.
+
+@ai-system-design/ranking-scale/realtime-features
+title: Real-time Feature Platform
+level: staff
+minutes: 40
+summary: Fresh features that match between training and serving — two stores, one definition, logging and monitoring.
+goal: Eliminate training–serving skew
+goal: Compute windows at scale
+goal: Decide which features are worth real time
+kp: One definition feeds online and offline stores.
+kp: Log the served feature values and train on them.
+kp: Point-in-time joins for new features.
+kp: Freshness costs money; measure the lift.
+kp: Monitor distributions, not only job health.
+qa: What is training–serving skew? || The model sees different values in production than it learned from.
+qa: A pipeline is green but the model got worse. Where do you look? || Feature distributions, defaults, coverage and late data.
+ref: Monolith: Real Time Recommendation System With Collisionless Embedding Table | https://arxiv.org/abs/2209.07663 | arXiv
+e ev service 0 2.5 events
+e log stream 3.5 2.5 event log
+e str worker 7 0.6 stream job
+e bat worker 7 4.4 batch job
+e on cache 10.5 0.6 online store
+e off blob 10.5 4.4 offline history
+e model llm 14 0.6 model server
+e train gpu 14 4.4 training
+l a ev log
+l b log str
+l c log bat
+l d str on
+l e bat off
+l f bat on
+l g on model
+l h off train
+l i model off ~dashed served values
+l j str off ~faint
+> Need | setup | "Clicks in the last five minutes"
+The model wants fresh numbers, identical in training and serving.
+= ev model
+f:
+> Compute | technique | Batch and streaming
+Slow features daily, fast ones from the event stream.
++ log str bat
+f: a b ~data; a c ~data
+> Stores | solution | Latest values and full history
+Serving reads the online store; training reads timestamped history.
++ on off
+f: a b d g ~data; a c e ~data; f ~data; j
+ch: + one definition, two stores
+> Skew | problem | Two code paths disagree
+Late events and different defaults teach the model things it never sees.
++ train
+hot: train
+f: h ~data
+> Log | solution | Record what was served
+Write the exact vector with each impression and train on that.
+f: g i ~data; h ~data
+tip: Logged values cannot disagree with production.
+> Cost | tradeoff | Not everything must be real time
+Keep the fresh path for features that measurably help.
+*
+tag: on amber hot + costly
+f: b d g
+> Watch | insight | A healthy job can emit nonsense
+Alert on staleness, missing rates and distribution shifts.
+*
+dead: str
+f: c f g ~data
+staff: Know which models use a feature before anyone changes it.
+
+@ai-system-design/ranking-scale/search-ranking
+title: Search Ranking (Learning to Rank)
+level: staff
+minutes: 40
+summary: From query to ordered results — understanding, retrieval, learned ranking, biased labels and evaluation.
+goal: Design the search funnel
+goal: Get labels and remove click bias
+goal: Evaluate offline and online
+kp: Understand the query before ranking.
+kp: Hybrid retrieval then staged ranking.
+kp: LambdaMART is a strong baseline; cross-encoders add semantics.
+kp: Clicks are biased by position.
+kp: NDCG offline, interleaving and A/B online.
+qa: Why interleave? || Each user compares both rankers at once, so far less traffic is needed.
+qa: New items never rank. Why? || Historical engagement features favour old ones; add exploration and content signals.
+ref: From RankNet to LambdaRank to LambdaMART: An Overview | https://www.microsoft.com/en-us/research/publication/from-ranknet-to-lambdarank-to-lambdamart-an-overview/ | Microsoft Research
+e user client 0 2.5 query
+e qu service 3.5 2.5 query understanding
+e lex search 7 0.6 inverted index
+e vec vectordb 7 4.4 vector index
+e l1 worker 10.5 2.5 first-stage rank
+e l2 reranker 14 2.5 learned ranker
+e log stream 14 5.4 clicks + positions
+e judge db 10.5 5.4 judgements
+l a user qu
+l b qu lex
+l c qu vec
+l d lex l1
+l e vec l1
+l f l1 l2
+l g l2 user results
+l h l2 log ~dashed
+l i log l2 ~dashed training
+l j judge l2 ~dashed
+> Query | setup | Relevance to an explicit ask
+Unlike a feed, the user said what they want.
+= user qu
+f: a
+> Retrieve | technique | Words and meaning
+Both indexes supply candidates.
++ lex vec
+f: a b; a c
+> Stages | solution | Cheap on thousands, smart on hundreds
+A fast score trims, then a learned ranker orders.
++ l1 l2
+f: a b d f; a c e f; g ~res
+ch: + two-stage ranking
+> Labels | problem | Clicks lie about relevance
+Position drives clicks. Mix judged pairs, debiased clicks and a little randomisation.
++ log judge
+f: h ~data; i ~data; j ~data
+> Tail | tradeoff | No history for rare queries
+Semantic matching carries the tail; cache the head.
+*
+hot: vec
+f: a c e f g
+> Evaluate | technique | NDCG, then people
+A golden query set, interleaving, then A/B with success metrics.
+*
+f: a b d f g
+int: Zero-result rate and reformulations are early warnings.
+> Debug | insight | Log every stage
+You need to see where a result was lost.
+*
+dead: l2
+f: a b d; g
+staff: Fixing query understanding often beats a better ranker.
+
+@ai-system-design/ranking-scale/spam-bot-detection
+title: Spam and Bot Detection
+level: staff
+minutes: 40
+summary: Adversarial classification at scale — layered defences, graded actions, graph signals and honest measurement.
+goal: Layer cheap and expensive detection
+goal: Match the action to the confidence
+goal: Measure precision when blocking hides the truth
+kp: Tiny false-positive rates still hurt many people.
+kp: Friction and reach limits before bans.
+kp: Behaviour and graph features are harder to fake than content.
+kp: Hold out or review a random slice to measure precision.
+kp: Shadow new rules before enforcing.
+qa: Why not simply block above a threshold? || Errors are costly and uneven; graded friction recovers legitimate users.
+qa: How do you know blocks were right? || Appeals, random review and a tiny holdout.
+ref: PinSage: graph convolutional networks for web-scale recommendation | https://arxiv.org/abs/1806.01973 | arXiv
+ref: TwHIN: Embedding the Twitter Heterogeneous Information Network | https://arxiv.org/abs/2202.05387 | arXiv
+e act client 0 2.5 action
+e rules guardrail 3.5 2.5 rules + reputation
+e model llm 7 2.5 real-time model
+e feat cache 7 0 velocity features
+e dec service 10.5 2.5 decision
+e graph db 7 5.4 graph analysis
+e human client 14 2.5 reviewers
+e log stream 10.5 5.4 event log
+l a act rules
+l b rules model
+l c feat model
+l d model dec
+l e dec human ~dashed uncertain
+l f dec log
+l g log graph
+l h graph rules ~dashed clusters
+l i human rules ~dashed labels
+> Adversary | setup | They react to what you do
+Scores, actions and data all shift once you act.
+= act dec
+f:
+> Layers | solution | Cheap filters first
+Known bad signals are refused at once; the model judges the rest with velocity features.
++ rules model feat
+f: a b d; c ~data
+ch: + rules then model
+> Actions | technique | Friction, not just bans
+Allow, limit reach, challenge, hold or suspend according to confidence.
+tag: dec amber graded
+f: a b d
+> Graph | technique | Rings look normal alone
+Shared devices and behaviour reveal coordinated groups.
++ log graph
+f: a b d f; g h ~data
+> Review | technique | People on the hard cases
+Their verdicts and appeals become labels.
++ human
+f: e i ~data
+> Blind | problem | Blocked actions teach nothing
+Review a random slice to know your real precision.
+*
+hot: dec
+f: e ~data
+warn: User reports can be weaponised against victims.
+> Adapt | tradeoff | Attackers probe thresholds
+Shadow new rules, ramp, and watch for sudden shifts.
+*
+hot: rules
+f: a b d
+> Outage | insight | Features disappear
+Fail open with tight rate limits rather than blocking everyone.
+*
+dead: feat
+f: a b d
+staff: Report prevalence users see, alongside appeal overturns.
+
+@ai-system-design/ranking-scale/people-you-may-know
+title: People You May Know
+level: staff
+minutes: 35
+summary: Graph recommendations at a billion users — friends of friends, hub skew, acceptance-aware ranking and privacy.
+goal: Size and generate candidates
+goal: Handle hub nodes and freshness
+goal: Protect privacy and evaluate fairly
+kp: Friends-of-friends explodes; precompute and sample hubs.
+kp: Down-weight very popular mutuals.
+kp: Rank for acceptance, not just requests sent.
+kp: Filter blocks and connections at read time.
+kp: Randomise experiments by cluster.
+qa: One node has a million edges. What breaks? || The pairwise join explodes; sample or cap it.
+qa: Why cluster randomisation? || Treatment affects the untreated through connections.
+ref: PinSage: graph convolutional networks for web-scale recommendation | https://arxiv.org/abs/1806.01973 | arXiv
+e edges db 0 2.5 connection graph
+e batch worker 3.5 0.8 friends-of-friends
+e emb embedder 3.5 4.2 graph embeddings
+e rank reranker 7 2.5 ranker
+e store db 10.5 2.5 candidates per user
+e api service 14 2.5 suggestion API
+e user client 14 5.4 user
+e stream stream 7 5.4 new connections
+l a edges batch
+l b edges emb
+l c batch rank
+l d emb rank
+l e rank store
+l f store api
+l g api user <>
+l h stream store ~dashed fresh
+> Ask | setup | Who should you know?
+A graph problem where a wrong suggestion can reveal something private.
+= edges user
+f:
+> Expand | technique | Friends of friends
+Count mutuals, weighting rare ones more.
++ batch
+f: a ~data
+> Skew | problem | Hubs explode the join
+One account with a million edges makes a trillion pairs. Sample and cap.
+hot: edges
+f: a; a; a
+> Rank | solution | Will they accept?
+Combine mutuals, shared attributes and graph embeddings.
++ emb rank store
+f: a c e ~data; b d e ~data
+ch: + candidate and ranking pipeline
+> Serve | technique | Precomputed, filtered at read
+Remove blocked, connected and dismissed every time.
++ api
+f: f g <>
+warn: A suggested blocked user is a serious failure.
+> Fresh | technique | React to a new friend
+A stream adds candidates within seconds.
++ stream
+f: h ~data; f g
+> Privacy | tradeoff | Some true links must not show
+Exclude sensitive sources and explain only with visible facts.
+*
+f: a c e f g
+int: Raise privacy before the interviewer does.
+> Measure | insight | Experiments leak across edges
+Randomise clusters and watch ignored requests and reports.
+*
+staff: Optimise for interaction after connecting, not for requests sent.
+
+@ai-system-design/ranking-scale/large-embedding-training
+title: Training Huge Embedding Models
+level: staff
+minutes: 35
+summary: Billions of ids, small networks — sharding tables, hot-row caching, continuous training and incremental serving updates.
+goal: Estimate embedding memory
+goal: Place tables and keep accelerators busy
+goal: Keep training and serving in step
+kp: Tables dwarf the dense network.
+kp: Shard tables; cache hot rows; dense layers data-parallel.
+kp: Frequency filtering and expiry bound growth.
+kp: Train in time order and evaluate on the future.
+kp: Push row deltas to serving.
+qa: Why not hash ids into fewer rows? || It bounds memory but collides unrelated ids.
+qa: What is checkpointed? || Dense weights, table shards, optimiser state and stream offset.
+ref: Deep Learning Recommendation Model (DLRM) | https://arxiv.org/abs/1906.00091 | arXiv
+ref: Monolith: collisionless embedding tables and online training | https://arxiv.org/abs/2209.07663 | arXiv
+e log stream 0 2.5 example stream
+e proc worker 3.5 2.5 feature processing
+e gpu gpu 7 2.5 trainers | dense layers
+e t1 db 10.5 0.5 table shard 1
+e t2 db 10.5 4.5 table shard 2
+e ckpt blob 7 5.6 checkpoints
+e serve server 14 2.5 serving | parameter cache
+l a log proc
+l b proc gpu
+l c gpu t1 <>
+l d gpu t2 <>
+l e gpu ckpt
+l f t1 serve ~dashed deltas
+l g t2 serve ~dashed deltas
+> Size | setup | Half a terabyte of embeddings
+Two billion ids at 64 numbers each, before optimiser state.
+= gpu t1
+tag: t1 red 512 GB
+f:
+> Shard | solution | Split the tables
+Lookups fetch rows across shards while dense layers run data-parallel.
++ t2
+f: c <> ~data; d <> ~data
+ch: + sharded embedding tables
+> Skew | insight | A few ids dominate
+Keeping hot rows close removes most traffic.
+tag: gpu green hot-row cache
+f: c <>; d <>
+> Feed | technique | Time-ordered examples
+Train on the stream and test on the next window.
++ log proc
+f: a b c ~data; a b d ~data
+> Growth | technique | Not every id deserves a row
+Require a minimum frequency and expire stale ones.
+*
+hot: t2
+f: a b d
+> Serve | solution | Send only what changed
+Deltas every few minutes keep serving current.
++ serve
+f: f ~data; g ~data
+> Bad data | tradeoff | Online learning learns mistakes fast
+Guard the stream, validate checkpoints and keep rollbacks.
++ ckpt
+dead: proc
+f: e ~data
+warn: Check calibration as well as accuracy before every push.
+
+@ai-system-design/ranking-scale/experimentation-platform
+title: Experimentation Platform
+level: staff
+minutes: 40
+summary: Thousands of trustworthy A/B tests — hashing, layers, exposure logging, power, variance reduction and traps.
+goal: Assign units deterministically with layers
+goal: Size experiments and reduce variance
+goal: Detect invalid results
+kp: Hash of salt and unit id gives stable assignment.
+kp: Layers let experiments overlap safely.
+kp: Log exposure where the difference appears.
+kp: CUPED cuts variance using pre-experiment data.
+kp: Check sample ratio, peeking and interference.
+qa: A 50/50 test shows 50.8/49.2 on millions. What now? || Don't trust it; find the bias in exposure or filtering.
+qa: Why is peeking a problem? || Repeated looks raise the chance of a false positive.
+ref: CUPED: Improving the Sensitivity of Online Controlled Experiments | https://exp-platform.com/cuped/ | Experimentation Platform
+e user client 0 2.5 users
+e sdk service 3.5 2.5 SDK | hash assign
+e conf db 3.5 0 experiment config
+e exp stream 7 2.5 exposures
+e met stream 7 5.4 metric events
+e join worker 10.5 2.5 join + stats
+e card search 14 2.5 scorecard
+e guard guardrail 10.5 0 guardrails
+l a user sdk
+l b conf sdk
+l c sdk exp
+l d user met
+l e exp join
+l f met join
+l g join card
+l h guard sdk ~dashed stop
+l i join guard
+> Claim | setup | Is the change actually better?
+Only randomised comparison separates it from noise and seasonality.
+= user sdk
+f: a
+> Assign | solution | Hash, don't store
+Stable and local, with layers so tests can overlap.
++ conf
+f: b ~data; a
+> Expose | technique | Log when it matters
+Only users who saw the difference count.
++ exp met
+f: a c ~data; d ~data
+ch: + exposure and metric pipeline
+> Analyse | technique | Effect with an interval
+Join, adjust with pre-period data and report uncertainty.
++ join card
+f: e g ~data; f ~data
+int: Do the sample-size sum; it shows why small effects are expensive.
+> Trust | problem | Broken experiments look like results
+Check the split, run A/A tests and don't stop early.
+*
+hot: join
+f: e g; f
+> Guard | technique | Stop harm automatically
+Ramp in stages while watching crashes, latency and core metrics.
++ guard
+f: i h ~err
+> Spillover | tradeoff | Users affect each other
+Randomise clusters or time slices and accept less power.
+*
+f: a c e g; d f
+> Long term | insight | Novelty fades
+Keep a holdout to measure what the launches add up to.
+*
+staff: A platform is only as good as how hard it is to misread.

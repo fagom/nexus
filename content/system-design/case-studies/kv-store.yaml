@@ -1,0 +1,743 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    client:
+      kind: client
+      x: 0
+      y: 2.4
+      label: client library
+      sub: knows the ring
+    coord:
+      kind: server
+      x: 3.2
+      y: 2.4
+      label: coordinator
+      sub: W=2 · R=2
+    r1:
+      kind: db
+      x: 6.6
+      y: 0.4
+      label: replica 1
+      sub: zone a
+    r2:
+      kind: db
+      x: 6.6
+      y: 2.4
+      label: replica 2
+      sub: zone b
+    r3:
+      kind: db
+      x: 6.6
+      y: 4.4
+      label: replica 3
+      sub: zone c
+      state: dead
+    hint:
+      kind: db
+      x: 10
+      y: 4.4
+      label: stand-in node
+      sub: holds a hint
+    node:
+      kind: panel
+      x: 9.4
+      y: 0
+      w: 3.4
+      h: 3
+      label: on each node
+      lines:
+      - commit log
+      - memtable
+      - SSTables + Bloom
+      - compaction
+  links:
+    a:
+      from: client
+      to: coord
+    b:
+      from: coord
+      to: r1
+    c:
+      from: coord
+      to: r2
+    d:
+      from: coord
+      to: r3
+      style: dashed
+    e:
+      from: coord
+      to: hint
+      via:
+      - - 3.2
+        - 5.8
+      - - 10
+        - 5.8
+      label: sloppy quorum
+    f:
+      from: hint
+      to: r3
+      style: faint
+      label: handoff
+    g:
+      from: r1
+      to: node
+      style: faint
+  flows:
+  - route:
+    - a
+    - b
+    kind: req
+    rate: 1
+  - route:
+    - c
+    kind: req
+    rate: 1
+  - route:
+    - e
+    kind: data
+    rate: 0.5
+goals:
+- text: Partition and replicate keys across nodes
+  step: 2
+- text: Tune consistency with N, R and W
+  step: 4
+- text: Repair divergence after failures
+  step: 6
+steps:
+- short: Scope
+  chapter: setup
+  title: Always writable, petabytes
+  body:
+  - Put and get by key, staying available while nodes fail.
+  scene:
+    entities:
+      client:
+        kind: client
+        x: 0
+        y: 2.4
+        label: client library
+        sub: knows the ring
+      coord:
+        kind: server
+        x: 3.2
+        y: 2.4
+        label: coordinator
+        sub: W=2 · R=2
+    links:
+      a:
+        from: client
+        to: coord
+    flows:
+    - route:
+      - a
+      kind: req
+      bounce: true
+- short: Replicas
+  chapter: technique
+  title: Three copies on a ring
+  body:
+  - Consistent hashing picks N distinct nodes in different zones.
+  scene:
+    entities:
+      client:
+        kind: client
+        x: 0
+        y: 2.4
+        label: client library
+        sub: knows the ring
+      coord:
+        kind: server
+        x: 3.2
+        y: 2.4
+        label: coordinator
+        sub: W=2 · R=2
+      r1:
+        kind: db
+        x: 6.6
+        y: 0.4
+        label: replica 1
+        sub: zone a
+        state: new
+      r2:
+        kind: db
+        x: 6.6
+        y: 2.4
+        label: replica 2
+        sub: zone b
+        state: new
+      r3:
+        kind: db
+        x: 6.6
+        y: 4.4
+        label: replica 3
+        sub: zone c
+        state: dead
+    links:
+      a:
+        from: client
+        to: coord
+      b:
+        from: coord
+        to: r1
+      c:
+        from: coord
+        to: r2
+      d:
+        from: coord
+        to: r3
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+    - route:
+      - c
+      kind: data
+    - route:
+      - d
+      kind: data
+- short: Quorum
+  chapter: solution
+  title: R + W > N
+  body:
+  - Writes wait for W acknowledgements and reads for R. With 3, 2 and 2 they overlap.
+  callout:
+    kind: tip
+    text: Lower R or W for speed, and accept stale reads.
+  scene:
+    entities:
+      client:
+        kind: client
+        x: 0
+        y: 2.4
+        label: client library
+        sub: knows the ring
+      coord:
+        kind: server
+        x: 3.2
+        y: 2.4
+        label: coordinator
+        sub: W=2 · R=2
+      r1:
+        kind: db
+        x: 6.6
+        y: 0.4
+        label: replica 1
+        sub: zone a
+      r2:
+        kind: db
+        x: 6.6
+        y: 2.4
+        label: replica 2
+        sub: zone b
+      r3:
+        kind: db
+        x: 6.6
+        y: 4.4
+        label: replica 3
+        sub: zone c
+        state: dead
+    links:
+      a:
+        from: client
+        to: coord
+      b:
+        from: coord
+        to: r1
+      c:
+        from: coord
+        to: r2
+      d:
+        from: coord
+        to: r3
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+      bounce: true
+    - route:
+      - c
+      kind: req
+      bounce: true
+- short: Failure
+  chapter: technique
+  title: Sloppy quorum and hints
+  body:
+  - A replica is down, so a stand-in accepts the write and hands it back later.
+  scene:
+    entities:
+      client:
+        kind: client
+        x: 0
+        y: 2.4
+        label: client library
+        sub: knows the ring
+      coord:
+        kind: server
+        x: 3.2
+        y: 2.4
+        label: coordinator
+        sub: W=2 · R=2
+      r1:
+        kind: db
+        x: 6.6
+        y: 0.4
+        label: replica 1
+        sub: zone a
+      r2:
+        kind: db
+        x: 6.6
+        y: 2.4
+        label: replica 2
+        sub: zone b
+      r3:
+        kind: db
+        x: 6.6
+        y: 4.4
+        label: replica 3
+        sub: zone c
+        state: dead
+      hint:
+        kind: db
+        x: 10
+        y: 4.4
+        label: stand-in node
+        sub: holds a hint
+        state: new
+    links:
+      a:
+        from: client
+        to: coord
+      b:
+        from: coord
+        to: r1
+      c:
+        from: coord
+        to: r2
+      d:
+        from: coord
+        to: r3
+        style: dashed
+      e:
+        from: coord
+        to: hint
+        via:
+        - - 3.2
+          - 5.8
+        - - 10
+          - 5.8
+        label: sloppy quorum
+      f:
+        from: hint
+        to: r3
+        style: faint
+        label: handoff
+    flows:
+    - route:
+      - a
+      - e
+      kind: data
+    - route:
+      - f
+      kind: data
+    - route:
+      - b
+      kind: req
+      bounce: true
+- short: Node
+  chapter: technique
+  title: Log-structured storage
+  body:
+  - Commit log, memtable, sorted files with Bloom filters, and compaction.
+  scene:
+    entities:
+      client:
+        kind: client
+        x: 0
+        y: 2.4
+        label: client library
+        sub: knows the ring
+      coord:
+        kind: server
+        x: 3.2
+        y: 2.4
+        label: coordinator
+        sub: W=2 · R=2
+      r1:
+        kind: db
+        x: 6.6
+        y: 0.4
+        label: replica 1
+        sub: zone a
+      r2:
+        kind: db
+        x: 6.6
+        y: 2.4
+        label: replica 2
+        sub: zone b
+      r3:
+        kind: db
+        x: 6.6
+        y: 4.4
+        label: replica 3
+        sub: zone c
+        state: dead
+      hint:
+        kind: db
+        x: 10
+        y: 4.4
+        label: stand-in node
+        sub: holds a hint
+      node:
+        kind: panel
+        x: 9.4
+        y: 0
+        w: 3.4
+        h: 3
+        label: on each node
+        lines:
+        - commit log
+        - memtable
+        - SSTables + Bloom
+        - compaction
+        state: new
+    links:
+      a:
+        from: client
+        to: coord
+      b:
+        from: coord
+        to: r1
+      c:
+        from: coord
+        to: r2
+      d:
+        from: coord
+        to: r3
+        style: dashed
+      e:
+        from: coord
+        to: hint
+        via:
+        - - 3.2
+          - 5.8
+        - - 10
+          - 5.8
+        label: sloppy quorum
+      f:
+        from: hint
+        to: r3
+        style: faint
+        label: handoff
+      g:
+        from: r1
+        to: node
+        style: faint
+    flows:
+    - route:
+      - g
+      kind: data
+- short: Repair
+  chapter: tradeoff
+  title: Divergence happens
+  body:
+  - Version vectors detect concurrent writes; read repair and Merkle-tree comparison fix stale replicas.
+  callout:
+    kind: interview
+    text: Say what the client sees during a partition.
+  scene:
+    entities:
+      client:
+        kind: client
+        x: 0
+        y: 2.4
+        label: client library
+        sub: knows the ring
+      coord:
+        kind: server
+        x: 3.2
+        y: 2.4
+        label: coordinator
+        sub: W=2 · R=2
+      r1:
+        kind: db
+        x: 6.6
+        y: 0.4
+        label: replica 1
+        sub: zone a
+      r2:
+        kind: db
+        x: 6.6
+        y: 2.4
+        label: replica 2
+        sub: zone b
+      r3:
+        kind: db
+        x: 6.6
+        y: 4.4
+        label: replica 3
+        sub: zone c
+        state: dead
+      hint:
+        kind: db
+        x: 10
+        y: 4.4
+        label: stand-in node
+        sub: holds a hint
+      node:
+        kind: panel
+        x: 9.4
+        y: 0
+        w: 3.4
+        h: 3
+        label: on each node
+        lines:
+        - commit log
+        - memtable
+        - SSTables + Bloom
+        - compaction
+    links:
+      a:
+        from: client
+        to: coord
+      b:
+        from: coord
+        to: r1
+      c:
+        from: coord
+        to: r2
+      d:
+        from: coord
+        to: r3
+        style: dashed
+      e:
+        from: coord
+        to: hint
+        via:
+        - - 3.2
+          - 5.8
+        - - 10
+          - 5.8
+        label: sloppy quorum
+      f:
+        from: hint
+        to: r3
+        style: faint
+        label: handoff
+      g:
+        from: r1
+        to: node
+        style: faint
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+      rate: 1
+    - route:
+      - c
+      kind: req
+      rate: 1
+    - route:
+      - e
+      kind: data
+      rate: 0.5
+- short: Delete
+  chapter: problem
+  title: Deleted data comes back
+  body:
+  - A replica that missed the delete would restore it, so write a tombstone and keep it past any outage.
+  callout:
+    kind: warning
+    text: Repair must run within the tombstone lifetime.
+  scene:
+    entities:
+      client:
+        kind: client
+        x: 0
+        y: 2.4
+        label: client library
+        sub: knows the ring
+      coord:
+        kind: server
+        x: 3.2
+        y: 2.4
+        label: coordinator
+        sub: W=2 · R=2
+      r1:
+        kind: db
+        x: 6.6
+        y: 0.4
+        label: replica 1
+        sub: zone a
+      r2:
+        kind: db
+        x: 6.6
+        y: 2.4
+        label: replica 2
+        sub: zone b
+      r3:
+        kind: db
+        x: 6.6
+        y: 4.4
+        label: replica 3
+        sub: zone c
+        state: dead
+      hint:
+        kind: db
+        x: 10
+        y: 4.4
+        label: stand-in node
+        sub: holds a hint
+      node:
+        kind: panel
+        x: 9.4
+        y: 0
+        w: 3.4
+        h: 3
+        label: on each node
+        lines:
+        - commit log
+        - memtable
+        - SSTables + Bloom
+        - compaction
+    links:
+      a:
+        from: client
+        to: coord
+      b:
+        from: coord
+        to: r1
+      c:
+        from: coord
+        to: r2
+      d:
+        from: coord
+        to: r3
+        style: dashed
+      e:
+        from: coord
+        to: hint
+        via:
+        - - 3.2
+          - 5.8
+        - - 10
+          - 5.8
+        label: sloppy quorum
+      f:
+        from: hint
+        to: r3
+        style: faint
+        label: handoff
+      g:
+        from: r1
+        to: node
+        style: faint
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+      bounce: true
+    - route:
+      - c
+      kind: req
+      bounce: true
+- short: Grow
+  chapter: technique
+  title: Add a node without a stall
+  body:
+  - It takes small ranges from many peers, streaming them at a throttled rate.
+  callout:
+    kind: staff
+    text: Plan capacity so losing a node during growth is still safe.
+  scene:
+    entities:
+      client:
+        kind: client
+        x: 0
+        y: 2.4
+        label: client library
+        sub: knows the ring
+      coord:
+        kind: server
+        x: 3.2
+        y: 2.4
+        label: coordinator
+        sub: W=2 · R=2
+      r1:
+        kind: db
+        x: 6.6
+        y: 0.4
+        label: replica 1
+        sub: zone a
+      r2:
+        kind: db
+        x: 6.6
+        y: 2.4
+        label: replica 2
+        sub: zone b
+      r3:
+        kind: db
+        x: 6.6
+        y: 4.4
+        label: replica 3
+        sub: zone c
+        state: dead
+      hint:
+        kind: db
+        x: 10
+        y: 4.4
+        label: stand-in node
+        sub: holds a hint
+      node:
+        kind: panel
+        x: 9.4
+        y: 0
+        w: 3.4
+        h: 3
+        label: on each node
+        lines:
+        - commit log
+        - memtable
+        - SSTables + Bloom
+        - compaction
+    links:
+      a:
+        from: client
+        to: coord
+      b:
+        from: coord
+        to: r1
+      c:
+        from: coord
+        to: r2
+      d:
+        from: coord
+        to: r3
+        style: dashed
+      e:
+        from: coord
+        to: hint
+        via:
+        - - 3.2
+          - 5.8
+        - - 10
+          - 5.8
+        label: sloppy quorum
+      f:
+        from: hint
+        to: r3
+        style: faint
+        label: handoff
+      g:
+        from: r1
+        to: node
+        style: faint
+    flows:
+    - route:
+      - g
+      kind: data

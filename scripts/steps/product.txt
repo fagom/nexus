@@ -1,0 +1,745 @@
+@system-design/product-scale/for-you-timeline
+title: For You Timeline (X)
+level: staff
+minutes: 45
+summary: A ranked feed as a multi-stage pipeline — in-network and out-of-network candidates, a multi-action ranker and safe degradation.
+goal: Design the stages from candidates to served page
+goal: Choose between fan-out and an in-memory recent-post store
+goal: Explain multi-action ranking and degradation
+kp: Pipeline: hydrate, source, filter, score, select, check, record.
+kp: Recent posts in memory by author avoid fan-out writes and the celebrity problem.
+kp: Two-tower retrieval finds posts from accounts you don't follow.
+kp: Score = weighted sum of predicted actions, negatives included.
+kp: Every stage has a deadline and a fallback.
+qa: Why predict many actions instead of one engagement score? || Weights can then express product policy and change without retraining.
+qa: The ranker is down. What do users see? || Recent in-network posts in time order, filtered for safety.
+ref: xai-org/x-algorithm | https://github.com/xai-org/x-algorithm | GitHub
+e user client 0 3 app
+e mix gateway 3 3 home mixer | pipeline
+e thunder cache 6.5 0.6 recent posts | in memory, by author
+e retr search 6.5 3 retrieval | two-tower
+e graph db 3 5.6 follows + history
+e rank gpu 10 3 ranker | multi-action
+e filt guardrail 10 5.6 filters + visibility
+e ing stream 10 0.6 new posts
+l a user mix <>
+l b mix thunder <> in-network
+l c mix retr <> out-of-network
+l d mix graph <> hydrate
+l e mix rank <> score
+l f mix filt <>
+l g ing thunder
+l h ing retr ~dashed embed
+> Ask | setup | A feed from everyone, not just follows
+Ranked, fresh and personal, in a few hundred milliseconds for hundreds of millions of people.
+= user mix
+f: a <>
+> Context | technique | Who is asking
+The mixer loads follows, recent actions and what was already shown.
++ graph
+f: d <> ~ping
+> In-network | solution | Recent posts kept in memory
+New posts stream into a store indexed by author. Requests gather the newest from each followed account, with no fan-out writes.
++ thunder ing
+f: g ~data; b <>
+ch: + in-memory in-network store
+> Discovery | technique | Posts you didn't ask for
+User and post embeddings; nearest neighbours give candidates from strangers.
++ retr
+f: h ~data; c <>
+> Rank | solution | Many predictions, one score
+The model predicts like, reply, dwell, block and more. A weighted sum orders candidates, then diversity rules adjust.
++ rank
+f: e <>
+int: Say how many candidates each stage sees. It is the cost argument.
+> Safety | technique | Filter before and after
+Cheap filters remove old, seen and blocked posts before scoring; visibility rules run on the final list.
++ filt
+f: f <>
+> Degrade | tradeoff | A stage is slow or down
+Sources have deadlines, the ranker has a light fallback, and the last resort is recent in-network posts.
+*
+dead: rank
+f: b <>; c <>; f <>
+> Change | insight | Every tweak is an experiment
+Guard long-term and negative signals, not only engagement, and keep a holdout.
+*
+staff: Weights are product policy. Say who is allowed to change them and how that is reviewed.
+
+@system-design/product-scale/realtime-search
+title: Real-time Search
+level: staff
+minutes: 40
+summary: Make posts searchable within seconds — append-only inverted index segments, sharding, ranking recent content and event spikes.
+goal: Build an inverted index that is written while it is read
+goal: Choose sharding and tiering
+goal: Rank fresh content and survive spikes
+kp: Time-ordered ids keep posting lists sorted; read from the newest end.
+kp: One mutable segment, older ones frozen and compact.
+kp: Shard by document and time; merge with deadlines.
+kp: Keep changing signals outside the postings.
+kp: A one-second result cache absorbs event spikes.
+qa: Why shard by document rather than term? || Even load and cheap writes; term sharding creates hot terms and expensive cross-shard intersections.
+qa: A post is deleted. When does it vanish? || Immediately at render time by checking state; the index catches up shortly after.
+e posts service 0 1 new posts
+e q stream 3 1 stream
+e idx worker 6 1 indexers
+e s1 search 10 0 shard 1
+e s2 search 10 2.4 shard 2
+e arch blob 10 5 archive | on disk
+e user client 0 4 searcher
+e router gateway 3.5 4 query router
+e cache cache 6.5 4 result cache
+l a posts q
+l b q idx
+l c idx s1
+l d idx s2
+l e user router <>
+l f router cache <>
+l g router s1 <>
+l h router s2 <>
+l i router arch ~dashed older
+> Goal | setup | Searchable in seconds
+The index is written as hard as it is read, and newest matters most.
+= posts user router
+f:
+> Ingest | technique | Stream into indexers
+Posts flow through a log to indexers, which append to each shard's active segment.
++ q idx s1 s2
+f: a b c ~data; a b d ~data
+ch: + real-time indexing pipeline
+> Segments | solution | Append, then freeze
+Ids rise with time, so posting lists stay sorted. Readers walk backwards and stop early; full segments are compacted and frozen.
+tag: s1 blue 1 active + frozen
+f: a b c ~data
+> Query | technique | Scatter and merge
+Every shard answers with its best; the router merges and re-ranks.
+f: e <>; g <>; h <>
+> Tiers | tradeoff | Recent in memory, history on disk
+Most queries are satisfied by the newest data and never touch the archive.
++ arch
+f: e; g; h; i
+> Rank | insight | Signals change by the second
+Recency, live engagement and author quality, kept beside the index and re-read at query time.
+*
+f: e <>; g <>; h <>
+> Spike | solution | Everyone searches the same thing
+Cache results for a second or two, hedge slow shards and return partial answers.
++ cache
+hot: router
+f: e <>; f <>
+int: Quote the saving: a one-second cache on a 10k QPS query removes almost all of it.
+> Loss | problem | A shard is gone
+Use replicas, and keep the stream long enough to rebuild.
+*
+dead: s2
+f: e; g <>
+warn: Check visibility at render time; never rely on the index for deletes.
+
+@system-design/product-scale/trending-top-k
+title: Trending and Top-K
+level: advanced
+minutes: 35
+summary: Heavy hitters over sliding windows — partitioned counting, Count-Min sketches, what "trending" really means and abuse.
+goal: Give the exact design, then approximate it
+goal: Maintain sliding windows with mergeable sketches
+goal: Score unusual activity rather than raw popularity
+kp: Partition by key so each partition's top K is meaningful.
+kp: Count-Min overestimates only; sketches merge by addition.
+kp: Per-minute buckets give sliding windows.
+kp: Trending compares current rate to a baseline.
+kp: Count distinct users to resist manipulation.
+qa: Why can't random partitioning work with local top-K? || A key's count is split, so it may miss every local list while being globally large.
+qa: How would you support arbitrary time ranges? || Store per-minute sketches, roll up to hours and days, merge the needed ones.
+e ev service 0 2.5 events
+e log stream 3 2.5 log | by term
+e p1 worker 6.5 0.8 processor 1 | sketch + heap
+e p2 worker 6.5 4.2 processor 2
+e agg service 10 2.5 aggregator
+e res cache 13 2.5 results
+e base db 10 5.2 baselines
+e wh blob 3 5.2 warehouse
+l a ev log
+l b log p1
+l c log p2
+l d p1 agg
+l e p2 agg
+l f agg res
+l g base agg
+l h log wh ~dashed exact recompute
+> Ask | setup | Top 10 in the last hour
+Millions of events a second and a hundred million distinct terms.
+= ev res
+f:
+> Exact | technique | Partition by term
+All occurrences of a term meet in one place, so local top lists can be merged correctly.
++ log p1 p2 agg
+f: a b d ~data; a c e ~data; f
+> Sketch | solution | Fixed memory, small overcount
+A few rows of counters estimate any term's count; a heap keeps the leaders.
+tag: p1 blue d × w counters
+f: a b ~data; a c ~data
+ch: + Count-Min plus heap
+> Windows | technique | One bucket per minute
+Sum the last sixty; drop the oldest.
+f: a b d; a c e; f
+> Unusual | insight | Trending is not popular
+Compare with what is normal for the term, with a floor so tiny numbers don't win.
++ base
+f: g ~data; f
+> Skew | problem | One term floods a partition
+Pre-aggregate at the source or split the key and add the parts later.
+*
+hot: p1
+f: a b; a b
+> Abuse | tradeoff | Bots make things trend
+Count distinct accounts, weight by quality and review sensitive topics.
+*
+warn: One account posting a thousand times should count once.
+> Check | technique | Prove the approximation
+A batch job computes exact counts from raw events and compares.
++ wh
+f: h ~data
+int: Start exact, show where memory breaks, then introduce the sketch.
+
+@system-design/product-scale/distributed-counters
+title: Views and Likes at Scale
+level: advanced
+minutes: 35
+summary: Counting under heavy, skewed writes — sharded counters, log aggregation, idempotence and the difference between a like and a view.
+goal: Remove hot-row contention
+goal: Make aggregation safe to retry
+goal: Choose accuracy per use
+kp: One row cannot take a viral item's writes.
+kp: Log, aggregate in windows, apply idempotently.
+kp: A like is unique state; the count is derived.
+kp: Keep raw events so counts can be recomputed.
+kp: Show fast provisional numbers, pay on validated ones.
+qa: How do you avoid double counting on restart? || Store the applied offset with the counter and apply a batch only if it is newer, atomically.
+qa: How do you count unique viewers? || HyperLogLog for estimates; exact sets only where money depends on it.
+e c client 0 2.5 viewers
+e col gateway 3 2.5 collector
+e log stream 6 2.5 event log
+e agg worker 9 2.5 aggregators
+e db db 12.5 2.5 counter store
+e cache cache 12.5 0.2 count cache
+e likes db 3 5.2 likes table
+e raw blob 9 5.2 raw events
+l a c col
+l b col log
+l c log agg
+l d agg db
+l e db cache
+l f col likes ~dashed like · unlike
+l g log raw ~dashed
+l h cache c <>
+> Naive | setup | Add one to a row
+Correct and simple until a video takes 100,000 views a second.
+= c col db
+f:
+hot: db
+> Log | solution | Record events, aggregate later
+Each view is appended; consumers add them up for a second and write once.
++ log agg
+f: a b c d ~data
+ch: + log and windowed aggregation
+> Once | technique | Retries must not double count
+The counter keeps the last applied offset and ignores older batches.
+tag: db green applied offset
+f: c d; c d
+> Likes | technique | State, not a tally
+A unique (user, item) row is the truth. Only a real change emits plus or minus one.
++ likes
+f: f ~data; b c d
+> Reads | solution | Cache the number
+Popular counts are read constantly; a one-second cache and rounded display are enough.
++ cache
+f: e ~data; h <> ~res
+> Trust | tradeoff | Bots inflate views
+A fast provisional count now, a validated count later.
++ raw
+f: g ~data; c d
+int: Say which number pays creators.
+> Repair | insight | Keep the raw events
+Any counting bug becomes a recomputation instead of a permanent error.
+*
+staff: At small scale a sharded counter is enough. Say when you would not build this.
+
+@system-design/product-scale/ad-click-aggregation
+title: Ad Click Aggregation
+level: staff
+minutes: 45
+summary: Money-grade stream processing — deduplication, joining clicks to impressions, event time, hot ads and reconciliation.
+goal: Get exactly-once results from at-least-once delivery
+goal: Join and window by event time
+goal: Reconcile fast and exact paths
+kp: Unique event ids plus idempotent, replace-style writes.
+kp: Join clicks to impressions with a retry window.
+kp: Watermarks close windows; corrections handle late data.
+kp: Split hot keys; counts are additive.
+kp: A batch recomputation is the billing truth and the correctness monitor.
+qa: A click arrives before its impression. What then? || Hold it in a delay queue and retry within the attribution window.
+qa: How do you replay after a bug? || Recompute affected windows from raw events and overwrite by key.
+ref: Photon: Fault-tolerant and Scalable Joining of Continuous Data Streams | https://research.google/pubs/photon-fault-tolerant-and-scalable-joining-of-continuous-data-streams/ | Google Research
+e col gateway 0 2.5 collectors
+e log stream 3 2.5 event log
+e job worker 6.5 2.5 stream job | dedupe · join · window
+e imp cache 6.5 0 impression store
+e agg db 10 2.5 aggregate store
+e dash search 13 2.5 dashboards
+e raw blob 3 5.4 raw events
+e batch worker 6.5 5.4 batch recompute
+e bill db 10 5.4 billing ledger
+l a col log
+l b log job
+l c job imp <>
+l d job agg
+l e agg dash
+l f log raw
+l g raw batch
+l h batch bill
+l i batch agg ~dashed compare
+> Money | setup | Every click is worth something
+Losing one costs revenue; counting one twice overcharges an advertiser.
+= col log agg
+f: a
+> Stream | technique | Aggregate as events arrive
+A job groups clicks by ad and minute for dashboards and budget pacing.
++ job dash
+f: a b d e ~data
+> Dedupe | solution | Ids and replace-writes
+Seen ids are held in checkpointed state; each window is written by key, so re-running it is safe.
+tag: job green checkpointed
+f: a b d
+ch: + exactly-once results
+> Join | technique | Find the impression
+Look it up by id; if it isn't there yet, retry shortly.
++ imp
+f: b c <> ~ping; d
+> Late | problem | Events arrive out of order
+Window on event time, close on a watermark, send corrections for stragglers.
+*
+hot: job
+warn: Don't bill on the client's clock.
+> Truth | solution | Recompute from raw events
+A nightly batch produces billing figures and checks the stream's numbers.
++ raw batch bill
+f: f g h ~data; i ~ping
+int: The stream-versus-batch difference is your correctness alarm.
+> Hot ad | tradeoff | One campaign swamps a partition
+Aggregate in sub-buckets, then combine.
+*
+hot: job
+f: a b; a b; d
+> Recover | insight | Fix history by replaying
+Idempotent keys make recomputation safe.
+*
+staff: Say what is allowed to be approximate and what an auditor will check.
+
+@system-design/product-scale/live-comments
+title: Live Comments at Millions of Viewers
+level: staff
+minutes: 40
+summary: One stream, millions of recipients — two-level fan-out, sampling, batching, slow clients and moderation.
+goal: Bound fan-out with sampling and batching
+goal: Design two-level subscription
+goal: Degrade gracefully under spikes
+kp: Full delivery is impossible and useless; sample per viewer.
+kp: Dispatchers know gateways; gateways know their connections.
+kp: Serialise once, batch per interval, aggregate reactions.
+kp: Per-connection queues drop old data.
+kp: Lowering the per-viewer rate is the overload control.
+qa: Must every viewer see the same comments? || No. Dropping that requirement removes ordering and delivery coordination.
+qa: A gateway with 300k connections dies. What happens? || Clients reconnect with jittered backoff into spare capacity and fetch recent history.
+e v client 12.5 1 viewers
+e author client 0 1 commenter
+e api service 3 1 comment service | rate limit
+e mod guardrail 3 4 moderation
+e disp queue 6.2 1 dispatcher | stream → gateways
+e gw1 gateway 9.5 0 gateway A
+e gw2 gateway 9.5 3.4 gateway B
+e store db 6.2 4 comment store
+l a author api
+l b api mod <>
+l c api disp
+l d api store
+l e disp gw1
+l f disp gw2
+l g gw1 v
+l h gw2 v
+> Scale | problem | 2M viewers × 5,000 comments a second
+Ten billion deliveries a second, for text no one could read.
+= author v
+f:
+hot: v
+> Accept | technique | Check, then store
+Rate limit, moderate and persist before anyone sees it.
++ api mod store
+f: a; b <> ~ping; d ~data
+> Push | technique | Gateways hold the connections
+Viewers keep a one-way stream open to a gateway.
++ gw1 gw2
+f: g ~res; h ~res
+> Two levels | solution | Fan out to gateways, then locally
+The dispatcher sends one copy to each interested gateway, which loops over its own viewers.
++ disp
+f: a c e g; a c f h
+ch: + dispatcher and gateway subscriptions
+> Sample | solution | Send what can be read
+A few comments a second per viewer, batched into one frame, with reactions as counts.
+tag: disp blue sample + batch
+f: e g ~data; f h ~data
+int: State the new number: 2M frames a second.
+> Slow | technique | Never buffer without bound
+Drop the oldest for a slow client; give a reconnecting one the latest page.
+*
+hot: v
+f: e g; f h
+> Failure | tradeoff | A gateway dies
+Reconnect with jitter into spare capacity.
+*
+dead: gw2
+f: e g
+> Spike | insight | One knob for overload
+Lower the sample rate before anything breaks.
+*
+staff: Pre-provision scheduled events and keep the largest stream off shared capacity.
+
+@system-design/product-scale/collaborative-editor
+title: Collaborative Editor
+level: staff
+minutes: 45
+summary: Concurrent editing that converges — operational transformation, CRDTs, server-authoritative merging, sessions and recovery.
+goal: Show why position-based edits conflict
+goal: Compare OT, CRDTs and server-authoritative designs
+goal: Keep one owner per document and recover safely
+kp: One session server orders a document's operations and logs before acknowledging.
+kp: OT transforms positions; CRDTs use permanent identifiers.
+kp: With a server, per-property last-writer-wins can be enough for objects.
+kp: Snapshots plus an operation log.
+kp: Presence is ephemeral and never logged.
+qa: When would you pick CRDTs? || Offline-first or peer-to-peer editing, accepting metadata and compaction costs.
+qa: Two session servers think they own a document. || Fence log appends with a lease epoch so only one can write.
+ref: How Figma's multiplayer technology works | https://www.figma.com/blog/how-figmas-multiplayer-technology-works/ | Figma
+e ana client 0 0.8 Ana
+e bo client 0 4.2 Bo
+e gw gateway 3.5 2.5 gateway | route by doc
+e sess service 7 2.5 session server | owns doc
+e log stream 10.5 1 operation log
+e snap blob 10.5 4.2 snapshots
+e lease lock 7 0 ownership lease
+e s2 service 7 5.4 standby server
+l a ana gw <>
+l b bo gw <>
+l c gw sess <>
+l d sess log append
+l e sess snap ~dashed
+l f lease sess ~dashed
+l g gw s2 ~dashed failover
+l h log s2 ~dashed replay
+> Together | setup | Two people, one document
+Typing must feel instant and both screens must end up the same.
+= ana bo gw
+f:
+> Conflict | problem | Positions move
+Ana inserts near the start; Bo's "delete position 2" now hits the wrong letter.
+tag: ana amber insert @1
+tag: bo amber delete @2
+f: a; b
+> Owner | solution | One server per document
+All editors of a document connect to one process that orders operations.
++ sess
+f: a c <>; b c <>
+ch: + session server per document
+> Durable | technique | Log before acknowledging
+Each operation gets a version in the log; snapshots keep loading fast.
++ log snap
+f: a c d ~data; e ~data
+> Merge | technique | Transform or identify
+OT shifts positions against concurrent edits; CRDTs name every element so edits commute; object editors can let the server pick the last value per property.
+f: a c <>; b c <>
+int: Ask what the document is made of before choosing.
+> Ownership | technique | Exactly one writer
+A lease with an epoch fences the log.
++ lease
+f: f ~ping; d
+> Crash | tradeoff | The session server dies
+A new owner loads the snapshot, replays the tail and clients resend what was unacknowledged.
++ s2
+dead: sess
+f: h ~data; g
+> Presence | insight | Cursors are throwaway
+Broadcast them, rate limit them, never store them.
+= ana bo gw sess
+f: a c ~ping; b c ~ping
+warn: Test merge changes by replaying recorded sessions and comparing results.
+
+@system-design/product-scale/video-calls
+title: Video Conferencing
+level: staff
+minutes: 40
+summary: Real-time media at scale — SFU topology, UDP and loss recovery, simulcast, cascading servers and placement.
+goal: Compare mesh, SFU and MCU with bandwidth numbers
+goal: Adapt quality per receiver
+goal: Scale to large meetings across regions
+kp: An SFU forwards without transcoding; senders upload once.
+kp: Media uses UDP with its own recovery and jitter buffers.
+kp: Simulcast or layered coding lets each receiver get what fits.
+kp: Cascade servers so a stream crosses a long link once.
+kp: Media server state is soft; reconnect on failure.
+qa: Why not TCP for media? || Retransmission and ordering stall everything behind a lost packet.
+qa: What limits a media server? || Egress bandwidth and packets per second.
+ref: How Discord Handles Two and Half Million Concurrent Voice Users | https://discord.com/blog/how-discord-handles-two-and-half-million-concurrent-voice-users-using-webrtc | Discord
+e a client 0 0.8 Ana
+e b client 0 4.2 Bo
+e sig gateway 3.5 0 signalling
+e sfu1 server 6 2.5 SFU · Europe
+e sfu2 server 10 2.5 SFU · US
+e c client 13.5 2.5 Chen
+e turn gateway 3 5.4 TURN relay
+e rec worker 6 5.6 recorder
+l s a sig ~dashed join
+l t b sig ~dashed join
+l u sig sfu1 ~dashed assign
+l a a sfu1 <>
+l b b sfu1 <>
+l k sfu1 sfu2 <> cascade
+l d sfu2 c <>
+l f b turn ~dashed blocked UDP
+l g turn sfu1 ~dashed
+l h sfu1 rec ~faint
+> Call | setup | Delay is the enemy
+Past a few hundred milliseconds people talk over each other.
+= a b
+f:
+> Mesh | problem | Sending to everyone
+With ten people each uploads nine copies. Home networks can't.
+tag: a red 13.5 Mbps up
+f:
+> SFU | solution | Upload once, server forwards
+Signalling picks a nearby media server; it forwards packets without decoding.
++ sig sfu1
+f: s ~ping; t ~ping; u ~ping; a <> ~data; b <> ~data
+ch: + selective forwarding unit
+> Layers | technique | Each receiver gets what fits
+Senders offer several qualities; the server picks per receiver and skips hidden tiles.
+tag: b amber gets 180p
+f: a b ~data
+> Loss | technique | UDP with repair
+Error correction, selective retransmission and a jitter buffer. Audio is protected first.
+f: a <> ~data; b <> ~err
+> Firewalls | tradeoff | Relay when you must
+TURN gets through restrictive networks and costs bandwidth.
++ turn
+f: f g ~data
+> Regions | solution | Cascade between servers
+Chen connects locally; one copy crosses the ocean.
++ sfu2 c
+f: a k d ~data
+int: Say what changes for 1,000 viewers: only speakers stay on the low-delay path.
+> Failure | insight | A server dies
+Clients reconnect and renegotiate; recording is a separate subscriber.
++ rec
+dead: sfu2
+f: a <>; b <>; h ~data
+warn: Drain servers before deploys.
+
+@system-design/product-scale/maps-routing
+title: Maps, Routing and ETA
+level: staff
+minutes: 40
+summary: Tiles from a CDN, continental routing in milliseconds with precomputation, live traffic and learned arrival times.
+goal: Separate tiles, search, routing and traffic
+goal: Explain why plain Dijkstra is too slow and what fixes it
+goal: Turn location traces into ETAs
+kp: Tiles are precomputed and versioned behind a CDN.
+kp: Shortcuts and partitions make queries touch few nodes.
+kp: Separate slow topology preprocessing from fast weight updates.
+kp: Map-match traces, aggregate with a minimum device count.
+kp: Time-dependent speeds plus a learned correction.
+qa: How does traffic fit with precomputed shortcuts? || Keep the graph partition fixed and recompute only weights every few minutes.
+qa: Why hexagonal cells? || Neighbours are equidistant, which makes radius searches uniform.
+ref: H3: Uber's Hexagonal Hierarchical Spatial Index | https://www.uber.com/blog/h3/ | Uber Engineering
+e phone client 0 2.5 phone
+e cdn cdn 3.5 0 tile CDN
+e api gateway 3.5 2.5 maps API
+e route service 7 2.5 router | graph in memory
+e graph db 10.5 2.5 road graph + shortcuts
+e loc stream 3.5 5.4 location stream
+e match worker 7 5.4 map matching
+e spd cache 10.5 5.4 edge speeds
+e eta llm 7 0 ETA model
+l a phone cdn <> tiles
+l b phone api <>
+l c api route <>
+l d route graph <>
+l e phone loc traces
+l f loc match
+l g match spd
+l h spd route ~dashed weights
+l i route eta <>
+> Parts | setup | Four systems in one app
+Map images, place search, routes and traffic each scale differently.
+= phone api
+f: b <>
+> Tiles | solution | Precomputed and cached
+A pyramid of tiles by zoom level, versioned in the URL.
++ cdn
+f: a <>
+> Routing | problem | Too many nodes
+Dijkstra across a continent explores tens of millions of intersections.
++ route graph
+hot: route
+f: b c <>; d <>
+> Shortcuts | solution | Precompute the highways
+Hierarchies and partitions let a query hop over whole areas, touching hundreds of nodes.
+tag: graph green + shortcuts
+f: b c d <>
+ch: + precomputed hierarchy
+> Traffic | technique | Traces become speeds
+Snap noisy GPS to roads, aggregate per segment and refresh weights.
++ loc match spd
+f: e f g ~data; h ~data
+> ETA | technique | Speed when you get there
+Predict speeds at arrival time and correct the sum with a model.
++ eta
+f: c i <>
+int: Separate finding the route from estimating its time.
+> Stale | tradeoff | Traffic pipeline stops
+Fall back to historical speeds and say the data is old.
+*
+dead: match
+f: b c d <>
+warn: Publish a road's speed only with enough distinct devices.
+
+@system-design/product-scale/leaderboard
+title: Real-time Leaderboard
+level: advanced
+minutes: 30
+summary: Ranks for millions of players — sorted sets, ties, sharding, percentiles and cheating.
+goal: Choose the right data structure
+goal: Shard only when needed, and know the cost
+goal: Keep scores trustworthy
+kp: A sorted set gives logarithmic updates and ranks.
+kp: One board for tens of millions of players fits in one node's memory.
+kp: Exact rank for the top, percentile for the rest.
+kp: Scores come from the game server, idempotent by match.
+kp: The database is the truth; the board is rebuildable.
+qa: Why is COUNT(*) WHERE score > mine slow? || It walks every entry above the player.
+qa: How do you break ties? || Pack the time into the score or order by it in the member key, minding precision.
+e game service 0 2 game server
+e api gateway 3.5 2 score API
+e db db 3.5 5 match results
+e q stream 7 2 events
+e z cache 10.5 2 sorted set | score → player
+e player client 10.5 5 player
+e hist db 14 2 score histogram
+l a game api
+l b api db
+l c api q
+l d q z
+l e z player <>
+l f q hist
+> Ask | setup | Top 100, my rank, my neighbours
+Updated within seconds for millions of players.
+= game player
+f:
+> SQL | problem | Counting everyone above you
+A mid-table rank scans millions of rows on every view.
++ db
+hot: db
+f:
+> Sorted set | solution | Logarithmic rank
+A skip list in memory answers top, rank and range directly.
++ z
+f: e <>
+ch: + in-memory sorted set per board and period
+> Writes | technique | From the server, once
+Results are stored under a unique match id, then applied to the boards.
++ api q
+f: a b; c d ~data
+warn: Never accept a score from the client.
+> Shard | tradeoff | Only when one node isn't enough
+By player, ranks need every shard; by score range, players migrate and ranges skew.
+*
+tag: z amber N shards
+f: e <>
+> Percentile | insight | Nobody needs rank 18,402,117
+Exact for the leaders, a histogram percentile for everyone else.
++ hist
+f: c f ~data
+int: Proposing this shows product judgement.
+> Recover | technique | Rebuild from the truth
+If memory is lost, replay results into a fresh board.
+*
+dead: z
+f: a b
+staff: With prizes at stake, reconcile and verify before paying.
+
+@system-design/product-scale/stock-exchange
+title: Stock Exchange Matching Engine
+level: staff
+minutes: 45
+summary: Fair, deterministic, microsecond matching — order books, a sequencer, single-threaded engines and replay-based recovery.
+goal: Describe the order book and matching rules
+goal: Explain why one thread and a sequenced log
+goal: Fail over without losing or repeating orders
+kp: Price–time priority with a FIFO queue per price level.
+kp: A sequencer gives total order and journals input.
+kp: A single-threaded, deterministic engine needs no locks.
+kp: Replicas replay the same input; recovery is replay.
+kp: Unique client order ids make retries safe.
+qa: How do you scale matching? || Partition by symbol; one symbol stays sequential.
+qa: What is dangerous about deterministic replicas? || A bad input that crashes the primary crashes the replica too.
+ref: The LMAX Architecture | https://martinfowler.com/articles/lmax.html | Martin Fowler
+e trader client 0 2.5 traders
+e gw gateway 3 2.5 gateways
+e risk guardrail 3 0 risk checks
+e seq lock 6.2 2.5 sequencer
+e jour stream 6.2 5.2 input journal
+e eng service 9.5 2.5 matching engine | 1 thread
+e rep service 9.5 5.2 hot replica
+e md queue 9.5 0 market data
+l a trader gw <>
+l b gw risk <>
+l c gw seq
+l d seq jour
+l e seq eng
+l f jour rep
+l g eng md
+l h md trader
+l i eng gw ~dashed fills
+> Market | setup | Buyers, sellers, one fair order
+Best price first, then earliest arrival.
+= trader gw eng
+f:
+> Book | technique | Queues at each price
+Add, cancel and match are effectively constant time with a map from order id to queue node.
+tag: eng blue bids | asks
+f:
+> Guard | technique | Check before matching
+Funds, price bounds and rate limits, from state held in memory.
++ risk
+f: a b <>
+> Sequence | solution | One total order, written down
+The sequencer numbers and journals every input before the engine sees it.
++ seq jour
+f: a c d ~data; e
+ch: + sequenced input journal
+> One thread | insight | No locks, predictable latency
+In memory and with no I/O in the path, one core handles millions of orders a second.
+f: a c e
+int: Explain why adding threads would make it slower and unfair.
+> Publish | technique | Tell everyone at once
+Numbered updates; a client that misses one asks again or takes a snapshot.
++ md
+f: e g h ~data; i ~res
+> Failover | solution | A replica is always ready
+It applied the same inputs, so it has the same state.
++ rep
+dead: eng
+f: d f ~data
+> Danger | tradeoff | Bugs replicate too
+Validate strictly, and test releases by replaying real journals and comparing output.
+*
+warn: No clocks or randomness inside the engine; they arrive as input.

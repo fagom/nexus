@@ -1,0 +1,646 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    user:
+      kind: client
+      x: 0.0
+      y: 2.5
+      label: users
+    sdk:
+      kind: service
+      x: 3.5
+      y: 2.5
+      label: SDK
+      sub: hash assign
+    conf:
+      kind: db
+      x: 3.5
+      y: 0.0
+      label: experiment config
+    exp:
+      kind: stream
+      x: 7.0
+      y: 2.5
+      label: exposures
+    met:
+      kind: stream
+      x: 7.0
+      y: 5.4
+      label: metric events
+    join:
+      kind: worker
+      x: 10.5
+      y: 2.5
+      label: join + stats
+    card:
+      kind: search
+      x: 14.0
+      y: 2.5
+      label: scorecard
+    guard:
+      kind: guardrail
+      x: 10.5
+      y: 0.0
+      label: guardrails
+  links:
+    a:
+      from: user
+      to: sdk
+    b:
+      from: conf
+      to: sdk
+    c:
+      from: sdk
+      to: exp
+    d:
+      from: user
+      to: met
+    e:
+      from: exp
+      to: join
+    f:
+      from: met
+      to: join
+    g:
+      from: join
+      to: card
+    h:
+      from: guard
+      to: sdk
+      style: dashed
+      label: stop
+    i:
+      from: join
+      to: guard
+  flows: []
+title: Experimentation Platform
+level: staff
+minutes: 40
+summary: Thousands of trustworthy A/B tests — hashing, layers, exposure logging, power, variance reduction and traps.
+key_points:
+- Hash of salt and unit id gives stable assignment.
+- Layers let experiments overlap safely.
+- Log exposure where the difference appears.
+- CUPED cuts variance using pre-experiment data.
+- Check sample ratio, peeking and interference.
+interview:
+- q: A 50/50 test shows 50.8/49.2 on millions. What now?
+  a: Don't trust it; find the bias in exposure or filtering.
+  level: advanced
+- q: Why is peeking a problem?
+  a: Repeated looks raise the chance of a false positive.
+  level: advanced
+further_reading:
+- title: 'CUPED: Improving the Sensitivity of Online Controlled Experiments'
+  url: https://exp-platform.com/cuped/
+  source: Experimentation Platform
+goals:
+- text: Assign units deterministically with layers
+  step: 2
+- text: Size experiments and reduce variance
+  step: 4
+- text: Detect invalid results
+  step: 6
+steps:
+- short: Claim
+  chapter: setup
+  title: Is the change actually better?
+  body:
+  - Only randomised comparison separates it from noise and seasonality.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: users
+      sdk:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: SDK
+        sub: hash assign
+    links:
+      a:
+        from: user
+        to: sdk
+    flows:
+    - route:
+      - a
+      kind: req
+- short: Assign
+  chapter: solution
+  title: Hash, don't store
+  body:
+  - Stable and local, with layers so tests can overlap.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: users
+      sdk:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: SDK
+        sub: hash assign
+      conf:
+        kind: db
+        x: 3.5
+        y: 0.0
+        label: experiment config
+        state: new
+    links:
+      a:
+        from: user
+        to: sdk
+      b:
+        from: conf
+        to: sdk
+    flows:
+    - route:
+      - b
+      kind: data
+    - route:
+      - a
+      kind: req
+- short: Expose
+  chapter: technique
+  title: Log when it matters
+  body:
+  - Only users who saw the difference count.
+  changes:
+  - + exposure and metric pipeline
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: users
+      sdk:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: SDK
+        sub: hash assign
+      conf:
+        kind: db
+        x: 3.5
+        y: 0.0
+        label: experiment config
+      exp:
+        kind: stream
+        x: 7.0
+        y: 2.5
+        label: exposures
+        state: new
+      met:
+        kind: stream
+        x: 7.0
+        y: 5.4
+        label: metric events
+        state: new
+    links:
+      a:
+        from: user
+        to: sdk
+      b:
+        from: conf
+        to: sdk
+      c:
+        from: sdk
+        to: exp
+      d:
+        from: user
+        to: met
+    flows:
+    - route:
+      - a
+      - c
+      kind: data
+    - route:
+      - d
+      kind: data
+- short: Analyse
+  chapter: technique
+  title: Effect with an interval
+  body:
+  - Join, adjust with pre-period data and report uncertainty.
+  callout:
+    kind: interview
+    text: Do the sample-size sum; it shows why small effects are expensive.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: users
+      sdk:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: SDK
+        sub: hash assign
+      conf:
+        kind: db
+        x: 3.5
+        y: 0.0
+        label: experiment config
+      exp:
+        kind: stream
+        x: 7.0
+        y: 2.5
+        label: exposures
+      met:
+        kind: stream
+        x: 7.0
+        y: 5.4
+        label: metric events
+      join:
+        kind: worker
+        x: 10.5
+        y: 2.5
+        label: join + stats
+        state: new
+      card:
+        kind: search
+        x: 14.0
+        y: 2.5
+        label: scorecard
+        state: new
+    links:
+      a:
+        from: user
+        to: sdk
+      b:
+        from: conf
+        to: sdk
+      c:
+        from: sdk
+        to: exp
+      d:
+        from: user
+        to: met
+      e:
+        from: exp
+        to: join
+      f:
+        from: met
+        to: join
+      g:
+        from: join
+        to: card
+    flows:
+    - route:
+      - e
+      - g
+      kind: data
+    - route:
+      - f
+      kind: data
+- short: Trust
+  chapter: problem
+  title: Broken experiments look like results
+  body:
+  - Check the split, run A/A tests and don't stop early.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: users
+      sdk:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: SDK
+        sub: hash assign
+      conf:
+        kind: db
+        x: 3.5
+        y: 0.0
+        label: experiment config
+      exp:
+        kind: stream
+        x: 7.0
+        y: 2.5
+        label: exposures
+      met:
+        kind: stream
+        x: 7.0
+        y: 5.4
+        label: metric events
+      join:
+        kind: worker
+        x: 10.5
+        y: 2.5
+        label: join + stats
+        state: hot
+      card:
+        kind: search
+        x: 14.0
+        y: 2.5
+        label: scorecard
+      guard:
+        kind: guardrail
+        x: 10.5
+        y: 0.0
+        label: guardrails
+        state: new
+    links:
+      a:
+        from: user
+        to: sdk
+      b:
+        from: conf
+        to: sdk
+      c:
+        from: sdk
+        to: exp
+      d:
+        from: user
+        to: met
+      e:
+        from: exp
+        to: join
+      f:
+        from: met
+        to: join
+      g:
+        from: join
+        to: card
+      h:
+        from: guard
+        to: sdk
+        style: dashed
+        label: stop
+      i:
+        from: join
+        to: guard
+    flows:
+    - route:
+      - e
+      - g
+      kind: req
+    - route:
+      - f
+      kind: req
+- short: Guard
+  chapter: technique
+  title: Stop harm automatically
+  body:
+  - Ramp in stages while watching crashes, latency and core metrics.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: users
+      sdk:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: SDK
+        sub: hash assign
+      conf:
+        kind: db
+        x: 3.5
+        y: 0.0
+        label: experiment config
+      exp:
+        kind: stream
+        x: 7.0
+        y: 2.5
+        label: exposures
+      met:
+        kind: stream
+        x: 7.0
+        y: 5.4
+        label: metric events
+      join:
+        kind: worker
+        x: 10.5
+        y: 2.5
+        label: join + stats
+      card:
+        kind: search
+        x: 14.0
+        y: 2.5
+        label: scorecard
+      guard:
+        kind: guardrail
+        x: 10.5
+        y: 0.0
+        label: guardrails
+    links:
+      a:
+        from: user
+        to: sdk
+      b:
+        from: conf
+        to: sdk
+      c:
+        from: sdk
+        to: exp
+      d:
+        from: user
+        to: met
+      e:
+        from: exp
+        to: join
+      f:
+        from: met
+        to: join
+      g:
+        from: join
+        to: card
+      h:
+        from: guard
+        to: sdk
+        style: dashed
+        label: stop
+      i:
+        from: join
+        to: guard
+    flows:
+    - route:
+      - i
+      - h
+      kind: err
+- short: Spillover
+  chapter: tradeoff
+  title: Users affect each other
+  body:
+  - Randomise clusters or time slices and accept less power.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: users
+      sdk:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: SDK
+        sub: hash assign
+      conf:
+        kind: db
+        x: 3.5
+        y: 0.0
+        label: experiment config
+      exp:
+        kind: stream
+        x: 7.0
+        y: 2.5
+        label: exposures
+      met:
+        kind: stream
+        x: 7.0
+        y: 5.4
+        label: metric events
+      join:
+        kind: worker
+        x: 10.5
+        y: 2.5
+        label: join + stats
+      card:
+        kind: search
+        x: 14.0
+        y: 2.5
+        label: scorecard
+      guard:
+        kind: guardrail
+        x: 10.5
+        y: 0.0
+        label: guardrails
+    links:
+      a:
+        from: user
+        to: sdk
+      b:
+        from: conf
+        to: sdk
+      c:
+        from: sdk
+        to: exp
+      d:
+        from: user
+        to: met
+      e:
+        from: exp
+        to: join
+      f:
+        from: met
+        to: join
+      g:
+        from: join
+        to: card
+      h:
+        from: guard
+        to: sdk
+        style: dashed
+        label: stop
+      i:
+        from: join
+        to: guard
+    flows:
+    - route:
+      - a
+      - c
+      - e
+      - g
+      kind: req
+    - route:
+      - d
+      - f
+      kind: req
+- short: Long term
+  chapter: insight
+  title: Novelty fades
+  body:
+  - Keep a holdout to measure what the launches add up to.
+  callout:
+    kind: staff
+    text: A platform is only as good as how hard it is to misread.
+  scene:
+    entities:
+      user:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: users
+      sdk:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: SDK
+        sub: hash assign
+      conf:
+        kind: db
+        x: 3.5
+        y: 0.0
+        label: experiment config
+      exp:
+        kind: stream
+        x: 7.0
+        y: 2.5
+        label: exposures
+      met:
+        kind: stream
+        x: 7.0
+        y: 5.4
+        label: metric events
+      join:
+        kind: worker
+        x: 10.5
+        y: 2.5
+        label: join + stats
+      card:
+        kind: search
+        x: 14.0
+        y: 2.5
+        label: scorecard
+      guard:
+        kind: guardrail
+        x: 10.5
+        y: 0.0
+        label: guardrails
+    links:
+      a:
+        from: user
+        to: sdk
+      b:
+        from: conf
+        to: sdk
+      c:
+        from: sdk
+        to: exp
+      d:
+        from: user
+        to: met
+      e:
+        from: exp
+        to: join
+      f:
+        from: met
+        to: join
+      g:
+        from: join
+        to: card
+      h:
+        from: guard
+        to: sdk
+        style: dashed
+        label: stop
+      i:
+        from: join
+        to: guard
+    flows: []

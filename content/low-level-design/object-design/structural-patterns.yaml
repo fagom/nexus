@@ -1,0 +1,443 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    app:
+      kind: client
+      x: 0.0
+      y: 2.4
+      label: caller
+    ret:
+      kind: service
+      x: 3.0
+      y: 2.4
+      label: retry
+    log:
+      kind: service
+      x: 5.6
+      y: 2.4
+      label: logging
+    adp:
+      kind: service
+      x: 8.2
+      y: 2.4
+      label: adapter
+    sdk:
+      kind: server
+      x: 11.0
+      y: 2.4
+      label: vendor SDK
+    prx:
+      kind: lock
+      x: 5.6
+      y: 0.0
+      label: caching proxy
+    dir:
+      kind: zone
+      x: 0.0
+      y: 4.0
+      label: composite
+      w: 4.0
+      h: 1.8
+    folder:
+      kind: doc
+      x: 0.3
+      y: 4.6
+      label: folder
+    file:
+      kind: doc
+      x: 2.4
+      y: 4.6
+      label: file
+  links:
+    a:
+      from: app
+      to: ret
+    b:
+      from: ret
+      to: log
+    c:
+      from: log
+      to: adp
+    d:
+      from: adp
+      to: sdk
+    e:
+      from: app
+      to: prx
+    f:
+      from: prx
+      to: adp
+    g:
+      from: folder
+      to: file
+      label: contains
+  flows: []
+title: Structural Patterns
+level: intermediate
+minutes: 25
+summary: Adapter, decorator, proxy, facade and composite — ways to wrap and combine objects without rewriting them.
+key_points:
+- Adapter changes the interface; decorator keeps it and adds behaviour.
+- Proxy keeps the interface and controls access.
+- Facade gives one simple door to a subsystem.
+- Composite treats one item and a group the same way.
+interview:
+- q: Decorator or proxy? Both wrap the same interface.
+  a: Intent. A decorator adds a feature the caller composes; a proxy decides whether, when or where the real call
+    happens.
+  level: advanced
+- q: Where do you meet decorators in real services?
+  a: 'Middleware chains: logging, retries, authentication and metrics around one handler.'
+  level: advanced
+goals:
+- text: Tell the wrappers apart by intent
+  step: 2
+- text: Stack behaviour with decorators
+  step: 3
+- text: Model trees with composite
+  step: 4
+steps:
+- short: Mismatch
+  chapter: problem
+  title: Their shape, not yours
+  body:
+  - The vendor library has its own method names, errors and types. Calling it directly spreads them across your
+    code.
+  scene:
+    entities:
+      app:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: caller
+      sdk:
+        kind: server
+        x: 11.0
+        y: 2.4
+        label: vendor SDK
+    links: {}
+    flows: []
+- short: Adapter
+  chapter: solution
+  title: Translate at the border
+  body:
+  - One class turns your interface into theirs and maps their errors to yours. Replacing the vendor means replacing
+    one class.
+  changes:
+  - + adapter at the boundary
+  scene:
+    entities:
+      app:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: caller
+      adp:
+        kind: service
+        x: 8.2
+        y: 2.4
+        label: adapter
+        state: new
+      sdk:
+        kind: server
+        x: 11.0
+        y: 2.4
+        label: vendor SDK
+    links:
+      d:
+        from: adp
+        to: sdk
+    flows:
+    - route:
+      - d
+      kind: req
+- short: Decorator
+  chapter: technique
+  title: Add behaviour in layers
+  body:
+  - Retry wraps logging, which wraps the adapter. All share one interface, so any layer can be added or removed.
+  callout:
+    kind: warning
+    text: Order matters. Retry outside logging records every attempt; inside, only the final one.
+  scene:
+    entities:
+      app:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: caller
+      ret:
+        kind: service
+        x: 3.0
+        y: 2.4
+        label: retry
+        state: new
+      log:
+        kind: service
+        x: 5.6
+        y: 2.4
+        label: logging
+        state: new
+      adp:
+        kind: service
+        x: 8.2
+        y: 2.4
+        label: adapter
+      sdk:
+        kind: server
+        x: 11.0
+        y: 2.4
+        label: vendor SDK
+    links:
+      a:
+        from: app
+        to: ret
+      b:
+        from: ret
+        to: log
+      c:
+        from: log
+        to: adp
+      d:
+        from: adp
+        to: sdk
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      - d
+      kind: req
+- short: Proxy
+  chapter: technique
+  title: Guard the real object
+  body:
+  - A caching proxy answers from memory and only calls through on a miss. Lazy loading and permission checks take
+    the same shape.
+  scene:
+    entities:
+      app:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: caller
+      ret:
+        kind: service
+        x: 3.0
+        y: 2.4
+        label: retry
+      log:
+        kind: service
+        x: 5.6
+        y: 2.4
+        label: logging
+      adp:
+        kind: service
+        x: 8.2
+        y: 2.4
+        label: adapter
+      sdk:
+        kind: server
+        x: 11.0
+        y: 2.4
+        label: vendor SDK
+      prx:
+        kind: lock
+        x: 5.6
+        y: 0.0
+        label: caching proxy
+        state: new
+    links:
+      a:
+        from: app
+        to: ret
+      b:
+        from: ret
+        to: log
+      c:
+        from: log
+        to: adp
+      d:
+        from: adp
+        to: sdk
+      e:
+        from: app
+        to: prx
+      f:
+        from: prx
+        to: adp
+    flows:
+    - route:
+      - e
+      - f
+      - d
+      kind: req
+- short: Composite
+  chapter: solution
+  title: Trees with one interface
+  body:
+  - A folder and a file both answer size(). The folder sums its children, so callers never test which one they hold.
+  scene:
+    entities:
+      app:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: caller
+      ret:
+        kind: service
+        x: 3.0
+        y: 2.4
+        label: retry
+      log:
+        kind: service
+        x: 5.6
+        y: 2.4
+        label: logging
+      adp:
+        kind: service
+        x: 8.2
+        y: 2.4
+        label: adapter
+      sdk:
+        kind: server
+        x: 11.0
+        y: 2.4
+        label: vendor SDK
+      prx:
+        kind: lock
+        x: 5.6
+        y: 0.0
+        label: caching proxy
+      dir:
+        kind: zone
+        x: 0.0
+        y: 4.0
+        label: composite
+        w: 4.0
+        h: 1.8
+        state: new
+      folder:
+        kind: doc
+        x: 0.3
+        y: 4.6
+        label: folder
+        state: new
+      file:
+        kind: doc
+        x: 2.4
+        y: 4.6
+        label: file
+        state: new
+    links:
+      a:
+        from: app
+        to: ret
+      b:
+        from: ret
+        to: log
+      c:
+        from: log
+        to: adp
+      d:
+        from: adp
+        to: sdk
+      e:
+        from: app
+        to: prx
+      f:
+        from: prx
+        to: adp
+      g:
+        from: folder
+        to: file
+        label: contains
+    flows:
+    - route:
+      - g
+      kind: req
+- short: Facade
+  chapter: insight
+  title: One front door
+  body:
+  - When using a subsystem takes six calls in the right order, expose one method that does it. The pieces stay available
+    for unusual needs.
+  scene:
+    entities:
+      app:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: caller
+      ret:
+        kind: service
+        x: 3.0
+        y: 2.4
+        label: retry
+      log:
+        kind: service
+        x: 5.6
+        y: 2.4
+        label: logging
+      adp:
+        kind: service
+        x: 8.2
+        y: 2.4
+        label: adapter
+      sdk:
+        kind: server
+        x: 11.0
+        y: 2.4
+        label: vendor SDK
+      prx:
+        kind: lock
+        x: 5.6
+        y: 0.0
+        label: caching proxy
+      dir:
+        kind: zone
+        x: 0.0
+        y: 4.0
+        label: composite
+        w: 4.0
+        h: 1.8
+      folder:
+        kind: doc
+        x: 0.3
+        y: 4.6
+        label: folder
+      file:
+        kind: doc
+        x: 2.4
+        y: 4.6
+        label: file
+    links:
+      a:
+        from: app
+        to: ret
+      b:
+        from: ret
+        to: log
+      c:
+        from: log
+        to: adp
+      d:
+        from: adp
+        to: sdk
+      e:
+        from: app
+        to: prx
+      f:
+        from: prx
+        to: adp
+      g:
+        from: folder
+        to: file
+        label: contains
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      - d
+      kind: req

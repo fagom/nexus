@@ -1,0 +1,69 @@
+title: Cooldown Scheduler
+difficulty: medium
+topics:
+- greedy
+- heap
+- counting
+statement: Each letter in `tasks` is a unit-time job. The same letter must be at least `n` slots apart; you may idle. Return
+  the fewest slots needed to run everything.
+signature:
+  function: leastInterval
+  params:
+  - name: tasks
+    type: char[]
+  - name: n
+    type: int
+  returns: int
+examples:
+- input: tasks = ["A","A","A","B","B","B"], n = 2
+  output: '8'
+  explanation: A B _ A B _ A B
+constraints:
+- 1 ≤ len(tasks) ≤ 10⁴
+- 0 ≤ n ≤ 100
+hints:
+- 'The most frequent task sets the skeleton: (maxCount − 1) frames of n + 1 slots, plus a final partial frame.'
+editorial: 'Let `m` be the highest count and `c` how many tasks have it. The answer is `max(len(tasks), (m − 1)(n + 1) + c)`:
+  either the frames have idle slots, or other tasks fill them and no idling is needed.'
+complexity: O(len(tasks)) time
+tests:
+  - {args: [[A, A, A, B, B, B], 2], expected: 8}
+  - {args: [[A, C, A, B, D, B], 1], expected: 6}
+  - {args: [[A, A, A, B, B, B], 0], expected: 6}
+hidden:
+  - {args: [[A, A, A, A, A, A, B, C, D, E, F, G], 2], expected: 16}
+  - {args: [[A], 5], expected: 1}
+  - {args: [[A, B, C, A, B, C, D, D], 3], expected: 8}
+solutions:
+  python: |
+    class Solution:
+        def leastInterval(self, tasks: List[str], n: int) -> int:
+            cnt = Counter(tasks).values()
+            m = max(cnt); c = sum(1 for v in cnt if v == m)
+            return max(len(tasks), (m - 1) * (n + 1) + c)
+  go: |
+    func leastInterval(tasks []byte, n int) int {
+    	cnt := [26]int{}
+    	m := 0
+    	for _, t := range tasks {
+    		cnt[t-'A']++
+    		m = max(m, cnt[t-'A'])
+    	}
+    	c := 0
+    	for _, v := range cnt {
+    		if v == m {
+    			c++
+    		}
+    	}
+    	return max(len(tasks), (m-1)*(n+1)+c)
+    }
+  java: |
+    class Solution {
+        public int leastInterval(char[] tasks, int n) {
+            int[] cnt = new int[26]; int m = 0;
+            for (char t : tasks) m = Math.max(m, ++cnt[t - 'A']);
+            int c = 0;
+            for (int v : cnt) if (v == m) c++;
+            return Math.max(tasks.length, (m - 1) * (n + 1) + c);
+        }
+    }

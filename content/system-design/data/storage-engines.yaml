@@ -1,0 +1,115 @@
+# Step-through lesson; summary, key points, videos and Q&A come from _outline.yaml.
+metrics:
+  - {id: wamp, label: "Write amplification", unit: x}
+  - {id: reads, label: "Disk reads per lookup"}
+  - {id: wps, label: "Sustained writes", unit: /s}
+goals:
+  - {text: "Explain how B-trees update data in place", step: 1}
+  - {text: "Explain memtables, SSTables and compaction", step: 3}
+  - {text: "Pick an engine for a workload", step: 5}
+steps:
+  - short: Two designs
+    chapter: setup
+    title: Two ways to store sorted data on disk
+    body:
+      - Under every database sits a storage engine that turns put/get/scan into disk reads and writes. Two designs dominate. **B-trees** (Postgres, MySQL InnoDB) update pages in place. **LSM-trees** (RocksDB, Cassandra, ScyllaDB) only append and merge later.
+      - Both keep keys sorted. They make opposite trade-offs between write cost and read cost.
+    metrics: {wamp: null, reads: null, wps: null}
+    scene:
+      entities:
+        b: {kind: panel, x: 0, y: 0.4, w: 4.4, h: 3.6, label: "B-tree", lines: ["pages updated in place", "WAL for crash safety", "great point and range reads"]}
+        l: {kind: panel, x: 5.4, y: 0.4, w: 4.4, h: 3.6, label: "LSM-tree", lines: ["append-only writes", "sorted files merged later", "great sustained writes"]}
+
+  - short: B-tree write
+    chapter: technique
+    title: "B-tree: find the page, change it"
+    body:
+      - "A write first goes to the **write-ahead log** (a sequential append, for crash safety). Then the engine finds the leaf page holding the key and rewrites that 8–16 KB page, possibly splitting it."
+      - Changing a 100-byte row can mean writing a whole page plus the log record. Random page writes are what limit write-heavy workloads.
+    metrics: {wamp: 10, reads: 1, wps: 20000}
+    scene:
+      entities:
+        w: {kind: client, x: 0, y: 2, label: "put(k42)"}
+        wal: {kind: queue, x: 3.6, y: 0.4, label: "WAL", sub: "sequential"}
+        page: {kind: panel, x: 6.4, y: 2.4, w: 3.4, h: 1.8, label: "leaf page 8 KB", lines: ["k40 · k41 · k42* · k43"]}
+      links:
+        a: {from: w, to: wal, label: "1. log"}
+        b: {from: w, to: page, label: "2. rewrite page"}
+      flows:
+        - {route: [a], kind: data, rate: 1}
+        - {route: [b], kind: data, rate: 1}
+
+  - short: Write-heavy
+    chapter: problem
+    title: A firehose of writes
+    body:
+      - A metrics system ingests 500,000 points a second. With a B-tree, each insert dirties a random page, and the disk can't keep up with that many random writes. Latency climbs and checkpoints stall.
+    metrics: {wamp: 10, reads: 1, wps: 500000}
+    scene:
+      entities:
+        src: {kind: crowd, x: 0, y: 2, label: "agents", count: 9}
+        db: {kind: db, x: 6, y: 2, label: "B-tree engine", state: hot, load: 1, tags: [{text: "random I/O bound", tone: red}]}
+      links:
+        a: {from: src, to: db, label: "500k/s"}
+      flows:
+        - {route: [a], kind: data, rate: 2.5, count: 5}
+
+  - short: LSM
+    chapter: solution
+    title: "LSM: buffer, flush, merge"
+    body:
+      - "Writes go to the log and to an in-memory sorted table (the **memtable**). When it fills (say 64 MB), it's written out in one sequential pass as an immutable sorted file, an **SSTable**."
+      - "Background **compaction** merges SSTables, keeping the newest version of each key and dropping deleted ones (tombstones). Disks love large sequential writes, so sustained write throughput is much higher."
+    changes: ["+ memtable", "+ SSTables", "+ compaction"]
+    metrics: {wamp: 20, reads: 3, wps: 500000}
+    scene:
+      entities:
+        w: {kind: client, x: 0, y: 2, label: "writes"}
+        mem: {kind: cache, x: 3, y: 2, label: "memtable", sub: "sorted, in RAM"}
+        s1: {kind: doc, x: 6.4, y: 0.4, label: "SSTable L0"}
+        s2: {kind: doc, x: 6.4, y: 2, label: "SSTable L0"}
+        s3: {kind: doc, x: 9, y: 1.2, label: "SSTable L1", sub: "merged"}
+      links:
+        a: {from: w, to: mem}
+        f1: {from: mem, to: s1, label: "flush"}
+        f2: {from: mem, to: s2, style: faint}
+        c1: {from: s1, to: s3, label: "compact"}
+        c2: {from: s2, to: s3}
+      flows:
+        - {route: [a], kind: data, rate: 2.4, count: 4}
+        - {route: [f1, c1], kind: data, rate: 0.4}
+
+  - short: Reads
+    chapter: tradeoff
+    title: The price is paid on reads
+    body:
+      - A key might be in the memtable or in any of several SSTables, so a lookup may check many files. **Bloom filters** per SSTable answer "definitely not here" in memory, so most lookups touch only one file.
+      - Compaction itself rewrites data repeatedly (write amplification) and competes with foreground I/O. Tuning it (leveled vs size-tiered) is most of operating an LSM store.
+    metrics: {wamp: 20, reads: 1.2, wps: 500000}
+    scene:
+      entities:
+        r: {kind: client, x: 0, y: 2.2, label: "get(k42)"}
+        mem: {kind: cache, x: 3, y: 2.2, label: "memtable", sub: "miss"}
+        s1: {kind: doc, x: 6.4, y: 0.4, label: "SST 1", sub: "bloom ✗", state: faded}
+        s2: {kind: doc, x: 6.4, y: 2.2, label: "SST 2", sub: "bloom ✗", state: faded}
+        s3: {kind: doc, x: 6.4, y: 4, label: "SST 3", sub: "bloom ✓ read", tags: [{text: "found", tone: green}]}
+      links:
+        a: {from: r, to: mem}
+        b: {from: mem, to: s3}
+        x: {from: mem, to: s1, style: faint}
+        y: {from: mem, to: s2, style: faint}
+      flows:
+        - {route: [a, b], kind: req, rate: 1}
+
+  - short: Choose
+    chapter: insight
+    title: Which engine when?
+    body:
+      - "**B-tree:** read-heavy or mixed OLTP, predictable latency, lots of range scans and secondary indexes. The safe default."
+      - "**LSM:** write-heavy and append-mostly data (events, metrics, messages, time series), large datasets where compression matters, and key-value access."
+    callout: {kind: interview, text: "Naming write amplification, read amplification and space amplification, and which engine minimises which, is a strong senior signal."}
+    metrics: {wamp: null, reads: null, wps: null}
+    scene:
+      entities:
+        b: {kind: panel, x: 0, y: 0.4, w: 4.4, h: 3.6, label: "choose B-tree", lines: ["orders, users, payments", "mixed reads & writes", "many secondary indexes"]}
+        l: {kind: panel, x: 5.4, y: 0.4, w: 4.4, h: 3.6, label: "choose LSM", lines: ["events, metrics, chat logs", "heavy sustained writes", "key / time-range reads"]}

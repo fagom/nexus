@@ -1,0 +1,669 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    svc:
+      kind: service
+      x: 0
+      y: 2.4
+      label: services + hosts
+      count: 9
+    gw:
+      kind: gateway
+      x: 2.8
+      y: 2.4
+      label: ingest gateway
+      sub: cardinality limits
+    log:
+      kind: stream
+      x: 5.4
+      y: 2.4
+      label: durable log
+    ing:
+      kind: server
+      x: 8
+      y: 2.4
+      label: ingesters
+      count: 3
+      sub: memory + WAL
+    blob:
+      kind: blob
+      x: 10.8
+      y: 2.4
+      label: blocks
+      sub: compressed · downsampled
+    query:
+      kind: service
+      x: 8
+      y: 0
+      label: query service
+    dash:
+      kind: client
+      x: 10.8
+      y: 0
+      label: dashboards
+    rules:
+      kind: worker
+      x: 8
+      y: 4.8
+      label: alert rules
+    pager:
+      kind: user
+      x: 10.8
+      y: 4.8
+      label: on-call
+  links:
+    a:
+      from: svc
+      to: gw
+    b:
+      from: gw
+      to: log
+    c:
+      from: log
+      to: ing
+    d:
+      from: ing
+      to: blob
+    e:
+      from: ing
+      to: query
+    f:
+      from: query
+      to: dash
+    g:
+      from: ing
+      to: rules
+    h:
+      from: rules
+      to: pager
+      label: page
+    i:
+      from: blob
+      to: query
+      style: dashed
+      via:
+      - - 10.8
+        - 1.2
+      - - 9.2
+        - 1.2
+  flows:
+  - route:
+    - a
+    - b
+    - c
+    - d
+    kind: data
+    rate: 1.6
+    count: 3
+  - route:
+    - e
+    - f
+    kind: res
+    rate: 0.6
+  - route:
+    - g
+    - h
+    kind: ping
+    rate: 0.5
+goals:
+- text: Design ingestion and time-series storage
+  step: 3
+- text: Handle high cardinality, downsampling and alerting
+  step: 5
+steps:
+- short: Scope
+  chapter: setup
+  title: Ten million points a second
+  body:
+  - Collect, query, alert, and stay up when everything else is failing.
+  scene:
+    entities:
+      svc:
+        kind: service
+        x: 0
+        y: 2.4
+        label: services + hosts
+        count: 9
+      gw:
+        kind: gateway
+        x: 2.8
+        y: 2.4
+        label: ingest gateway
+        sub: cardinality limits
+    links:
+      a:
+        from: svc
+        to: gw
+    flows:
+    - route:
+      - a
+      kind: data
+- short: Buffer
+  chapter: technique
+  title: A durable log absorbs bursts
+  body:
+  - The gateway enforces cardinality limits and writes to a log.
+  scene:
+    entities:
+      svc:
+        kind: service
+        x: 0
+        y: 2.4
+        label: services + hosts
+        count: 9
+      gw:
+        kind: gateway
+        x: 2.8
+        y: 2.4
+        label: ingest gateway
+        sub: cardinality limits
+      log:
+        kind: stream
+        x: 5.4
+        y: 2.4
+        label: durable log
+        state: new
+    links:
+      a:
+        from: svc
+        to: gw
+      b:
+        from: gw
+        to: log
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+- short: Ingest
+  chapter: solution
+  title: Memory for recent data
+  body:
+  - Ingesters keep recent series in memory with a write-ahead log, replicated three times.
+  scene:
+    entities:
+      svc:
+        kind: service
+        x: 0
+        y: 2.4
+        label: services + hosts
+        count: 9
+      gw:
+        kind: gateway
+        x: 2.8
+        y: 2.4
+        label: ingest gateway
+        sub: cardinality limits
+      log:
+        kind: stream
+        x: 5.4
+        y: 2.4
+        label: durable log
+      ing:
+        kind: server
+        x: 8
+        y: 2.4
+        label: ingesters
+        count: 3
+        sub: memory + WAL
+        state: hot
+    links:
+      a:
+        from: svc
+        to: gw
+      b:
+        from: gw
+        to: log
+      c:
+        from: log
+        to: ing
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: data
+- short: Blocks
+  chapter: technique
+  title: Compress and offload
+  body:
+  - Samples compress to about 1.5 bytes each. Blocks go to object storage and are downsampled for long ranges.
+  scene:
+    entities:
+      svc:
+        kind: service
+        x: 0
+        y: 2.4
+        label: services + hosts
+        count: 9
+      gw:
+        kind: gateway
+        x: 2.8
+        y: 2.4
+        label: ingest gateway
+        sub: cardinality limits
+      log:
+        kind: stream
+        x: 5.4
+        y: 2.4
+        label: durable log
+      ing:
+        kind: server
+        x: 8
+        y: 2.4
+        label: ingesters
+        count: 3
+        sub: memory + WAL
+      blob:
+        kind: blob
+        x: 10.8
+        y: 2.4
+        label: blocks
+        sub: compressed · downsampled
+        state: new
+    links:
+      a:
+        from: svc
+        to: gw
+      b:
+        from: gw
+        to: log
+      c:
+        from: log
+        to: ing
+      d:
+        from: ing
+        to: blob
+    flows:
+    - route:
+      - c
+      - d
+      kind: data
+- short: Query
+  chapter: technique
+  title: Recent plus historical
+  body:
+  - The query service merges ingesters and blocks for dashboards.
+  scene:
+    entities:
+      svc:
+        kind: service
+        x: 0
+        y: 2.4
+        label: services + hosts
+        count: 9
+      gw:
+        kind: gateway
+        x: 2.8
+        y: 2.4
+        label: ingest gateway
+        sub: cardinality limits
+      log:
+        kind: stream
+        x: 5.4
+        y: 2.4
+        label: durable log
+      ing:
+        kind: server
+        x: 8
+        y: 2.4
+        label: ingesters
+        count: 3
+        sub: memory + WAL
+      blob:
+        kind: blob
+        x: 10.8
+        y: 2.4
+        label: blocks
+        sub: compressed · downsampled
+      query:
+        kind: service
+        x: 8
+        y: 0
+        label: query service
+        state: new
+      dash:
+        kind: client
+        x: 10.8
+        y: 0
+        label: dashboards
+        state: new
+    links:
+      a:
+        from: svc
+        to: gw
+      b:
+        from: gw
+        to: log
+      c:
+        from: log
+        to: ing
+      d:
+        from: ing
+        to: blob
+      e:
+        from: ing
+        to: query
+      f:
+        from: query
+        to: dash
+      i:
+        from: blob
+        to: query
+        style: dashed
+        via:
+        - - 10.8
+          - 1.2
+        - - 9.2
+          - 1.2
+    flows:
+    - route:
+      - e
+      - f
+      kind: res
+    - route:
+      - i
+      kind: data
+- short: Alert
+  chapter: solution
+  title: Rules on the freshest path
+  body:
+  - Evaluate on recent data with few dependencies; group and route to on-call.
+  callout:
+    kind: interview
+    text: Who monitors the monitoring? A small independent system and a dead man's switch.
+  scene:
+    entities:
+      svc:
+        kind: service
+        x: 0
+        y: 2.4
+        label: services + hosts
+        count: 9
+      gw:
+        kind: gateway
+        x: 2.8
+        y: 2.4
+        label: ingest gateway
+        sub: cardinality limits
+      log:
+        kind: stream
+        x: 5.4
+        y: 2.4
+        label: durable log
+      ing:
+        kind: server
+        x: 8
+        y: 2.4
+        label: ingesters
+        count: 3
+        sub: memory + WAL
+      blob:
+        kind: blob
+        x: 10.8
+        y: 2.4
+        label: blocks
+        sub: compressed · downsampled
+      query:
+        kind: service
+        x: 8
+        y: 0
+        label: query service
+      dash:
+        kind: client
+        x: 10.8
+        y: 0
+        label: dashboards
+      rules:
+        kind: worker
+        x: 8
+        y: 4.8
+        label: alert rules
+        state: new
+      pager:
+        kind: user
+        x: 10.8
+        y: 4.8
+        label: on-call
+        state: new
+    links:
+      a:
+        from: svc
+        to: gw
+      b:
+        from: gw
+        to: log
+      c:
+        from: log
+        to: ing
+      d:
+        from: ing
+        to: blob
+      e:
+        from: ing
+        to: query
+      f:
+        from: query
+        to: dash
+      g:
+        from: ing
+        to: rules
+      h:
+        from: rules
+        to: pager
+        label: page
+      i:
+        from: blob
+        to: query
+        style: dashed
+        via:
+        - - 10.8
+          - 1.2
+        - - 9.2
+          - 1.2
+    flows:
+    - route:
+      - g
+      - h
+      kind: ping
+- short: Cardinality
+  chapter: problem
+  title: One label, a million series
+  body:
+  - A user id in a label multiplies series until ingestion falls over. Limit at the door.
+  callout:
+    kind: warning
+    text: This is the most common way monitoring breaks.
+  scene:
+    entities:
+      svc:
+        kind: service
+        x: 0
+        y: 2.4
+        label: services + hosts
+        count: 9
+      gw:
+        kind: gateway
+        x: 2.8
+        y: 2.4
+        label: ingest gateway
+        sub: cardinality limits
+      log:
+        kind: stream
+        x: 5.4
+        y: 2.4
+        label: durable log
+      ing:
+        kind: server
+        x: 8
+        y: 2.4
+        label: ingesters
+        count: 3
+        sub: memory + WAL
+        state: hot
+      blob:
+        kind: blob
+        x: 10.8
+        y: 2.4
+        label: blocks
+        sub: compressed · downsampled
+      query:
+        kind: service
+        x: 8
+        y: 0
+        label: query service
+      dash:
+        kind: client
+        x: 10.8
+        y: 0
+        label: dashboards
+      rules:
+        kind: worker
+        x: 8
+        y: 4.8
+        label: alert rules
+      pager:
+        kind: user
+        x: 10.8
+        y: 4.8
+        label: on-call
+    links:
+      a:
+        from: svc
+        to: gw
+      b:
+        from: gw
+        to: log
+      c:
+        from: log
+        to: ing
+      d:
+        from: ing
+        to: blob
+      e:
+        from: ing
+        to: query
+      f:
+        from: query
+        to: dash
+      g:
+        from: ing
+        to: rules
+      h:
+        from: rules
+        to: pager
+        label: page
+      i:
+        from: blob
+        to: query
+        style: dashed
+        via:
+        - - 10.8
+          - 1.2
+        - - 9.2
+          - 1.2
+    flows:
+    - route:
+      - a
+      kind: data
+- short: Self
+  chapter: insight
+  title: Who monitors the monitor?
+  body:
+  - Run it apart from what it watches and add an external check that pages if alerts stop flowing.
+  callout:
+    kind: staff
+    text: Missing data must alert, not look healthy.
+  scene:
+    entities:
+      svc:
+        kind: service
+        x: 0
+        y: 2.4
+        label: services + hosts
+        count: 9
+      gw:
+        kind: gateway
+        x: 2.8
+        y: 2.4
+        label: ingest gateway
+        sub: cardinality limits
+      log:
+        kind: stream
+        x: 5.4
+        y: 2.4
+        label: durable log
+      ing:
+        kind: server
+        x: 8
+        y: 2.4
+        label: ingesters
+        count: 3
+        sub: memory + WAL
+      blob:
+        kind: blob
+        x: 10.8
+        y: 2.4
+        label: blocks
+        sub: compressed · downsampled
+      query:
+        kind: service
+        x: 8
+        y: 0
+        label: query service
+        state: dead
+      dash:
+        kind: client
+        x: 10.8
+        y: 0
+        label: dashboards
+      rules:
+        kind: worker
+        x: 8
+        y: 4.8
+        label: alert rules
+      pager:
+        kind: user
+        x: 10.8
+        y: 4.8
+        label: on-call
+    links:
+      a:
+        from: svc
+        to: gw
+      b:
+        from: gw
+        to: log
+      c:
+        from: log
+        to: ing
+      d:
+        from: ing
+        to: blob
+      e:
+        from: ing
+        to: query
+      f:
+        from: query
+        to: dash
+      g:
+        from: ing
+        to: rules
+      h:
+        from: rules
+        to: pager
+        label: page
+      i:
+        from: blob
+        to: query
+        style: dashed
+        via:
+        - - 10.8
+          - 1.2
+        - - 9.2
+          - 1.2
+    flows:
+    - route:
+      - g
+      - h
+      kind: ping

@@ -1,0 +1,468 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    ua:
+      kind: user
+      x: 0
+      y: 0.6
+      label: user in EU
+    ub:
+      kind: user
+      x: 0
+      y: 3.8
+      label: support in US
+    eu:
+      kind: region
+      x: 2.6
+      y: -0.4
+      w: 3
+      h: 2.2
+      label: EU region
+    us:
+      kind: region
+      x: 2.6
+      y: 2.8
+      w: 3
+      h: 2.2
+      label: US region
+    r1:
+      kind: db
+      x: 4.1
+      y: 0.6
+      label: replica 1
+      sub: addr = Berlin
+    r2:
+      kind: db
+      x: 4.1
+      y: 3.8
+      label: replica 2
+      sub: addr = Munich
+      state: hot
+    choice:
+      kind: panel
+      x: 7
+      y: 0.4
+      w: 3.8
+      h: 3.8
+      label: during the partition
+      lines:
+      - 'CP: minority side refuses'
+      - '    writes → no conflict'
+      - 'AP: both accept → merge'
+      - '    later (LWW, union…)'
+      - 'Else: quorum adds latency'
+  links:
+    a:
+      from: ua
+      to: r1
+    b:
+      from: ub
+      to: r2
+    p:
+      from: r1
+      to: r2
+      label: partition ✕
+      style: dashed
+  flows:
+  - route:
+    - a
+    kind: req
+    rate: 0.8
+  - route:
+    - b
+    kind: req
+    rate: 0.8
+  - route:
+    - p
+    kind: err
+    rate: 0.3
+goals:
+- text: State CAP precisely and avoid common misreadings
+  step: 2
+- text: Use PACELC to describe real databases
+  step: 3
+steps:
+- short: Replicas
+  chapter: setup
+  title: Two regions, one record
+  body:
+  - Europe and the US each hold a replica and serve their local users.
+  scene:
+    entities:
+      ua:
+        kind: user
+        x: 0
+        y: 0.6
+        label: user in EU
+      ub:
+        kind: user
+        x: 0
+        y: 3.8
+        label: support in US
+      eu:
+        kind: region
+        x: 2.6
+        y: -0.4
+        w: 3
+        h: 2.2
+        label: EU region
+      us:
+        kind: region
+        x: 2.6
+        y: 2.8
+        w: 3
+        h: 2.2
+        label: US region
+      r1:
+        kind: db
+        x: 4.1
+        y: 0.6
+        label: replica 1
+        sub: addr = Berlin
+      r2:
+        kind: db
+        x: 4.1
+        y: 3.8
+        label: replica 2
+        sub: addr = Munich
+        state: hot
+    links:
+      a:
+        from: ua
+        to: r1
+      b:
+        from: ub
+        to: r2
+      p:
+        from: r1
+        to: r2
+        label: partition ✕
+        style: dashed
+    flows:
+    - route:
+      - a
+      kind: req
+      bounce: true
+    - route:
+      - b
+      kind: req
+      bounce: true
+    - route:
+      - p
+      kind: data
+- short: Partition
+  chapter: problem
+  title: The link between regions breaks
+  body:
+  - Writes accepted on one side can't reach the other. You now have to choose what a request gets.
+  scene:
+    entities:
+      ua:
+        kind: user
+        x: 0
+        y: 0.6
+        label: user in EU
+      ub:
+        kind: user
+        x: 0
+        y: 3.8
+        label: support in US
+      eu:
+        kind: region
+        x: 2.6
+        y: -0.4
+        w: 3
+        h: 2.2
+        label: EU region
+        state: faded
+      us:
+        kind: region
+        x: 2.6
+        y: 2.8
+        w: 3
+        h: 2.2
+        label: US region
+        state: faded
+      r1:
+        kind: db
+        x: 4.1
+        y: 0.6
+        label: replica 1
+        sub: addr = Berlin
+      r2:
+        kind: db
+        x: 4.1
+        y: 3.8
+        label: replica 2
+        sub: addr = Munich
+        state: hot
+    links:
+      a:
+        from: ua
+        to: r1
+      b:
+        from: ub
+        to: r2
+      p:
+        from: r1
+        to: r2
+        label: partition ✕
+        style: dashed
+    flows:
+    - route:
+      - a
+      kind: req
+      bounce: true
+    - route:
+      - b
+      kind: req
+      bounce: true
+    - route:
+      - p
+      kind: err
+- short: Choose
+  chapter: tradeoff
+  title: Consistency or availability
+  body:
+  - '**CP:** refuse or delay requests that might be wrong. **AP:** answer on both sides and reconcile later. Partition
+    tolerance is not optional.'
+  callout:
+    kind: warning
+    text: CAP is about behaviour during a partition, not a permanent label on a database.
+  scene:
+    entities:
+      ua:
+        kind: user
+        x: 0
+        y: 0.6
+        label: user in EU
+      ub:
+        kind: user
+        x: 0
+        y: 3.8
+        label: support in US
+      eu:
+        kind: region
+        x: 2.6
+        y: -0.4
+        w: 3
+        h: 2.2
+        label: EU region
+      us:
+        kind: region
+        x: 2.6
+        y: 2.8
+        w: 3
+        h: 2.2
+        label: US region
+      r1:
+        kind: db
+        x: 4.1
+        y: 0.6
+        label: replica 1
+        sub: addr = Berlin
+      r2:
+        kind: db
+        x: 4.1
+        y: 3.8
+        label: replica 2
+        sub: addr = Munich
+        state: hot
+      choice:
+        kind: panel
+        x: 7
+        y: 0.4
+        w: 3.8
+        h: 3.8
+        label: during the partition
+        lines:
+        - 'CP: minority side refuses'
+        - '    writes → no conflict'
+        - 'AP: both accept → merge'
+        - '    later (LWW, union…)'
+        - 'Else: quorum adds latency'
+        state: new
+    links:
+      a:
+        from: ua
+        to: r1
+      b:
+        from: ub
+        to: r2
+      p:
+        from: r1
+        to: r2
+        label: partition ✕
+        style: dashed
+    flows:
+    - route:
+      - a
+      kind: req
+      bounce: true
+    - route:
+      - b
+      kind: req
+      bounce: true
+- short: Else
+  chapter: insight
+  title: 'PACELC: the everyday cost'
+  body:
+  - 'With no partition you still choose between **latency** and consistency: waiting for the far region adds its
+    round trip to every write.'
+  scene:
+    entities:
+      ua:
+        kind: user
+        x: 0
+        y: 0.6
+        label: user in EU
+      ub:
+        kind: user
+        x: 0
+        y: 3.8
+        label: support in US
+      eu:
+        kind: region
+        x: 2.6
+        y: -0.4
+        w: 3
+        h: 2.2
+        label: EU region
+      us:
+        kind: region
+        x: 2.6
+        y: 2.8
+        w: 3
+        h: 2.2
+        label: US region
+      r1:
+        kind: db
+        x: 4.1
+        y: 0.6
+        label: replica 1
+        sub: addr = Berlin
+        tags:
+        - text: +80 ms if sync
+          tone: amber
+      r2:
+        kind: db
+        x: 4.1
+        y: 3.8
+        label: replica 2
+        sub: addr = Munich
+        state: hot
+      choice:
+        kind: panel
+        x: 7
+        y: 0.4
+        w: 3.8
+        h: 3.8
+        label: during the partition
+        lines:
+        - 'CP: minority side refuses'
+        - '    writes → no conflict'
+        - 'AP: both accept → merge'
+        - '    later (LWW, union…)'
+        - 'Else: quorum adds latency'
+    links:
+      a:
+        from: ua
+        to: r1
+      b:
+        from: ub
+        to: r2
+      p:
+        from: r1
+        to: r2
+        label: partition ✕
+        style: dashed
+    flows:
+    - route:
+      - p
+      kind: data
+      bounce: true
+- short: Per data
+  chapter: solution
+  title: Decide per operation
+  body:
+  - A bank transfer wants consistency. A like counter or a product view can be stale. One system can offer both.
+  callout:
+    kind: interview
+    text: State the anomaly the user would see, not only the letters.
+  scene:
+    entities:
+      ua:
+        kind: user
+        x: 0
+        y: 0.6
+        label: user in EU
+      ub:
+        kind: user
+        x: 0
+        y: 3.8
+        label: support in US
+      eu:
+        kind: region
+        x: 2.6
+        y: -0.4
+        w: 3
+        h: 2.2
+        label: EU region
+      us:
+        kind: region
+        x: 2.6
+        y: 2.8
+        w: 3
+        h: 2.2
+        label: US region
+      r1:
+        kind: db
+        x: 4.1
+        y: 0.6
+        label: replica 1
+        sub: addr = Berlin
+      r2:
+        kind: db
+        x: 4.1
+        y: 3.8
+        label: replica 2
+        sub: addr = Munich
+        state: hot
+      choice:
+        kind: panel
+        x: 7
+        y: 0.4
+        w: 3.8
+        h: 3.8
+        label: during the partition
+        lines:
+        - 'CP: minority side refuses'
+        - '    writes → no conflict'
+        - 'AP: both accept → merge'
+        - '    later (LWW, union…)'
+        - 'Else: quorum adds latency'
+    links:
+      a:
+        from: ua
+        to: r1
+      b:
+        from: ub
+        to: r2
+      p:
+        from: r1
+        to: r2
+        label: partition ✕
+        style: dashed
+    flows:
+    - route:
+      - a
+      kind: req
+      rate: 0.8
+    - route:
+      - b
+      kind: req
+      rate: 0.8
+    - route:
+      - p
+      kind: err
+      rate: 0.3

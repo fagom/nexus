@@ -1,0 +1,51 @@
+kind: system-design
+title: Design a matching engine
+level: L5–L7
+lesson: system-design/product-scale/stock-exchange
+prompt: Design the core of a stock exchange that accepts orders and matches them fairly.
+scope_notes:
+- Microsecond-level latency.
+- Strict price-time priority.
+- No order may be lost or double-executed.
+rubric:
+- id: model
+  title: Order book and rules
+  weight: 1.0
+  must_mention:
+  - limit and market orders
+  - price-time priority
+  - cancel
+- id: sequencing
+  title: Sequencing and determinism
+  weight: 1.5
+  must_mention:
+  - single writer per symbol
+  - sequenced input log
+  - in-memory state
+  staff_signals:
+  - why not a database transaction per order
+- id: recovery
+  title: Recovery and replication
+  weight: 1.25
+  must_mention:
+  - replay
+  - hot standby
+  - snapshots
+- id: io
+  title: Gateways and market data
+  weight: 1.0
+  must_mention:
+  - risk checks before matching
+  - fan-out of market data
+  - idempotent order ids
+- id: safety
+  title: Safety and fairness
+  weight: 1.0
+  must_mention:
+  - circuit breakers
+  - audit trail
+  staff_signals:
+  - fairness of data distribution
+reference_answer: Gateways validate and risk-check, a sequencer assigns a total order and writes a durable log, a single-threaded
+  matching engine per symbol set applies it in memory, and replicas replay the same log for failover. Trades and book updates
+  are published from the output stream.

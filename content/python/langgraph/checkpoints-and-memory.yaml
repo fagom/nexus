@@ -1,0 +1,150 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: turn
+    n1:
+      kind: agent
+      x: 4.0
+      y: 2.6
+      label: graph
+    n2:
+      kind: db
+      x: 8.0
+      y: 1.0
+      label: checkpointer
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: state
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Checkpoints and Memory
+level: advanced
+minutes: 35
+summary: Save state per thread, resume conversations, inspect history and keep long-term memory in a store.
+key_points:
+- A checkpointer saves state after each step, keyed by thread_id.
+- Threads are short-term memory; a store holds facts across threads.
+- Use a database-backed checkpointer in production.
+interview:
+- q: What does a checkpoint enable?
+  a: Resuming after failure or a pause, multi-turn memory and replaying from an earlier point.
+  level: advanced
+- q: Why separate store and checkpointer?
+  a: Conversation state is per thread; user preferences must outlive any one thread.
+  level: advanced
+further_reading:
+- title: Persistence
+  url: https://docs.langchain.com/oss/python/langgraph/persistence
+  source: LangChain docs
+goals:
+- text: Persist a conversation by thread id
+  step: 1
+- text: Read a graph's saved state
+  step: 2
+steps:
+- short: Thread
+  chapter: setup
+  title: An id per conversation
+  body:
+  - '`{"configurable": {"thread_id": "a"}}`'
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: turn
+    links: {}
+    flows: []
+- short: Save
+  chapter: technique
+  title: After every step
+  body:
+  - '`compile(checkpointer=InMemorySaver())`'
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: turn
+      n1:
+        kind: agent
+        x: 4.0
+        y: 2.6
+        label: graph
+        state: new
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: checkpointer
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Recall
+  chapter: insight
+  title: Inspect and resume
+  body:
+  - '`graph.get_state(config)`'
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: turn
+      n1:
+        kind: agent
+        x: 4.0
+        y: 2.6
+        label: graph
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: checkpointer
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: state
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

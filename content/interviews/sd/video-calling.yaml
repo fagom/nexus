@@ -1,0 +1,51 @@
+kind: system-design
+title: Design group video calling
+level: L5–L7
+lesson: system-design/product-scale/video-calls
+prompt: Design a service for group video calls of up to 100 participants worldwide.
+scope_notes:
+- End-to-end delay under 200 ms matters.
+- Participants have very different networks.
+- Some are behind strict firewalls.
+rubric:
+- id: media
+  title: Media topology
+  weight: 1.5
+  must_mention:
+  - mesh versus MCU versus SFU
+  - simulcast or layers
+  - subscribe only to visible
+- id: network
+  title: Connectivity
+  weight: 1.25
+  must_mention:
+  - UDP transport
+  - NAT traversal and relays
+  - signalling separate from media
+- id: quality
+  title: Adaptation
+  weight: 1.25
+  must_mention:
+  - bandwidth estimation
+  - loss handling
+  - audio priority
+- id: global
+  title: Placement and scale
+  weight: 1.0
+  must_mention:
+  - nearest region
+  - cascading servers
+  - failover
+  staff_signals:
+  - capacity in bandwidth
+- id: security
+  title: Security and operations
+  weight: 0.75
+  must_mention:
+  - encryption
+  - quality metrics
+  staff_signals:
+  - end-to-end encryption through an SFU
+reference_answer: Signalling sets up sessions; media flows over UDP to a selective forwarding unit near each participant,
+  with simulcast so each receiver gets a suitable layer. Relays cover firewalled users. Cascade between regions and reconnect
+  quickly on server failure.

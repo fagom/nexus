@@ -1,0 +1,116 @@
+# Step-through lesson; summary, key points, videos and Q&A come from _outline.yaml.
+metrics:
+  - {id: rtts, label: "Round trips before data"}
+  - {id: rtt, label: "RTT", unit: ms}
+  - {id: setup, label: "Setup cost", unit: ms}
+goals:
+  - {text: "Compare TCP and UDP guarantees", step: 1}
+  - {text: "Explain what HTTP/2 and HTTP/3 changed", step: 4}
+  - {text: "Know how DNS fits in front of everything", step: 0}
+steps:
+  - short: Layers
+    chapter: setup
+    title: A stack of agreements
+    body:
+      - "Every request relies on several layers of agreement. **IP** gets packets to a machine. **TCP or UDP** gets them to a program on that machine. **TLS** encrypts them. **HTTP** gives them meaning (GET this, POST that)."
+      - Before any of this, **DNS** turns a name into an IP address. You saw that in *How a Request Travels*.
+    metrics: {rtts: null, rtt: 40, setup: null}
+    scene:
+      entities:
+        stack: {kind: panel, x: 2.5, y: 0.1, w: 5, h: 4.6, label: "one HTTPS request", lines: ["HTTP — what you want", "TLS — keep it private", "TCP / UDP — reach the program", "IP — reach the machine", "DNS — find the address first"]}
+
+  - short: TCP vs UDP
+    chapter: technique
+    title: TCP or UDP?
+    body:
+      - "**TCP** gives an ordered, reliable byte stream. Lost packets are resent, and congestion control slows the sender down when the network is full. The cost is a handshake and *head-of-line blocking*: one lost packet holds up everything behind it."
+      - "**UDP** just sends datagrams. There's no handshake and no retransmission, and packets can be lost or reordered. Games, voice calls, DNS and video calls use it because a late packet is useless anyway."
+    metrics: {rtts: 1, rtt: 40, setup: 40}
+    scene:
+      entities:
+        a: {kind: client, x: 0, y: 1, label: "TCP client"}
+        b: {kind: server, x: 7, y: 1, label: "server"}
+        c: {kind: client, x: 0, y: 3.8, label: "UDP client"}
+        d: {kind: server, x: 7, y: 3.8, label: "game server"}
+      links:
+        t: {from: a, to: b, label: "SYN → SYN-ACK → ACK, then data", both: true}
+        u: {from: c, to: d, label: "datagrams, fire and forget"}
+      flows:
+        - {route: [t], kind: ping, bounce: true, rate: 0.7}
+        - {route: [u], kind: data, rate: 2.2, count: 4}
+
+  - short: TLS
+    chapter: technique
+    title: TLS adds a round trip
+    body:
+      - "TLS 1.3 needs one more round trip to agree on keys and check the server's certificate. On a fresh HTTPS connection over TCP: 1 RTT (TCP) + 1 RTT (TLS) + 1 RTT (the request) before the first byte of the response."
+      - At 40 ms RTT, that's 120 ms of pure waiting. Across an ocean (150 ms RTT) it's nearly half a second.
+    callout: {kind: tip, text: "Connection reuse (keep-alive, pools) pays the handshake once. TLS session resumption and 0-RTT shave the rest on repeat visits."}
+    metrics: {rtts: 2, rtt: 40, setup: 80}
+    scene:
+      entities:
+        a: {kind: client, x: 0, y: 2, label: "browser"}
+        b: {kind: server, x: 7, y: 2, label: "server", tags: [{text: "certificate", tone: green}]}
+      links:
+        h: {from: a, to: b, label: "TCP 1 RTT + TLS 1 RTT", both: true}
+      flows:
+        - {route: [h], kind: ping, bounce: true, rate: 1}
+
+  - short: HTTP/1.1
+    chapter: problem
+    title: HTTP/1.1 waits in line
+    body:
+      - HTTP/1.1 sends one request at a time per connection. A page with 80 assets either waits in line or opens six connections per host, each paying its own handshakes.
+      - One slow response (a big image) blocks everything queued behind it on that connection.
+    metrics: {rtts: 2, rtt: 40, setup: 480}
+    scene:
+      entities:
+        a: {kind: client, x: 0, y: 2, label: "browser", tags: [{text: "6 connections", tone: amber}]}
+        b: {kind: server, x: 7, y: 2, label: "server"}
+      links:
+        c1: {from: a, to: b, via: [[3.5, 0.4]]}
+        c2: {from: a, to: b, via: [[3.5, 1.3]]}
+        c3: {from: a, to: b}
+        c4: {from: a, to: b, via: [[3.5, 3.6]]}
+      flows:
+        - {route: [c1], kind: req, rate: 0.5}
+        - {route: [c2], kind: req, rate: 0.5}
+        - {route: [c3], kind: req, rate: 0.5}
+        - {route: [c4], kind: req, rate: 0.5}
+
+  - short: HTTP/2 & 3
+    chapter: solution
+    title: Multiplexing, then QUIC
+    body:
+      - "**HTTP/2** multiplexes many request streams over one TCP connection and compresses headers, so there's no more waiting in line at the HTTP level. But a lost TCP packet still stalls *every* stream, because TCP delivers bytes in order."
+      - "**HTTP/3** runs over **QUIC**, which is built on UDP. Each stream recovers losses on its own, and the transport and TLS handshakes are combined into **one** round trip (zero on resumption). Connections also survive switching from Wi-Fi to mobile data."
+    callout: {kind: interview, text: "Use gRPC (HTTP/2) between services; HTTP/3 helps most for mobile clients on lossy networks."}
+    changes: ["~ 6 connections → 1", "~ 2 setup RTTs → 1 (QUIC)"]
+    metrics: {rtts: 1, rtt: 40, setup: 40}
+    scene:
+      entities:
+        a: {kind: client, x: 0, y: 2, label: "browser", tags: [{text: "1 QUIC connection", tone: green}]}
+        b: {kind: server, x: 7, y: 2, label: "server"}
+      links:
+        c: {from: a, to: b, label: "many streams, one connection", both: true}
+      flows:
+        - {route: [c], kind: req, rate: 2.4, count: 4}
+        - {route: [c], kind: res, bounce: true, rate: 1.2}
+
+  - short: Realtime
+    chapter: tradeoff
+    title: Pushing data to the client
+    body:
+      - HTTP is request/response, so how does a server push a chat message? **Long polling** holds a request open until there's news. **Server-Sent Events** stream one-way updates over HTTP. **WebSockets** upgrade a connection to a two-way message channel.
+      - They all mean long-lived connections, which changes load balancing (sticky routing, connection draining) and capacity planning (memory per connection, not CPU per request).
+    metrics: {rtts: 1, rtt: 40, setup: 40}
+    scene:
+      entities:
+        a: {kind: client, x: 0, y: 2, label: "app"}
+        gw: {kind: gateway, x: 4, y: 2, label: "WebSocket gateway", sub: "1M open connections"}
+        b: {kind: service, x: 8, y: 2, label: "chat service"}
+      links:
+        w: {from: a, to: gw, label: "WebSocket", both: true}
+        p: {from: b, to: gw, label: "push"}
+      flows:
+        - {route: [p, w], kind: res, rate: 1}

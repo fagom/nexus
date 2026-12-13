@@ -1,0 +1,648 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    clients:
+      kind: crowd
+      x: 0
+      y: 2.2
+      label: 1M req/s
+      count: 12
+    lb:
+      kind: lb
+      x: 2.6
+      y: 2.2
+      label: LB
+    gw:
+      kind: gateway
+      x: 5.2
+      y: 2.2
+      label: gateways ×200
+      sub: local token buckets
+      count: 3
+    redis:
+      kind: cache
+      x: 5.2
+      y: 4.8
+      label: Redis ×10 shards
+      sub: global budgets
+    cfg:
+      kind: service
+      x: 5.2
+      y: -0.2
+      label: rule config
+      sub: pushed
+    api:
+      kind: service
+      x: 8.6
+      y: 2.2
+      label: API services
+    rej:
+      kind: note
+      x: 8.6
+      y: 4.6
+      label: 429 + Retry-After
+  links:
+    a:
+      from: clients
+      to: lb
+    b:
+      from: lb
+      to: gw
+    c:
+      from: gw
+      to: api
+    d:
+      from: gw
+      to: redis
+      label: sync every 100 ms
+      both: true
+      style: dashed
+    e:
+      from: cfg
+      to: gw
+      style: faint
+    f:
+      from: gw
+      to: rej
+      style: dashed
+  flows:
+  - route:
+    - a
+    - b
+    - c
+    kind: req
+    rate: 1.5
+    count: 3
+  - route:
+    - d
+    kind: ping
+    bounce: true
+    rate: 0.5
+  - route:
+    - f
+    kind: err
+    rate: 0.4
+goals:
+- text: Pick the algorithm and the counter store
+  step: 3
+- text: Keep the check under a few milliseconds at scale
+  step: 5
+steps:
+- short: Scope
+  chapter: setup
+  title: Limit a million requests a second
+  body:
+  - Per user and per API, across 200 gateways, adding only a millisecond or two.
+  scene:
+    entities:
+      clients:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: 1M req/s
+        count: 12
+      lb:
+        kind: lb
+        x: 2.6
+        y: 2.2
+        label: LB
+      gw:
+        kind: gateway
+        x: 5.2
+        y: 2.2
+        label: gateways ×200
+        sub: local token buckets
+        count: 3
+      api:
+        kind: service
+        x: 8.6
+        y: 2.2
+        label: API services
+    links:
+      a:
+        from: clients
+        to: lb
+      b:
+        from: lb
+        to: gw
+      c:
+        from: gw
+        to: api
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: req
+      bounce: true
+- short: Local
+  chapter: problem
+  title: Each gateway counting alone
+  body:
+  - With 200 gateways, a per-instance counter lets a user send 200 times the limit.
+  scene:
+    entities:
+      clients:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: 1M req/s
+        count: 12
+      lb:
+        kind: lb
+        x: 2.6
+        y: 2.2
+        label: LB
+      gw:
+        kind: gateway
+        x: 5.2
+        y: 2.2
+        label: gateways ×200
+        sub: local token buckets
+        count: 3
+        state: hot
+      api:
+        kind: service
+        x: 8.6
+        y: 2.2
+        label: API services
+    links:
+      a:
+        from: clients
+        to: lb
+      b:
+        from: lb
+        to: gw
+      c:
+        from: gw
+        to: api
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: req
+      rate: 1.5
+      count: 3
+- short: Central
+  chapter: solution
+  title: Shared counters in Redis
+  body:
+  - An atomic script updates a token bucket per key. Keys are sharded across Redis nodes.
+  changes:
+  - + sharded counter store
+  scene:
+    entities:
+      clients:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: 1M req/s
+        count: 12
+      lb:
+        kind: lb
+        x: 2.6
+        y: 2.2
+        label: LB
+      gw:
+        kind: gateway
+        x: 5.2
+        y: 2.2
+        label: gateways ×200
+        sub: local token buckets
+        count: 3
+      redis:
+        kind: cache
+        x: 5.2
+        y: 4.8
+        label: Redis ×10 shards
+        sub: global budgets
+        state: new
+      api:
+        kind: service
+        x: 8.6
+        y: 2.2
+        label: API services
+    links:
+      a:
+        from: clients
+        to: lb
+      b:
+        from: lb
+        to: gw
+      c:
+        from: gw
+        to: api
+      d:
+        from: gw
+        to: redis
+        label: sync every 100 ms
+        both: true
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      kind: ping
+      bounce: true
+    - route:
+      - c
+      kind: req
+- short: Rules
+  chapter: technique
+  title: Change limits without deploying
+  body:
+  - Gateways load rules from a config service and cache them.
+  scene:
+    entities:
+      clients:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: 1M req/s
+        count: 12
+      lb:
+        kind: lb
+        x: 2.6
+        y: 2.2
+        label: LB
+      gw:
+        kind: gateway
+        x: 5.2
+        y: 2.2
+        label: gateways ×200
+        sub: local token buckets
+        count: 3
+      redis:
+        kind: cache
+        x: 5.2
+        y: 4.8
+        label: Redis ×10 shards
+        sub: global budgets
+      cfg:
+        kind: service
+        x: 5.2
+        y: -0.2
+        label: rule config
+        sub: pushed
+        state: new
+      api:
+        kind: service
+        x: 8.6
+        y: 2.2
+        label: API services
+    links:
+      a:
+        from: clients
+        to: lb
+      b:
+        from: lb
+        to: gw
+      c:
+        from: gw
+        to: api
+      d:
+        from: gw
+        to: redis
+        label: sync every 100 ms
+        both: true
+        style: dashed
+      e:
+        from: cfg
+        to: gw
+        style: faint
+    flows:
+    - route:
+      - e
+      kind: data
+    - route:
+      - a
+      - b
+      - c
+      kind: req
+- short: Reject
+  chapter: technique
+  title: Return 429
+  body:
+  - Include `Retry-After` and the remaining quota.
+  scene:
+    entities:
+      clients:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: 1M req/s
+        count: 12
+      lb:
+        kind: lb
+        x: 2.6
+        y: 2.2
+        label: LB
+      gw:
+        kind: gateway
+        x: 5.2
+        y: 2.2
+        label: gateways ×200
+        sub: local token buckets
+        count: 3
+      redis:
+        kind: cache
+        x: 5.2
+        y: 4.8
+        label: Redis ×10 shards
+        sub: global budgets
+      cfg:
+        kind: service
+        x: 5.2
+        y: -0.2
+        label: rule config
+        sub: pushed
+      api:
+        kind: service
+        x: 8.6
+        y: 2.2
+        label: API services
+      rej:
+        kind: note
+        x: 8.6
+        y: 4.6
+        label: 429 + Retry-After
+        state: new
+    links:
+      a:
+        from: clients
+        to: lb
+      b:
+        from: lb
+        to: gw
+      c:
+        from: gw
+        to: api
+      d:
+        from: gw
+        to: redis
+        label: sync every 100 ms
+        both: true
+        style: dashed
+      e:
+        from: cfg
+        to: gw
+        style: faint
+      f:
+        from: gw
+        to: rej
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      - f
+      kind: err
+- short: Trade
+  chapter: tradeoff
+  title: Accuracy against latency
+  body:
+  - Gateways can lease tokens in batches to cut Redis calls, at the price of slight overshoot. If Redis fails, fall
+    back to local limits.
+  callout:
+    kind: interview
+    text: Say how precise the limit must be; billing quotas and abuse protection differ.
+  scene:
+    entities:
+      clients:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: 1M req/s
+        count: 12
+      lb:
+        kind: lb
+        x: 2.6
+        y: 2.2
+        label: LB
+      gw:
+        kind: gateway
+        x: 5.2
+        y: 2.2
+        label: gateways ×200
+        sub: local token buckets
+        count: 3
+      redis:
+        kind: cache
+        x: 5.2
+        y: 4.8
+        label: Redis ×10 shards
+        sub: global budgets
+        state: dead
+      cfg:
+        kind: service
+        x: 5.2
+        y: -0.2
+        label: rule config
+        sub: pushed
+      api:
+        kind: service
+        x: 8.6
+        y: 2.2
+        label: API services
+      rej:
+        kind: note
+        x: 8.6
+        y: 4.6
+        label: 429 + Retry-After
+    links:
+      a:
+        from: clients
+        to: lb
+      b:
+        from: lb
+        to: gw
+      c:
+        from: gw
+        to: api
+      d:
+        from: gw
+        to: redis
+        label: sync every 100 ms
+        both: true
+        style: dashed
+      e:
+        from: cfg
+        to: gw
+        style: faint
+      f:
+        from: gw
+        to: rej
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: req
+      bounce: true
+- short: Kinds
+  chapter: technique
+  title: Rate, concurrency and shedding
+  body:
+  - Requests per second stops bursts, a concurrency cap stops slow calls piling up, and a shedder protects critical
+    traffic.
+  scene:
+    entities:
+      clients:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: 1M req/s
+        count: 12
+      lb:
+        kind: lb
+        x: 2.6
+        y: 2.2
+        label: LB
+      gw:
+        kind: gateway
+        x: 5.2
+        y: 2.2
+        label: gateways ×200
+        sub: local token buckets
+        count: 3
+      redis:
+        kind: cache
+        x: 5.2
+        y: 4.8
+        label: Redis ×10 shards
+        sub: global budgets
+      cfg:
+        kind: service
+        x: 5.2
+        y: -0.2
+        label: rule config
+        sub: pushed
+      api:
+        kind: service
+        x: 8.6
+        y: 2.2
+        label: API services
+      rej:
+        kind: note
+        x: 8.6
+        y: 4.6
+        label: 429 + Retry-After
+    links:
+      a:
+        from: clients
+        to: lb
+      b:
+        from: lb
+        to: gw
+      c:
+        from: gw
+        to: api
+      d:
+        from: gw
+        to: redis
+        label: sync every 100 ms
+        both: true
+        style: dashed
+      e:
+        from: cfg
+        to: gw
+        style: faint
+      f:
+        from: gw
+        to: rej
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: req
+      bounce: true
+- short: Hot key
+  chapter: tradeoff
+  title: Lease a slice of the quota
+  body:
+  - A gateway takes a block of tokens and spends it locally, accepting a bounded overshoot.
+  callout:
+    kind: staff
+    text: 'Quantify the overshoot: number of gateways times lease size.'
+  scene:
+    entities:
+      clients:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: 1M req/s
+        count: 12
+      lb:
+        kind: lb
+        x: 2.6
+        y: 2.2
+        label: LB
+      gw:
+        kind: gateway
+        x: 5.2
+        y: 2.2
+        label: gateways ×200
+        sub: local token buckets
+        count: 3
+      redis:
+        kind: cache
+        x: 5.2
+        y: 4.8
+        label: Redis ×10 shards
+        sub: global budgets
+        state: hot
+      cfg:
+        kind: service
+        x: 5.2
+        y: -0.2
+        label: rule config
+        sub: pushed
+      api:
+        kind: service
+        x: 8.6
+        y: 2.2
+        label: API services
+      rej:
+        kind: note
+        x: 8.6
+        y: 4.6
+        label: 429 + Retry-After
+    links:
+      a:
+        from: clients
+        to: lb
+      b:
+        from: lb
+        to: gw
+      c:
+        from: gw
+        to: api
+      d:
+        from: gw
+        to: redis
+        label: sync every 100 ms
+        both: true
+        style: dashed
+      e:
+        from: cfg
+        to: gw
+        style: faint
+      f:
+        from: gw
+        to: rej
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      kind: ping
+      bounce: true
+    - route:
+      - c
+      kind: req

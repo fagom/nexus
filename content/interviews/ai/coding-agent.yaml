@@ -1,0 +1,69 @@
+kind: ai-system-design
+title: Design an autonomous coding agent
+level: L6–L7
+lesson: ai-system-design/ai-case-studies/coding-agent
+prompt: Design a service where developers assign a GitHub issue to an AI agent that writes the code and opens a pull request.
+scope_notes:
+- Thousands of tasks per day across many repositories.
+- Tasks take minutes to an hour.
+- The agent must never leak secrets or push directly to main.
+- Success is measured by merged PRs.
+rubric:
+- id: requirements
+  title: Requirements and scope
+  weight: 1.0
+  must_mention:
+  - functional requirements
+  - non-functional requirements (latency, availability, consistency)
+  - task lifecycle
+  - success metric
+- id: sandbox
+  title: Execution sandbox
+  weight: 1.5
+  must_mention:
+  - isolated container/microVM per task
+  - resource limits
+  - restricted network
+  staff_signals:
+  - no secrets in the sandbox
+- id: agent_loop
+  title: Agent loop and tools
+  weight: 1.25
+  must_mention:
+  - plan/edit/test loop
+  - file search/edit/run tools
+  - step and cost budgets
+- id: context
+  title: Context management
+  weight: 1.0
+  must_mention:
+  - repo map / search
+  - progress notes
+  - summarisation or sub-agents
+- id: evaluation
+  title: Evaluation
+  weight: 1.25
+  must_mention:
+  - task suite with hidden tests
+  - resolve rate, cost, time
+  - regression gating
+- id: governance
+  title: Safety and governance
+  weight: 1.0
+  must_mention:
+  - human review via PR
+  - audit logs
+  - prompt injection from repo content
+reference_answer: 'A task queue receives issues; a scheduler starts one ephemeral microVM per task with a fresh checkout,
+  toolchain caches and an egress allow-list (package mirror, git host via a scoped short-lived token). No production secrets
+  ever enter.
+
+
+  The agent loop (LLM with tools: search, read, edit, run commands/tests, view diff) plans, edits and runs tests until done
+  or budget limits (steps, tokens, wall time) hit; state is checkpointed so tasks resume after preemption. Context is managed
+  with a repo map, targeted search, a progress file and sub-agents for exploration.
+
+
+  Output is a branch + PR with a summary; CI and policy checks run; humans review and merge. Everything is logged. Quality
+  is tracked with an internal benchmark of real past issues with hidden tests (resolve rate, cost/task), plus production merge
+  rate.'

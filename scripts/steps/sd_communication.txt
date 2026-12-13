@@ -1,0 +1,100 @@
+@system-design/communication/api-styles
+> Callers | problem | One backend, very different callers
+A partner's point-of-sale system and our own mobile app both need order data. The partner wants a stable, documented contract. The app wants one fast round trip shaped to each screen.
+= partner mobile orders pricing courier
+f:
+> REST | technique | Resources over HTTP for the public API
+`GET /orders/42` is easy to understand, cache and debug with any HTTP tool. Versioning and stable fields matter because you can't upgrade your partners.
++ gw
+f: a c <>
+tip: Use an Idempotency-Key header on POSTs so a partner can retry safely.
+> Chattiness | problem | The app makes five calls per screen
+With plain REST a screen fetches the order, then prices, then the courier position. On a mobile network each round trip costs 100 ms or more.
+hot: mobile
+f:
+> GraphQL | solution | One query, shaped by the client
+A GraphQL backend-for-frontend lets the app ask for exactly the fields it needs. The BFF fans out to the services inside the data centre, where calls are cheap.
++ bff
+f: b d <>; b e <>; b f <>
+warn: Watch for N+1 queries and unbounded query depth. Batch with a dataloader and set cost limits.
+> gRPC | tradeoff | Typed, binary calls between services
+Inside the backend, gRPC with protobuf gives small payloads, code generation, streaming and deadlines. Browsers need a proxy, so it rarely faces the public.
+*
+int: Choose per boundary: public REST, client-shaped GraphQL, internal gRPC. Say why for each.
+
+@system-design/communication/message-queues
+> Sync | problem | Transcoding inside the request
+A transcode takes minutes. If the upload request waits for it, clients time out and a spike exhausts every API thread.
+= api w store
+hot: api
+f:
+sub: api waits for transcode
+sub: w
+> Queue | solution | Accept now, work later
+The API stores a job and answers `202 Accepted` at once. Workers pull jobs at their own pace, so a spike becomes a longer queue instead of an outage.
++ q
+f: a ~data; b c ~data
+ch: + durable queue between API and workers
+> Acks | technique | At-least-once delivery
+A worker acknowledges only after finishing. If it crashes, the visibility timeout expires and another worker gets the job, so the same job **can run twice**.
+hot: w
+f: b ~data
+warn: Make the job idempotent: write to a deterministic output key, or record processed job ids.
+> Poison | technique | Dead-letter the jobs that always fail
+A corrupt file would be retried forever. After N attempts, move it to a dead-letter queue, alert, and inspect it.
++ dlq
+f: d ~err
+> Scale | insight | Scale on backlog age, not CPU
+Watch how old the oldest message is. Add workers when it grows. Little's law gives the fleet size: arrivals per second × seconds per job.
+*
+int: Say what happens when the queue grows without bound: limits, rejection or priority lanes.
+
+@system-design/communication/pubsub-kafka
+> Coupling | problem | The order service calls everyone
+Billing, warehouse and analytics all need to know about new orders. Calling each one couples the order service to their uptime, and every new consumer is a code change.
+= prod billing wh ana
+f:
+sub: ana
+> Log | solution | Publish once to a durable log
+The order service appends an event to a topic and is done. The log keeps events for days, independent of who reads them.
++ topic
+f: a ~data
+sub: ana
+> Groups | technique | Each consumer group reads at its own pace
+Every group has its own offsets, so analytics lagging by an hour doesn't slow billing. A new group can replay from the beginning.
+f: a b ~data; a c ~data; a d ~data
+tag: ana amber lagging
+> Partitions | technique | Order only within a partition
+A topic is split into partitions. Key by `order_id` so all events for one order stay in sequence. A group can have at most as many active consumers as partitions.
+hot: topic
+warn: A very popular key makes one partition hot. Choose keys with many distinct, evenly used values.
+> Delivery | tradeoff | Exactly-once is an end-to-end property
+Consumers commit offsets after processing, so a crash replays some events. Idempotent handlers or transactions make the effect happen once.
+*
+int: Queue or log? A queue hands each job to one worker and deletes it; a log keeps events for many independent readers.
+
+@system-design/communication/realtime
+> Push | problem | The server has news, the client doesn't ask
+HTTP is request and response. Polling every second wastes almost every request and still adds delay.
+= a b chat
+f:
+tag: a amber polling
+> Socket | solution | Keep a connection open
+A WebSocket stays open in both directions. Gateways hold the connections and stay otherwise stateless. Server-Sent Events are enough when only the server pushes.
++ g1 g2
+f: l1 <> ~ping; l2 <> ~ping
+ch: + connection gateways
+> Route | technique | Which gateway holds user A?
+B's message reaches the chat service through B's gateway. A **session registry** maps each online user to a gateway, so the message can be forwarded to the right one.
++ reg
+f: l2 l3; l4 <> ~ping; l5
+> Offline | technique | No connection? Send a push notification
+If A isn't in the registry, store the message and notify through the mobile push service. A fetches what was missed on reconnect.
++ push
+f: l2 l3; l6 ~data
+> Failure | tradeoff | A gateway dies with 100,000 sockets
+All its clients reconnect at once. Use randomised backoff, drain gracefully on deploys and keep the registry entries short-lived.
+*
+dead: g1
+f: l2 l3
+int: Count connections, not requests: memory per socket and reconnect storms set the fleet size.

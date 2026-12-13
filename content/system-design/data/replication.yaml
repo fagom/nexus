@@ -1,0 +1,124 @@
+# Step-through lesson; summary, key points, videos and Q&A come from _outline.yaml.
+metrics:
+  - {id: reads, label: "Read capacity", unit: /s}
+  - {id: lag, label: "Replica lag", unit: ms}
+  - {id: rpo, label: "Data lost on failover"}
+  - {id: wlat, label: "Write latency", unit: ms}
+goals:
+  - {text: "Scale reads with leader–follower replication", step: 1}
+  - {text: "Handle replication lag (read-your-writes)", step: 2}
+  - {text: "Choose sync vs async and plan failover", step: 4}
+steps:
+  - short: Replicas
+    chapter: solution
+    title: Copies of the database
+    body:
+      - One **leader** takes all writes and streams its change log to **followers** (replicas). Each follower replays the log and can serve reads.
+      - A read-heavy app now has 3× the read capacity, and a warm copy is ready if the leader dies.
+    metrics: {reads: 30000, lag: 20, rpo: "seconds", wlat: 3}
+    scene:
+      entities:
+        app: {kind: service, x: 0, y: 2.2, label: "app"}
+        lead: {kind: db, x: 4.2, y: 0.6, label: "leader", tags: [{text: "writes", tone: blue}]}
+        f1: {kind: db, x: 8.4, y: 0.6, label: "follower 1"}
+        f2: {kind: db, x: 8.4, y: 2.4, label: "follower 2"}
+        f3: {kind: db, x: 8.4, y: 4.2, label: "follower 3"}
+      links:
+        w: {from: app, to: lead, label: "writes"}
+        r: {from: app, to: f2, label: "reads", via: [[4.2, 3.4]]}
+        s1: {from: lead, to: f1, style: dashed, label: "change log"}
+        s2: {from: lead, to: f2, style: dashed}
+        s3: {from: lead, to: f3, style: dashed}
+      flows:
+        - {route: [w], kind: data, rate: 0.6}
+        - {route: [s1], kind: data, rate: 0.6}
+        - {route: [s2], kind: data, rate: 0.6}
+        - {route: [s3], kind: data, rate: 0.6}
+        - {route: [r], kind: req, rate: 1.6, count: 2}
+
+  - short: Lag
+    chapter: problem
+    title: "\"I just changed my name — why is it the old one?\""
+    body:
+      - Replication is usually **asynchronous**. The leader commits, then ships the change. Followers are typically milliseconds behind, but under load or after a big migration they can be seconds or minutes behind.
+      - A user updates their profile (write goes to the leader), the page reloads (read goes to a lagging follower), and they see the old value.
+    metrics: {reads: 30000, lag: 2500, rpo: "seconds", wlat: 3}
+    scene:
+      entities:
+        u: {kind: user, x: 0, y: 2.2, label: "Alice"}
+        lead: {kind: db, x: 4.2, y: 0.6, label: "leader", tags: [{text: "name = Alicia", tone: green}]}
+        f2: {kind: db, x: 8.4, y: 2.4, label: "follower", state: hot, tags: [{text: "name = Alice (2.5 s behind)", tone: red}]}
+      links:
+        w: {from: u, to: lead, label: "1. update"}
+        r: {from: u, to: f2, label: "2. reload", via: [[4.2, 3.6]]}
+        s: {from: lead, to: f2, style: dashed, label: "lagging"}
+      flows:
+        - {route: [w], kind: data, rate: 0.6}
+        - {route: [r], kind: err, rate: 0.6}
+
+  - short: Fixes
+    chapter: technique
+    title: Read-your-writes and friends
+    body:
+      - "**Read-your-writes:** after a user writes, route *their* reads to the leader for a short window, or pass the write's log position and read only from a replica that has caught up to it."
+      - "**Monotonic reads:** pin each user to one replica so they never see time go backwards."
+      - Everyone else can keep reading slightly stale data from any replica, which is fine for most pages.
+    changes: ["+ route a user's reads to the leader for 5 s after their write"]
+    metrics: {reads: 29000, lag: 2500, rpo: "seconds", wlat: 3}
+    scene:
+      entities:
+        u: {kind: user, x: 0, y: 2.2, label: "Alice", sub: "wrote 2 s ago"}
+        lead: {kind: db, x: 4.2, y: 0.6, label: "leader"}
+        f2: {kind: db, x: 8.4, y: 2.4, label: "follower"}
+        others: {kind: crowd, x: 4.2, y: 4.4, label: "other users", count: 6}
+      links:
+        r: {from: u, to: lead, label: "read from leader", both: true}
+        o: {from: others, to: f2, label: "read replicas"}
+        s: {from: lead, to: f2, style: dashed}
+      flows:
+        - {route: [r], kind: req, bounce: true, rate: 0.8}
+        - {route: [o], kind: req, rate: 1.6, count: 2}
+
+  - short: Failover
+    chapter: problem
+    title: The leader dies
+    body:
+      - The leader's disk fails. A follower must be promoted, the app pointed at it, and the old leader prevented from coming back and accepting writes (**fencing**), or you get two leaders and diverging data (*split brain*).
+      - With async replication, writes the leader acknowledged but hadn't shipped yet are **lost**.
+    metrics: {reads: 20000, lag: null, rpo: "~1 s of writes", wlat: null}
+    scene:
+      entities:
+        app: {kind: service, x: 0, y: 2.2, label: "app"}
+        lead: {kind: db, x: 4.2, y: 0.6, label: "old leader", state: dead}
+        f1: {kind: db, x: 8.4, y: 0.6, label: "new leader", state: new, tags: [{text: "promoted", tone: green}]}
+        f2: {kind: db, x: 8.4, y: 2.4, label: "follower"}
+      links:
+        w: {from: app, to: f1, label: "writes now here", via: [[4.2, 3.2], [7, 3.2]]}
+        s: {from: f1, to: f2, style: dashed}
+      flows:
+        - {route: [w], kind: data, rate: 0.6}
+
+  - short: Sync vs async
+    chapter: tradeoff
+    title: Synchronous, async, or in between
+    body:
+      - "**Synchronous:** the leader waits for a follower to confirm before acknowledging. No acknowledged write is lost on failover, but every write pays a round trip, and a slow follower slows everyone."
+      - "**Semi-sync / quorum:** wait for 1 of N followers (or a majority in Raft-based systems). This is the usual production choice for data you can't lose."
+      - Put the synchronous follower in another zone, not another continent, or write latency jumps by 100 ms.
+    callout: {kind: staff, text: "Say RPO (how much data you can lose) and RTO (how long you can be down) out loud. Then pick the replication mode and failover automation that meet them."}
+    changes: ["~ async → wait for 1 follower in another zone"]
+    metrics: {reads: 30000, lag: 20, rpo: "0", wlat: 5}
+    scene:
+      entities:
+        app: {kind: service, x: 0, y: 2.2, label: "app"}
+        z1: {kind: zone, x: 2.8, y: 0, w: 3, h: 4.6, label: "zone A"}
+        z2: {kind: zone, x: 6.6, y: 0, w: 3, h: 4.6, label: "zone B"}
+        lead: {kind: db, x: 4.3, y: 2.2, label: "leader"}
+        f1: {kind: db, x: 8.1, y: 1.2, label: "sync follower", tags: [{text: "ack", tone: green}]}
+        f2: {kind: db, x: 8.1, y: 3.4, label: "async follower"}
+      links:
+        w: {from: app, to: lead}
+        s1: {from: lead, to: f1, label: "wait for ack", both: true}
+        s2: {from: lead, to: f2, style: dashed}
+      flows:
+        - {route: [w, s1], kind: data, bounce: true, rate: 0.7}

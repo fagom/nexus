@@ -1,0 +1,508 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    p1:
+      kind: client
+      x: 0.0
+      y: 2.4
+      label: players
+    game:
+      kind: service
+      x: 3.6
+      y: 2.4
+      label: Game
+      sub: turn, result
+    board:
+      kind: panel
+      x: 8.0
+      y: 0.4
+      label: Board
+      w: 3.4
+      h: 1.6
+      lines:
+      - grid[8][8]
+      - attacked(sq)
+    piece:
+      kind: panel
+      x: 8.0
+      y: 3.0
+      label: Piece
+      w: 3.4
+      h: 1.3
+      lines:
+      - moves(board)
+    hist:
+      kind: queue
+      x: 3.6
+      y: 4.8
+      label: move history
+    rules:
+      kind: panel
+      x: 3.6
+      y: 0.0
+      label: Rules
+      w: 3.4
+      h: 1.6
+      lines:
+      - isLegal(move)
+      - outcome()
+  links:
+    a:
+      from: p1
+      to: game
+    b:
+      from: game
+      to: board
+    c:
+      from: board
+      to: piece
+    d:
+      from: game
+      to: hist
+    e:
+      from: game
+      to: rules
+    f:
+      from: rules
+      to: board
+  flows: []
+title: Design a Chess Game
+level: advanced
+minutes: 35
+summary: Board, pieces, move validation and history — where polymorphism helps and where it gets in the way.
+key_points:
+- A piece knows how it moves; the game knows whether a move is legal.
+- A legal move must not leave your own king attacked.
+- The move history is the source of truth for replay and undo.
+- Castling and en passant need game state, not just the board.
+interview:
+- q: Where does check detection live?
+  a: 'In the board or rules object: try the move, ask whether any opposing piece attacks the king, undo it.'
+  level: advanced
+- q: How would you support another variant?
+  a: Make the rules object injectable; the board and move list stay.
+  level: advanced
+goals:
+- text: Put movement rules with the piece and game rules with the game
+  step: 2
+- text: Validate legality including check
+  step: 4
+- text: Support undo and replay from a move list
+  step: 5
+steps:
+- short: Scope
+  chapter: setup
+  title: Two players, standard rules
+  body:
+  - Make moves, reject illegal ones, detect check, mate and draw, and undo. No engine and no network.
+  scene:
+    entities:
+      p1:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: players
+      game:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: Game
+        sub: turn, result
+    links:
+      a:
+        from: p1
+        to: game
+    flows: []
+- short: Board
+  chapter: technique
+  title: State in one place
+  body:
+  - The board holds what stands where. Pieces do not remember their square, so there is nothing to keep in sync.
+  scene:
+    entities:
+      p1:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: players
+      game:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: Game
+        sub: turn, result
+      board:
+        kind: panel
+        x: 8.0
+        y: 0.4
+        label: Board
+        w: 3.4
+        h: 1.6
+        lines:
+        - grid[8][8]
+        - attacked(sq)
+        state: new
+    links:
+      a:
+        from: p1
+        to: game
+      b:
+        from: game
+        to: board
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+- short: Pieces
+  chapter: solution
+  title: Polymorphism earns its place
+  body:
+  - Each kind generates candidate squares its own way. Sliding pieces share one loop over directions.
+  changes:
+  - + Piece subclasses
+  scene:
+    entities:
+      p1:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: players
+      game:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: Game
+        sub: turn, result
+      board:
+        kind: panel
+        x: 8.0
+        y: 0.4
+        label: Board
+        w: 3.4
+        h: 1.6
+        lines:
+        - grid[8][8]
+        - attacked(sq)
+      piece:
+        kind: panel
+        x: 8.0
+        y: 3.0
+        label: Piece
+        w: 3.4
+        h: 1.3
+        lines:
+        - moves(board)
+        state: new
+    links:
+      a:
+        from: p1
+        to: game
+      b:
+        from: game
+        to: board
+      c:
+        from: board
+        to: piece
+    flows:
+    - route:
+      - b
+      - c
+      kind: req
+- short: Legality
+  chapter: problem
+  title: Candidate is not legal
+  body:
+  - A pinned piece may move by its own rule and still expose the king. Apply the move, test the king, take it back.
+  callout:
+    kind: warning
+    text: Pieces that check for check themselves end up calling each other in circles.
+  scene:
+    entities:
+      p1:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: players
+      game:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: Game
+        sub: turn, result
+      board:
+        kind: panel
+        x: 8.0
+        y: 0.4
+        label: Board
+        w: 3.4
+        h: 1.6
+        lines:
+        - grid[8][8]
+        - attacked(sq)
+      piece:
+        kind: panel
+        x: 8.0
+        y: 3.0
+        label: Piece
+        w: 3.4
+        h: 1.3
+        lines:
+        - moves(board)
+      rules:
+        kind: panel
+        x: 3.6
+        y: 0.0
+        label: Rules
+        w: 3.4
+        h: 1.6
+        lines:
+        - isLegal(move)
+        - outcome()
+        state: new
+    links:
+      a:
+        from: p1
+        to: game
+      b:
+        from: game
+        to: board
+      c:
+        from: board
+        to: piece
+      e:
+        from: game
+        to: rules
+      f:
+        from: rules
+        to: board
+    flows:
+    - route:
+      - e
+      - f
+      - c
+      kind: req
+- short: History
+  chapter: technique
+  title: Moves as commands
+  body:
+  - Store from, to, the captured piece and the changed flags. Undo replays that backwards; a game file is the list.
+  scene:
+    entities:
+      p1:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: players
+      game:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: Game
+        sub: turn, result
+      board:
+        kind: panel
+        x: 8.0
+        y: 0.4
+        label: Board
+        w: 3.4
+        h: 1.6
+        lines:
+        - grid[8][8]
+        - attacked(sq)
+      piece:
+        kind: panel
+        x: 8.0
+        y: 3.0
+        label: Piece
+        w: 3.4
+        h: 1.3
+        lines:
+        - moves(board)
+      hist:
+        kind: queue
+        x: 3.6
+        y: 4.8
+        label: move history
+        state: new
+      rules:
+        kind: panel
+        x: 3.6
+        y: 0.0
+        label: Rules
+        w: 3.4
+        h: 1.6
+        lines:
+        - isLegal(move)
+        - outcome()
+    links:
+      a:
+        from: p1
+        to: game
+      b:
+        from: game
+        to: board
+      c:
+        from: board
+        to: piece
+      d:
+        from: game
+        to: hist
+      e:
+        from: game
+        to: rules
+      f:
+        from: rules
+        to: board
+    flows:
+    - route:
+      - d
+      kind: req
+- short: Special cases
+  chapter: tradeoff
+  title: State beyond the board
+  body:
+  - Castling rights, the en passant square, the fifty-move counter and repeated positions belong to the game state.
+  scene:
+    entities:
+      p1:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: players
+      game:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: Game
+        sub: turn, result
+        state: hot
+      board:
+        kind: panel
+        x: 8.0
+        y: 0.4
+        label: Board
+        w: 3.4
+        h: 1.6
+        lines:
+        - grid[8][8]
+        - attacked(sq)
+      piece:
+        kind: panel
+        x: 8.0
+        y: 3.0
+        label: Piece
+        w: 3.4
+        h: 1.3
+        lines:
+        - moves(board)
+      hist:
+        kind: queue
+        x: 3.6
+        y: 4.8
+        label: move history
+      rules:
+        kind: panel
+        x: 3.6
+        y: 0.0
+        label: Rules
+        w: 3.4
+        h: 1.6
+        lines:
+        - isLegal(move)
+        - outcome()
+    links:
+      a:
+        from: p1
+        to: game
+      b:
+        from: game
+        to: board
+      c:
+        from: board
+        to: piece
+      d:
+        from: game
+        to: hist
+      e:
+        from: game
+        to: rules
+      f:
+        from: rules
+        to: board
+    flows: []
+- short: Recap
+  chapter: recap
+  title: Keep the core small
+  body:
+  - Timers, spectators and an AI opponent subscribe to moves or choose them. None of them edits the rules.
+  callout:
+    kind: staff
+    text: 'Offer a test strategy: compare move counts from known positions against published perft numbers.'
+  scene:
+    entities:
+      p1:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: players
+      game:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: Game
+        sub: turn, result
+      board:
+        kind: panel
+        x: 8.0
+        y: 0.4
+        label: Board
+        w: 3.4
+        h: 1.6
+        lines:
+        - grid[8][8]
+        - attacked(sq)
+      piece:
+        kind: panel
+        x: 8.0
+        y: 3.0
+        label: Piece
+        w: 3.4
+        h: 1.3
+        lines:
+        - moves(board)
+      hist:
+        kind: queue
+        x: 3.6
+        y: 4.8
+        label: move history
+      rules:
+        kind: panel
+        x: 3.6
+        y: 0.0
+        label: Rules
+        w: 3.4
+        h: 1.6
+        lines:
+        - isLegal(move)
+        - outcome()
+    links:
+      a:
+        from: p1
+        to: game
+      b:
+        from: game
+        to: board
+      c:
+        from: board
+        to: piece
+      d:
+        from: game
+        to: hist
+      e:
+        from: game
+        to: rules
+      f:
+        from: rules
+        to: board
+    flows: []

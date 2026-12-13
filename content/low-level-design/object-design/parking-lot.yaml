@@ -1,0 +1,573 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    gate:
+      kind: client
+      x: 0.0
+      y: 2.4
+      label: entrance
+    lot:
+      kind: service
+      x: 3.6
+      y: 2.4
+      label: ParkingLot
+    alloc:
+      kind: panel
+      x: 3.6
+      y: 0.0
+      label: Allocator
+      w: 3.4
+      h: 1.3
+      lines:
+      - pick(vehicle)
+    price:
+      kind: panel
+      x: 3.6
+      y: 4.4
+      label: Pricing
+      w: 3.4
+      h: 1.3
+      lines:
+      - fee(ticket)
+    spots:
+      kind: db
+      x: 8.0
+      y: 1.2
+      label: spots by size
+    ticket:
+      kind: doc
+      x: 8.0
+      y: 3.4
+      label: Ticket
+      sub: time, spot
+    exit:
+      kind: client
+      x: 11.0
+      y: 3.4
+      label: exit
+  links:
+    a:
+      from: gate
+      to: lot
+    b:
+      from: lot
+      to: alloc
+    c:
+      from: alloc
+      to: spots
+    d:
+      from: lot
+      to: ticket
+    e:
+      from: exit
+      to: ticket
+    f:
+      from: ticket
+      to: price
+    g:
+      from: lot
+      to: spots
+  flows: []
+title: Design a Parking Lot
+level: intermediate
+minutes: 35
+summary: The classic object-design prompt — spots, vehicles, tickets, pricing, and the race between two entrances.
+key_points:
+- The lot coordinates; spots, tickets and policies hold the details.
+- Allocation policy is its own object because it will change.
+- Claiming a spot must be atomic across entrances.
+- Store entry time on the ticket and compute the fee on exit.
+interview:
+- q: Two cars arrive at the last spot at once.
+  a: 'The claim is one atomic step: a lock around choose-and-mark, or a conditional update in the database. Exactly
+    one gets the spot.'
+  level: advanced
+- q: How do you add electric charging spots?
+  a: A spot has a set of features and a vehicle states what it needs; the allocator matches them. No new subclass
+    per combination.
+  level: advanced
+practice:
+- parking-lot
+goals:
+- text: Separate allocation and pricing from the lot
+  step: 2
+- text: Handle two entrances safely
+  step: 4
+- text: Extend to new vehicle types without rewrites
+  step: 5
+steps:
+- short: Scope
+  chapter: setup
+  title: What must it do
+  body:
+  - Park a vehicle, issue a ticket, charge on exit, report free spots. Several levels and entrances; payments themselves
+    are out of scope.
+  scene:
+    entities:
+      gate:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: entrance
+      lot:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: ParkingLot
+      exit:
+        kind: client
+        x: 11.0
+        y: 3.4
+        label: exit
+    links:
+      a:
+        from: gate
+        to: lot
+    flows: []
+- short: Model
+  chapter: technique
+  title: The nouns that earn a class
+  body:
+  - A spot has a size and is free or taken. A ticket records the spot, the plate and the entry time. The lot coordinates.
+  changes:
+  - + Spot, Ticket, ParkingLot
+  scene:
+    entities:
+      gate:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: entrance
+      lot:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: ParkingLot
+      spots:
+        kind: db
+        x: 8.0
+        y: 1.2
+        label: spots by size
+        state: new
+      ticket:
+        kind: doc
+        x: 8.0
+        y: 3.4
+        label: Ticket
+        sub: time, spot
+        state: new
+      exit:
+        kind: client
+        x: 11.0
+        y: 3.4
+        label: exit
+    links:
+      a:
+        from: gate
+        to: lot
+      d:
+        from: lot
+        to: ticket
+      e:
+        from: exit
+        to: ticket
+      g:
+        from: lot
+        to: spots
+    flows:
+    - route:
+      - a
+      - d
+      kind: req
+- short: Allocate
+  chapter: solution
+  title: A policy of its own
+  body:
+  - Nearest to the entrance, smallest fitting size, or filling one level first are all reasonable, so the choice
+    lives behind one method.
+  callout:
+    kind: tip
+    text: Keep a free set per size so allocation does not scan every spot.
+  scene:
+    entities:
+      gate:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: entrance
+      lot:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: ParkingLot
+      alloc:
+        kind: panel
+        x: 3.6
+        y: 0.0
+        label: Allocator
+        w: 3.4
+        h: 1.3
+        lines:
+        - pick(vehicle)
+        state: new
+      spots:
+        kind: db
+        x: 8.0
+        y: 1.2
+        label: spots by size
+      ticket:
+        kind: doc
+        x: 8.0
+        y: 3.4
+        label: Ticket
+        sub: time, spot
+      exit:
+        kind: client
+        x: 11.0
+        y: 3.4
+        label: exit
+    links:
+      a:
+        from: gate
+        to: lot
+      b:
+        from: lot
+        to: alloc
+      c:
+        from: alloc
+        to: spots
+      d:
+        from: lot
+        to: ticket
+      e:
+        from: exit
+        to: ticket
+      g:
+        from: lot
+        to: spots
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: req
+- short: Price
+  chapter: solution
+  title: Compute at exit
+  body:
+  - Hourly, daily cap and weekend rates are another interchangeable rule. It reads the ticket and returns an amount
+    in integer cents.
+  scene:
+    entities:
+      gate:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: entrance
+      lot:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: ParkingLot
+      alloc:
+        kind: panel
+        x: 3.6
+        y: 0.0
+        label: Allocator
+        w: 3.4
+        h: 1.3
+        lines:
+        - pick(vehicle)
+      price:
+        kind: panel
+        x: 3.6
+        y: 4.4
+        label: Pricing
+        w: 3.4
+        h: 1.3
+        lines:
+        - fee(ticket)
+        state: new
+      spots:
+        kind: db
+        x: 8.0
+        y: 1.2
+        label: spots by size
+      ticket:
+        kind: doc
+        x: 8.0
+        y: 3.4
+        label: Ticket
+        sub: time, spot
+      exit:
+        kind: client
+        x: 11.0
+        y: 3.4
+        label: exit
+    links:
+      a:
+        from: gate
+        to: lot
+      b:
+        from: lot
+        to: alloc
+      c:
+        from: alloc
+        to: spots
+      d:
+        from: lot
+        to: ticket
+      e:
+        from: exit
+        to: ticket
+      f:
+        from: ticket
+        to: price
+      g:
+        from: lot
+        to: spots
+    flows:
+    - route:
+      - e
+      - f
+      kind: req
+- short: Race
+  chapter: problem
+  title: Two gates, one spot
+  body:
+  - Choosing a free spot and marking it taken are two steps. Without a lock both gates can pick the same one.
+  callout:
+    kind: warning
+    text: Checking free() first and then parking is the same bug in a longer form.
+  scene:
+    entities:
+      gate:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: entrance
+      lot:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: ParkingLot
+      alloc:
+        kind: panel
+        x: 3.6
+        y: 0.0
+        label: Allocator
+        w: 3.4
+        h: 1.3
+        lines:
+        - pick(vehicle)
+      price:
+        kind: panel
+        x: 3.6
+        y: 4.4
+        label: Pricing
+        w: 3.4
+        h: 1.3
+        lines:
+        - fee(ticket)
+      spots:
+        kind: db
+        x: 8.0
+        y: 1.2
+        label: spots by size
+        state: hot
+      ticket:
+        kind: doc
+        x: 8.0
+        y: 3.4
+        label: Ticket
+        sub: time, spot
+      exit:
+        kind: client
+        x: 11.0
+        y: 3.4
+        label: exit
+    links:
+      a:
+        from: gate
+        to: lot
+      b:
+        from: lot
+        to: alloc
+      c:
+        from: alloc
+        to: spots
+      d:
+        from: lot
+        to: ticket
+      e:
+        from: exit
+        to: ticket
+      f:
+        from: ticket
+        to: price
+      g:
+        from: lot
+        to: spots
+    flows:
+    - route:
+      - a
+      - g
+      kind: req
+- short: Scale
+  chapter: tradeoff
+  title: From one process to many
+  body:
+  - One lot in one process needs a mutex. A chain with a central service needs a conditional update so only one
+    request wins.
+  scene:
+    entities:
+      gate:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: entrance
+      lot:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: ParkingLot
+      alloc:
+        kind: panel
+        x: 3.6
+        y: 0.0
+        label: Allocator
+        w: 3.4
+        h: 1.3
+        lines:
+        - pick(vehicle)
+      price:
+        kind: panel
+        x: 3.6
+        y: 4.4
+        label: Pricing
+        w: 3.4
+        h: 1.3
+        lines:
+        - fee(ticket)
+      spots:
+        kind: db
+        x: 8.0
+        y: 1.2
+        label: spots by size
+      ticket:
+        kind: doc
+        x: 8.0
+        y: 3.4
+        label: Ticket
+        sub: time, spot
+      exit:
+        kind: client
+        x: 11.0
+        y: 3.4
+        label: exit
+    links:
+      a:
+        from: gate
+        to: lot
+      b:
+        from: lot
+        to: alloc
+      c:
+        from: alloc
+        to: spots
+      d:
+        from: lot
+        to: ticket
+      e:
+        from: exit
+        to: ticket
+      f:
+        from: ticket
+        to: price
+      g:
+        from: lot
+        to: spots
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: req
+- short: Extend
+  chapter: recap
+  title: Follow-ups
+  body:
+  - Motorcycles, chargers and reservations change the matching rule and add fields; the gate-to-ticket flow stays.
+  callout:
+    kind: staff
+    text: 'Offer the failure questions yourself: lost ticket, power cut mid-exit, a spot sensor that disagrees with
+      the database.'
+  scene:
+    entities:
+      gate:
+        kind: client
+        x: 0.0
+        y: 2.4
+        label: entrance
+      lot:
+        kind: service
+        x: 3.6
+        y: 2.4
+        label: ParkingLot
+      alloc:
+        kind: panel
+        x: 3.6
+        y: 0.0
+        label: Allocator
+        w: 3.4
+        h: 1.3
+        lines:
+        - pick(vehicle)
+      price:
+        kind: panel
+        x: 3.6
+        y: 4.4
+        label: Pricing
+        w: 3.4
+        h: 1.3
+        lines:
+        - fee(ticket)
+      spots:
+        kind: db
+        x: 8.0
+        y: 1.2
+        label: spots by size
+      ticket:
+        kind: doc
+        x: 8.0
+        y: 3.4
+        label: Ticket
+        sub: time, spot
+      exit:
+        kind: client
+        x: 11.0
+        y: 3.4
+        label: exit
+    links:
+      a:
+        from: gate
+        to: lot
+      b:
+        from: lot
+        to: alloc
+      c:
+        from: alloc
+        to: spots
+      d:
+        from: lot
+        to: ticket
+      e:
+        from: exit
+        to: ticket
+      f:
+        from: ticket
+        to: price
+      g:
+        from: lot
+        to: spots
+    flows: []

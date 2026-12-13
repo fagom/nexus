@@ -1,0 +1,558 @@
+# Python: the language itself.
+=== values-and-types
+title: Values, Names and Types
+level: beginner
+minutes: 25
+summary: Names point at objects; objects have types; some can change and some cannot.
+goal: Predict what assignment and mutation do
+goal: Use numbers, strings, booleans and None correctly
+kp: A name is a reference to an object, not a box holding a value.
+kp: Lists, dicts and sets are mutable; numbers, strings and tuples are not.
+kp: == compares values, is compares identity.
+qa: Why is a mutable default argument a bug? || The default is created once when the function is defined, so every call shares it. Use None and create inside.
+qa: When should you use `is`? || For singletons such as None. Equality of values is ==.
+ref: Data model | https://docs.python.org/3/reference/datamodel.html | python.org
+flow: note:name|x > doc:object|[1, 2] > note:type|list
+> Names | setup | Assignment binds a name
+`x = [1, 2]` creates a list object and points the name `x` at it.
+> Sharing | technique | Two names, one object
+`y = x` copies nothing. Changing the list through `y` is visible through `x`.
+> Mutability | insight | What can change
+Strings and numbers never change in place: operations build new objects. Lists, dicts and sets do change.
+--- md
+## Names, not boxes
+
+Python variables are labels on objects. Assignment attaches a label; it never copies. That single rule explains most surprises with lists passed to functions.
+
+## Types
+
+The type belongs to the object, not the name. `int` has unlimited size, `float` is a 64-bit binary number (so `0.1 + 0.2` is not exactly `0.3`), `str` is immutable Unicode text, and `None` means "no value".
+
+## Truthiness
+
+Empty containers, zero and `None` are false in a condition. Say `if x is None` when you mean "missing", because `0` and `""` may be valid values.
+--- lab
+# %% [lab] 20 | Names, objects and mutability
+# Run each cell, and predict the output before you do.
+# %%
+x = [1, 2]
+y = x
+y.append(3)
+x, x is y
+# %%
+a = "nexus"
+b = a.upper()
+a, b, type(a).__name__
+# %%
+0.1 + 0.2 == 0.3, round(0.1 + 0.2, 2) == 0.3, 2**100
+# %% [task] Do not mutate the caller's list
+# Write `with_item(items, item)` returning a **new** list with `item` added. The original must not change.
+# %% [starter]
+def with_item(items, item):
+    items.append(item)
+    return items
+# %% [hint]
+# `[*items, item]` builds a new list.
+# %% [solution]
+def with_item(items, item):
+    return [*items, item]
+# %% [check]
+original = [1, 2]
+result = with_item(original, 3)
+assert result == [1, 2, 3], "Return the list with the item added"
+assert original == [1, 2], "The caller's list changed"
+# %% [task] Fix the shared default
+# `add_tag` leaks tags between calls. Make each call start from an empty list unless one is passed.
+# %% [starter]
+def add_tag(tag, tags=[]):
+    tags.append(tag)
+    return tags
+# %% [solution]
+def add_tag(tag, tags=None):
+    tags = [] if tags is None else tags
+    tags.append(tag)
+    return tags
+# %% [check]
+assert add_tag("a") == ["a"] and add_tag("b") == ["b"], "Separate calls must not share a list"
+mine = ["x"]
+assert add_tag("y", mine) == ["x", "y"], "A list that is passed in should be used"
+=== control-flow
+title: Control Flow and Loops
+level: beginner
+minutes: 25
+summary: Conditions, for and while loops, enumerate, zip, break, else and structural matching.
+goal: Loop over sequences without index bookkeeping
+goal: Use match for shaped data
+kp: for iterates over items, not indexes; use enumerate when you need both.
+kp: zip walks sequences in step; strict=True catches unequal lengths.
+kp: A loop's else runs only if the loop did not break.
+qa: How do you loop with an index? || for i, item in enumerate(items).
+qa: What does match add over if/elif? || It destructures: it checks a value's shape and binds its parts in one step.
+ref: More control flow tools | https://docs.python.org/3/tutorial/controlflow.html | python.org
+flow: dataset:items > service:loop > note:result
+> Branch | setup | Conditions
+`if`, `elif`, `else`, and the expression form `a if cond else b`.
+> Loop | technique | Iterate the thing itself
+`for name in names` reads better and breaks less than indexing with `range(len(names))`.
+> Match | insight | Match on shape
+`match event: case {"type": "click", "x": x}:` tests structure and binds `x`.
+--- md
+## Loops
+
+`for` takes any iterable: lists, strings, dicts, files, generators. `enumerate` adds a counter and `zip` pairs sequences.
+
+## Leaving early
+
+`break` leaves the loop, `continue` skips to the next item, and a loop `else` block runs when the loop finished without `break`, which suits searches.
+
+## match
+
+Structural pattern matching checks types, sequence shape and dictionary keys, with optional `if` guards.
+--- lab
+# %% [lab] 20 | Loops and matching
+# %%
+names, scores = ["ada", "lin", "sam"], [91, 78, 85]
+for rank, (name, score) in enumerate(sorted(zip(names, scores), key=lambda p: -p[1]), start=1):
+    print(rank, name, score)
+# %%
+def first_over(values, limit):
+    for v in values:
+        if v > limit:
+            break
+    else:
+        return "none"
+    return v
+
+first_over(scores, 80), first_over(scores, 99)
+# %% [task] Route events
+# Write `describe(event)` using `match`:
+# `{"type": "click", "x": x, "y": y}` gives `"click at x,y"`; `{"type": "key", "key": k}` gives `"key k"`;
+# anything else gives `"unknown"`.
+# %% [starter]
+def describe(event):
+    return "unknown"
+# %% [solution]
+def describe(event):
+    match event:
+        case {"type": "click", "x": x, "y": y}:
+            return f"click at {x},{y}"
+        case {"type": "key", "key": k}:
+            return f"key {k}"
+        case _:
+            return "unknown"
+# %% [check]
+assert describe({"type": "click", "x": 1, "y": 2}) == "click at 1,2"
+assert describe({"type": "key", "key": "q"}) == "key q"
+assert describe({"type": "click"}) == "unknown" and describe(3) == "unknown", "Fall through to 'unknown'"
+=== functions
+title: Functions
+level: beginner
+minutes: 30
+summary: Parameters and arguments, keyword-only, *args and **kwargs, closures and first-class functions.
+goal: Design a clear function signature
+goal: Pass functions around and close over state
+kp: Arguments can be positional or by keyword; a * in the signature forces keywords after it.
+kp: Functions are objects; a closure remembers variables from where it was defined.
+kp: Return early and keep one job per function.
+qa: What do *args and **kwargs collect? || Extra positional arguments as a tuple and extra keyword arguments as a dict.
+qa: What is a closure's late binding trap? || Lambdas created in a loop see the loop variable's final value; bind it with a default argument.
+ref: Defining functions | https://docs.python.org/3/tutorial/controlflow.html#defining-functions | python.org
+flow: user:caller > service:function > note:return value
+> Define | setup | Signature first
+Names, defaults and type hints are the contract a caller reads.
+> Pass | technique | Functions are values
+Give `sorted` a `key` function, store functions in a dict, return one from another.
+> Closure | insight | Remembered variables
+An inner function keeps access to the variables of the function that made it.
+--- md
+## Arguments
+
+Positional, keyword, default and variable arguments. Make options keyword-only with `def f(a, *, timeout=5)` so call sites stay readable.
+
+## First-class functions
+
+A function can be passed, stored and returned. `key=` arguments, callbacks and decorators all rest on this.
+
+## Closures
+
+An inner function captures names, not values, so it sees later changes. Use `nonlocal` to rebind an outer name.
+--- lab
+# %% [lab] 25 | Signatures and closures
+# %%
+def connect(host, *, port=5432, timeout=5):
+    return f"{host}:{port} (timeout {timeout}s)"
+
+connect("db", port=6000)
+# %%
+def stats(*values, **options):
+    total = sum(values)
+    return total / len(values) if options.get("mean") else total
+
+stats(1, 2, 3), stats(1, 2, 3, mean=True)
+# %%
+late = [lambda: i for i in range(3)]
+bound = [lambda i=i: i for i in range(3)]
+[f() for f in late], [f() for f in bound]
+# %% [task] A running average
+# Write `make_averager()` that returns a function. Each call takes a number and returns the average of
+# all numbers seen by **that** averager.
+# %% [starter]
+def make_averager():
+    def add(value):
+        return value
+    return add
+# %% [solution]
+def make_averager():
+    seen = []
+
+    def add(value):
+        seen.append(value)
+        return sum(seen) / len(seen)
+
+    return add
+# %% [check]
+a, b = make_averager(), make_averager()
+assert [a(10), a(20), a(30)] == [10, 15, 20], "Average everything seen so far"
+assert b(4) == 4, "Each averager keeps its own numbers"
+=== collections
+title: Lists, Dicts, Sets and Tuples
+level: beginner
+minutes: 30
+summary: The four built-in containers, what each is fast at, and the collections module.
+goal: Pick a container by the operations you need
+goal: Use Counter, defaultdict and deque
+kp: Dict and set lookups are constant time on average; list membership is linear.
+kp: Dicts keep insertion order.
+kp: deque appends and pops at both ends in constant time.
+qa: Why is `x in my_list` a problem in a loop? || It scans the list each time, turning linear work into quadratic. Use a set.
+qa: What can be a dict key? || Any hashable object: immutable values such as strings, numbers and tuples of those.
+ref: Data structures | https://docs.python.org/3/tutorial/datastructures.html | python.org
+flow: dataset:list|ordered > db:dict|key to value > cache:set|unique > queue:deque|both ends
+> List | setup | Ordered and indexed
+Append and index are fast; inserting at the front and searching are not.
+> Dict | technique | Lookup by key
+The workhorse for counting, grouping and caching.
+> Set | technique | Membership and algebra
+Union, intersection and difference express intent directly.
+> Toolbox | insight | collections
+`Counter`, `defaultdict`, `deque` and `namedtuple` remove most hand-written bookkeeping.
+--- md
+## Choosing
+
+Ask which operation happens most: index by position (list), look up by key (dict), test membership or deduplicate (set), queue (deque), fixed record (tuple).
+
+## Slicing
+
+`items[1:4]`, `items[::-1]` and `items[-3:]` copy the selected part.
+
+## Sorting
+
+`sorted(data, key=...)` returns a new list and is stable, so sort by the secondary key first or return a tuple.
+--- lab
+# %% [lab] 25 | Containers that fit the job
+# %%
+from collections import Counter, defaultdict, deque
+
+words = "to be or not to be".split()
+Counter(words).most_common(2)
+# %%
+by_length = defaultdict(list)
+for w in words:
+    by_length[len(w)].append(w)
+dict(by_length)
+# %%
+window = deque(maxlen=3)
+for n in range(6):
+    window.append(n)
+list(window)
+# %% [task] Group anagrams
+# Write `group_anagrams(words)` returning a list of groups, each a list of words that are anagrams of
+# each other. Keep words in input order, and groups in order of first appearance.
+# %% [starter]
+def group_anagrams(words):
+    return []
+# %% [hint]
+# The sorted letters make a key: `"".join(sorted(word))`.
+# %% [solution]
+def group_anagrams(words):
+    groups = defaultdict(list)
+    for w in words:
+        groups["".join(sorted(w))].append(w)
+    return list(groups.values())
+# %% [check]
+assert group_anagrams(["eat", "tea", "tan", "ate", "nat", "bat"]) == [["eat", "tea", "ate"], ["tan", "nat"], ["bat"]]
+assert group_anagrams([]) == []
+=== comprehensions
+title: Comprehensions
+level: beginner
+minutes: 20
+summary: Build lists, dicts and sets in one readable expression, and know when not to.
+goal: Write comprehensions with filters
+goal: Flatten nested data
+kp: A comprehension is for building a value, not for side effects.
+kp: Generator expressions compute lazily.
+kp: If it needs two conditions and two loops, a plain loop is clearer.
+qa: List comprehension or generator expression? || A list when you need to reuse or index the result; a generator to stream it once, for example inside sum.
+qa: Where does the filter go? || After the for clause; a conditional expression before it chooses between values.
+ref: List comprehensions | https://docs.python.org/3/tutorial/datastructures.html#list-comprehensions | python.org
+flow: dataset:input > service:transform + filter > dataset:output
+> Map | setup | One output per input
+`[price * 1.2 for price in prices]`
+> Filter | technique | Keep some
+`[p for p in prices if p > 10]`
+> Shapes | insight | Dicts, sets, generators
+The same syntax builds `{k: v for …}`, `{x for …}` and lazy `(x for …)`.
+--- md
+## Reading order
+
+The `for` clauses read left to right like nested loops: `[cell for row in grid for cell in row]`.
+
+## Lazy form
+
+`sum(x * x for x in values)` never builds the intermediate list.
+--- lab
+# %% [lab] 15 | Comprehensions
+# %%
+prices = {"pen": 2, "book": 15, "lamp": 30}
+{name: round(p * 1.2, 2) for name, p in prices.items() if p > 5}
+# %%
+grid = [[1, 2], [3, 4], [5]]
+[c for row in grid for c in row], sum(c * c for row in grid for c in row)
+# %% [task] Index by first letter
+# Write `index(words)` returning `{first letter: sorted unique words}`, ignoring empty strings and case.
+# Use comprehensions.
+# %% [starter]
+def index(words):
+    return {}
+# %% [solution]
+def index(words):
+    clean = {w.lower() for w in words if w}
+    return {c: sorted(w for w in clean if w[0] == c) for c in {w[0] for w in clean}}
+# %% [check]
+assert index(["Bee", "ant", "bat", "", "Ant"]) == {"a": ["ant"], "b": ["bat", "bee"]}
+assert index([]) == {}
+=== classes
+title: Classes and Dataclasses
+level: beginner
+minutes: 35
+summary: Objects with state and behaviour, dataclasses, special methods, composition and protocols.
+goal: Model data with dataclasses
+goal: Implement the methods that make objects behave like built-ins
+kp: Use a dataclass for records; write a class when behaviour and invariants matter.
+kp: Special methods such as __len__ and __eq__ plug objects into the language.
+kp: Prefer composition and protocols to deep inheritance.
+qa: What does @dataclass generate? || __init__, __repr__ and __eq__ from the annotated fields, with options for ordering and freezing.
+qa: What is a Protocol? || A structural type: any object with the right methods satisfies it, without inheriting.
+ref: Dataclasses | https://docs.python.org/3/library/dataclasses.html | python.org
+flow: doc:class > service:instance > note:behaviour
+> Record | setup | Dataclasses
+Annotate fields and the boilerplate is written for you.
+> Behaviour | technique | Methods and properties
+Keep the rules that protect the state next to the state.
+> Protocols | insight | Duck typing with types
+Code against what an object can do rather than what it inherits.
+--- md
+## Instances
+
+`self` is the instance. Class attributes are shared by all instances, which surprises people when they are mutable.
+
+## Special methods
+
+`__repr__` for debugging, `__eq__` and `__hash__` together, `__len__` and `__iter__` for containers, `__enter__` and `__exit__` for `with`.
+
+## Composition
+
+Hold another object and delegate to it. It changes more easily than a class hierarchy.
+--- lab
+# %% [lab] 30 | Objects with rules
+# %%
+from dataclasses import dataclass, field
+
+@dataclass(frozen=True)
+class Money:
+    amount: int
+    currency: str = "INR"
+
+Money(5) == Money(5), Money(5)
+# %%
+from typing import Protocol
+
+class Speaker(Protocol):
+    def speak(self) -> str: ...
+
+class Dog:
+    def speak(self):
+        return "woof"
+
+def announce(s: Speaker):
+    return s.speak().upper()
+
+announce(Dog())
+# %% [task] A cart that protects itself
+# Write `Cart` with `add(name, price, qty=1)`, a `total` **property** and `len(cart)` giving the number of
+# units. Adding a quantity below 1 must raise `ValueError`. Adding the same name again increases it.
+# %% [starter]
+class Cart:
+    def add(self, name, price, qty=1):
+        pass
+# %% [solution]
+class Cart:
+    def __init__(self):
+        self._lines = {}
+
+    def add(self, name, price, qty=1):
+        if qty < 1:
+            raise ValueError("qty must be at least 1")
+        _, have = self._lines.get(name, (price, 0))
+        self._lines[name] = (price, have + qty)
+
+    @property
+    def total(self):
+        return sum(p * q for p, q in self._lines.values())
+
+    def __len__(self):
+        return sum(q for _, q in self._lines.values())
+# %% [check]
+c = Cart()
+c.add("pen", 2, 3)
+c.add("pen", 2)
+c.add("book", 15)
+assert c.total == 23 and len(c) == 5, f"total should be 23 and len 5, got {c.total} and {len(c)}"
+try:
+    c.add("x", 1, 0)
+except ValueError:
+    pass
+else:
+    raise AssertionError("A quantity of 0 should raise ValueError")
+assert Cart().total == 0, "Carts must not share state"
+=== errors-and-files
+title: Errors, Context Managers and Files
+level: beginner
+minutes: 30
+summary: Exceptions, try/except/finally, raising your own, with blocks, and reading and writing files.
+goal: Handle only the errors you can do something about
+goal: Read and write text, JSON and CSV
+kp: Catch specific exceptions; a bare except hides bugs.
+kp: with closes resources even when something raises.
+kp: Raise from the original error to keep the cause.
+qa: What belongs in finally? || Cleanup that must happen either way, though a context manager is usually clearer.
+qa: Why is `except Exception: pass` harmful? || It silences programming errors and leaves no trace of what failed.
+ref: Errors and exceptions | https://docs.python.org/3/tutorial/errors.html | python.org
+flow: doc:file > service:parse > note:error path > db:clean data
+> Raise | setup | Signal what went wrong
+An exception travels up until something handles it.
+> Handle | technique | Narrow and purposeful
+Catch the specific type where you can recover or add context.
+> Close | insight | with
+A context manager pairs acquiring with releasing.
+> Files | technique | Text, JSON, CSV
+`open`, `json` and `csv` from the standard library cover most needs.
+--- md
+## Exceptions
+
+`try`, `except SomeError as e`, `else` for the success path, `finally` for cleanup. Define an exception class when callers need to tell your failures apart.
+
+## Files
+
+`with open(path, encoding="utf-8") as f:` then iterate lines for large files instead of reading everything.
+--- lab
+# %% [lab] 25 | Parsing untrustworthy input
+# The sandbox has a writable temporary directory.
+# %%
+import json, csv, pathlib
+
+path = pathlib.Path("/tmp/orders.csv")
+path.write_text("id,qty\nA,2\nB,two\nC,5\n")
+with path.open() as f:
+    rows = list(csv.DictReader(f))
+rows
+# %%
+try:
+    int("two")
+except ValueError as e:
+    print("could not convert:", e)
+# %% [task] Load what is valid, report the rest
+# Write `load(rows)` returning `(total, errors)`: the sum of valid `qty` values and the list of ids whose
+# `qty` is not a whole number.
+# %% [starter]
+def load(rows):
+    return sum(int(r["qty"]) for r in rows), []
+# %% [solution]
+def load(rows):
+    total, errors = 0, []
+    for r in rows:
+        try:
+            total += int(r["qty"])
+        except (ValueError, TypeError):
+            errors.append(r["id"])
+    return total, errors
+# %% [check]
+assert load(rows) == (7, ["B"]), f"expected (7, ['B']), got {load(rows)}"
+assert load([{"id": "Z", "qty": None}]) == (0, ["Z"]), "A missing value is an error too"
+=== modules-typing-testing
+title: Modules, Type Hints and Testing
+level: intermediate
+minutes: 30
+summary: How code is organised into modules, what type hints buy you, and tests that pin behaviour.
+goal: Annotate a function usefully
+goal: Write tests that cover edges
+kp: Type hints document and are checked by tools, not at run time.
+kp: if __name__ == "__main__" separates running from importing.
+kp: Test behaviour at the boundaries: empty, one, many, invalid.
+qa: Do type hints change execution? || No, unless a library such as pydantic reads them to validate.
+qa: What makes a test useful? || It fails when behaviour changes and says why, and does not depend on implementation details.
+ref: typing | https://docs.python.org/3/library/typing.html | python.org
+flow: doc:module > service:function|typed > note:tests
+> Modules | setup | Files are namespaces
+Import names explicitly and keep import time side-effect free.
+> Types | technique | Say what goes in and out
+`def pick(xs: list[str], k: int = 1) -> list[str]:`
+> Tests | insight | Examples that run
+`assert` statements in test functions; in projects, a runner such as pytest collects them.
+--- md
+## Organising
+
+A module is a file; a package is a directory of modules. Keep one idea per module and depend in one direction.
+
+## Types
+
+`list[int]`, `dict[str, float]`, `int | None`, `Callable`, `TypedDict` and `Protocol` cover most cases. A checker such as mypy or pyright reads them.
+
+## Tests
+
+Arrange, act, assert. One behaviour per test, named after it.
+--- lab
+# %% [lab] 25 | Hints and tests
+# %%
+def clamp(value: float, low: float, high: float) -> float:
+    return max(low, min(high, value))
+
+clamp.__annotations__
+# %%
+def test_clamp():
+    assert clamp(5, 0, 3) == 3
+    assert clamp(-1, 0, 3) == 0
+    assert clamp(2, 0, 3) == 2
+
+test_clamp()
+print("ok")
+# %% [task] Make the tests pass
+# Write `chunks(items: list, size: int) -> list[list]` splitting a list into pieces of `size` (the last may
+# be shorter). A size below 1 raises `ValueError`.
+# %% [starter]
+def chunks(items: list, size: int) -> list[list]:
+    return [items]
+# %% [solution]
+def chunks(items: list, size: int) -> list[list]:
+    if size < 1:
+        raise ValueError("size must be positive")
+    return [items[i:i + size] for i in range(0, len(items), size)]
+# %% [check]
+assert chunks([1, 2, 3, 4, 5], 2) == [[1, 2], [3, 4], [5]]
+assert chunks([], 3) == [], "No items means no chunks"
+try:
+    chunks([1], 0)
+except ValueError:
+    pass
+else:
+    raise AssertionError("size 0 should raise ValueError")
