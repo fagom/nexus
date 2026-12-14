@@ -27,7 +27,9 @@ PIDFILE="$STATE/nexus.pid"
 LOG="$LOGS/nexus.log"
 PORT="${NEXUS_PORT:-8200}"
 URL="http://127.0.0.1:$PORT"
-SUPABASE_EXCLUDE="realtime,storage-api,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit"
+SUPABASE_EXCLUDE="realtime,storage-api,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit,studio,postgres-meta"
+# Ports published on this Docker network are reachable from this computer only, not from the network.
+DB_NETWORK="nexus_localhost"
 
 mkdir -p "$STATE" "$LOGS"
 
@@ -151,12 +153,8 @@ prepare() {
   cmd_hooks
 
   cd "$ROOT"
-  if ! supabase status >/dev/null 2>&1; then
-    say "Starting the local database…"
-    supabase start -x "$SUPABASE_EXCLUDE" >/dev/null
-  fi
-  say "Applying database migrations…"
-  supabase migration up 2>&1 | grep -E "Applying|up to date" | sed 's/^/  /' || true
+  start_database
+  apply_migrations
 
   say "Syncing Python dependencies…"
   (cd "$API" && uv sync --quiet)
@@ -176,6 +174,33 @@ prepare() {
   if ! cli runtimes --check >/dev/null 2>&1; then
     warn "Some code runtimes aren't downloaded yet. Run ./nexus runtimes once (about 1 GB)."
   fi
+}
+
+exposed() { docker port "$1" 2>/dev/null | grep -Eq '0\.0\.0\.0|\[::\]'; }
+
+# The Supabase CLI publishes on every interface with default passwords, so give it a network that does not.
+start_database() {
+  docker network inspect "$DB_NETWORK" >/dev/null 2>&1 ||
+    docker network create -o com.docker.network.bridge.host_binding_ipv4=127.0.0.1 "$DB_NETWORK" >/dev/null
+  if exposed supabase_db_nexus; then
+    say "Restarting the database so that it listens on this computer only (data is kept)…"
+    supabase stop >/dev/null
+  fi
+  if ! supabase status >/dev/null 2>&1; then
+    say "Starting the local database…"
+    local out # shown only on failure: the CLI also prints a notice about open ports that does not apply here
+    out="$(supabase start -x "$SUPABASE_EXCLUDE" --network-id "$DB_NETWORK" 2>&1)" || die "The database did not start:\n$out"
+  fi
+  if exposed supabase_db_nexus; then
+    warn "The database is still reachable from the network. Block ports 57320-57329 with a firewall."
+  fi
+}
+
+apply_migrations() {
+  local out
+  say "Applying database migrations…"
+  out="$(supabase migration up 2>&1)" || die "A database migration failed, so Nexus was not started:\n$out"
+  printf '%s\n' "$out" | grep -E "Applying|up to date" | sed 's/^/  /' || true
 }
 
 serve_cmd() {
