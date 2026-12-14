@@ -9,6 +9,10 @@ minor release may need manual upgrade steps; [UPGRADING.md](UPGRADING.md) lists 
 ### Added
 
 - `deploy/`: scripts for running Nexus on an Ubuntu server behind nginx with HTTPS.
+- **Animations:** 125 lessons have a short captioned animation, under **Watch** beside the step diagram,
+  with pause, scrub and speed controls. They follow the light or dark theme and have no sound.
+- **A longer explanation beside every diagram step**, in all 321 lessons.
+- Longer write-ups for the DSA and Java lessons, at 800 words or more.
 
 ### Fixed
 
@@ -19,6 +23,8 @@ minor release may need manual upgrade steps; [UPGRADING.md](UPGRADING.md) lists 
 ### Changed
 
 - Code sandboxes now have low CPU priority and are stopped first when memory runs out.
+- The web app has a new dependency, `@hyperframes/player` (Apache 2.0), so run `pnpm install` as in
+  [UPGRADING.md](UPGRADING.md).
 
 ## [0.2.0] - 2026-12-14
 
