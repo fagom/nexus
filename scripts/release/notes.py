@@ -17,9 +17,14 @@ def section(text: str, heading: str, level: int) -> str:
     found = re.search(rf"^{'#' * level} {re.escape(heading)}(?![\d.]).*\n", text, re.M)
     if not found:
         return ""
-    rest = text[found.end():]
-    end = re.search(rf"^#{{1,{level}}} ", rest, re.M)
-    return rest[: end.start() if end else len(rest)].strip()
+    body, fenced = [], False
+    for line in text[found.end():].splitlines():
+        if line.startswith("```"):
+            fenced = not fenced
+        elif not fenced and re.match(rf"#{{1,{level}}} ", line):  # a "# comment" in a code block is not a heading
+            break
+        body.append(line)
+    return "\n".join(body).strip()
 
 
 def main() -> None:
@@ -37,13 +42,15 @@ def main() -> None:
         sys.exit(f"CHANGELOG.md has no entry for [{version}]")
     upgrading = read("UPGRADING.md")
     steps = section(upgrading, "Every upgrade", 2)
-    if not steps:
-        sys.exit("UPGRADING.md has no 'Every upgrade' section")
+    back = section(upgrading, "Going back", 2)
+    if not steps or not back:
+        sys.exit("UPGRADING.md needs an 'Every upgrade' and a 'Going back' section")
     print(f"{changes}\n\n## Upgrading\n")
     note = section(upgrading, version, 3)
     if note:
         print(f"### Notes for {version}\n\n{note}\n\n### Steps\n")
-    print(steps.replace("vX.Y.Z", f"v{version}").replace("[changelog](CHANGELOG.md)", "changelog"))
+    print(steps.replace(" (replace X.Y.Z)", "").replace("vX.Y.Z", f"v{version}").replace("[changelog](CHANGELOG.md)", "changelog"))
+    print(f"\n### Going back\n\n{back}")
 
 
 if __name__ == "__main__":
