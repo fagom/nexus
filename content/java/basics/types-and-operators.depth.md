@@ -7,3 +7,28 @@
 **Why can a `long` counter still be wrong?** Overflow is not the only issue: unsynchronised updates from several threads lose increments.
 
 **When does the compiler widen silently and lose data?** `long` to `double` compiles without a cast and cannot hold every `long` exactly, which corrupts large identifiers.
+
+## A worked example
+
+```java
+Integer a = 127, b = 127, c = 128, d = 128;
+a == b      // true
+c == d      // false
+c.equals(d) // true
+```
+
+Boxed values from -128 to 127 are cached and shared, so identity happens to match; larger ones are separate objects. The same code appears to work with small test data and fails in production. Always compare boxed values with `equals`.
+
+A second trap: `long ms = 30 * 24 * 60 * 60 * 1000;` multiplies `int` values, overflows, and only then widens to `long`, giving a negative number. Write `30L * 24 * ...` so the arithmetic is done in `long`.
+
+## Common mistakes
+
+- Unboxing a `null` `Integer`, for example the result of `map.get` for a missing key, throws `NullPointerException`. Use `getOrDefault`.
+- Using `double` or `float` for money.
+- Assuming `%` is never negative: `-7 % 3` is `-1`. Use `Math.floorMod` for bucket indexes.
+- Casting a large `long` to `int`, which silently drops the high bits. `Math.toIntExact` throws instead.
+- Confusing `&&`, which skips the right side, with `&`, which evaluates both.
+
+## What interviewers probe
+
+Expect primitive versus reference, stack versus heap, what `final` means for a reference (the variable cannot be reassigned, the object can still change), and overflow in a binary search. Mentioning overflow before being asked, when you compute a midpoint or a running sum, is a cheap way to show care.
