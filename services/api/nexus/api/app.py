@@ -16,7 +16,7 @@ from nexus.api import account, code, interviews, labs, learn, plan
 from nexus.api.auth import auth_from_settings, auth_router, require_session
 from nexus.db import get_engine, psycopg_dsn
 from nexus.runner import Runner
-from nexus.settings import get_settings
+from nexus.settings import ROOT, get_settings
 
 mimetypes.add_type("text/javascript", ".js")
 log = logging.getLogger("nexus")
@@ -43,7 +43,7 @@ def create_app(engine: Engine | None = None, *, auth="settings", checkpointer=No
         if pool is not None:
             await pool.close()
 
-    app = FastAPI(title="Nexus", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="Nexus", version=(ROOT / "VERSION").read_text().strip(), lifespan=lifespan)
     app.state.engine = engine or get_engine()
     app.state.auth = auth_from_settings(settings, app.state.engine) if auth == "settings" else auth
     app.state.checkpointer = checkpointer

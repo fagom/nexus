@@ -1,11 +1,11 @@
-# Nexus: interview preparation for system design, AI, DSA and Python
+# Nexus: interview preparation for system design, AI, DSA, Python and Java
 
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 [![Conventional Commits](https://img.shields.io/badge/commits-conventional-fe5196.svg)](https://www.conventionalcommits.org)
 
 Nexus is an open-source, self-hosted **interview preparation hub** for software engineers, from junior to
-principal level. It puts visual lessons, coding practice with a sandboxed judge, runnable Python and AI
-labs, a study planner and AI mock interviews in one app that runs on your own machine.
+principal level. It puts visual lessons, coding practice with a sandboxed judge, runnable Python, Java and
+AI labs, a study planner and AI mock interviews in one app that runs on your own machine.
 
 **[Website](https://fagom.github.io/nexus/)** ·
 **[Documentation](https://fagom.github.io/nexus/documentation.html)** ·
@@ -18,10 +18,10 @@ labs, a study planner and AI mock interviews in one app that runs on your own ma
 
 | | |
 |---|---|
-| **268 lessons** | System design (84), AI system design (76), low-level design (22), data structures and algorithms (45), Python (41). Each is a step-through diagram with a written explanation and interview questions. |
+| **321 lessons** | System design (84), AI system design (76), Java (53), data structures and algorithms (45), Python (41), low-level design (22). Each is a step-through diagram with a written explanation (trade-offs, failure modes, production concerns) and interview questions. |
 | **164 coding problems** | Solve in Python, Go or Java. Tests run in throwaway Docker containers with no network. |
-| **129 hands-on labs** | Runnable cells and auto-checked tasks: NumPy, pandas, scikit-learn, LangChain, LangGraph, Deep Agents, and a practical for every AI system design lesson. |
-| **Study planner** | Your dates and hours become a day-by-day calendar with spaced reviews, `.ics` export and rebalancing. |
+| **182 hands-on labs** | Runnable cells and 332 auto-checked tasks: Java up to Spring Boot, NumPy, pandas, scikit-learn, LangChain, LangGraph, Deep Agents, and a practical for every AI system design lesson. |
+| **Study planner** | Your dates and hours become a day-by-day calendar with spaced reviews, `.ics` export and rebalancing. Or make an open-ended plan: no end date, so many days a week, until you have covered what you chose. |
 | **Mock interviews** | An AI interviewer for system design and AI system design, graded against a rubric (needs an Anthropic or OpenAI API key). |
 | **Observability** | Optional self-hosted [Langfuse](https://langfuse.com) to see traces of your agents and of Nexus's own AI calls. |
 
@@ -75,7 +75,7 @@ Everything else works without a key. Calls made with your key are billed by the 
 ## Using Nexus
 
 1. **Onboarding:** pick your level, interview date, study days and focus areas.
-2. **Study plan:** create a plan and work through "Today" on the dashboard. Missed days? Press *Rebalance*.
+2. **Study plan:** create a plan (with a date, or *Custom, no end date*) and work through "Today" on the dashboard. Missed days? Press *Rebalance*.
 3. **Learn:** step through lessons with the arrow keys, then answer the interview questions.
 4. **Practise:** solve problems, run the labs, and take mock interviews.
 5. **Review:** reviews come back after 3, 10 and 30 days. Keep notes, snippets and bookmarks as you go.
@@ -92,6 +92,11 @@ Everything else works without a key. Calls made with your key are billed by the 
 | `./nexus observability up` / `down` | Start or stop Langfuse |
 | `./nexus reset-password` | Set a new sign-in password |
 | `./nexus hooks` | Check commit messages on your clone |
+
+## Releases and upgrading
+
+Releases are on [GitHub](https://github.com/fagom/nexus/releases), with what changed in
+[CHANGELOG.md](CHANGELOG.md). To move to a newer one, follow [UPGRADING.md](UPGRADING.md).
 
 ## Local development
 
@@ -112,9 +117,14 @@ Everything else works without a key. Calls made with your key are billed by the 
 
 ## Security
 
-Nexus is built to run on your own computer. It listens on `127.0.0.1` only, and code you run goes into a
-container with no network and limited memory, CPU and processes. It has a single account and has **not**
-been hardened as a public, multi-user service; do not expose it to the internet as it is.
+Nexus is built to run on your own computer. The app, and the database that `./nexus` starts, listen on
+`127.0.0.1` only. Start the database with `./nexus`: a plain `supabase start` publishes it on every network
+interface with default passwords. Code you run goes into a container with no network and limited memory,
+CPU and processes.
+
+Nexus has a single account and has **not** been hardened as a public, multi-user service. On a server,
+keep a firewall that allows only SSH and HTTPS, create your account before making the app reachable (the
+first visitor becomes the administrator), and put an HTTPS proxy or a private network in front of it.
 
 ## Contributing
 

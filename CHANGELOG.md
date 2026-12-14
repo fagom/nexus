@@ -1,0 +1,42 @@
+# Changelog
+
+All notable changes to Nexus. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
+and versions follow [Semantic Versioning](https://semver.org/). While the version starts with `0.`, a
+minor release may need manual upgrade steps; [UPGRADING.md](UPGRADING.md) lists them.
+
+## [Unreleased]
+
+## [0.2.0] - 2026-12-14
+
+### Added
+
+- **Java track:** 53 lessons in 10 modules, from syntax through the JVM and Spring Boot to how large
+  systems use it, each with a runnable lab. Spring labs run without network access against an in-memory
+  database.
+- **Open-ended study plan:** no end date; pick your days per week and the tracks, and the plan shows a
+  projected finish date.
+- **Depth for every lesson:** trade-offs, failure modes and production concerns, or real costs and uses
+  for data structures and algorithms.
+- A harder task in every Python and AI lab: bad input, a failure to handle or a scale limit.
+- `verify-links` command to check that linked sources still resolve.
+- Versioned releases, this changelog and upgrade instructions.
+
+### Changed
+
+- Study plans that have an end date spread the Java modules over their phases, as they do Python.
+
+### Fixed
+
+- Code in the "Python 3.13 + data & AI" playground is highlighted again.
+- A failed database migration now stops `./nexus start` instead of being ignored.
+
+### Security
+
+- The local database and its API gateway were reachable from the network with default passwords. They now
+  listen on `127.0.0.1` only, and Supabase Studio is no longer started. Upgrade if you run Nexus on a
+  shared network or a server.
+
+## [0.1.0] - 2026-12-14
+
+First public version: system design, AI system design, low-level design, DSA and Python lessons, coding
+problems with a sandboxed judge, Python and AI labs, a study planner and AI mock interviews.
