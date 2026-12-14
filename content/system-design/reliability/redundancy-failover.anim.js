@@ -1,0 +1,23 @@
+anim("Redundancy and failover", (a) => {
+  const users = a.box(130, 290, { label: "users", color: "slate", w: 160 });
+  const vip = a.box(440, 290, { label: "virtual IP", color: "orange", w: 200 });
+  const pri = a.box(850, 160, { label: "primary", color: "green", w: 220, h: 100 });
+  const sby = a.box(850, 430, { label: "standby", color: "teal", w: 220, h: 100 });
+  const beat = a.text(1120, 290, "heartbeat ♥", { size: 26, color: "res" });
+  const up = a.text(440, 440, "", { size: 30, mono: true });
+  a.say("One server is a **single point of failure**. Keep a second one ready.");
+  a.show([users, vip, pri, sby]); const l1 = a.link(users, vip), l2 = a.link(vip, pri), l3 = a.link(vip, sby, { dashed: true });
+  a.show([l1, l2, l3]);
+  a.say("The standby copies the primary's data and watches its **heartbeat**.");
+  a.show(beat); a.send(pri, sby, { color: "data" }); a.pulse(beat);
+  a.send(users, vip); a.send(vip, pri); a.show(up);
+  a.say("The primary dies. Several missed heartbeats in a row confirm it, not just one.");
+  a.all(() => { a.paint(pri, "rose"); a.dim(pri); }); a.set(beat, "✗ ✗ ✗", { color: "err" }); a.set(up, "errors…", { color: "err" }); a.wait(1);
+  a.say("The standby is **promoted** and the address now points to it. Users barely notice.");
+  a.paint(sby, "green"); a.paint(l3, "res"); a.send(users, vip); a.send(vip, sby, { color: "res" }); a.set(up, "back in 20 s", { color: "res" });
+  a.say("The danger: a primary that was only slow comes back, and **two** nodes think they are in charge.");
+  a.dim(pri, { to: 1 }); a.set(beat, "split brain?", { color: "ping" });
+  a.say("Require a **majority** to promote, and fence off the old primary so it cannot write.");
+  a.dim(pri); a.hide(l2);
+  a.say("**Active-active** uses both all the time, so failover is just sending more traffic to the survivor.");
+});

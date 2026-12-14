@@ -1,0 +1,24 @@
+anim("Leases and fencing tokens", (a) => {
+  const lock = a.box(640, 110, { label: "lock service", color: "orange", w: 230 });
+  const w1 = a.box(220, 280, { label: "worker 1", color: "blue", w: 180 });
+  const w2 = a.box(1060, 280, { label: "worker 2", color: "teal", w: 180 });
+  const store = a.box(640, 450, { label: "storage", sub: "last token: 0", shape: "db", color: "violet", w: 250, h: 120 });
+  const last = { g: store.g, label: store.g.querySelectorAll("text")[1] };
+  const s1 = a.text(220, 370, "", { size: 24, mono: true }), s2 = a.text(1060, 370, "", { size: 24, mono: true });
+  a.say("Only **one** worker may write at a time. It takes a lock with an expiry, called a **lease**.");
+  a.show([lock, w1, w2, store, s1, s2]);
+  a.send(w1, lock, { label: "acquire" }); a.send(lock, w1, { color: "res", label: "token 33" });
+  a.set(s1, "holds lease, token 33", { color: "res" });
+  a.say("Worker 1 **pauses**: a long garbage collection, or a network stall. It does not notice time passing.");
+  a.all(() => { a.dim(w1, { to: 0.45 }); a.set(s1, "paused…", { color: "ping" }); });
+  a.say("The lease **expires**, so worker 2 is granted the lock, with a higher token.");
+  a.send(w2, lock, { color: "ping", label: "acquire" }); a.send(lock, w2, { color: "res", label: "token 34" });
+  a.set(s2, "holds lease, token 34", { color: "res" });
+  a.send(w2, store, { color: "data", label: "write #34" }); a.set(last, "last token: 34");
+  a.say("Worker 1 wakes up, **still believing** it holds the lock, and writes.");
+  a.dim(w1, { to: 1 }); a.set(s1, "thinks it holds it", { color: "err" });
+  a.send(w1, store, { color: "err", label: "write #33" });
+  a.say("The storage checks the **fencing token**: 33 is older than 34, so the write is **rejected**.");
+  a.send(store, w1, { color: "err", label: "rejected" }); a.pulse(store);
+  a.say("A lease alone cannot guarantee safety. The **resource itself** must refuse stale holders.");
+});

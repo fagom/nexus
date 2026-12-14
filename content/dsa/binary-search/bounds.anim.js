@@ -1,0 +1,23 @@
+anim("Binary search: first position", (a) => {
+  const v = [1, 3, 7, 7, 7, 9];
+  const t = a.text(640, 90, "first position of 7", { size: 34, weight: 700 });
+  const c = a.cells(340, 250, v, { w: 104, h: 84, gap: 16, size: 32, index: true });
+  const X = (i) => 340 + i * 120;
+  const lo = a.dot(X(0), 165, { color: "res", r: 14, label: "lo" });
+  const hi = a.dot(X(6), 165, { color: "rose", r: 14, label: "hi" });
+  const mid = a.dot(X(3), 390, { color: "ping", r: 14, label: "mid", dy: 34 });
+  const note = a.text(640, 500, "", { size: 32, mono: true, weight: 700 });
+  a.say("Plain binary search may land on **any** of the three 7s. We want the first.");
+  a.show(t); a.show(c);
+  a.say("Keep a range where the answer can be: **lo** included, **hi** just past the end.");
+  a.show([lo, hi, note]);
+  a.say("mid holds 7. It might be the answer, but an earlier one may exist, so **hi = mid**.");
+  a.show(mid); a.set(note, "a[3] = 7 ≥ 7 → hi = 3"); a.move(hi, X(3), 165); a.dim(c.slice(4));
+  a.say("mid now holds 3, which is too small. Everything up to it is ruled out: **lo = mid + 1**.");
+  a.move(mid, X(1), 390); a.set(note, "a[1] = 3 < 7 → lo = 2"); a.move(lo, X(2), 165); a.dim(c.slice(0, 2));
+  a.say("mid holds 7 again, so hi moves to it.");
+  a.move(mid, X(2), 390); a.set(note, "a[2] = 7 ≥ 7 → hi = 2"); a.move(hi, X(2) + 26, 165); a.move(lo, X(2) - 26, 165);
+  a.say("lo meets hi at index **2**: the first 7. Each step halved the range, so O(log n).");
+  a.hide(mid); a.paint(c[2], "green"); a.set(note, "answer: index 2", { color: "res" });
+  a.say("Change **≥** to **>** and the same loop finds the first value after the 7s.");
+});

@@ -1,0 +1,23 @@
+anim("Trending: top-K with a sketch", (a) => {
+  const grid = a.grid(420, 200, [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0]], { w: 90, h: 66 });
+  const names = [0, 1, 2].map((r) => a.text(330, 200 + r * 72, `hash ${r + 1}`, { size: 24, color: "muted" }));
+  const tag = a.box(130, 270, { label: "#cricket", color: "blue", w: 180 });
+  const out = a.text(640, 450, "", { size: 34, mono: true, weight: 700 });
+  const top = a.text(1070, 270, "", { size: 26, mono: true });
+  a.say("Which hashtags are trending among **billions** of events? One exact counter per tag costs too much memory.");
+  a.show(tag);
+  a.say("A **count-min sketch** is a small fixed grid: a few rows, each with its own hash function.");
+  a.show(names); a.show(grid.flat(), { stagger: 0.02 }); a.show(out);
+  a.say("For each event, every row adds one to the cell its hash picks.");
+  const cols = [1, 3, 0];
+  cols.forEach((c, r) => { a.send(tag, grid[r][c], { dur: 0.5 }); a.set(grid[r][c], "1"); a.paint(grid[r][c], "blue"); });
+  cols.forEach((c, r) => a.set(grid[r][c], "41"));
+  a.say("Other tags sometimes land in the same cell, which **inflates** that count.");
+  a.set(grid[1][3], "57"); a.paint(grid[1][3], "rose");
+  a.say("So the estimate is the **smallest** of the row values. It can be too high, never too low.");
+  a.paint([grid[0][1], grid[2][0]], "green"); a.set(out, "estimate = min(41, 57, 41) = 41", { color: "res" });
+  a.say("Keep a small **heap** of the current top K alongside, and reset the sketch each time window.");
+  a.show(top); a.set(top, "top: #cricket 41");
+  a.say("Trending means **rising fast**, so compare each window with the usual rate, not just the raw count.");
+  a.pulse(top);
+});

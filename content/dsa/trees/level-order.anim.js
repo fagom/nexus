@@ -1,0 +1,23 @@
+anim("Level-order traversal", (a) => {
+  const P = { 1: [420, 110], 2: [260, 240], 3: [580, 240], 4: [180, 370], 5: [340, 370], 6: [660, 370] };
+  const n = {};
+  Object.entries(P).forEach(([k, [x, y]]) => (n[k] = a.box(x, y, { label: k, shape: "circle", w: 76, color: "slate", size: 28 })));
+  const l = [[1, 2], [1, 3], [2, 4], [2, 5], [3, 6]].map(([i, j]) => a.link(n[i], n[j], { arrow: false }));
+  const q = a.text(1010, 130, "queue", { size: 28, color: "muted" });
+  const qv = a.text(1010, 190, "", { size: 40, mono: true, weight: 700 });
+  const out = a.text(640, 500, "", { size: 36, mono: true, weight: 700 });
+  const visit = (k, queue, seen) => { a.paint(n[k], "green", { dur: 0.3 }); a.pulse(n[k], { dur: 0.5 }); a.all(() => { a.set(qv, queue || "empty"); a.set(out, seen); }); };
+  a.say("Visit a tree **level by level**: the root, then its children, then theirs.");
+  a.show(Object.values(n)); a.show(l);
+  a.say("A **queue** does it: first in, first out. Start with the root.");
+  a.show([q, qv, out]); a.set(qv, "1");
+  a.say("Take the front node and add its **children** to the back.");
+  visit(1, "2 3", "[1]");
+  a.say("Everything already in the queue belongs to the **current level**. Note its size to separate levels.");
+  visit(2, "3 4 5", "[1] [2");
+  visit(3, "4 5 6", "[1] [2 3]");
+  a.say("Now the third level comes out, left to right.");
+  visit(4, "5 6", "[1] [2 3] [4"); visit(5, "6", "[1] [2 3] [4 5"); visit(6, "", "[1] [2 3] [4 5 6]");
+  a.say("This is breadth-first search. It also finds the **shallowest** node that matches, soonest.");
+  a.say("Memory holds up to a whole level, which in a wide tree is about half the nodes.");
+});

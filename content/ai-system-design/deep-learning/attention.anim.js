@@ -1,0 +1,23 @@
+anim("Attention", (a) => {
+  const words = ["The", "cat", "sat", "because", "it", "was", "tired"];
+  const w = words.map((t, i) => a.box(160 + i * 160, 330, { label: t, color: "slate", w: 138, h: 76 }));
+  const weight = words.map((_, i) => a.text(160 + i * 160, 410, "", { size: 24, mono: true }));
+  const bars = words.map((_, i) => a.bar(100 + i * 160, 450, 120, { value: 0, h: 18, color: "res" }));
+  const q = a.text(640, 120, "", { size: 34, weight: 700 });
+  a.say("To understand **it**, a model has to work out which earlier word it refers to.");
+  a.show(w); a.paint(w[4], "violet"); a.show(q);
+  a.say("Attention lets every word **look at** the others. “it” forms a **query**: what am I referring to?");
+  a.set(q, "query from “it”");
+  a.say("Each word offers a **key**. The query is compared with every key to give a score.");
+  a.show(bars); a.all(() => [0, 1, 2, 3, 5, 6].forEach((i) => a.send(w[4], w[i], { color: "data", dur: 1.2 })));
+  a.say("The scores are turned into **weights that add up to 1**. “cat” gets the most.");
+  const vals = [0.03, 0.62, 0.08, 0.02, 0.1, 0.03, 0.12];
+  a.show(weight); a.all(() => vals.forEach((v, i) => { a.set(weight[i], v.toFixed(2)); a.grow(bars[i], v); }));
+  a.paint(w[1], "green");
+  a.say("The new meaning of “it” is the weighted mix of each word's **value**: mostly cat.");
+  a.send(w[1], w[4], { color: "res", label: "62%", dur: 1.5 }); a.pulse(w[4]);
+  a.say("Many **heads** do this side by side, each learning a different kind of relation, layer after layer.");
+  a.set(q, "8, 16 or more heads in parallel");
+  a.say("Every word looks at every word, so the cost grows with the **square** of the length.");
+  a.pulse(w);
+});

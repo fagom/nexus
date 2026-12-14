@@ -1,0 +1,24 @@
+anim("Load balancing", (a) => {
+  const src = a.box(120, 290, { label: "requests", color: "blue", w: 170 });
+  const lb = a.box(440, 290, { label: "load balancer", color: "orange", w: 220, h: 100 });
+  const sv = [0, 1, 2].map((i) => a.box(940, 140 + i * 150, { label: `server ${i + 1}`, color: "green", w: 210 }));
+  const load = [0, 1, 2].map((i) => a.bar(1070, 140 + i * 150, 160, { value: 0.1, h: 26 }));
+  const name = a.text(440, 440, "", { size: 30, weight: 800 });
+  a.say("A **load balancer** spreads requests over identical servers, so you can add more of them.");
+  a.show([src, lb, ...sv, ...load, name]); a.show(a.link(src, lb)); const l = sv.map((s) => a.link(lb, s)); a.show(l);
+  const to = (i, c = "req") => { a.send(src, lb, { color: c, dur: 0.35 }); a.send(lb, sv[i], { color: c, dur: 0.35 }); };
+  a.set(name, "round robin");
+  a.say("**Round robin** takes turns. Fine when every request costs about the same.");
+  [0, 1, 2, 0, 1, 2].forEach((i) => to(i));
+  a.all(() => load.forEach((b) => a.grow(b, 0.4)));
+  a.say("But one request is very slow, and taking turns keeps piling work onto the busy server.");
+  to(1, "ping"); a.grow(load[1], 0.95); a.paint(load[1], "err"); [0, 1, 2].forEach((i) => to(i));
+  a.set(name, "least connections");
+  a.say("**Least connections** sends each request to whoever has the least in progress right now.");
+  [0, 2, 0, 2].forEach((i) => to(i)); a.all(() => { a.grow(load[0], 0.6); a.grow(load[2], 0.6); a.grow(load[1], 0.6); }); a.paint(load[1], "req");
+  a.say("**Health checks** remove a failed server, and traffic flows to the rest.");
+  a.all(() => { a.paint(sv[2], "rose"); a.dim(sv[2]); a.hide(l[2]); a.grow(load[2], 0); });
+  [0, 1, 0, 1].forEach((i) => to(i));
+  a.say("Run **two** balancers, or the balancer itself becomes the single point of failure.");
+  a.pulse(lb);
+});

@@ -1,0 +1,24 @@
+anim("Typeahead suggestions", (a) => {
+  const typed = a.text(300, 100, "search: ", { size: 34, weight: 700, anchor: "start" });
+  const at = (x, y, s, w = 96) => a.box(x, y, { label: s, shape: "circle", w, color: "slate", size: 24 });
+  const root = at(640, 100, "·", 60), c = at(640, 210, "c", 76), ca = at(470, 330, "ca"), co = at(830, 330, "co");
+  const car = at(370, 460, "car"), cat = at(570, 460, "cat"), cow = at(830, 460, "cow");
+  const edges = [[root, c], [c, ca], [c, co], [ca, car], [ca, cat], [co, cow]].map(([p, q]) => a.link(p, q, { arrow: false }));
+  const top = [0, 1, 2].map((i) => a.text(1010, 250 + i * 46, ["cat videos", "car rental", "cow facts"][i], { size: 28, anchor: "start" }));
+  a.say("Suggestions must appear while you type, within about **100 ms**. Scanning every past query is far too slow.");
+  a.show([root, c, ca, co, car, cat, cow]);
+  a.show(edges);
+  a.say("A **trie** stores queries letter by letter, so all words with a prefix sit under one node.");
+  a.set(typed, "search: c");
+  a.paint(c, "violet"); a.pulse(c);
+  a.say("The trick: each node also keeps its **top results, computed in advance**.");
+  a.show(top, { stagger: 0.15 });
+  a.say("Typing **ca** just walks one step and reads the stored list. No searching, no sorting.");
+  a.set(typed, "search: ca");
+  a.paint(ca, "violet"); a.pulse(ca);
+  a.all(() => { a.set(top[1], "car rental"); a.set(top[2], "card games"); });
+  a.say("The lists are rebuilt **offline** from query logs, so fresh trends arrive with some delay.");
+  a.paint([car, cat], "green");
+  a.say("Cache popular prefixes at the edge, and wait a few milliseconds between keystrokes before asking.");
+  a.paint(top[0], "res");
+});

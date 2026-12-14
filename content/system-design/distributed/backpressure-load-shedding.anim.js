@@ -1,0 +1,27 @@
+anim("Backpressure and load shedding", (a) => {
+  const users = a.box(130, 270, { label: "requests", color: "blue", w: 180 });
+  const gate = a.box(470, 270, { label: "server", color: "green", w: 180, h: 110 });
+  const queue = a.bar(640, 270, 300, { color: "req", value: 0.1, h: 50 });
+  const db = a.box(1120, 270, { label: "database", shape: "db", color: "violet", w: 190, h: 120 });
+  const qt = a.text(790, 200, "queue", { size: 24, color: "muted" });
+  const lat = a.text(790, 340, "latency 50 ms", { size: 28, mono: true });
+  a.say("Requests arrive, wait in a queue, and are served. While arrivals are below capacity, the queue stays short.");
+  a.show([users, gate, queue, db, qt, lat]);
+  a.show(a.link(users, gate));
+  a.send(users, gate); a.send(gate, db, { color: "data" });
+  a.say("Traffic exceeds capacity. The queue **grows without limit**, and so does waiting time.");
+  for (let i = 0; i < 4; i++) a.send(users, gate, { color: "ping", dur: 0.35 });
+  a.grow(queue, 1, { dur: 2 }); a.paint(queue, "err"); a.set(lat, "latency 30 s", { color: "err" });
+  a.say("Clients give up and **retry**, adding more load. The server now works on requests nobody is waiting for.");
+  for (let i = 0; i < 5; i++) a.send(users, gate, { color: "err", label: "retry", dur: 0.35 });
+  a.paint(gate, "rose");
+  a.say("**Load shedding**: cap the queue and reject the excess **early and cheaply** with a 429 or 503.");
+  a.grow(queue, 0.3); a.paint(queue, "req"); a.paint(gate, "green");
+  a.send(users, gate, { color: "ping" }); a.send(gate, users, { color: "err", label: "429" });
+  a.set(lat, "latency 80 ms", { color: "res" });
+  a.say("**Backpressure** goes further: tell the producer to slow down, so the pressure never builds.");
+  a.send(gate, users, { color: "ping", label: "slow down", dur: 1.6 });
+  a.send(users, gate); a.send(gate, db, { color: "res" });
+  a.say("Shed the least important work first: keep checkout, drop recommendations.");
+  a.pulse(gate);
+});

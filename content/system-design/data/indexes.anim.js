@@ -1,0 +1,27 @@
+anim("Database indexes", (a) => {
+  const rows = a.cells(196, 470, [42, 7, 93, 18, 61, 5, 77, 30, 55, 12], { w: 80, h: 64, gap: 12, size: 26 });
+  const head = a.text(100, 470, "table", { size: 24, color: "muted" });
+  a.say("The table stores rows in no useful order. To find **id 55** without an index, check them one by one.");
+  a.show(head);
+  a.show(rows);
+  rows.slice(0, 9).forEach((r, i) => { a.paint(r, i === 8 ? "green" : "yellow", { dur: 0.2 }); if (i < 8) a.paint(r, "card", { dur: 0.1 }); });
+  a.say("That is a **full table scan**: with 100 million rows it reads all of them.");
+  a.paint(rows[8], "card");
+  const root = a.box(640, 110, { label: "30 | 61", color: "violet", w: 160, h: 62 });
+  const mids = [["7 | 18", 300], ["42 | 55", 640], ["77", 980]].map(([s, x]) => a.box(x, 250, { label: s, color: "blue", w: 160, h: 62 }));
+  const links = mids.map((m) => a.link(root, m));
+  const note = a.text(1160, 250, "B-tree index", { size: 22, color: "muted" });
+  a.say("An **index** is a second, sorted structure: usually a **B-tree** that points to the rows.");
+  a.show([root, ...mids, note]);
+  a.show(links);
+  a.say("Searching for 55: between 30 and 61, go to the middle node, find 55, then jump to the row.");
+  a.paint(root, "yellow"); a.pulse(root);
+  a.send(root, mids[1], { color: "ping" });
+  a.paint(mids[1], "yellow"); a.pulse(mids[1]);
+  a.send(mids[1], rows[8], { color: "res", label: "row" });
+  a.paint(rows[8], "green");
+  a.say("A few pages are read instead of millions of rows. Depth grows very slowly: about **3 to 4 levels** for billions.");
+  a.say("The price: every **insert and update must change the index too**, and it uses memory. Index what you query.");
+  a.paint([root, mids[0]], "rose");
+  a.send(mids[0], rows[1], { color: "err", label: "insert" });
+});

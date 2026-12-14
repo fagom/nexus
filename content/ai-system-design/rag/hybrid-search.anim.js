@@ -1,0 +1,21 @@
+anim("Hybrid search", (a) => {
+  const q = a.box(640, 90, { label: "query: error E-4012 on login", color: "blue", w: 480, h: 66 });
+  const kh = a.text(300, 190, "keyword (BM25)", { size: 30, weight: 700, color: "ping" });
+  const vh = a.text(980, 190, "vector (meaning)", { size: 30, weight: 700, color: "data" });
+  const k = ["E-4012 reference", "error code list", "release notes"].map((s, i) => a.box(300, 260 + i * 80, { label: s, color: "orange", w: 340, h: 64 }));
+  const v = ["cannot sign in", "password reset", "E-4012 reference"].map((s, i) => a.box(980, 260 + i * 80, { label: s, color: "violet", w: 340, h: 64 }));
+  const out = a.text(640, 535, "", { size: 30, mono: true, weight: 700 });
+  a.say("A user searches for an **exact error code** and also means “I cannot sign in”.");
+  a.show(q);
+  a.say("**Keyword search** matches the exact words. It finds the code, but misses pages phrased differently.");
+  a.show(kh); a.show(k, { stagger: 0.2 });
+  a.say("**Vector search** matches meaning. It finds sign-in help, but may rank the exact code low.");
+  a.show(vh); a.show(v, { stagger: 0.2 });
+  a.say("**Hybrid search** runs both and merges the two ranked lists.");
+  a.show(out);
+  a.say("**Reciprocal rank fusion** scores by position, so a page high in either list, or in both, rises.");
+  a.paint([k[0], v[2]], "green"); a.set(out, "1. E-4012 reference  (both lists)", { color: "res" });
+  a.say("Then “cannot sign in” follows, and the user gets the exact page **and** the helpful one.");
+  a.paint(v[0], "green"); a.pulse(v[0]);
+  a.say("This matters for names, part numbers, codes and rare terms, where vectors alone are weak.");
+});

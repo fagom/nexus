@@ -1,0 +1,23 @@
+anim("Dynamic programming", (a) => {
+  const t = a.text(640, 80, "ways to climb n stairs, taking 1 or 2 steps", { size: 30, weight: 700 });
+  const c = a.cells(390, 420, ["", "", "", "", "", ""], { w: 90, h: 80, gap: 10, size: 34, index: true });
+  const root = a.box(640, 160, { label: "f(5)", color: "violet", w: 120, h: 62 });
+  const k1 = a.box(440, 250, { label: "f(4)", color: "violet", w: 120, h: 62 }), k2 = a.box(840, 250, { label: "f(3)", color: "orange", w: 120, h: 62 });
+  const g1 = a.box(340, 340, { label: "f(3)", color: "orange", w: 120, h: 62 }), g2 = a.box(540, 340, { label: "f(2)", color: "slate", w: 120, h: 62 });
+  const tree = [root, k1, k2, g1, g2];
+  const l = [[root, k1], [root, k2], [k1, g1], [k1, g2]].map(([p, q]) => a.link(p, q, { arrow: false }));
+  a.say("To reach step n you came from n − 1 or n − 2. So **f(n) = f(n − 1) + f(n − 2)**.");
+  a.show(t); a.show(root); a.show([k1, k2]); a.show(l.slice(0, 2));
+  a.say("Written as plain recursion, the same questions are solved **again and again**.");
+  a.show([g1, g2]); a.show(l.slice(2)); a.pulse([k2, g1]);
+  a.say("f(3) appears twice here. For n = 40 there are hundreds of millions of calls.");
+  a.paint([k2, g1], "rose");
+  a.say("**Dynamic programming**: solve each subproblem once and write the answer down.");
+  a.hide([...tree, ...l]); a.show(c);
+  a.say("Fill from the smallest up. The first two are known: one way each.");
+  a.set(c[0], "1"); a.set(c[1], "1");
+  a.say("Every next cell is the **sum of the two before it**.");
+  [2, 3, 5, 8].forEach((v, k) => { const i = k + 2; a.all(() => { a.send(c[i - 2], c[i], { color: "data", dur: 0.7 }); a.send(c[i - 1], c[i], { color: "data", dur: 0.7 }); }); a.set(c[i], String(v)); });
+  a.say("f(5) = **8**, in O(n). Only the last two cells are needed, so memory can be O(1).");
+  a.paint(c[5], "green");
+});

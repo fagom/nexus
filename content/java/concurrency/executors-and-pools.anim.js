@@ -1,0 +1,23 @@
+anim("Thread pools", (a) => {
+  const src = a.box(130, 250, { label: "tasks", color: "blue", w: 150 });
+  const zone = a.zone(500, 250, 380, 120, "work queue (bounded)", { color: "orange" });
+  const q = [0, 1, 2, 3].map((i) => a.box(370 + i * 88, 265, { label: `T${i + 3}`, color: "orange", w: 74, h: 60 }));
+  const w = [0, 1].map((i) => a.box(930, 170 + i * 160, { label: `thread ${i + 1}`, sub: "core", color: "green", w: 210 }));
+  const extra = a.box(930, 490, { label: "thread 3", sub: "up to max", color: "teal", w: 210 });
+  const no = a.text(500, 440, "", { size: 30, mono: true, color: "err" });
+  a.say("Creating a thread per task is expensive and unlimited. A **pool** reuses a few threads.");
+  a.show([src, ...w, no]);
+  a.all(() => { a.send(src, w[0], { label: "T1" }); a.send(src, w[1], { label: "T2" }); });
+  a.all(() => a.paint(w, "yellow"));
+  a.say("Core threads are busy, so new tasks **wait in the queue**.");
+  a.show(zone); q.forEach((x) => { a.send(src, x, { dur: 0.4 }); a.show(x, { dur: 0.15 }); });
+  a.say("Only when the **queue is full** does the pool grow, up to the maximum size. This surprises people.");
+  a.show(extra); a.send(src, extra, { label: "T7" }); a.paint(extra, "yellow");
+  a.say("Full queue and maximum threads: the task is **rejected**. A policy decides what happens.");
+  a.send(src, q[0], { color: "err", label: "T8" }); a.set(no, "rejected: T8");
+  a.say("`CallerRunsPolicy` makes the submitter do the work, which slows it down: natural **backpressure**.");
+  a.set(no, "caller runs T8", { color: "ping" }); a.pulse(src);
+  a.say("With an **unbounded** queue the pool never grows past core, and memory fills instead.");
+  a.paint(zone, "rose");
+  a.say("Size by the work: about one thread per core for CPU work, many more for threads that wait on I/O.");
+});

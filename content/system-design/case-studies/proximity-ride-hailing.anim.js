@@ -1,0 +1,23 @@
+anim("Finding nearby drivers", (a) => {
+  const cell = (c, r) => [240 + c * 150, 140 + r * 130];
+  const zones = [];
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 5; c++) zones.push({ c, r, box: a.box(...cell(c, r), { label: "", color: "card", w: 140, h: 120 }) });
+  const zone = (c, r) => zones.find((z) => z.c === c && z.r === r).box;
+  const rider = a.dot(...cell(2, 1), { color: "ping", r: 18, label: "you", dy: 34 });
+  const drivers = [[0, 0], [1, 2], [2, 2], [3, 1], [4, 3], [4, 0]].map(([c, r], i) => a.dot(cell(c, r)[0] - 30, cell(c, r)[1] - 25, { color: "res", r: 13, label: `d${i + 1}` }));
+  const side = a.text(1100, 200, "", { size: 24, color: "muted" });
+  a.say("Checking the distance to **every driver** in the city for every request does not scale.");
+  a.show([rider, ...drivers], { stagger: 0.12 });
+  a.say("So divide the map into **cells** (geohash or H3). Each cell keeps a list of the drivers inside it.");
+  a.show(zones.map((z) => z.box), { stagger: 0.03 });
+  a.say("To match, look only at **your cell and its neighbours**: a handful of lists, not a whole city.");
+  const near = [[1, 0], [2, 0], [3, 0], [1, 1], [2, 1], [3, 1], [1, 2], [2, 2], [3, 2]].map(([c, r]) => zone(c, r));
+  a.paint(near, "violet"); a.pulse(rider);
+  a.say("Three candidates: d2, d3 and d4. Now rank them by **real driving time**, not straight-line distance.");
+  a.all(() => [drivers[1], drivers[2], drivers[3]].forEach((d) => { a.pulse(d); a.send(d, rider, { color: "res", dur: 1.5 }); }));
+  a.say("Drivers move, reporting every few seconds. That is a heavy **write load**, kept in memory.");
+  a.move(drivers[0], cell(1, 0)[0] - 30, cell(1, 0)[1] - 25, { dur: 1.5 });
+  a.move(drivers[2], cell(3, 2)[0] - 30, cell(3, 2)[1] - 25, { dur: 1.5 });
+  a.say("Dense downtown cells can be **split smaller**, so no single list grows too large.");
+  a.paint(zone(2, 1), "rose");
+});

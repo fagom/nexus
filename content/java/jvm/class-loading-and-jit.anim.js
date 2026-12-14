@@ -1,0 +1,23 @@
+anim("From bytecode to machine code", (a) => {
+  const src = a.box(140, 190, { label: ".class", sub: "bytecode", color: "slate", w: 190 });
+  const load = a.box(430, 190, { label: "class loader", color: "orange", w: 210 });
+  const intp = a.box(730, 190, { label: "interpreter", color: "blue", w: 210 });
+  const c1 = a.box(1060, 190, { label: "C1", sub: "quick compile", color: "teal", w: 220 });
+  const c2 = a.box(1060, 420, { label: "C2", sub: "optimising", color: "violet", w: 220 });
+  const calls = a.text(730, 310, "", { size: 34, mono: true, weight: 700 });
+  const note = a.text(460, 450, "", { size: 28 });
+  a.say("Java compiles to **bytecode**. The JVM turns that into machine code while the program runs.");
+  a.show([src, load, calls, note]); a.show(a.link(src, load));
+  a.say("A class is **loaded** the first time it is needed, then verified and initialised.");
+  a.send(src, load); a.pulse(load);
+  a.say("At first methods are **interpreted**: no delay to start, but slow.");
+  a.show(intp); a.show(a.link(load, intp)); a.send(load, intp); a.set(calls, "calls: 1");
+  a.say("The JVM counts. A method that runs often is **hot**, and C1 compiles it quickly.");
+  a.set(calls, "calls: 200"); a.show(c1); a.show(a.link(intp, c1)); a.send(intp, c1, { color: "ping", label: "hot" });
+  a.say("Hotter still, and **C2** recompiles it using what was observed: inlining and removing unused branches.");
+  a.set(calls, "calls: 10,000", { color: "res" }); a.show(c2); a.show(a.link(c1, c2)); a.send(c1, c2, { color: "data" });
+  a.say("If an assumption breaks, such as a new subclass, it **deoptimises** back and recompiles.");
+  a.send(c2, intp, { color: "err", label: "deopt" }); a.paint(intp, "rose"); a.paint(intp, "blue");
+  a.say("So a fresh JVM is slow until **warmed up**, which matters for benchmarks and after a deploy.");
+  a.set(note, "measure after warm-up", { color: "ping" });
+});

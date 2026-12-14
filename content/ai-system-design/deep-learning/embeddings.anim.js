@@ -1,0 +1,20 @@
+anim("Embeddings", (a) => {
+  const pts = [["cat", 330, 200, "blue"], ["kitten", 420, 160, "blue"], ["dog", 410, 260, "blue"], ["car", 850, 380, "orange"], ["truck", 930, 420, "orange"], ["bus", 830, 450, "orange"]];
+  const d = pts.map(([s, x, y, c]) => a.dot(x, y, { color: c === "blue" ? "req" : "ping", r: 15, label: s, dy: -26 }));
+  const note = a.text(640, 540, "", { size: 26, mono: true });
+  a.say("An **embedding** turns a piece of text into a list of numbers: a point in space.");
+  a.show(note); a.set(note, "cat → [0.21, −0.83, 0.05, … ]");
+  a.show(d[0]);
+  a.say("Real ones have hundreds or thousands of dimensions. Here we flatten them into two.");
+  a.show(d.slice(1), { stagger: 0.3 });
+  a.say("Training places things with **similar meaning close together**, though they share no letters.");
+  a.pulse(d.slice(0, 3)); a.pulse(d.slice(3));
+  a.say("A query is embedded the same way, and you look for its **nearest neighbours**.");
+  const q = a.dot(640, 90, { color: "res", r: 17, label: "puppy", dy: -28 });
+  a.show(q); a.move(q, 470, 215, { dur: 1.5 });
+  a.all(() => [2, 1].forEach((i) => a.show(a.link(q, d[i], { color: "res", arrow: false }))));
+  a.set(note, "puppy is near: dog, kitten", { color: "res" });
+  a.say("Closeness is usually measured with **cosine similarity**, the angle between two vectors.");
+  a.say("Vectors from different models are **not comparable**, so changing model means re-embedding everything.");
+  a.set(note, "model v1 ≠ model v2", { color: "err" });
+});

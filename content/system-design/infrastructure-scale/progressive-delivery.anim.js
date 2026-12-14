@@ -1,0 +1,22 @@
+anim("Canary releases", (a) => {
+  const lb = a.box(170, 290, { label: "traffic", color: "orange", w: 180 });
+  const old = a.box(760, 170, { label: "version 1", color: "green", w: 260, h: 100 });
+  const neu = a.box(760, 420, { label: "version 2", color: "violet", w: 260, h: 100 });
+  const p1 = a.text(1060, 170, "100%", { size: 44, weight: 800, mono: true }), p2 = a.text(1060, 420, "0%", { size: 44, weight: 800, mono: true });
+  const err = a.text(760, 510, "errors 0.1%", { size: 28, mono: true, color: "res" });
+  a.say("Releasing to everyone at once means a bug hits **everyone** at once.");
+  a.show([lb, old, neu, p1, p2]); a.show([a.link(lb, old), a.link(lb, neu)]);
+  a.say("Send a **canary** 1% of traffic and compare it with the old version.");
+  a.set(p1, "99%"); a.set(p2, "1%"); a.show(err);
+  a.all(() => { a.send(lb, old); a.send(lb, neu, { color: "data" }); });
+  a.say("Errors and latency look the same. Widen the rollout in steps, waiting at each.");
+  a.set(p1, "75%"); a.set(p2, "25%"); a.send(lb, neu, { color: "data" });
+  a.say("At 25% errors climb: a problem that only appears under real load.");
+  a.set(err, "errors 4.8%", { color: "err" }); a.paint(neu, "rose");
+  for (let i = 0; i < 3; i++) a.send(lb, neu, { color: "err", dur: 0.5 });
+  a.say("**Automatic rollback** sends traffic back. A quarter of requests were affected for minutes, not all for hours.");
+  a.set(p1, "100%"); a.set(p2, "0%"); a.set(err, "rolled back", { color: "ping" });
+  for (let i = 0; i < 3; i++) a.send(lb, old, { color: "res", dur: 0.5 });
+  a.say("**Feature flags** separate deploying code from turning it on, and database changes must work with both versions.");
+  a.paint(neu, "slate");
+});

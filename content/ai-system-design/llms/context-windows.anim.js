@@ -1,0 +1,20 @@
+anim("The context window", (a) => {
+  const win = a.zone(640, 260, 1100, 190, "context window", { color: "slate" });
+  const seg = (x, w, s, c) => a.box(x + w / 2, 275, { label: s, color: c, w, h: 110 });
+  const sys = seg(110, 180, "instructions", "violet"), docs = seg(300, 380, "documents", "teal"), hist = seg(690, 250, "chat history", "blue"), room = seg(950, 230, "reply", "green");
+  const note = a.text(640, 450, "", { size: 30, mono: true });
+  a.say("Everything the model can see in one call must fit in its **context window**, measured in tokens.");
+  a.show(win); a.show(sys);
+  a.say("Instructions, documents, the conversation so far, **and the reply** all share it.");
+  a.show(docs); a.show(hist); a.show(room); a.show(note);
+  a.say("Long chats keep growing. You pay for **every token on every turn**.");
+  a.set(note, "turn 20 resends turns 1 to 19", { color: "ping" }); a.pulse(hist);
+  a.say("When it is full, something has to go: trim old turns or **summarise** them.");
+  a.paint(hist, "rose"); a.set(note, "summarise old turns", { color: "res" }); a.paint(hist, "blue");
+  a.say("A bigger window is not free. Models can **miss details buried in the middle** of a long context.");
+  a.paint(docs, "rose"); a.set(note, "important facts: start or end", { color: "ping" });
+  a.say("Often better: **retrieve** only the few passages that matter and leave the rest out.");
+  a.paint(docs, "teal"); a.set(note, "smaller, cheaper, more accurate", { color: "res" });
+  a.say("Keep stable text first, so the provider can **cache** that prefix and charge less.");
+  a.pulse(sys);
+});

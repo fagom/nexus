@@ -1,0 +1,28 @@
+anim("Video streaming", (a) => {
+  const up = a.box(130, 150, { label: "upload", color: "slate", w: 150 });
+  const enc = a.box(470, 150, { label: "transcoders", sub: "in parallel", color: "green", w: 220 });
+  const origin = a.box(850, 150, { label: "origin storage", shape: "db", color: "violet", w: 230, h: 110 });
+  const cdn = a.box(850, 420, { label: "CDN edge", sub: "near you", color: "teal", w: 210 });
+  const player = a.box(300, 420, { label: "player", color: "blue", w: 160 });
+  const net = a.text(300, 510, "network: fast", { size: 28, color: "res", mono: true });
+  a.say("An uploaded video is cut into **short segments** of a few seconds.");
+  a.show([up, enc, origin]);
+  a.show([a.link(up, enc), a.link(enc, origin)]);
+  a.send(up, enc, { label: "video" });
+  a.say("Each segment is encoded at **several qualities**. Segments are independent, so many machines work at once.");
+  a.pulse(enc);
+  ["240p", "720p", "1080p"].forEach((r) => a.send(enc, origin, { color: "data", label: r, dur: 0.7 }));
+  a.say("Viewers fetch segments from a **CDN** close to them. The first request fills the edge from the origin.");
+  a.show([cdn, player, net]);
+  a.show([a.link(origin, cdn), a.link(cdn, player)]);
+  a.send(player, cdn, { color: "ping", label: "seg 1" }); a.send(cdn, origin, { color: "ping" }); a.send(origin, cdn, { color: "data" });
+  a.send(cdn, player, { color: "res", label: "1080p" });
+  a.say("The **player** picks the quality of every next segment from the speed it just measured.");
+  a.send(cdn, player, { color: "res", label: "1080p" });
+  a.set(net, "network: slow", { color: "err" });
+  a.say("The network slows. The next segment drops to 480p, and playback **does not stop**.");
+  a.send(player, cdn, { color: "ping", label: "480p" }); a.send(cdn, player, { color: "res", label: "480p" });
+  a.set(net, "network: fast", { color: "res" });
+  a.send(cdn, player, { color: "res", label: "1080p" });
+  a.say("This is **adaptive bitrate streaming**. Popular videos are served almost entirely from the edge.");
+});

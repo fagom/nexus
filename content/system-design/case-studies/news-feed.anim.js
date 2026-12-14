@@ -1,0 +1,27 @@
+anim("News feed fan-out", (a) => {
+  const author = a.box(140, 200, { label: "author", color: "blue", w: 150 });
+  const fan = a.box(460, 200, { label: "fan-out", color: "green", w: 170 });
+  const feeds = [0, 1, 2].map((i) => a.box(920, 110 + i * 130, { label: `feed of user ${i + 1}`, sub: "cached list", color: "rose", w: 280 }));
+  const reader = a.box(460, 450, { label: "reader", color: "slate", w: 150 });
+  const star = a.box(140, 450, { label: "celebrity", sub: "50M followers", color: "yellow", w: 220 });
+  a.say("**Push on write**: when someone posts, copy the post ID into every follower's feed.");
+  a.show([author, fan, ...feeds]);
+  a.show([a.link(author, fan), ...feeds.map((f) => a.link(fan, f))]);
+  a.send(author, fan, { label: "post" });
+  a.all(() => feeds.forEach((f) => a.send(fan, f, { color: "data", label: "post" })));
+  a.say("Reading is then very cheap: the feed is **already built**.");
+  a.show(reader);
+  a.send(reader, feeds[2], { color: "ping", label: "my feed" });
+  a.send(feeds[2], reader, { color: "res", label: "ready" });
+  a.say("But one post by a celebrity would mean **50 million writes**, and most of those followers are asleep.");
+  a.show(star);
+  a.send(star, fan, { color: "err", label: "post" });
+  a.paint(fan, "rose"); a.pulse(fan);
+  a.all(() => feeds.forEach((f) => { for (let k = 0; k < 2; k++) a.send(fan, f, { color: "err", dur: 0.5 }); }));
+  a.say("So celebrities use **pull on read**: their posts are stored once and merged in when a follower looks.");
+  a.paint(fan, "green");
+  a.send(reader, feeds[2], { color: "ping" });
+  a.all(() => { a.send(feeds[2], reader, { color: "res", label: "cached" }); a.send(star, reader, { color: "data", label: "latest" }); });
+  a.say("This **hybrid** bounds both costs. The threshold, say 10,000 followers, is a tuning knob.");
+  a.pulse(reader);
+});

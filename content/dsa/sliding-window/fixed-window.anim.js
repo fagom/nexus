@@ -1,0 +1,21 @@
+anim("Fixed-size sliding window", (a) => {
+  const v = [2, 1, 5, 1, 3, 2];
+  const t = a.text(640, 100, "largest sum of 3 neighbours", { size: 32, weight: 700 });
+  const win = a.zone(460, 260, 364, 120, "", { color: "blue" });
+  const c = a.cells(340, 260, v, { w: 104, h: 84, gap: 16, size: 32 });
+  const sum = a.text(640, 430, "", { size: 36, mono: true, weight: 700 });
+  const best = a.text(640, 510, "", { size: 32, mono: true, color: "res" });
+  a.say("Summing every block of three from scratch repeats most of the work each time.");
+  a.show(t); a.show(c);
+  a.say("Add the **first window** once: 2 + 1 + 5 = 8.");
+  a.show([win, sum, best]); a.set(sum, "sum = 8"); a.set(best, "best = 8");
+  a.say("Slide one step. **Add** the value that enters, **subtract** the one that leaves.");
+  a.move(win, 580, 260); a.paint(c[0], "rose"); a.paint(c[3], "green"); a.set(sum, "8 + 1 − 2 = 7");
+  a.say("Again: 5 stays, 3 enters and 1 leaves. A new best, **9**.");
+  a.paint([c[0], c[3]], "card"); a.move(win, 700, 260); a.paint(c[1], "rose"); a.paint(c[4], "green"); a.set(sum, "7 + 3 − 1 = 9"); a.set(best, "best = 9");
+  a.say("The last window gives 6, so the answer stays **9**.");
+  a.paint([c[1], c[4]], "card"); a.move(win, 820, 260); a.paint(c[2], "rose"); a.paint(c[5], "green"); a.set(sum, "9 + 2 − 5 = 6");
+  a.say("Each element is added once and removed once: **O(n)**, however wide the window is.");
+  a.paint([c[2], c[5]], "card"); a.pulse(best);
+  a.say("The same pattern works for counts of characters, such as finding **anagrams** in a string.");
+});

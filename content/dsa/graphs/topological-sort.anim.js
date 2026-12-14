@@ -1,0 +1,25 @@
+anim("Topological sort", (a) => {
+  const P = { A: [180, 160], B: [180, 380], C: [430, 270], D: [680, 160], E: [680, 380], F: [940, 270] };
+  const n = {};
+  Object.entries(P).forEach(([k, [x, y]]) => (n[k] = a.box(x, y, { label: k, shape: "circle", w: 84, color: "slate", size: 30 })));
+  const E = ["AC", "BC", "CD", "CE", "DF", "EF"];
+  const l = E.map(([i, j]) => a.link(n[i], n[j], { width: 3 }));
+  const deg = { A: 0, B: 0, C: 2, D: 1, E: 1, F: 2 };
+  const d = {};
+  Object.entries(P).forEach(([k, [x, y]]) => (d[k] = a.text(x, y + 66, `needs ${deg[k]}`, { size: 22, mono: true, color: "muted" })));
+  const out = a.text(640, 530, "", { size: 36, mono: true, weight: 700 });
+  let order = "";
+  const take = (k, changes) => { a.paint(n[k], "green"); a.pulse(n[k]); order += `${k} `; a.set(out, order.trim()); a.all(() => changes.forEach(([m, v]) => { a.send(n[k], n[m], { color: "data", dur: 0.7 }); a.set(d[m], `needs ${v}`); })); };
+  a.say("Arrows mean “**must come before**”, like course prerequisites. Find a valid order.");
+  a.show(Object.values(n)); a.show(l);
+  a.say("Count the incoming arrows of each node: how many things it is **still waiting for**.");
+  a.show(Object.values(d)); a.show(out);
+  a.say("Anything waiting for **zero** can be done now. Do it, and reduce its followers' counts.");
+  take("A", [["C", 1]]); take("B", [["C", 0]]);
+  a.say("C is now free. Finishing it frees D and E.");
+  take("C", [["D", 0], ["E", 0]]);
+  a.say("D and E can go in either order: a graph often has **several** valid answers.");
+  take("D", [["F", 1]]); take("E", [["F", 0]]); take("F", []);
+  a.say("If nodes remain but none is free, there is a **cycle**, and no order exists.");
+  a.say("This is how build tools and task schedulers decide what to run, in O(V + E).");
+});

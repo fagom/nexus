@@ -1,0 +1,25 @@
+anim("Tail latency and fan-out", (a) => {
+  const api = a.box(200, 290, { label: "page request", color: "blue", w: 230 });
+  const leaf = [0, 1, 2, 3, 4].map((i) => a.box(840, 110 + i * 110, { label: `service ${i + 1}`, color: "green", w: 210, h: 66 }));
+  const ms = leaf.map((_, i) => a.text(1050, 110 + i * 110, "10 ms", { size: 26, mono: true, anchor: "start" }));
+  const total = a.text(200, 420, "", { size: 34, mono: true, weight: 700 });
+  a.say("One page asks **many services** in parallel and waits for **all** of them.");
+  a.show([api, ...leaf]); a.show(leaf.map((l) => a.link(api, l)));
+  a.all(() => leaf.forEach((l) => a.send(api, l)));
+  a.all(() => leaf.forEach((l) => a.send(l, api, { color: "res" })));
+  a.show(ms); a.show(total); a.set(total, "total 10 ms", { color: "res" });
+  a.say("Each is slow only **1 time in 100**. But the page is as slow as the **slowest** one.");
+  a.all(() => leaf.forEach((l) => a.send(api, l)));
+  a.paint(leaf[3], "rose"); a.set(ms[3], "1,000 ms", { color: "err" });
+  a.all(() => [0, 1, 2, 4].forEach((i) => a.send(leaf[i], api, { color: "res" })));
+  a.send(leaf[3], api, { color: "err", dur: 2.5 }); a.set(total, "total 1,000 ms", { color: "err" });
+  a.say("With 100 services, about **63%** of pages would hit at least one slow call.");
+  a.say("**Hedged request**: if a reply is late, ask another copy, and use whichever answers first.");
+  a.send(api, leaf[3]); a.wait(0.6);
+  const copy = a.box(520, 520, { label: "service 4 copy", color: "teal", w: 230, h: 66 });
+  a.show(copy, { dur: 0.3 });
+  a.send(api, copy, { color: "ping", label: "hedge" }); a.send(copy, api, { color: "res", label: "first" });
+  a.set(total, "total 25 ms", { color: "res" }); a.set(ms[3], "ignored", { color: "muted" });
+  a.say("It costs a little extra load. Also set **deadlines**, and return a partial page rather than a slow one.");
+  a.paint(leaf[3], "green");
+});

@@ -1,0 +1,21 @@
+anim("Virtual threads", (a) => {
+  const v = Array.from({ length: 8 }, (_, i) => a.box(160 + i * 138, 120, { label: `v${i + 1}`, color: "violet", w: 110, h: 66 }));
+  const c = [0, 1].map((i) => a.box(430 + i * 420, 380, { label: `carrier ${i + 1}`, sub: "OS thread", color: "green", w: 270, h: 120 }));
+  const note = a.text(640, 520, "", { size: 30, mono: true });
+  const heap = a.text(640, 245, "", { size: 24, color: "muted" });
+  a.say("A platform thread is an OS thread: about a megabyte of stack, so a few **thousand** at most.");
+  a.show(c); a.show(note);
+  a.say("A **virtual thread** is a cheap object managed by the JVM. You can have millions.");
+  a.show(v, { stagger: 0.1 });
+  a.say("To run, it is **mounted** on a carrier, one of a few real threads.");
+  a.all(() => { a.move(v[0], 430, 280); a.move(v[1], 850, 280); }); a.paint([v[0], v[1]], "yellow");
+  a.say("It blocks on a database call. It **unmounts**, its stack is kept on the heap, and the carrier is free.");
+  a.set(note, "v1 waits for the database", { color: "ping" }); a.move(v[0], 160, 200); a.paint(v[0], "slate"); a.set(heap, "parked on the heap");
+  a.move(v[2], 430, 280); a.paint(v[2], "yellow");
+  a.say("So two carriers keep many waiting tasks moving, and you write **simple blocking code**.");
+  a.move(v[1], 298, 200); a.paint(v[1], "slate"); a.move(v[3], 850, 280); a.paint(v[3], "yellow");
+  a.say("The reply arrives and v1 is mounted again, on **whichever carrier** is free.");
+  a.move(v[2], 436, 200); a.paint(v[2], "slate"); a.move(v[0], 430, 280); a.paint(v[0], "green"); a.set(note, "v1 resumes", { color: "res" });
+  a.say("They help **I/O-bound** work. CPU-bound work still needs cores. Do not pool them: create one per task.");
+  a.set(note, "one task = one virtual thread");
+});

@@ -1,0 +1,21 @@
+anim("Continuous batching", (a) => {
+  const rows = [0, 1, 2, 3].map((i) => a.text(210, 150 + i * 90, `slot ${i + 1}`, { size: 28, color: "muted" }));
+  const cell = (r, t, c, s = "") => a.box(320 + t * 96, 150 + r * 90, { label: s, color: c, w: 86, h: 66 });
+  const head = a.text(640, 80, "time →", { size: 24, color: "muted" });
+  a.say("A GPU is fast when it works on many requests **at once**. So requests are batched.");
+  a.show([...rows, head]);
+  const len = [8, 3, 5, 2], col = ["blue", "green", "orange", "violet"];
+  const st = len.map((n, r) => Array.from({ length: n }, (_, t) => cell(r, t, col[r], "ABCD"[r])));
+  a.say("A model writes **one token per step**, and answers have very different lengths.");
+  for (let t = 0; t < 8; t++) a.all(() => st.forEach((row) => row[t] && a.show(row[t], { dur: 0.25 })));
+  a.say("**Static batching** waits for the slowest. Finished slots sit idle, and new requests queue outside.");
+  const idle = len.flatMap((n, r) => Array.from({ length: 8 - n }, (_, i) => cell(r, n + i, "card", "–")));
+  a.show(idle, { stagger: 0.04 });
+  a.say("**Continuous batching** decides at every step: as soon as one finishes, the next request takes its slot.");
+  a.hide(idle);
+  const fill = [[1, 3, "E", "rose"], [3, 2, "F", "teal"], [2, 5, "G", "yellow"]];
+  fill.forEach(([r, start, s, c]) => { const cs = Array.from({ length: 8 - start }, (_, i) => cell(r, start + i, c, s)); a.show(cs, { stagger: 0.2 }); });
+  a.say("Same GPU, far more tokens per second, and new requests **start sooner**.");
+  a.pulse(rows);
+  a.say("A very long prompt can stall everyone for a step, so servers process it **in chunks**.");
+});

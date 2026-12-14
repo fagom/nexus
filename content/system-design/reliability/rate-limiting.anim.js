@@ -1,0 +1,22 @@
+anim("Token bucket", (a) => {
+  const client = a.box(140, 280, { label: "client", color: "blue", w: 160 });
+  const bucket = a.zone(560, 280, 300, 300, "bucket, holds 5", { color: "slate" });
+  const tok = [0, 1, 2, 3, 4].map((i) => a.dot(560, 395 - i * 52, { color: "ping", r: 20 }));
+  const api = a.box(1060, 280, { label: "API", color: "green", w: 160 });
+  const refill = a.text(560, 90, "refill: 1 token per second", { size: 24, color: "muted" });
+  const res = a.text(1060, 420, "", { size: 30, mono: true, weight: 700 });
+  a.say("A **rate limiter** protects a service from too many requests. The token bucket is the usual choice.");
+  a.show([client, bucket, api]);
+  a.say("The bucket refills at a steady rate, up to a maximum. **Each request takes one token.**");
+  a.show(refill); a.show(tok, { stagger: 0.2 }); a.show(res);
+  const take = (i) => { a.send(client, bucket, { dur: 0.45 }); a.hide(tok[i], { dur: 0.2 }); a.send(bucket, api, { color: "res", dur: 0.45 }); };
+  a.say("A **burst** of five passes at once, because the tokens had been saved up.");
+  [4, 3, 2, 1, 0].forEach(take); a.set(res, "5 allowed", { color: "res" });
+  a.say("The sixth finds the bucket empty and is rejected with **429**, usually with a time to retry.");
+  a.send(client, bucket, { color: "err" }); a.send(bucket, client, { color: "err", label: "429" }); a.set(res, "1 rejected", { color: "err" });
+  a.say("Tokens trickle back, so the long-run rate is capped at **1 per second**.");
+  a.show(tok[0]); a.wait(1); a.show(tok[1]);
+  take(1); a.set(res, "allowed", { color: "res" });
+  a.say("With many servers, keep the bucket in a shared store and update it **atomically**, or limits leak.");
+  a.pulse(bucket);
+});

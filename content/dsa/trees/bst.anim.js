@@ -1,0 +1,23 @@
+anim("Binary search trees", (a) => {
+  const P = { 8: [640, 100], 3: [420, 220], 10: [860, 220], 1: [300, 350], 6: [540, 350], 14: [980, 350], 7: [640, 475] };
+  const n = {};
+  Object.entries(P).forEach(([k, [x, y]]) => (n[k] = a.box(x, y, { label: k, shape: "circle", w: 76, color: "slate", size: 28 })));
+  const l = [[8, 3], [8, 10], [3, 1], [3, 6], [10, 14]].map(([i, j]) => a.link(n[i], n[j], { arrow: false }));
+  const note = a.text(230, 110, "", { size: 30, mono: true, weight: 700 });
+  a.say("In a **search tree**, everything on the left of a node is smaller, everything on the right is larger.");
+  a.show([8, 3, 10, 1, 6, 14].map((k) => n[k])); a.show(l); a.show(note);
+  a.say("To find 6, compare and take **one side**. The other half is never looked at.");
+  a.paint(n[8], "yellow"); a.set(note, "6 < 8: left"); a.wait(1);
+  a.paint(n[3], "yellow"); a.set(note, "6 > 3: right"); a.wait(1);
+  a.paint(n[6], "green"); a.set(note, "found 6", { color: "res" });
+  a.say("**Insert** 7 the same way: walk down until there is no child, and attach it there.");
+  a.paint([n[8], n[3], n[6]], "slate"); a.set(note, "insert 7");
+  a.paint(n[8], "yellow"); a.paint(n[3], "yellow"); a.paint(n[6], "yellow");
+  a.show(n[7]); a.show(a.link(n[6], n[7], { arrow: false })); a.paint(n[7], "green");
+  a.say("Each step goes down one level, so the cost is the **height**: about log n when balanced.");
+  a.paint([n[8], n[3], n[6], n[7]], "slate"); a.set(note, "cost = height");
+  a.say("Insert sorted data into a plain tree and it becomes a **chain**, with O(n) operations.");
+  a.set(note, "1,2,3,4… → a list", { color: "err" });
+  a.say("Real libraries use **self-balancing** trees, and databases use B-trees built on the same idea.");
+  a.set(note, "kept balanced", { color: "res" });
+});

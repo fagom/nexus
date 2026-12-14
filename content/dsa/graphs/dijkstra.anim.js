@@ -1,0 +1,22 @@
+anim("Dijkstra's shortest paths", (a) => {
+  const P = { A: [220, 290], B: [640, 140], C: [640, 440], D: [1060, 290] };
+  const n = {};
+  Object.entries(P).forEach(([k, [x, y]]) => (n[k] = a.box(x, y, { label: k, shape: "circle", w: 90, color: "slate", size: 34 })));
+  const edges = [["A", "B", "4", 400, 190], ["A", "C", "1", 400, 395], ["C", "B", "2", 675, 290], ["B", "D", "1", 880, 190], ["C", "D", "5", 880, 395]];
+  const l = edges.map(([i, j]) => a.link(n[i], n[j], { width: 3 }));
+  const w = edges.map(([, , s, x, y]) => a.text(x, y, s, { size: 30, weight: 800, mono: true, color: "ping" }));
+  const dist = { A: a.text(120, 290, "0", { size: 34, mono: true }), B: a.text(640, 60, "∞", { size: 34, mono: true }), C: a.text(640, 530, "∞", { size: 34, mono: true }), D: a.text(1160, 290, "∞", { size: 34, mono: true }) };
+  a.say("Find the cheapest route from **A** to every node, when edges have different costs.");
+  a.show(Object.values(n)); a.show(l); a.show(w);
+  a.say("Start with 0 at A and **infinity** elsewhere. These are the best distances known so far.");
+  a.show(Object.values(dist));
+  a.say("Take A, and improve its neighbours: B becomes 4, C becomes 1.");
+  a.paint(n.A, "green"); a.all(() => { a.send(n.A, n.B); a.send(n.A, n.C); }); a.set(dist.B, "4"); a.set(dist.C, "1");
+  a.say("Next, always the **closest unfinished node**: C. Going through it reaches B for only 3.");
+  a.paint(n.C, "green"); a.send(n.C, n.B, { color: "data" }); a.set(dist.B, "3", { color: "res" }); a.send(n.C, n.D, { color: "data" }); a.set(dist.D, "6");
+  a.say("Now B, at 3. From there D costs 4, which beats 6.");
+  a.paint(n.B, "green"); a.send(n.B, n.D, { color: "res" }); a.set(dist.D, "4", { color: "res" });
+  a.say("D is last. The cheapest route is **A → C → B → D**, costing 4.");
+  a.paint(n.D, "green"); a.paint([l[1], l[2], l[3]], "res");
+  a.say("A priority queue gives **O(E log V)**. It is only correct when no edge cost is negative.");
+});

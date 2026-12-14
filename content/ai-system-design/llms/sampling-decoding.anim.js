@@ -1,0 +1,22 @@
+anim("Choosing the next token", (a) => {
+  const prompt = a.text(640, 100, "The weather today is …", { size: 38, weight: 700 });
+  const words = ["sunny", "cloudy", "rainy", "purple"], p = [0.5, 0.3, 0.18, 0.02];
+  const lab = words.map((w, i) => a.text(330, 200 + i * 80, w, { size: 30, mono: true }));
+  const bar = words.map((_, i) => a.bar(430, 200 + i * 80, 560, { value: 0, h: 40 }));
+  const pct = words.map((_, i) => a.text(1070, 200 + i * 80, "", { size: 28, mono: true }));
+  const mode = a.text(640, 540, "", { size: 30, mono: true, color: "ping" });
+  const set = (vals) => a.all(() => vals.forEach((v, i) => { a.grow(bar[i], v); a.set(pct[i], `${Math.round(v * 100)}%`); }));
+  a.say("A model does not output a word. It outputs a **probability for every token** in its vocabulary.");
+  a.show(prompt); a.show([...lab, ...bar, ...pct, mode]); set(p);
+  a.say("**Greedy** decoding always takes the top one: consistent, but flat and prone to repetition.");
+  a.set(mode, "greedy → sunny"); a.paint(bar[0], "res");
+  a.say("**Sampling** rolls a weighted die, so “cloudy” comes up about three times in ten.");
+  a.set(mode, "sample → cloudy"); a.paint(bar[0], "req"); a.paint(bar[1], "res");
+  a.say("**Low temperature** sharpens the distribution. The likely token becomes almost certain.");
+  a.paint(bar[1], "req"); a.set(mode, "temperature 0.3"); set([0.82, 0.15, 0.03, 0]);
+  a.say("**High temperature** flattens it: more variety, and more nonsense.");
+  a.set(mode, "temperature 1.8"); set([0.38, 0.29, 0.22, 0.11]); a.paint(bar[3], "err");
+  a.say("**Top-p** keeps only the smallest set of tokens covering, say, 90%, then samples among them.");
+  a.set(mode, "top-p 0.9"); a.paint(bar[3], "req"); set(p); a.dim([lab[3], bar[3], pct[3]]);
+  a.say("For extraction and code use a low temperature; for brainstorming, a higher one.");
+});

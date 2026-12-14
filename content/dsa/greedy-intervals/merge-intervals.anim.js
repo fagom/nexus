@@ -1,0 +1,22 @@
+anim("Merging intervals", (a) => {
+  const X = (t) => 120 + t * 80;
+  const bar = (s, e, y, c = "blue") => a.box((X(s) + X(e)) / 2, y, { label: `${s}–${e}`, color: c, w: X(e) - X(s), h: 56 });
+  const axis = Array.from({ length: 14 }, (_, t) => a.text(X(t), 520, String(t), { size: 22, mono: true, color: "muted" }));
+  const input = [bar(8, 10, 120), bar(1, 3, 190), bar(9, 12, 260), bar(2, 6, 330)];
+  const note = a.text(1100, 120, "", { size: 28, mono: true });
+  a.say("Given meeting times, combine those that **overlap** into blocks of busy time.");
+  a.show(axis, { stagger: 0.02 }); a.show(input); a.show(note);
+  a.say("First **sort by start**. Then an interval can only overlap the block just before it.");
+  a.set(note, "sort by start");
+  a.all(() => { a.move(input[1], input[1].x, 120); a.move(input[3], input[3].x, 190); a.move(input[0], input[0].x, 260); a.move(input[2], input[2].x, 330); });
+  a.say("Open a block with 1–3. The next one starts at 2, **before 3**, so they overlap.");
+  const m1 = bar(1, 3, 440, "green"); a.show(m1);
+  a.paint(input[3], "yellow");
+  a.say("**Extend** the block to the later end: 6.");
+  a.hide(m1); const m2 = bar(1, 6, 440, "green"); a.show(m2); a.set(note, "block 1–6"); a.paint([input[1], input[3]], "green");
+  a.say("8 starts after 6 ends. That is a gap, so close the block and **start a new one**.");
+  const m3 = bar(8, 10, 440, "teal"); a.paint(input[0], "teal"); a.show(m3); a.set(note, "new block");
+  a.say("9–12 overlaps it, so extend to 12. Result: **1–6 and 8–12**.");
+  a.hide(m3); const m4 = bar(8, 12, 440, "teal"); a.show(m4); a.paint(input[2], "teal"); a.set(note, "1–6, 8–12", { color: "res" });
+  a.say("Sorting costs O(n log n) and the sweep is O(n). Decide whether **touching** intervals should merge.");
+});

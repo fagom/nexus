@@ -1,0 +1,24 @@
+anim("Gradient descent", (a) => {
+  const curve = [];
+  const Y = (x) => 130 + 340 * (1 - Math.pow((x - 700) / 460, 2));
+  for (let x = 260; x <= 1140; x += 20) curve.push(a.box(x, Y(x), { label: "", shape: "circle", w: 10, color: "muted" }));
+  const ylab = a.text(190, 130, "loss", { size: 28, color: "muted" });
+  const xlab = a.text(1150, 540, "weight →", { size: 28, color: "muted" });
+  const note = a.text(700, 130, "", { size: 30, mono: true });
+  const ball = a.dot(320, Y(320), { color: "ping", r: 20 });
+  a.say("Training means finding weights that make the **loss**, the measure of error, as small as possible.");
+  a.show(curve, { stagger: 0.02 }); a.show([ylab, xlab, note]);
+  a.say("Start somewhere random, high on the curve.");
+  a.show(ball);
+  a.say("The **gradient** tells which way is downhill and how steep it is. Take a small step that way.");
+  [400, 480, 545, 600].forEach((x) => { a.move(ball, x, Y(x), { dur: 0.8 }); });
+  a.set(note, "step, measure, repeat");
+  a.say("Steps naturally shrink as the slope flattens, and settle at the bottom.");
+  [640, 675, 695, 700].forEach((x) => { a.move(ball, x, Y(x), { dur: 0.6 }); }); a.set(note, "minimum", { color: "res" });
+  a.say("The step size is the **learning rate**. Too large and you jump right over the valley.");
+  a.set(note, "learning rate too high", { color: "err" });
+  [1000, 340, 1120].forEach((x) => { a.move(ball, x, Y(x), { dur: 0.9 }); });
+  a.say("Too small and training takes forever. So it is tuned, and usually lowered over time.");
+  a.set(note, "learning rate just right", { color: "res" }); a.move(ball, 700, Y(700), { dur: 2 });
+  a.say("Real models do this in billions of dimensions, estimating the slope from a **small batch** of data.");
+});

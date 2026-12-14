@@ -1,0 +1,21 @@
+anim("Timeouts, retries and backoff", (a) => {
+  const c = a.box(160, 250, { label: "caller", color: "blue", w: 170 });
+  const s = a.box(1060, 250, { label: "service", color: "green", w: 180, h: 110 });
+  const clock = a.text(160, 370, "", { size: 34, mono: true, weight: 700 });
+  const load = a.text(1060, 370, "load 1×", { size: 30, mono: true });
+  a.say("The service is slow. Without a **timeout** the caller waits forever, holding a thread and a connection.");
+  a.show([c, s, clock, load]); a.show(a.link(c, s));
+  a.send(c, s); a.paint(s, "rose"); a.set(clock, "waiting 30 s…", { color: "ping" });
+  a.say("Set a timeout just above the normal slow case, for example **300 ms**, then give up.");
+  a.set(clock, "timeout 300 ms", { color: "err" });
+  a.say("**Retrying at once** multiplies the load on a service that is already struggling.");
+  for (let i = 0; i < 6; i++) a.send(c, s, { color: "err", dur: 0.3 });
+  a.set(load, "load 3×", { color: "err" }); a.pulse(s);
+  a.say("**Exponential backoff**: wait 100 ms, then 200, then 400, and stop after a few tries.");
+  a.set(load, "load 1.2×"); 
+  [["100 ms", 0.6], ["200 ms", 1.2], ["400 ms", 2.2]].forEach(([t, w]) => { a.set(clock, `wait ${t}`, { color: "muted" }); a.wait(w); a.send(c, s, { color: "ping", dur: 0.5 }); });
+  a.say("Add **jitter**, a random offset, so thousands of callers do not all retry at the same instant.");
+  a.all(() => { a.send(c, s, { color: "ping", dur: 0.6 }); a.send(c, s, { color: "ping", dur: 1.1 }); a.send(c, s, { color: "ping", dur: 1.7 }); });
+  a.say("Retry only what is **safe to repeat**, and use a circuit breaker to stop calling a service that is down.");
+  a.paint(s, "green"); a.set(clock, "ok in 40 ms", { color: "res" }); a.set(load, "load 1×", { color: "res" });
+});

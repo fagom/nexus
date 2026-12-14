@@ -1,0 +1,22 @@
+anim("Inside a HashMap", (a) => {
+  const buckets = a.cells(300, 120, ["0", "1", "2", "3"], { w: 90, h: 80, gap: 18, size: 28, vertical: true });
+  const lab = a.text(300, 530, "table", { size: 26, color: "muted" });
+  const entry = (x, row, s, c = "blue") => a.box(x, 120 + row * 98, { label: s, color: c, w: 190, h: 72, size: 22 });
+  const note = a.text(930, 90, "", { size: 30, mono: true, weight: 700 });
+  a.say("A **HashMap** is an array of buckets. The key's hash decides which bucket it goes in.");
+  a.show([...buckets, lab]); a.show(note);
+  a.say("`hashCode()` is mixed, then masked with the table size: **index = hash & (n − 1)**.");
+  a.set(note, 'put("apple")  → bucket 1');
+  const apple = entry(490, 1, "apple = 3"); a.show(apple); a.paint(buckets[1], "violet"); a.show(a.link(buckets[1], apple));
+  a.set(note, 'put("kiwi")  → bucket 3'); const kiwi = entry(490, 3, "kiwi = 7"); a.show(kiwi); a.paint(buckets[3], "violet"); a.show(a.link(buckets[3], kiwi));
+  a.say("Two keys can land in the **same bucket**. They form a chain, searched with `equals()`.");
+  a.set(note, 'put("plum")  → bucket 1'); const plum = entry(730, 1, "plum = 5", "orange"); a.show(plum); a.show(a.link(apple, plum));
+  a.say("A good hash keeps chains short, so get and put are **O(1)** on average.");
+  a.set(note, 'get("plum")'); a.pulse(buckets[1]); a.paint(apple, "yellow"); a.paint(plum, "green"); a.paint(apple, "blue");
+  a.say("A very long chain, **8 or more**, becomes a red-black tree, so the worst case is O(log n).");
+  a.set(note, "8 in a chain → tree", { color: "ping" }); const more = entry(970, 1, "… 6 more", "rose"); a.show(more); a.show(a.link(plum, more));
+  a.say("Past **75% full**, the table doubles and entries are redistributed. Set the initial capacity if you know it.");
+  a.set(note, "resize: 16 → 32", { color: "ping" }); a.pulse(buckets);
+  a.say("Keys must not change while in the map, or you will look in the **wrong bucket** and miss them.");
+  a.set(note, "use immutable keys", { color: "err" });
+});

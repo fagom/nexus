@@ -1,0 +1,24 @@
+anim("Longest common subsequence", (a) => {
+  const R = ["", "c", "a", "t"], C = ["", "c", "a", "r", "t"];
+  const X = (j) => 460 + j * 96, Y = (i) => 190 + i * 82;
+  const ch = C.map((s, j) => a.text(X(j), 110, s || "∅", { size: 34, weight: 800, mono: true }));
+  const rh = R.map((s, i) => a.text(360, Y(i), s || "∅", { size: 34, weight: 800, mono: true }));
+  const g = R.map((_, i) => C.map((__, j) => a.box(X(j), Y(i), { label: " ", color: "card", w: 86, h: 72, size: 32 })));
+  const note = a.text(1110, 300, "", { size: 26, mono: true });
+  const val = [[0, 0, 0, 0, 0], [0, 1, 1, 1, 1], [0, 1, 2, 2, 2], [0, 1, 2, 2, 3]];
+  a.say("How much do **cat** and **cart** share, keeping letters in order but allowing gaps?");
+  a.show(ch); a.show(rh);
+  a.say("Each cell answers it for a **prefix** of each word. An empty prefix shares nothing: zeros.");
+  a.show(g.flat(), { stagger: 0.02 }); a.show(note);
+  a.all(() => { C.forEach((_, j) => a.set(g[0][j], "0")); [1, 2, 3].forEach((i) => a.set(g[i][0], "0")); });
+  a.say("Letters **match**: take the diagonal cell and add one.");
+  a.paint(g[1][1], "green"); a.send(g[0][0], g[1][1], { color: "res" }); a.set(g[1][1], "1"); a.set(note, "c = c: ↖ + 1");
+  a.say("They **differ**: take the better of the cell above and the cell to the left.");
+  a.paint(g[1][2], "yellow"); a.send(g[1][1], g[1][2], { color: "ping" }); a.set(g[1][2], "1"); a.set(note, "max(↑, ←)");
+  a.say("Fill row by row. Every cell needs only three neighbours that are already done.");
+  for (let i = 1; i < 4; i++) for (let j = 1; j < 5; j++) if (!(i === 1 && j < 3)) a.set(g[i][j], String(val[i][j]));
+  a.paint([g[2][2], g[3][4]], "green"); a.paint([g[1][1], g[1][2]], "card"); a.paint(g[1][1], "green");
+  a.say("The corner holds the answer, **3**. Following the matches backwards spells **cat**.");
+  a.set(note, "answer: 3 (cat)", { color: "res" }); a.pulse([g[1][1], g[2][2], g[3][4]]);
+  a.say("Time is O(n × m). The same table shape solves **edit distance** and diff tools.");
+});

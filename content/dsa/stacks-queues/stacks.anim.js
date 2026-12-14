@@ -1,0 +1,25 @@
+anim("Matching brackets with a stack", (a) => {
+  const s = ["{", "[", "(", ")", "]", "}"];
+  const t = a.text(330, 100, "input", { size: 28, color: "muted" });
+  const c = a.cells(130, 190, s, { w: 70, h: 80, gap: 12, size: 36 });
+  const stack = a.zone(940, 300, 220, 400, "stack", { color: "violet" });
+  const at = (k) => 450 - k * 90;
+  const item = (ch, k) => a.box(940, at(k), { label: ch, color: "violet", w: 160, h: 74, size: 36 });
+  const ptr = a.dot(130, 270, { color: "ping", r: 13 });
+  const note = a.text(340, 390, "", { size: 30, mono: true, weight: 700 });
+  a.say("Are these brackets correctly nested? The **last one opened must close first**.");
+  a.show(t); a.show(c);
+  a.say("That is exactly a **stack**: last in, first out. Push every opening bracket.");
+  a.show([stack, ptr, note]);
+  const items = [];
+  [0, 1, 2].forEach((i) => { a.move(ptr, 130 + i * 82, 270, { dur: 0.3 }); const it = item(s[i], i); items.push(it); a.send(c[i], it, { color: "data", dur: 0.7 }); a.show(it, { dur: 0.2 }); a.set(note, `push ${s[i]}`); });
+  a.say("A closing bracket must match the **top** of the stack. ) matches (, so pop it.");
+  a.move(ptr, 376, 270); a.set(note, ") closes ( ✓", { color: "res" }); a.paint(items[2], "green"); a.hide(items[2]); a.paint(c[2], "green"); a.paint(c[3], "green");
+  a.say("] matches [, and } matches {.");
+  a.move(ptr, 458, 270); a.set(note, "] closes [ ✓"); a.hide(items[1]); a.paint([c[1], c[4]], "green");
+  a.move(ptr, 540, 270); a.set(note, "} closes { ✓"); a.hide(items[0]); a.paint([c[0], c[5]], "green");
+  a.say("The input ends with an **empty stack**, so it is valid.");
+  a.set(note, "empty stack: valid", { color: "res" });
+  a.say("Fail if a closer finds the wrong top or an empty stack, or if anything is left over at the end.");
+  a.pulse(stack);
+});

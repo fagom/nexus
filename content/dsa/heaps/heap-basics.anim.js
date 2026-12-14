@@ -1,0 +1,26 @@
+anim("A binary heap", (a) => {
+  const P = [[640, 110], [460, 220], [820, 220], [370, 330], [550, 330], [730, 330]];
+  const first = [2, 5, 3, 9, 6];
+  const node = first.map((v, i) => a.box(...P[i], { label: String(v), shape: "circle", w: 76, color: "violet", size: 28 }));
+  const last = a.box(...P[5], { label: "1", shape: "circle", w: 76, color: "orange", size: 28 });
+  const l = [[0, 1], [0, 2], [1, 3], [1, 4]].map(([i, j]) => a.link(node[i], node[j], { arrow: false }));
+  const l5 = a.link(node[2], last, { arrow: false });
+  const arr = a.cells(410, 470, [2, 5, 3, 9, 6, ""], { w: 80, h: 70, gap: 12, size: 30, index: true });
+  const note = a.text(1070, 110, "", { size: 28, mono: true });
+  a.say("A **min-heap** keeps the smallest item on top: every parent is no larger than its children.");
+  a.show(node); a.show(l); a.show(note);
+  a.say("It is stored as a plain **array**. The children of position i are at 2i + 1 and 2i + 2.");
+  a.show(arr);
+  a.say("To **insert** 1, put it in the next free slot, at the end.");
+  a.show(last); a.show(l5); a.set(arr[5], "1"); a.paint(arr[5], "orange"); a.set(note, "add at index 5");
+  a.say("It is smaller than its parent 3, so **swap** them. This is called sifting up.");
+  a.set(note, "1 < 3: swap"); a.all(() => { a.set(last, "3"); a.set(node[2], "1"); a.set(arr[5], "3"); a.set(arr[2], "1"); });
+  a.paint(node[2], "orange"); a.paint(last, "violet"); a.paint(arr[2], "orange"); a.paint(arr[5], "card");
+  a.say("Still smaller than its parent 2, so swap again. Now it is the **root**.");
+  a.set(note, "1 < 2: swap"); a.all(() => { a.set(node[2], "2"); a.set(node[0], "1"); a.set(arr[2], "2"); a.set(arr[0], "1"); });
+  a.paint(node[0], "orange"); a.paint(node[2], "violet"); a.paint(arr[0], "orange"); a.paint(arr[2], "card");
+  a.say("The tree is always filled level by level, so its height is log n, and so is each insert.");
+  a.set(note, "O(log n)", { color: "res" });
+  a.say("**Removing** the top moves the last item up and sifts it down. Peeking at the minimum is O(1).");
+  a.pulse(node[0]);
+});

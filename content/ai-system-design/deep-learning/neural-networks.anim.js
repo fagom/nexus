@@ -1,0 +1,22 @@
+anim("How a neural network learns", (a) => {
+  const col = (x, n, c) => Array.from({ length: n }, (_, i) => a.box(x, 300 - (n - 1) * 55 + i * 110, { label: "", shape: "circle", color: c, w: 64 }));
+  const inp = col(330, 3, "blue"), hid = col(580, 4, "violet"), outp = col(830, 1, "green");
+  const edges = [...inp.flatMap((i) => hid.map((h) => a.link(i, h, { arrow: false }))), ...hid.map((h) => a.link(h, outp[0], { arrow: false }))];
+  const guess = a.text(1050, 250, "", { size: 34, mono: true, weight: 700 });
+  const truth = a.text(1050, 320, "", { size: 30, mono: true, color: "muted" });
+  const inl = a.text(200, 300, "inputs", { size: 26, color: "muted" });
+  a.say("A network is layers of simple units. Each multiplies its inputs by **weights**, adds them, and bends the result.");
+  a.show([inl, ...inp, ...hid, ...outp]); a.show(edges, { stagger: 0.02 }); a.show([guess, truth]);
+  a.say("**Forward pass**: numbers flow through the layers and a guess comes out.");
+  a.all(() => inp.forEach((i, k) => a.send(i, hid[k], { dur: 0.8 })));
+  a.all(() => hid.forEach((h) => a.send(h, outp[0], { dur: 0.8 })));
+  a.set(guess, "guess 0.30");
+  a.say("We know the right answer, so we measure how wrong the guess is: the **loss**.");
+  a.set(truth, "truth 1.00"); a.paint(outp, "rose");
+  a.say("**Backpropagation** works backwards, asking how much each weight contributed to the error.");
+  a.all(() => hid.forEach((h) => a.send(outp[0], h, { color: "err", dur: 1 })));
+  a.all(() => inp.forEach((i, k) => a.send(hid[k], i, { color: "err", dur: 1 })));
+  a.say("Every weight is nudged a little to reduce the error. Repeat over millions of examples.");
+  a.paint(outp, "green");
+  ["guess 0.55", "guess 0.81", "guess 0.96"].forEach((g) => { a.all(() => inp.forEach((i, k) => a.send(i, hid[k], { color: "res", dur: 0.6 }))); a.set(guess, g, { color: "res" }); });
+});

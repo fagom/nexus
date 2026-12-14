@@ -1,0 +1,26 @@
+anim("A cluster manager", (a) => {
+  const api = a.box(200, 110, { label: "desired state", sub: "web: 4 copies", color: "violet", w: 250 });
+  const ctl = a.box(640, 110, { label: "controller", sub: "compare and fix", color: "orange", w: 250 });
+  const sch = a.box(1060, 110, { label: "scheduler", color: "teal", w: 200 });
+  const nodes = [0, 1, 2].map((i) => a.zone(260 + i * 380, 390, 320, 250, `machine ${i + 1}`, { color: "slate" }));
+  const pod = (n, k, c = "green") => a.box(190 + n * 380 + k * 140, 400, { label: "web", color: c, w: 110, h: 80 });
+  const p = [pod(0, 0), pod(1, 0), pod(1, 1), pod(2, 0)];
+  const have = a.text(640, 195, "running: 0 of 4", { size: 28, mono: true });
+  a.say("You do not start programs by hand. You **declare** what you want: four copies of web.");
+  a.show([api, ctl, sch]); a.show(nodes); a.show(have);
+  a.say("A **scheduler** picks a machine with enough free CPU and memory for each copy.");
+  p.forEach((x) => { a.send(sch, x, { color: "data", dur: 0.6 }); a.show(x, { dur: 0.2 }); });
+  a.set(have, "running: 4 of 4", { color: "res" });
+  a.say("A **controller** loops forever: compare what is running with what was asked for, and close the gap.");
+  a.send(api, ctl, { label: "want 4" }); a.pulse(ctl);
+  a.say("Machine 2 dies, taking two copies with it.");
+  a.all(() => { a.paint(nodes[1], "rose"); a.dim([p[1], p[2]]); });
+  a.set(have, "running: 2 of 4", { color: "err" });
+  a.say("Nobody is paged. The controller sees **2 of 4** and asks for two more on healthy machines.");
+  a.send(ctl, sch, { color: "ping", label: "need 2" });
+  const q = [pod(0, 1, "teal"), pod(2, 1, "teal")];
+  q.forEach((x) => { a.send(sch, x, { color: "data", dur: 0.6 }); a.show(x, { dur: 0.2 }); });
+  a.set(have, "running: 4 of 4", { color: "res" });
+  a.say("This **reconciliation loop** also handles rollouts and scaling: change the wish, and it converges.");
+  a.pulse([api, ctl]);
+});

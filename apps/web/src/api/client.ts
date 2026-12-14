@@ -177,6 +177,14 @@ export type Summary = {
 // ------------------------------------------------------------------ learn ---
 
 export const useTracks = () => useQuery({ queryKey: ["tracks"], queryFn: () => request<Track[]>("/tracks"), staleTime: 60_000 });
+/** Ids of the lessons that have an animation, from the list the build writes. */
+export const useAnimations = () => useQuery({
+  queryKey: ["animations"], staleTime: Infinity,
+  queryFn: async () => {
+    const res = await fetch("/anim/index.json");
+    return res.ok && res.headers.get("content-type")?.includes("json") ? ((await res.json()) as string[]) : [];
+  },
+});
 export const useLesson = (id: string) => useQuery({ queryKey: ["lesson", id], queryFn: () => request<Lesson>(`/lessons/${id}`) });
 export const useSummary = () => useQuery({ queryKey: ["summary"], queryFn: () => request<Summary>("/summary") });
 

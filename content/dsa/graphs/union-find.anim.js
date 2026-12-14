@@ -1,0 +1,23 @@
+anim("Union-find", (a) => {
+  const X = (i) => 215 + i * 170;
+  const n = [1, 2, 3, 4, 5, 6].map((v, i) => a.box(X(i), 420, { label: String(v), shape: "circle", w: 80, color: "slate", size: 30 }));
+  const note = a.text(640, 90, "", { size: 34, mono: true, weight: 700 });
+  const count = a.text(640, 535, "groups: 6", { size: 30, mono: true, color: "muted" });
+  a.say("Friendships arrive one at a time. Are two people in the **same group**?");
+  a.show(n); a.show([note, count]);
+  a.say("Each group is a small tree. A node points to a **parent**, and the root names the group.");
+  a.pulse(n);
+  a.say("**union(1, 2)**: hang one root under the other.");
+  a.set(note, "union(1, 2)"); a.move(n[1], X(0) + 60, 310); a.move(n[0], X(0) + 60, 180); const l1 = a.link(n[1], n[0]);
+  a.move(n[1], X(0) + 60, 320); a.show(l1); a.paint([n[0], n[1]], "blue"); a.set(count, "groups: 5");
+  a.say("**union(3, 4)** makes a second group.");
+  a.set(note, "union(3, 4)"); a.move(n[2], X(2) + 60, 180); a.move(n[3], X(2) + 60, 320); const l2 = a.link(n[3], n[2]); a.show(l2); a.paint([n[2], n[3]], "orange"); a.set(count, "groups: 4");
+  a.say("**union(2, 4)**: find both roots, 1 and 3, and attach the smaller tree under the larger.");
+  a.set(note, "union(2, 4)"); a.pulse([n[0], n[2]]); const l3 = a.link(n[2], n[0]); a.show(l3); a.paint([n[2], n[3]], "blue"); a.set(count, "groups: 3");
+  a.say("**find(4)** walks 4 → 3 → 1. Same root as 2, so they are **connected**.");
+  a.set(note, "find(4) = 1"); a.pulse(n[3]); a.pulse(n[2]); a.pulse(n[0]);
+  a.say("**Path compression**: point 4 straight at the root, so the next find is one step.");
+  a.hide([l2, l3]); a.move(n[2], X(2) - 40, 320); a.move(n[3], X(1) + 10, 320); a.show([a.link(n[2], n[0]), a.link(n[3], n[0])]);
+  a.say("With both tricks, operations take almost **constant** time. It also detects cycles in Kruskal's algorithm.");
+  a.set(note, "nearly O(1)", { color: "res" });
+});

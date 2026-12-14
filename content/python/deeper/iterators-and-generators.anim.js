@@ -1,0 +1,22 @@
+anim("Generators", (a) => {
+  const src = a.box(160, 190, { label: "file", sub: "10 GB", shape: "db", color: "slate", w: 180, h: 130 });
+  const gen = a.box(520, 190, { label: "read_lines()", sub: "yield line", color: "violet", w: 270, h: 110 });
+  const flt = a.box(890, 190, { label: "errors()", sub: "yield if ERROR", color: "teal", w: 270, h: 110 });
+  const use = a.box(890, 430, { label: "for loop", color: "green", w: 220 });
+  const mem = a.text(360, 440, "", { size: 32, mono: true, weight: 700 });
+  a.say("Reading a huge file into a list needs **as much memory as the file**.");
+  a.show([src, mem]); a.set(mem, "list: 10 GB in memory", { color: "err" });
+  a.say("A **generator** produces one value at a time and pauses at `yield`.");
+  a.show(gen); a.show(a.link(src, gen)); a.set(mem, "nothing read yet", { color: "muted" });
+  a.say("Chain them into a pipeline. Creating it runs **nothing**.");
+  a.show([flt, use]); a.show([a.link(gen, flt), a.link(flt, use)]);
+  a.say("The for loop asks for the next value, and the request travels **back up** the chain.");
+  a.send(use, flt, { color: "ping", label: "next" }); a.send(flt, gen, { color: "ping", label: "next" });
+  a.say("One line flows down. A line that is not an error is dropped, and another is requested.");
+  a.send(src, gen, { color: "data" }); a.send(gen, flt, { color: "data", label: "INFO" }); a.send(flt, gen, { color: "ping", label: "next" }); a.send(src, gen, { color: "data" }); a.send(gen, flt, { color: "data", label: "ERROR" }); a.send(flt, use, { color: "res" });
+  a.set(mem, "one line in memory", { color: "res" });
+  a.say("Each generator **remembers where it stopped**, and resumes there on the next request.");
+  a.pulse([gen, flt]);
+  a.say("A generator can be consumed only **once**. Make a new one to read again.");
+  a.set(mem, "second loop: empty", { color: "ping" });
+});

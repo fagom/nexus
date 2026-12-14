@@ -1,0 +1,21 @@
+anim("Binary search on the answer", (a) => {
+  const t = a.text(640, 90, "piles 3, 6, 7, 11: slowest speed to finish in 8 hours?", { size: 28, weight: 700 });
+  const sp = Array.from({ length: 11 }, (_, i) => i + 1);
+  const c = a.cells(190, 260, sp, { w: 76, h: 72, gap: 14, size: 28 });
+  const lab = a.text(640, 185, "speed (bananas per hour)", { size: 24, color: "muted" });
+  const calc = a.text(640, 390, "", { size: 32, mono: true, weight: 700 });
+  const verdict = a.text(640, 470, "", { size: 28 });
+  a.say("The question is not about searching an array. But the **answer** lies in a known range.");
+  a.show(t); a.show([lab, ...c]); a.show([calc, verdict]);
+  a.say("And it is **monotonic**: if a speed finishes in time, every faster speed does too.");
+  a.pulse(c);
+  a.say("Try the middle, 6. Hours needed are 1 + 1 + 2 + 2 = 6. Fast enough, so **go lower**.");
+  a.paint(c[5], "yellow"); a.set(calc, "speed 6 → 6 hours ≤ 8"); a.set(verdict, "works, try slower"); a.paint(c.slice(5), "green"); a.dim(c.slice(6));
+  a.say("Speed 3 needs 1 + 2 + 3 + 4 = 10 hours. Too slow, so **go higher**.");
+  a.set(calc, "speed 3 → 10 hours > 8"); a.set(verdict, "too slow"); a.paint(c.slice(0, 3), "rose"); a.dim(c.slice(0, 3));
+  a.say("Speed 5 takes 8 hours, which works. So does speed 4, with exactly 8.");
+  a.set(calc, "speed 5 → 8 hours ≤ 8"); a.paint(c[4], "green"); a.wait(1.5); a.set(calc, "speed 4 → 8 hours ≤ 8"); a.paint(c[3], "green");
+  a.say("The smallest speed that works is **4**, found with four checks.");
+  a.set(verdict, "answer: 4", { color: "res" }); a.pulse(c[3]);
+  a.say("Look for this shape: “smallest value such that…”, with a yes or no check that only flips once.");
+});

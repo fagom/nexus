@@ -1,0 +1,23 @@
+anim("Two sum with a hash map", (a) => {
+  const nums = [3, 8, 5, 4];
+  const title = a.text(640, 60, "find two numbers that add to 9", { size: 34, weight: 700 });
+  const c = a.cells(470, 200, nums, { w: 100, h: 80, gap: 14, size: 32, index: true });
+  const mh = a.text(640, 370, "seen: value → index", { size: 26, color: "muted" });
+  const slot = (k, s) => a.box(380 + k * 180, 440, { label: s, color: "violet", w: 160, h: 70 });
+  const need = a.text(640, 530, "", { size: 32, mono: true, weight: 700 });
+  const ptr = a.dot(470, 130, { color: "ping", r: 14, label: "i" });
+  a.say("Checking **every pair** works, but it is O(n²): a million numbers means half a trillion checks.");
+  a.show(title); a.show(c);
+  a.say("Better: walk once, and for each number ask, have I already seen **9 minus this number**?");
+  a.show([mh, need, ptr]);
+  a.say("At 3 we need 6. Not seen, so **remember** 3 and its position.");
+  a.set(need, "need 6: not seen", { color: "muted" }); a.show(slot(0, "3 → 0"));
+  a.say("At 8 we need 1. Not seen either. Remember 8.");
+  a.move(ptr, 584, 130); a.set(need, "need 1: not seen"); a.show(slot(1, "8 → 1"));
+  a.say("At 5 we need 4. Not yet. Remember 5.");
+  a.move(ptr, 698, 130); a.set(need, "need 4: not seen"); const five = slot(2, "5 → 2"); a.show(five);
+  a.say("At 4 we need 5, and the map has it at index 2. **Done.**");
+  a.move(ptr, 812, 130); a.set(need, "need 5: found at index 2", { color: "res" }); a.paint([c[2], c[3], five], "green");
+  a.say("One pass, **O(n)** time, at the cost of O(n) memory. Trading memory for speed is the core idea.");
+  a.pulse([c[2], c[3]]);
+});

@@ -1,0 +1,22 @@
+anim("CRDTs: merge without conflict", (a) => {
+  const r1 = a.box(300, 200, { label: "phone A", color: "blue", w: 220 });
+  const r2 = a.box(980, 200, { label: "phone B", color: "teal", w: 220 });
+  const t1 = a.text(300, 340, "A:0  B:0", { size: 34, mono: true }), t2 = a.text(980, 340, "A:0  B:0", { size: 34, mono: true });
+  const s1 = a.text(300, 420, "likes = 0", { size: 30, color: "muted" }), s2 = a.text(980, 420, "likes = 0", { size: 30, color: "muted" });
+  const off = a.text(640, 200, "✂ offline", { size: 32, color: "err", weight: 800 });
+  a.say("Two devices count likes, and both work **offline**. How do they agree later?");
+  a.show([r1, r2, t1, t2, s1, s2]);
+  a.show(off);
+  a.say("Each replica only increases **its own slot** of the counter.");
+  a.all(() => { a.set(t1, "A:3  B:0"); a.set(s1, "likes = 3"); });
+  a.all(() => { a.set(t2, "A:0  B:2"); a.set(s2, "likes = 2"); });
+  a.say("Back online, they exchange state and merge by taking the **maximum of each slot**.");
+  a.hide(off);
+  a.all(() => { a.send(r1, r2, { color: "data", label: "A:3" }); a.send(r2, r1, { color: "data", label: "B:2" }); });
+  a.all(() => { a.set(t1, "A:3  B:2", { color: "res" }); a.set(t2, "A:3  B:2", { color: "res" }); a.set(s1, "likes = 5"); a.set(s2, "likes = 5"); });
+  a.say("Both reach **5**. Receiving the same update twice changes nothing, and order does not matter.");
+  a.send(r1, r2, { color: "data", label: "A:3 again" }); a.pulse(t2);
+  a.say("That is a **CRDT**: merging is commutative, associative and idempotent, so no coordinator is needed.");
+  a.say("The limit: some rules, like “never sell below zero stock”, still need **coordination**.");
+  a.pulse([r1, r2]);
+});

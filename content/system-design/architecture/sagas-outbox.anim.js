@@ -1,0 +1,28 @@
+anim("Sagas and the outbox", (a) => {
+  const order = a.box(230, 180, { label: "order", color: "blue", w: 180 });
+  const pay = a.box(640, 180, { label: "payment", color: "green", w: 180 });
+  const stock = a.box(1050, 180, { label: "inventory", color: "orange", w: 180 });
+  const db = a.box(230, 430, { label: "order db", sub: "order + outbox", shape: "db", color: "violet", w: 230, h: 120 });
+  const relay = a.box(640, 430, { label: "relay", sub: "publishes outbox", color: "teal", w: 230 });
+  const status = a.text(1050, 430, "", { size: 28, mono: true });
+  a.say("One order touches three services with **three databases**. No single transaction covers them.");
+  a.show([order, pay, stock]); a.show([a.link(order, pay), a.link(pay, stock)]); a.show(status);
+  a.say("A **saga** runs local transactions one after another, each telling the next to start.");
+  a.paint(order, "green");
+  a.send(order, pay, { label: "created" }); a.paint(pay, "yellow"); a.paint(pay, "green");
+  a.send(pay, stock, { label: "paid" });
+  a.say("Stock has run out. There is no rollback, so run **compensating actions** in reverse.");
+  a.paint(stock, "rose"); a.set(status, "out of stock", { color: "err" });
+  a.send(stock, pay, { color: "err", label: "failed" }); a.set(status, "refund", { color: "ping" }); a.paint(pay, "rose");
+  a.send(pay, order, { color: "err", label: "refunded" }); a.paint(order, "rose"); a.set(status, "order cancelled", { color: "err" });
+  a.say("Another trap: save the order, then crash **before** publishing the event. The next step never happens.");
+  a.all(() => { a.paint(order, "blue"); a.paint(pay, "green"); a.paint(stock, "orange"); a.set(status, " "); });
+  a.show(db); a.show(a.link(order, db));
+  a.send(order, db, { color: "data", label: "order" });
+  a.say("The **outbox**: write the order and the event in **one local transaction**, in the same database.");
+  a.send(order, db, { color: "res", label: "order + event" }); a.pulse(db);
+  a.say("A relay then publishes it, retrying until it succeeds. Consumers must handle **duplicates**.");
+  a.show(relay); a.show([a.link(db, relay), a.link(relay, pay)]);
+  a.send(db, relay, { color: "data" }); a.send(relay, pay, { label: "created" }); a.send(relay, pay, { color: "ping", label: "again" });
+  a.set(status, "handled once", { color: "res" });
+});

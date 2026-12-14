@@ -1,0 +1,22 @@
+anim("A pool of workers", (a) => {
+  const qz = a.zone(330, 290, 500, 130, "task queue", { color: "orange" });
+  const q = [0, 1, 2, 3, 4].map((i) => a.box(140 + i * 96, 305, { label: `T${i + 1}`, color: "orange", w: 80, h: 64 }));
+  const w = [0, 1, 2].map((i) => a.box(900, 140 + i * 150, { label: `worker ${i + 1}`, sub: "idle", color: "slate", w: 250, h: 90 }));
+  const s = w.map((x) => ({ g: x.g, label: x.g.querySelectorAll("text")[1] }));
+  const done = a.text(1160, 290, "done: 0", { size: 30, mono: true });
+  a.say("A thread pool is a **queue of tasks** and a fixed set of workers that loop over it.");
+  a.show([qz, ...w, done]); a.show(q, { stagger: 0.15 });
+  const take = (i, k) => { a.send(q[k], w[i], { color: "data", dur: 0.6 }); a.hide(q[k], { dur: 0.2 }); a.set(s[i], `running T${k + 1}`); a.paint(w[i], "yellow", { dur: 0.2 }); };
+  const free = (i, n) => { a.set(s[i], "idle"); a.paint(w[i], "green", { dur: 0.2 }); a.set(done, `done: ${n}`); };
+  a.say("Each worker takes one task and runs it. Never more than **three** run at once.");
+  take(0, 0); take(1, 1); take(2, 2);
+  a.say("The others wait. The limit protects memory, CPU and whatever the tasks call.");
+  a.pulse([q[3], q[4]]);
+  a.say("A worker finishes and simply **takes the next**. Threads are reused, not recreated.");
+  free(1, 1); take(1, 3); free(0, 2); take(0, 4);
+  a.say("With the queue empty, workers **block** until something arrives, using no CPU.");
+  free(2, 3); free(1, 4); free(0, 5);
+  a.say("To shut down, stop accepting tasks, finish what is queued, then stop the workers.");
+  a.paint(qz, "rose");
+  a.say("A task that waits for another task in the **same pool** can deadlock it, with every worker waiting.");
+});

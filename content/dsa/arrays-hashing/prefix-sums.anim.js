@@ -1,0 +1,22 @@
+anim("Prefix sums", (a) => {
+  const v = [3, 1, 4, 1, 5];
+  const al = a.text(150, 160, "array", { size: 28, color: "muted" });
+  const pl = a.text(150, 340, "prefix", { size: 28, color: "muted" });
+  const arr = a.cells(400, 160, v, { w: 100, h: 80, gap: 14, size: 32 });
+  const pre = a.cells(343, 340, [0, "", "", "", "", ""], { w: 100, h: 80, gap: 14, size: 32 });
+  const note = a.text(640, 480, "", { size: 34, mono: true, weight: 700 });
+  a.say("You are asked for the sum of many ranges. Adding each range again is **O(n) per question**.");
+  a.show([al, ...arr]); a.show(note);
+  a.say("Instead, store **running totals**: each entry is the sum of everything before it.");
+  a.show([pl, ...pre]);
+  let s = 0;
+  v.forEach((x, i) => { s += x; a.send(arr[i], pre[i + 1], { color: "data", dur: 0.6 }); a.set(pre[i + 1], String(s)); });
+  a.say("Now the sum of positions 1 to 3 is the total up to 3, **minus** the total before 1.");
+  a.paint(arr.slice(1, 4), "blue");
+  a.say("That is 9 − 3 = **6**. One subtraction, whatever the length of the range.");
+  a.paint(pre[4], "green"); a.paint(pre[1], "rose"); a.set(note, "prefix[4] − prefix[1] = 9 − 3 = 6", { color: "res" });
+  a.say("Build once in O(n), then answer every range in **O(1)**.");
+  a.pulse(pre);
+  a.say("Add a hash map of prefix values and you can also count subarrays that sum to a target **k**.");
+  a.set(note, "need: prefix − k seen before", { color: "ping" });
+});

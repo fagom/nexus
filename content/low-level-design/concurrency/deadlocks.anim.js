@@ -1,0 +1,25 @@
+anim("Deadlock", (a) => {
+  const t1 = a.box(230, 170, { label: "thread 1", color: "blue", w: 200 });
+  const t2 = a.box(1050, 430, { label: "thread 2", color: "orange", w: 200 });
+  const A = a.box(640, 170, { label: "lock A", color: "slate", shape: "circle", w: 130 });
+  const B = a.box(640, 430, { label: "lock B", color: "slate", shape: "circle", w: 130 });
+  const note = a.text(1050, 170, "", { size: 28, mono: true });
+  const n2 = a.text(230, 430, "", { size: 28, mono: true });
+  a.say("Two threads each need **both** locks to move money between two accounts.");
+  a.show([t1, t2, A, B, note, n2]);
+  a.say("Thread 1 takes A. At the same moment, thread 2 takes B.");
+  const h1 = a.link(A, t1, { color: "res", width: 4 }), h2 = a.link(B, t2, { color: "res", width: 4 });
+  a.all(() => { a.show(h1); a.show(h2); a.paint(A, "blue"); a.paint(B, "orange"); });
+  a.say("Now thread 1 wants B, and thread 2 wants A. **Neither will let go.**");
+  const w1 = a.link(t1, B, { color: "err", dashed: true, width: 4 }), w2 = a.link(t2, A, { color: "err", dashed: true, width: 4 });
+  a.all(() => { a.show(w1); a.show(w2); }); a.all(() => { a.set(note, "waiting for A", { color: "err" }); a.set(n2, "waiting for B", { color: "err" }); });
+  a.say("It is a **cycle of waiting**, and it lasts forever. A thread dump shows it.");
+  a.pulse([t1, t2, A, B]);
+  a.say("The fix: everyone takes locks in the **same order**, say lowest account ID first.");
+  a.all(() => { a.hide([w1, w2, h2]); a.paint(B, "slate"); a.set(note, " "); a.set(n2, " "); });
+  a.set(note, "order: A, then B", { color: "res" });
+  a.say("Thread 2 now waits for A **without holding anything**, so thread 1 can finish.");
+  const h3 = a.link(B, t1, { color: "res", width: 4 }); a.show(h3); a.paint(B, "blue"); a.set(n2, "waiting for A", { color: "ping" });
+  a.all(() => { a.hide([h1, h3]); a.paint([A, B], "slate"); }); a.all(() => { a.show(h2); a.paint([A, B], "orange"); a.set(n2, "running", { color: "res" }); });
+  a.say("Other defences: lock **timeouts**, holding locks briefly, and never calling unknown code while locked.");
+});

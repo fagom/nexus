@@ -1,17 +1,19 @@
 import {
   ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, CheckCircle2, ChevronLeft, ChevronRight, Clock, ExternalLink, Lightbulb, Loader2,
+  Play, Workflow,
   Maximize2, MessagesSquare, Minimize2, Sparkles, Target, TriangleAlert, GraduationCap, Crown,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
-import { type Chapter, type Lesson as LessonT, type QA, type Step, useBookmark, useCheckAnswer, useLabs, useLesson, useNoteMutations, useProblems, useSaveProgress, useStartInterview } from "@/api/client";
+import { type Chapter, type Lesson as LessonT, type QA, type Step, useBookmark, useAnimations, useCheckAnswer, useLabs, useLesson, useNoteMutations, useProblems, useSaveProgress, useStartInterview } from "@/api/client";
 import { CodeRunner } from "@/components/code/CodeRunner";
 import { Lab } from "@/components/lab/Lab";
 import { LevelBadge } from "@/components/common/Badges";
 import { Markdown } from "@/components/common/Markdown";
 import { YouTube } from "@/components/common/YouTube";
 import { ErrorBox, Loading, PageHeader, SectionTitle } from "@/components/layout/Layout";
+import { Animation } from "@/components/scene/Animation";
 import { frameOf, SceneView } from "@/components/scene/Scene";
 import { Viz } from "@/components/viz/Viz";
 import { Button } from "@/components/ui/button";
@@ -61,24 +63,39 @@ function Stage({ lesson, step, setStep }: { lesson: LessonT; step: number; setSt
   const steps = lesson.body.steps;
   const s = steps[step]!;
   const [full, setFull] = useState(false);
+  const animated = useAnimations().data?.includes(lesson.id) ?? false;
+  const [view, setView] = useState<"diagram" | "watch">("diagram");
+  const watching = animated && view === "watch";
+  useEffect(() => setView("diagram"), [lesson.id]);
   const frame = useMemo(() => frameOf(steps.map((x) => x.scene)), [steps]);
   const Callout = s.callout ? CALLOUT[s.callout.kind] : null;
   return (
     <div className={cn("grid gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(320px,1fr)]", full && "fixed inset-0 z-40 bg-background p-4 lg:grid-cols-[minmax(0,2.2fr)_minmax(320px,1fr)]")}>
       <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border" style={{ background: "var(--scene-bg)" }}>
         <div className="flex items-start gap-2 p-3">
-          <Metrics lesson={lesson} step={s} />
+          {animated && (
+            <div className="flex shrink-0 rounded-md border border-border bg-background/80 p-0.5 text-xs" role="group" aria-label="Diagram or animation">
+              {(["diagram", "watch"] as const).map((v) => (
+                <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}
+                        className={cn("flex items-center gap-1 rounded px-2 py-1", view === v ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}>
+                  {v === "watch" ? <Play className="size-3" /> : <Workflow className="size-3" />} {v === "watch" ? "Watch" : "Diagram"}
+                </button>
+              ))}
+            </div>
+          )}
+          {!watching && <Metrics lesson={lesson} step={s} />}
           <div className="flex-1" />
           <Button size="icon-sm" variant="ghost" onClick={() => setFull((f) => !f)} aria-label={full ? "Exit full screen" : "Show the diagram full screen"}>
             {full ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
           </Button>
         </div>
         <div className={cn("relative min-h-0 flex-1 px-2", full ? "h-full" : "h-[340px] md:h-[420px]")}>
-          {s.viz?.length ? <Viz panels={s.viz} /> : <SceneView scene={s.scene} frame={frame} className="size-full" label={s.title} />}
+          {watching ? <Animation id={lesson.id} title={lesson.title} className="block size-full" />
+            : s.viz?.length ? <Viz panels={s.viz} /> : <SceneView scene={s.scene} frame={frame} className="size-full" label={s.title} />}
         </div>
         <div className="flex items-center gap-1 overflow-x-auto border-t border-border/60 px-2 py-2 scrollbar-auto-hide">
           {steps.map((st, i) => (
-            <button key={i} type="button" onClick={() => setStep(i)}
+            <button key={i} type="button" onClick={() => { setView("diagram"); setStep(i); }}
                     className={cn("flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs transition-colors",
                       i === step ? "bg-foreground text-background" : i < step ? "text-foreground/80 hover:bg-muted" : "text-muted-foreground hover:bg-muted")}>
               <span className="font-mono text-[10px] opacity-70">{i + 1}</span> {st.short}

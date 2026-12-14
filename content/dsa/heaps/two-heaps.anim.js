@@ -1,0 +1,24 @@
+anim("Median of a stream", (a) => {
+  const lowT = a.text(350, 190, "lower half (max-heap)", { size: 28, weight: 700, color: "data" });
+  const highT = a.text(930, 190, "upper half (min-heap)", { size: 28, weight: 700, color: "ping" });
+  const zl = a.zone(350, 330, 420, 200, "", { color: "violet" }), zh = a.zone(930, 330, 420, 200, "", { color: "orange" });
+  const inc = a.text(640, 90, "", { size: 36, weight: 800, mono: true });
+  const med = a.text(640, 500, "", { size: 40, mono: true, weight: 800, color: "res" });
+  const item = (x, y, v, c) => a.box(x, y, { label: String(v), color: c, w: 96, h: 76, size: 32 });
+  a.say("Numbers arrive one by one, and after each you need the **median**. Re-sorting every time is wasteful.");
+  a.show([inc, med]);
+  a.say("Keep two heaps: the **smaller half** with its largest on top, the **larger half** with its smallest on top.");
+  a.show([zl, zh, lowT, highT]);
+  a.say("5 arrives first and goes to the lower half.");
+  a.set(inc, "next: 5"); const five = item(350, 330, 5, "violet"); a.show(five); a.set(med, "median = 5");
+  a.say("15 is larger, so it goes up. With equal halves the median is the **average of the two tops**.");
+  a.set(inc, "next: 15"); const fifteen = item(930, 330, 15, "orange"); a.show(fifteen); a.set(med, "median = 10");
+  a.say("1 goes to the lower half, which now has one more. The median is **its top**.");
+  a.set(inc, "next: 1"); const one = item(250, 330, 1, "violet"); a.move(five, 440, 330); a.show(one); a.set(med, "median = 5");
+  a.say("3 goes low too. Now low is two bigger, so **move its top** across to rebalance.");
+  a.set(inc, "next: 3"); const three = item(345, 330, 3, "violet"); a.show(three);
+  a.paint(five, "orange"); a.move(fifteen, 990, 330); a.move(five, 870, 330); a.move(one, 290, 330); a.move(three, 410, 330);
+  a.set(med, "median = (3 + 5) / 2 = 4");
+  a.say("Each insert costs **O(log n)**, and reading the median is O(1).");
+  a.pulse([three, five]);
+});

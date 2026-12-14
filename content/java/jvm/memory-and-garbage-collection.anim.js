@@ -1,0 +1,21 @@
+anim("Generational garbage collection", (a) => {
+  const eden = a.zone(280, 270, 420, 320, "Eden (new objects)", { color: "blue" });
+  const surv = a.zone(660, 270, 260, 320, "Survivor", { color: "teal" });
+  const old = a.zone(1040, 270, 380, 320, "Old generation", { color: "orange" });
+  const obj = Array.from({ length: 9 }, (_, i) => a.box(150 + (i % 3) * 130, 180 + Math.floor(i / 3) * 90, { label: `o${i + 1}`, color: "blue", w: 90, h: 62 }));
+  const note = a.text(640, 500, "", { size: 30, mono: true });
+  a.say("Most objects die **young**: a request's temporary strings and lists are soon unreachable.");
+  a.show([eden, surv, old, note]);
+  a.say("New objects are allocated in **Eden**, which is very fast.");
+  a.show(obj, { stagger: 0.12 });
+  a.say("Eden fills up. A **minor GC** finds what is still reachable from the program's roots.");
+  a.set(note, "minor GC", { color: "ping" }); a.paint([obj[1], obj[6]], "green"); a.paint(obj.filter((_, i) => i !== 1 && i !== 6), "rose");
+  a.say("Survivors are **copied out**, and all of Eden is freed at once. Cost depends on what lives, not what died.");
+  a.all(() => { a.move(obj[1], 660, 200); a.move(obj[6], 660, 290); }); a.hide(obj.filter((_, i) => i !== 1 && i !== 6));
+  a.say("Objects that survive several collections are **promoted** to the old generation.");
+  a.set(note, "promoted"); a.all(() => { a.move(obj[1], 980, 200); a.move(obj[6], 1100, 200); }); a.paint([obj[1], obj[6]], "orange");
+  a.say("Collecting the old generation is rarer and costlier.");
+  a.pulse(old);
+  a.say("A memory **leak** in Java is something still referenced that you no longer need, like a cache that only grows.");
+  a.set(note, "reachable = kept forever", { color: "err" });
+});

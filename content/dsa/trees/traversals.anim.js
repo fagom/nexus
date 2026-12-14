@@ -1,0 +1,22 @@
+anim("Tree traversals", (a) => {
+  const P = { 1: [640, 110], 2: [440, 240], 3: [840, 240], 4: [330, 380], 5: [550, 380] };
+  const n = {};
+  Object.entries(P).forEach(([k, [x, y]]) => (n[k] = a.box(x, y, { label: k, shape: "circle", w: 80, color: "slate", size: 30 })));
+  const l = [[1, 2], [1, 3], [2, 4], [2, 5]].map(([i, j]) => a.link(n[i], n[j], { arrow: false }));
+  const name = a.text(1090, 110, "", { size: 32, weight: 800 });
+  const out = a.text(640, 500, "", { size: 40, mono: true, weight: 700 });
+  const all = Object.values(n);
+  const walk = (order) => { let s = ""; order.forEach((k) => { a.paint(n[k], "green", { dur: 0.3 }); a.pulse(n[k], { dur: 0.5 }); s += `${k} `; a.set(out, s.trim()); }); };
+  a.say("A tree has no single obvious order. The traversal decides **when** you visit a node.");
+  a.show(all); a.show(l); a.show([name, out]);
+  a.say("**Pre-order**: the node first, then left, then right. Good for copying a tree.");
+  a.set(name, "pre-order"); walk([1, 2, 4, 5, 3]);
+  a.read(); a.paint(all, "slate"); a.set(out, " ");
+  a.say("**In-order**: left, then the node, then right. On a search tree this gives **sorted** order.");
+  a.set(name, "in-order"); walk([4, 2, 5, 1, 3]);
+  a.read(); a.paint(all, "slate"); a.set(out, " ");
+  a.say("**Post-order**: both children before the node. Good when a parent needs their results.");
+  a.set(name, "post-order"); walk([4, 5, 2, 3, 1]);
+  a.say("All three are depth-first, O(n) time, with memory equal to the **height** of the tree.");
+  a.set(name, "O(n)");
+});

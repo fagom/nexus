@@ -1,0 +1,26 @@
+anim("Counting at high write rates", (a) => {
+  const likes = a.box(150, 290, { label: "likes", sub: "50,000/s", color: "blue", w: 180 });
+  const row = a.box(820, 290, { label: "one row", sub: "count = 0", shape: "db", color: "violet", w: 210, h: 120 });
+  const rv = { g: row.g, label: row.g.querySelectorAll("text")[1] };
+  const note = a.text(820, 420, "", { size: 26, mono: true, color: "err" });
+  a.say("A post goes viral. Every like increments **one row**, and each update waits for the row lock.");
+  a.show([likes, row]); const l = a.link(likes, row); a.show(l); a.show(note);
+  for (let i = 0; i < 5; i++) a.send(likes, row, { dur: 0.4 });
+  a.paint(row, "rose"); a.set(note, "writes are queuing");
+  a.say("**Shard the counter**: split it into many rows and pick one at random for each like.");
+  a.hide([row, l]); a.set(note, " ");
+  const shards = [0, 1, 2, 3].map((i) => a.box(700, 110 + i * 120, { label: `shard ${i + 1}`, sub: "0", color: "green", w: 210, h: 90 }));
+  const sv = shards.map((s) => ({ g: s.g, label: s.g.querySelectorAll("text")[1] }));
+  a.show(shards); a.show(shards.map((s) => a.link(likes, s)));
+  a.all(() => shards.forEach((s) => a.send(likes, s)));
+  a.all(() => ["251", "248", "250", "251"].forEach((v, i) => a.set(sv[i], v)));
+  a.say("Writes now spread evenly. The price: a **read must add up all the shards**.");
+  const sum = a.box(1100, 290, { label: "total", sub: "?", color: "orange", w: 170, h: 100 });
+  const tv = { g: sum.g, label: sum.g.querySelectorAll("text")[1] };
+  a.show(sum);
+  a.all(() => shards.forEach((s) => a.send(s, sum, { color: "data" })));
+  a.set(tv, "1,000", { color: "res" });
+  a.say("So cache the total and refresh it every second. A like count that is **slightly stale** is fine.");
+  a.pulse(sum);
+  a.say("For a bank balance it is not. Decide how exact the number must be **before** choosing the design.");
+});

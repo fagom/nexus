@@ -1,0 +1,23 @@
+anim("Content delivery networks", (a) => {
+  const user = a.box(140, 190, { label: "user in Pune", color: "blue", w: 200 });
+  const user2 = a.box(140, 420, { label: "neighbour", color: "slate", w: 180 });
+  const edge = a.box(510, 300, { label: "edge in Mumbai", sub: "empty", color: "teal", w: 250, h: 100 });
+  const origin = a.box(1100, 300, { label: "origin in USA", color: "violet", w: 240, h: 100 });
+  const ev = { g: edge.g, label: edge.g.querySelectorAll("text")[1] };
+  const ms = a.text(510, 500, "", { size: 40, mono: true, weight: 800 });
+  a.say("Your server is far from your users, and light in fibre is not instant: every round trip costs time.");
+  a.show([user, origin, ms]);
+  a.send(user, origin, { color: "ping", dur: 2 }); a.send(origin, user, { color: "ping", dur: 2 }); a.set(ms, "250 ms", { color: "ping" });
+  a.say("A **CDN** places caches in many cities. The user is sent to the nearest **edge**.");
+  a.show(edge); a.show([a.link(user, edge), a.link(edge, origin)]);
+  a.say("The first request misses, so the edge fetches from the origin and **keeps a copy**.");
+  a.send(user, edge); a.send(edge, origin, { color: "ping", dur: 1.6 }); a.send(origin, edge, { color: "data", dur: 1.6 }); a.set(ev, "logo.png");
+  a.send(edge, user, { color: "res" });
+  a.say("Everyone nearby is now served from the edge. The origin does not even hear about it.");
+  a.show(user2); a.show(a.link(user2, edge));
+  a.send(user2, edge); a.send(edge, user2, { color: "res" }); a.set(ms, "15 ms", { color: "res" });
+  a.say("The hard part is **staleness**. Put a version in the file name, such as app.9f3c.js, rather than purging.");
+  a.set(ev, "app.9f3c.js");
+  a.say("It also absorbs traffic spikes and attacks far from your servers.");
+  a.pulse(edge);
+});
