@@ -1,0 +1,162 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: worker
+      x: 0.0
+      y: 1.0
+      label: service
+      sub: under test
+    n1:
+      kind: service
+      x: 4.0
+      y: 2.6
+      label: Gateway
+      sub: your interface
+    n2:
+      kind: worker
+      x: 8.0
+      y: 1.0
+      label: fake
+      sub: in memory
+    n3:
+      kind: db
+      x: 12.0
+      y: 2.6
+      label: real DB
+      sub: integration test
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Fakes, Mocks and Integration Tests
+level: advanced
+minutes: 35
+summary: Replacing dependencies without testing your own mocks, and where integration tests earn their cost.
+key_points:
+- A fake is a working lightweight implementation; a mock verifies interactions.
+- Mock what you own; wrap third-party APIs behind your own interface.
+- Test the unhappy paths of every dependency.
+interview:
+- q: When is verifying a call appropriate?
+  a: When the call is the effect, such as sending an email once. Not for queries whose result you can assert on.
+  level: advanced
+- q: Why test against a real database?
+  a: Constraints, isolation, query plans and SQL dialect differ in substitutes, and those are where bugs live.
+  level: advanced
+further_reading:
+- title: Mockito
+  url: https://site.mockito.org
+  source: mockito.org
+goals:
+- text: Choose between a fake, a stub and a mock
+  step: 1
+- text: Test failure behaviour of dependencies
+  step: 2
+steps:
+- short: Seam
+  chapter: setup
+  title: Depend on an interface
+  body:
+  - That is where a test substitutes behaviour.
+  scene:
+    entities:
+      n0:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: service
+        sub: under test
+    links: {}
+    flows: []
+- short: Fake
+  chapter: technique
+  title: Simple and real enough
+  body:
+  - An in-memory implementation reads better than many stubs.
+  scene:
+    entities:
+      n0:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: service
+        sub: under test
+      n1:
+        kind: service
+        x: 4.0
+        y: 2.6
+        label: Gateway
+        sub: your interface
+        state: new
+      n2:
+        kind: worker
+        x: 8.0
+        y: 1.0
+        label: fake
+        sub: in memory
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Failures
+  chapter: insight
+  title: Make it throw
+  body:
+  - Timeouts and errors are the cases production will find.
+  scene:
+    entities:
+      n0:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: service
+        sub: under test
+      n1:
+        kind: service
+        x: 4.0
+        y: 2.6
+        label: Gateway
+        sub: your interface
+      n2:
+        kind: worker
+        x: 8.0
+        y: 1.0
+        label: fake
+        sub: in memory
+      n3:
+        kind: db
+        x: 12.0
+        y: 2.6
+        label: real DB
+        sub: integration test
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

@@ -1,0 +1,196 @@
+@java/production/timeouts-and-retries
+title: Timeouts, Retries and Backoff
+level: advanced
+minutes: 45
+summary: Bounding every remote call and retrying without turning a small failure into an outage.
+goal: Set timeouts from latency data
+goal: Retry with backoff, jitter and a budget
+kp: Every remote call needs a connect and a request timeout.
+kp: Retry only what is safe to repeat, with growing, randomised delays.
+kp: Retries at several layers multiply.
+qa: Why jitter? || Clients that failed together would retry together. Randomness spreads them out.
+qa: Where should retries happen? || Usually at one layer only; three layers with three attempts each can produce 27 calls.
+ref: Timeouts, retries, and backoff with jitter | https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/ | aws.amazon.com
+ref: Google SRE book: Handling Overload | https://sre.google/sre-book/handling-overload/ | sre.google
+e n0 client 0.0 1.0 caller|deadline
+e n1 worker 4.0 2.6 retry|backoff
+e n2 server 8.0 1.0 dependency|slow
+e n3 note 12.0 2.6 budget|stop
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Bound | setup | Never wait for ever
++ n0
+A call without a timeout holds a thread as long as the other side likes.
+> Retry | technique | Wait, then wait longer
++ n1 n2
+f: l1
+Exponential backoff with a random factor.
+> Budget | insight | Limit the extra load
++ n3
+f: l2
+Stop retrying when most calls are already failing.
+
+@java/production/resilience-patterns
+title: Circuit Breakers, Bulkheads and Load Shedding
+level: advanced
+minutes: 45
+summary: Keeping one failing part from taking the whole service with it.
+goal: Implement a circuit breaker
+goal: Choose what to shed under overload
+kp: A breaker stops calling a failing dependency and probes it later.
+kp: A bulkhead limits how much one dependency can consume.
+kp: Under overload, reject early and keep accepted requests fast.
+qa: What are the breaker states? || Closed (calls pass), open (fail immediately), half-open (a trial call decides).
+qa: Which requests do you shed first? || The least important and those whose callers have likely given up; keep health checks working.
+ref: Using load shedding to avoid overload | https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/ | aws.amazon.com
+ref: Google SRE book: Addressing Cascading Failures | https://sre.google/sre-book/addressing-cascading-failures/ | sre.google
+e n0 client 0.0 1.0 traffic|surge
+e n1 gateway 4.0 2.6 shed|excess
+e n2 worker 8.0 1.0 breaker|open
+e n3 server 12.0 2.6 dependency|recovers
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Cascade | setup | One slow part
++ n0
+Waiting requests pile up until everything is waiting.
+> Isolate | technique | Limit and trip
++ n1 n2
+f: l1
+Caps and breakers contain the damage.
+> Shed | insight | Goodput over throughput
++ n3
+f: l2
+Serve fewer requests well.
+
+@java/production/idempotency-and-outbox
+title: Idempotency and the Transactional Outbox
+level: advanced
+minutes: 50
+summary: Making repeated requests safe and publishing events that cannot be lost or invented.
+goal: Implement idempotency keys
+goal: Explain the dual-write problem
+kp: Store the key and the result in the same transaction as the effect.
+kp: You cannot atomically write a database and a broker by writing to each.
+kp: The outbox gives at-least-once delivery; consumers must deduplicate.
+qa: Same key, different body? || Reject it: it is a client bug, and returning the old result would hide it.
+qa: What is the dual-write problem? || Writing to the database and publishing separately: one can succeed and the other fail, leaving the systems disagreeing.
+ref: Making retries safe with idempotent APIs | https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/ | aws.amazon.com
+ref: Stripe: Designing robust and predictable APIs with idempotency | https://stripe.com/blog/idempotency | stripe.com
+ref: Debezium: Reliable data exchange with the outbox pattern | https://debezium.io/blog/2019/02/19/reliable-microservices-data-exchange-with-the-outbox-pattern/ | debezium.io
+e n0 client 0.0 1.0 request|key abc
+e n1 db 4.0 2.6 one transaction|order and event
+e n2 worker 8.0 1.0 relay|reads outbox
+e n3 queue 12.0 2.6 broker|at least once
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Repeat | setup | Retries will happen
++ n0
+The client cannot know whether the first attempt worked.
+> Remember | technique | Key to result
++ n1 n2
+f: l1
+The same key returns the same answer without doing the work again.
+> Publish | insight | Write the event with the data
++ n3
+f: l2
+A relay sends it afterwards.
+
+@java/production/messaging
+title: Messaging and Consumers
+level: advanced
+minutes: 40
+summary: Partitions, consumer groups, offsets and handling messages that cannot be processed.
+goal: Explain ordering per partition
+goal: Commit offsets safely and handle poison messages
+kp: Order is guaranteed only within a partition.
+kp: Commit after processing gives at-least-once delivery.
+kp: A message that always fails needs a dead-letter path.
+qa: Commit before or after processing? || After: a crash repeats messages. Before: a crash loses them.
+qa: How do you keep one customer's events in order? || Use the customer id as the partition key.
+ref: Confluent: Exactly-once semantics in Apache Kafka | https://www.confluent.io/blog/exactly-once-semantics-are-possible-heres-how-apache-kafka-does-it/ | confluent.io
+e n0 service 0.0 1.0 producer|key by customer
+e n1 queue 4.0 2.6 partition|ordered log
+e n2 worker 8.0 1.0 consumer|offset
+e n3 db 12.0 2.6 dead letters|poison
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Log | setup | Append and read by offset
++ n0
+Consumers track their own position.
+> Scale | technique | One consumer per partition
++ n1 n2
+f: l1
+The partition count limits parallelism.
+> Failure | insight | Do not block for ever
++ n3
+f: l2
+Retry a few times, then set the message aside.
+
+@java/production/caching
+title: Caching in Java Services
+level: advanced
+minutes: 40
+summary: Local and shared caches, expiry, stampedes and the service that cannot survive without its cache.
+goal: Prevent a cache stampede
+goal: Choose what to cache and for how long
+kp: A cache needs a bound and an expiry.
+kp: Concurrent misses for one key should load it once.
+kp: Plan for the cache being empty or unavailable.
+qa: What is a stampede? || Many requests miss the same expired key at once and all hit the database.
+qa: Local or shared cache? || Local is fastest and each instance differs; shared is consistent across instances and adds a network call and a dependency.
+ref: Caching challenges and strategies | https://aws.amazon.com/builders-library/caching-challenges-and-strategies/ | aws.amazon.com
+e n0 client 0.0 1.0 requests|same key
+e n1 cache 4.0 2.6 cache|miss
+e n2 worker 8.0 1.0 single flight|load once
+e n3 db 12.0 2.6 database|protected
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Speed | setup | Keep the answer close
++ n0
+Repeated reads skip the slow path.
+> Stampede | tradeoff | All miss together
++ n1 n2
+f: l1
+Expiry can send a crowd to the database.
+> Coalesce | insight | One loader, many waiters
++ n3
+f: l2
+Others wait for the first load.
+
+@java/production/observability
+title: Metrics, Logs and Traces
+level: advanced
+minutes: 40
+summary: Instrumenting a service so that the next incident can be explained.
+goal: Record request rate, errors and latency percentiles
+goal: Correlate logs and traces
+kp: Watch latency, traffic, errors and saturation.
+kp: Percentiles, not averages.
+kp: Keep metric labels low-cardinality; put ids in logs and traces.
+qa: What are the four golden signals? || Latency, traffic, errors and saturation.
+qa: Why not put user id in a metric label? || Each value creates a new time series; millions of users overwhelm the metrics system.
+ref: Google SRE book: Monitoring Distributed Systems | https://sre.google/sre-book/monitoring-distributed-systems/ | sre.google
+ref: Instrumenting distributed systems for operational visibility | https://aws.amazon.com/builders-library/instrumenting-distributed-systems-for-operational-visibility/ | aws.amazon.com
+e n0 service 0.0 1.0 request|trace id
+e n1 worker 4.0 2.6 service A|log and time
+e n2 worker 8.0 1.0 service B|same id
+e n3 db 12.0 2.6 telemetry|query
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Measure | setup | Numbers over time
++ n0
+Counters, gauges and timers.
+> Correlate | technique | One id everywhere
++ n1 n2
+f: l1
+A trace id links logs across services.
+> Act | insight | Alert on symptoms
++ n3
+f: l2
+Page on user pain, not on every cause.

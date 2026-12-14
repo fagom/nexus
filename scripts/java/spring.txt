@@ -1,0 +1,1023 @@
+
+=== dependency-injection
+title: Spring and Dependency Injection
+level: intermediate
+minutes: 40
+summary: Who creates your objects, how Spring wires them and why constructor injection is the default.
+goal: Explain inversion of control
+goal: Wire beans and resolve ambiguity
+kp: A bean is an object the container creates and wires.
+kp: Prefer constructor injection; dependencies become explicit and final.
+kp: Singletons are shared by all requests, so keep them stateless.
+qa: What problem does dependency injection solve? || A class states what it needs and does not construct it, so implementations can change and tests can substitute them.
+qa: What happens with two beans of one type? || Injection fails at start-up unless one is @Primary or the injection point names it with @Qualifier.
+ref: Spring IoC container | https://docs.spring.io/spring-framework/reference/core/beans.html | docs.spring.io
+flow: service:container|reads config > worker:repository|created first > worker:service|receives it > gateway:controller|receives service
+> Declare | setup | Mark what Spring manages
+`@Component`, `@Service` and `@Bean` methods describe objects.
+> Wire | technique | Constructor arguments
+Spring builds the graph in dependency order.
+> Fail fast | insight | At start-up
+A missing or ambiguous dependency stops the application before traffic.
+--- md
+## Inversion of control
+
+Instead of `new PaymentClient()` inside a service, the service takes it as a constructor argument. The `ApplicationContext` creates beans and passes them in. `@SpringBootApplication` scans its package and applies auto-configuration based on what is on the classpath.
+
+With one constructor no `@Autowired` is needed.
+
+## Scopes and lifecycle
+
+The default scope is singleton: one instance per context. `@PostConstruct` and `@PreDestroy` hook start and stop. Prototype and request scopes exist and are used rarely.
+
+## Decisions and trade-offs
+
+- **Spring or plain constructors?** Wiring by hand is clear for small programs. A container pays off with many components, configuration and cross-cutting features such as transactions.
+- **Scanning or explicit `@Bean` methods?** Scanning is concise; explicit configuration shows where things come from.
+- **Start-up time and memory** are the price of reflection and proxies.
+
+## How it fails
+
+- A circular dependency between constructors stops start-up; it usually signals that responsibilities are tangled.
+- A field in a singleton that holds per-request data leaks between users.
+- Auto-configuration activates because a jar appeared on the classpath, as when adding security suddenly protects every endpoint.
+
+## In production
+
+Fail at start-up, not on the first request: validate configuration and required beans early. Read the auto-configuration report (`--debug`) when behaviour surprises you, and keep the dependency list short.
+--- lab
+// %% [lab] 35 | Wire a container by hand and with Spring
+// %%
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+
+class Main {
+    static class Clock { String now() { return "12:00"; } }
+    static class Greeter {
+        private final Clock clock;
+        Greeter(Clock clock) { this.clock = clock; }
+        String greet() { return "Hello at " + clock.now(); }
+    }
+
+    public static void main(String[] args) {
+        try (var ctx = new AnnotationConfigApplicationContext()) {
+            ctx.registerBean(Clock.class);
+            ctx.registerBean(Greeter.class);
+            ctx.refresh();
+            System.out.println(ctx.getBean(Greeter.class).greet());
+        }
+    }
+}
+// %% [task] Choose an implementation
+// There are two `Notifier`s. Make `Alerts` depend on the interface (constructor injection), with the
+// e-mail notifier used by default, and add an `Audit` component that receives **every** notifier and
+// returns their names sorted.
+// %% [starter]
+import org.springframework.stereotype.Component;
+
+interface Notifier { String name(); }
+
+@Component class EmailNotifier implements Notifier { public String name() { return "email"; } }
+@Component class SmsNotifier implements Notifier { public String name() { return "sms"; } }
+
+@Component
+class Alerts {
+    private final Notifier notifier;
+    Alerts(Notifier notifier) { this.notifier = notifier; }
+    String send(String text) { return notifier.name() + ":" + text; }
+}
+
+@Component
+class Audit {
+    java.util.List<String> channels() { return java.util.List.of(); }
+}
+// %% [hint]
+// `@Primary` on one implementation; a constructor parameter of type `List<Notifier>` receives all of them.
+// %% [solution]
+import java.util.*;
+import org.springframework.context.annotation.Primary;
+import org.springframework.stereotype.Component;
+
+interface Notifier { String name(); }
+
+@Component @Primary class EmailNotifier implements Notifier { public String name() { return "email"; } }
+@Component class SmsNotifier implements Notifier { public String name() { return "sms"; } }
+
+@Component
+class Alerts {
+    private final Notifier notifier;
+    Alerts(Notifier notifier) { this.notifier = notifier; }
+    String send(String text) { return notifier.name() + ":" + text; }
+}
+
+@Component
+class Audit {
+    private final List<Notifier> all;
+    Audit(List<Notifier> all) { this.all = all; }
+    List<String> channels() { return all.stream().map(Notifier::name).sorted().toList(); }
+}
+// %% [check]
+import java.util.*;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+
+class Check {
+    public static void main(String[] args) {
+        try (var ctx = new AnnotationConfigApplicationContext(EmailNotifier.class, SmsNotifier.class, Alerts.class, Audit.class)) {
+            Expect.equal("email:disk full", ctx.getBean(Alerts.class).send("disk full"), "email is the default");
+            Expect.equal(List.of("email", "sms"), ctx.getBean(Audit.class).channels(), "audit sees every notifier");
+        }
+    }
+}
+
+=== configuration
+title: Configuration and Profiles
+level: intermediate
+minutes: 30
+summary: One build, many environments, with settings that are typed, validated and kept out of the code.
+goal: Bind settings to typed records
+goal: Keep secrets out of the repository
+kp: Configuration varies by environment; the artifact does not.
+kp: Later sources override earlier ones: files, environment variables, command line.
+kp: Validate settings at start-up.
+qa: Where should a database password come from? || A secret manager or injected environment or file at run time, never the repository or the image.
+qa: @Value or @ConfigurationProperties? || Properties classes group related settings, are typed and can be validated. @Value is for one-off values.
+ref: Externalized configuration | https://docs.spring.io/spring-boot/reference/features/external-config.html | docs.spring.io
+flow: doc:application.yaml|defaults > server:environment|overrides > doc:record|typed > worker:beans|use it
+> Sources | setup | Layered
+Defaults in the jar, overrides from outside.
+> Bind | technique | A typed object
+Prefixes map to record components.
+> Check | insight | Refuse to start
+A bad value should fail the deploy, not the first request.
+--- md
+## Sources and precedence
+
+Spring Boot reads `application.yaml`, profile files such as `application-prod.yaml`, environment variables (`PAYMENTS_TIMEOUT` maps to `payments.timeout`) and command-line arguments, later ones winning.
+
+`@ConfigurationProperties("payments") record PaymentSettings(Duration timeout, int retries)` binds and converts values like `2s`. `@DefaultValue` supplies defaults and `@Validated` with constraints rejects bad ones.
+
+## Profiles
+
+`@Profile("prod")` and `spring.profiles.active` select beans and files. Keep profile differences small: every one is something you did not test elsewhere.
+
+## Decisions and trade-offs
+
+- **Configuration or code?** Make something configurable when operators must change it without a release. Each option is another state to test.
+- **Static or dynamic?** Feature flags change at run time and need their own safety: defaults, audit and a way back.
+
+## How it fails
+
+- A missing value silently becomes zero: a timeout of 0 often means wait for ever.
+- A secret printed by a debug endpoint or in logs.
+- Production runs with a development profile.
+- A configuration change skips review and takes the service down.
+
+## In production
+
+Treat configuration changes like deploys: reviewed, gradual and reversible. Log the effective non-secret settings at start-up so an incident responder can see them.
+--- lab
+// %% [lab] 35 | Typed settings
+// %%
+import java.util.Map;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
+
+class Main {
+    record Pool(int size, java.time.Duration timeout) {}
+
+    public static void main(String[] args) {
+        var source = new MapConfigurationPropertySource(Map.of("pool.size", "8", "pool.timeout", "2s"));
+        System.out.println(new Binder(source).bind("pool", Pool.class).get());
+    }
+}
+// %% [task] Refuse bad settings
+// Make `Payments` bind from the prefix `payments` with a default of 3 `retries`. Construction must fail
+// with `IllegalArgumentException` when `timeout` is missing, zero or negative, or `retries` is outside 0–5.
+// %% [starter]
+import java.time.Duration;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+@ConfigurationProperties("payments")
+record Payments(Duration timeout, int retries) {}
+// %% [hint]
+// A compact constructor validates; `@DefaultValue("3") int retries` supplies the default.
+// %% [solution]
+import java.time.Duration;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
+
+@ConfigurationProperties("payments")
+record Payments(Duration timeout, @DefaultValue("3") int retries) {
+    Payments {
+        if (timeout == null || timeout.isZero() || timeout.isNegative()) throw new IllegalArgumentException("payments.timeout must be positive");
+        if (retries < 0 || retries > 5) throw new IllegalArgumentException("payments.retries must be 0 to 5");
+    }
+}
+// %% [check]
+import java.time.Duration;
+import java.util.Map;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
+
+class Check {
+    static Payments bind(Map<String, String> values) {
+        return new Binder(new MapConfigurationPropertySource(values)).bind("payments", Payments.class).get();
+    }
+
+    static boolean refused(Map<String, String> values) {
+        try {
+            bind(values);
+            return false;
+        } catch (Exception e) {
+            for (Throwable t = e; t != null; t = t.getCause()) if (t instanceof IllegalArgumentException) return true;
+            return false;
+        }
+    }
+
+    public static void main(String[] args) {
+        Expect.equal(new Payments(Duration.ofMillis(500), 3), bind(Map.of("payments.timeout", "500ms")), "default retries");
+        Expect.that(refused(Map.of("payments.retries", "1")), "a timeout is required");
+        Expect.that(refused(Map.of("payments.timeout", "0s")), "zero timeout");
+        Expect.that(refused(Map.of("payments.timeout", "1s", "payments.retries", "50")), "too many retries");
+    }
+}
+
+=== rest-apis
+title: REST APIs with Spring MVC
+level: intermediate
+minutes: 45
+summary: Controllers, status codes, pagination and contracts that clients can depend on.
+goal: Map requests to methods and return correct status codes
+goal: Design an API that can evolve
+kp: Status codes tell clients what to do next.
+kp: GET, PUT and DELETE should be safe to repeat; POST needs help to be.
+kp: Never expose internal entities as the API.
+qa: PUT or PATCH or POST? || PUT replaces a resource at a known URL and is idempotent; PATCH changes part; POST creates or acts and is not idempotent by itself.
+qa: 401 versus 403? || 401: not authenticated. 403: authenticated but not allowed.
+ref: Spring Web MVC | https://docs.spring.io/spring-framework/reference/web/webmvc.html | docs.spring.io
+flow: client:request|GET /orders/7 > gateway:controller|parse > service:service|logic > client:response|200 or 404
+> Route | setup | Method and path
+Annotations map requests to handler methods.
+> Convert | technique | JSON in and out
+Records are read from and written to the body.
+> Answer | insight | The right code
+201 with a location for created, 404 for absent, 409 for conflict.
+--- md
+## Controllers
+
+`@RestController` with `@GetMapping("/orders/{id}")`, `@PostMapping`, `@PathVariable`, `@RequestParam` and `@RequestBody`. Return `ResponseEntity` when you need to set status or headers.
+
+Keep controllers thin: parse, call a service, translate the result.
+
+## Contract
+
+Paginate lists with a bounded `limit` and a cursor. Return the same error shape everywhere. Add fields rather than change them; version only when you must break.
+
+## Decisions and trade-offs
+
+- **REST or gRPC?** REST with JSON is universal and easy to debug; gRPC has a schema, is compact and streams, and needs more tooling in browsers.
+- **Synchronous or accept-and-poll?** Work longer than a few seconds should return 202 with a status URL.
+
+## How it fails
+
+- `200` with an error in the body: retries, caches and monitoring all treat it as success.
+- A list endpoint without a limit returns the whole table.
+- A retried POST creates two orders.
+- Sequential ids in URLs without authorisation checks let anyone read others' records.
+
+## In production
+
+Check ownership on every object access, not only that the caller is logged in. Publish an OpenAPI description, record latency and status per route, and rate-limit by caller.
+--- lab
+// %% [lab] 45 | Build a small API
+// %%
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.client.RestClient;
+
+class Main {
+    @SpringBootApplication
+    static class App {}
+
+    @RestController
+    static class Ping {
+        @GetMapping("/ping")
+        String ping() { return "pong"; }
+    }
+
+    public static void main(String[] args) {
+        try (var ctx = SpringApplication.run(App.class, "--server.port=0", "--spring.main.banner-mode=off", "--logging.level.root=warn")) {
+            var url = "http://127.0.0.1:" + ctx.getEnvironment().getProperty("local.server.port");
+            System.out.println(RestClient.create(url).get().uri("/ping").retrieve().body(String.class));
+        }
+    }
+}
+// %% [task] Orders with correct status codes
+// `POST /orders` with `{"item":"book","quantity":2}` returns **201** with a `Location: /orders/{id}`
+// header and the order. A blank item or quantity below 1 returns **400**. `GET /orders/{id}` returns
+// the order or **404**.
+// %% [starter]
+import java.util.*;
+import java.util.concurrent.*;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.web.bind.annotation.*;
+
+@SpringBootApplication
+class App {}
+
+record NewOrder(String item, int quantity) {}
+record Order(long id, String item, int quantity) {}
+
+@RestController
+class Orders {
+    private final Map<Long, Order> store = new ConcurrentHashMap<>();
+
+    @PostMapping("/orders")
+    Order create(@RequestBody NewOrder body) {
+        var order = new Order(store.size() + 1, body.item(), body.quantity());
+        store.put(order.id(), order);
+        return order;
+    }
+
+    @GetMapping("/orders/{id}")
+    Order get(@PathVariable long id) { return store.get(id); }
+}
+// %% [hint]
+// `ResponseEntity.created(URI.create("/orders/" + id)).body(order)`, `ResponseEntity.badRequest().build()`, and `ResponseEntity.of(Optional.ofNullable(...))`.
+// %% [solution]
+import java.net.URI;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicLong;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@SpringBootApplication
+class App {}
+
+record NewOrder(String item, int quantity) {}
+record Order(long id, String item, int quantity) {}
+
+@RestController
+class Orders {
+    private final Map<Long, Order> store = new ConcurrentHashMap<>();
+    private final AtomicLong ids = new AtomicLong();
+
+    @PostMapping("/orders")
+    ResponseEntity<Order> create(@RequestBody NewOrder body) {
+        if (body.item() == null || body.item().isBlank() || body.quantity() < 1) return ResponseEntity.badRequest().build();
+        var order = new Order(ids.incrementAndGet(), body.item(), body.quantity());
+        store.put(order.id(), order);
+        return ResponseEntity.created(URI.create("/orders/" + order.id())).body(order);
+    }
+
+    @GetMapping("/orders/{id}")
+    ResponseEntity<Order> get(@PathVariable long id) { return ResponseEntity.of(Optional.ofNullable(store.get(id))); }
+}
+// %% [check]
+import java.util.Map;
+import org.springframework.boot.SpringApplication;
+import org.springframework.http.MediaType;
+import org.springframework.web.client.RestClient;
+
+class Check {
+    public static void main(String[] args) {
+        try (var ctx = SpringApplication.run(App.class, "--server.port=0", "--spring.main.banner-mode=off", "--logging.level.root=error")) {
+            var client = RestClient.create("http://127.0.0.1:" + ctx.getEnvironment().getProperty("local.server.port"));
+            var created = client.post().uri("/orders").contentType(MediaType.APPLICATION_JSON).body(Map.of("item", "book", "quantity", 2))
+                .exchange((req, res) -> Map.of("status", res.getStatusCode().value(), "location", String.valueOf(res.getHeaders().getLocation())));
+            Expect.equal(201, created.get("status"), "a created order is 201");
+            Expect.equal("/orders/1", created.get("location"), "Location header");
+            var body = client.get().uri("/orders/1").retrieve().body(Order.class);
+            Expect.equal("book", body.item(), "read it back");
+            for (var bad : new Object[] {Map.of("item", " ", "quantity", 1), Map.of("item", "pen", "quantity", 0)}) {
+                int status = client.post().uri("/orders").contentType(MediaType.APPLICATION_JSON).body(bad)
+                    .exchange((req, res) -> res.getStatusCode().value());
+                Expect.equal(400, status, "reject " + bad);
+            }
+            int missing = client.get().uri("/orders/99").exchange((req, res) -> res.getStatusCode().value());
+            Expect.equal(404, missing, "unknown order");
+        }
+    }
+}
+
+=== validation-and-errors
+title: Validation and Error Handling
+level: intermediate
+minutes: 35
+summary: Rejecting bad input at the edge and returning errors clients can act on without leaking internals.
+goal: Validate request bodies declaratively
+goal: Map exceptions to Problem Details in one place
+kp: Validate everything that crosses a trust boundary.
+kp: One handler turns exceptions into consistent responses.
+kp: Never return stack traces or SQL to clients.
+qa: Where should validation live? || Shape and format at the edge; business rules in the domain, which must not rely on the edge having checked them.
+qa: What is Problem Details? || A standard JSON error format (RFC 9457) with type, title, status and detail; Spring supports it as ProblemDetail.
+ref: Problem Details for HTTP APIs | https://www.rfc-editor.org/rfc/rfc9457 | rfc-editor.org
+flow: client:input|untrusted > gateway:validation|constraints > service:advice|one place > client:problem|400 with fields
+> Declare | setup | Constraints on records
+`@NotBlank`, `@Min`, `@Size` describe what is allowed.
+> Enforce | technique | @Valid
+The framework rejects before your method runs.
+> Explain | insight | Field by field
+Tell the client what to fix, nothing about your internals.
+--- md
+## Bean Validation
+
+Annotate record components with `jakarta.validation` constraints and the parameter with `@Valid`. A failure raises `MethodArgumentNotValidException`, whose binding result lists field errors.
+
+## One place for errors
+
+`@RestControllerAdvice` with `@ExceptionHandler` methods maps your domain exceptions to statuses and returns `ProblemDetail`. Unknown exceptions become a generic 500, logged with a correlation id.
+
+## Decisions and trade-offs
+
+- **Error codes:** give each failure a stable code clients can branch on; messages may change.
+- **How much detail?** Enough to fix the request. Not whether an account exists, not internals.
+
+## How it fails
+
+- Validation only in the browser.
+- A catch-all that turns every error into 200 or 400, hiding outages from monitoring.
+- No size limits, so a valid-looking request is enormous.
+- Echoing user input into an HTML error page.
+
+## In production
+
+Count 4xx and 5xx separately: a spike in 400s after a release often means you broke the contract. Include a request id in every error body and in the logs so support can join them.
+--- lab
+// %% [lab] 45 | Validate and explain
+// %%
+import jakarta.validation.*;
+import jakarta.validation.constraints.*;
+
+class Main {
+    record Signup(@NotBlank String name, @Min(18) int age) {}
+
+    public static void main(String[] args) {
+        try (var factory = Validation.byDefaultProvider().configure()
+                .messageInterpolator(new org.hibernate.validator.messageinterpolation.ParameterMessageInterpolator())
+                .buildValidatorFactory()) {
+            factory.getValidator().validate(new Signup("", 3))
+                .forEach(v -> System.out.println(v.getPropertyPath() + " " + v.getMessage()));
+        }
+    }
+}
+// %% [task] Field errors as Problem Details
+// `POST /users` takes `{"name","email","age"}`: name not blank, email well formed, age at least 13.
+// Invalid input returns 400 with a `ProblemDetail` whose property `errors` is a list of the invalid
+// field names, sorted. A `DuplicateEmail` (throw it for `taken@example.com`) returns 409. Valid input
+// returns 201.
+// %% [starter]
+import jakarta.validation.Valid;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+
+@SpringBootApplication
+class App {}
+
+record NewUser(String name, String email, int age) {}
+class DuplicateEmail extends RuntimeException {}
+
+@RestController
+class Users {
+    @PostMapping("/users")
+    @ResponseStatus(HttpStatus.CREATED)
+    void create(@RequestBody NewUser user) {
+        if (user.email().equals("taken@example.com")) throw new DuplicateEmail();
+    }
+}
+// %% [hint]
+// Constraints on the record, `@Valid` on the parameter, and an advice handling `MethodArgumentNotValidException` and `DuplicateEmail`; `problem.setProperty("errors", list)`.
+// %% [solution]
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.*;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.*;
+
+@SpringBootApplication
+class App {}
+
+record NewUser(@NotBlank String name, @NotBlank @Email String email, @Min(13) int age) {}
+class DuplicateEmail extends RuntimeException {}
+
+@RestController
+class Users {
+    @PostMapping("/users")
+    @ResponseStatus(HttpStatus.CREATED)
+    void create(@Valid @RequestBody NewUser user) {
+        if (user.email().equals("taken@example.com")) throw new DuplicateEmail();
+    }
+}
+
+@RestControllerAdvice
+class Errors {
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    ProblemDetail invalid(MethodArgumentNotValidException e) {
+        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Invalid request");
+        problem.setProperty("errors", e.getBindingResult().getFieldErrors().stream().map(f -> f.getField()).distinct().sorted().toList());
+        return problem;
+    }
+
+    @ExceptionHandler(DuplicateEmail.class)
+    ProblemDetail duplicate() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "That email is already registered");
+    }
+}
+// %% [check]
+import java.util.Map;
+import org.springframework.boot.SpringApplication;
+import org.springframework.http.MediaType;
+import org.springframework.web.client.RestClient;
+
+class Check {
+    public static void main(String[] args) {
+        try (var ctx = SpringApplication.run(App.class, "--server.port=0", "--spring.main.banner-mode=off", "--logging.level.root=error")) {
+            var client = RestClient.create("http://127.0.0.1:" + ctx.getEnvironment().getProperty("local.server.port"));
+            java.util.function.Function<Object, String> post = body -> client.post().uri("/users").contentType(MediaType.APPLICATION_JSON)
+                .body(body).exchange((req, res) -> res.getStatusCode().value() + " " + new String(res.getBody().readAllBytes()));
+            Expect.that(post.apply(Map.of("name", "Ada", "email", "ada@example.com", "age", 30)).startsWith("201"), "valid user");
+            var bad = post.apply(Map.of("name", " ", "email", "nope", "age", 5));
+            Expect.that(bad.startsWith("400") && bad.replace(" ", "").contains("\"errors\":[\"age\",\"email\",\"name\"]"), "400 with sorted field names, got " + bad);
+            var dup = post.apply(Map.of("name", "B", "email", "taken@example.com", "age", 30));
+            Expect.that(dup.startsWith("409") && !dup.contains("Exception"), "409 without internals, got " + dup);
+        }
+    }
+}
+
+=== jdbc-and-transactions
+title: JDBC and Transactions
+level: advanced
+minutes: 45
+summary: Queries, connection pools, transaction boundaries and the isolation anomalies behind lost updates.
+goal: Put a transaction around a unit of work
+goal: Prevent lost updates
+kp: A transaction is all or nothing.
+kp: Always use parameters, never string concatenation.
+kp: @Transactional works through a proxy: self-calls bypass it.
+qa: Which exceptions roll back by default? || Unchecked exceptions and errors; checked exceptions do not unless configured.
+qa: How do you stop two requests overselling stock? || A conditional update (set stock = stock - 1 where stock > 0), a row lock, or a version column.
+ref: Using @Transactional | https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/annotations.html | docs.spring.io
+ref: HikariCP: About Pool Sizing | https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing | github.com
+flow: service:method|begin > db:debit|row lock > db:credit|same tx > note:commit|or roll back
+> Boundary | setup | One unit of work
+Everything inside commits together.
+> Proxy | tradeoff | Outside calls only
+A method calling its own annotated method gets no transaction.
+> Concurrency | insight | Check in the write
+A condition in the `UPDATE` makes the check and the change atomic.
+--- md
+## JDBC
+
+`JdbcClient` runs parameterised SQL and maps rows to records. Connections come from a pool (HikariCP), because opening one is expensive.
+
+## Transactions
+
+`@Transactional` begins before the method and commits after it, rolling back on unchecked exceptions. Propagation says what happens when one is already open. Isolation says which concurrent changes you can see; read committed is a common default and allows lost updates in read-then-write code.
+
+Spring's documentation warns that in proxy mode self-invocation does not start a transaction, so the code appears to work until a rollback is tested.
+
+## Decisions and trade-offs
+
+- **Pool size:** bigger is not faster. HikariCP's guidance starts near cores × 2 plus spindles on the database server, then measures.
+- **Optimistic or pessimistic locking:** versions when conflicts are rare; `SELECT ... FOR UPDATE` when they are common.
+- **SQL or ORM:** SQL is explicit and tunable.
+
+## How it fails
+
+- A remote call inside a transaction holds a connection and locks for its whole duration; the pool empties.
+- Deadlocks when two transactions update rows in opposite order.
+- Code reads a balance, checks it, then writes: two requests both pass.
+
+## In production
+
+Set statement and transaction timeouts. Watch pool wait time and slow queries. Migrate schema with versioned scripts (Flyway, Liquibase), and keep each step compatible with the previous application version.
+--- lab
+// %% [lab] 45 | Atomic transfers
+// %%
+import org.h2.jdbcx.JdbcDataSource;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+class Main {
+    record Account(int id, long cents) {}
+
+    public static void main(String[] args) {
+        var ds = new JdbcDataSource();
+        ds.setURL("jdbc:h2:mem:demo;DB_CLOSE_DELAY=-1");
+        var db = JdbcClient.create(ds);
+        db.sql("create table account(id int primary key, cents bigint)").update();
+        db.sql("insert into account values (?, ?)").params(1, 500).update();
+        System.out.println(db.sql("select * from account where id = :id").param("id", 1).query(Account.class).single());
+    }
+}
+// %% [task] A transfer that cannot half happen
+// Make `Transfers.move(from, to, cents)` atomic. If the source lacks funds or either account does not
+// exist, throw `IllegalStateException` and change nothing. It must stay correct when called
+// concurrently.
+// %% [starter]
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+
+@Service
+class Transfers {
+    private final JdbcClient db;
+    Transfers(JdbcClient db) { this.db = db; }
+
+    public void move(int from, int to, long cents) {
+        db.sql("update account set cents = cents - ? where id = ?").params(cents, from).update();
+        db.sql("update account set cents = cents + ? where id = ?").params(cents, to).update();
+    }
+}
+// %% [hint]
+// `@Transactional`, and `update ... set cents = cents - ? where id = ? and cents >= ?` returns 0 rows when it cannot.
+// %% [solution]
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+class Transfers {
+    private final JdbcClient db;
+    Transfers(JdbcClient db) { this.db = db; }
+
+    @Transactional
+    public void move(int from, int to, long cents) {
+        int debited = db.sql("update account set cents = cents - ? where id = ? and cents >= ?").params(cents, from, cents).update();
+        if (debited != 1) throw new IllegalStateException("cannot debit " + from);
+        int credited = db.sql("update account set cents = cents + ? where id = ?").params(cents, to).update();
+        if (credited != 1) throw new IllegalStateException("cannot credit " + to);
+    }
+}
+// %% [check]
+import java.util.concurrent.*;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+class Check {
+    @SpringBootApplication(scanBasePackages = "none")
+    @Import(Transfers.class)
+    static class TestApp {}
+
+    public static void main(String[] args) throws Exception {
+        try (var ctx = SpringApplication.run(TestApp.class, "--spring.datasource.url=jdbc:h2:mem:t;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=5000",
+                "--spring.main.web-application-type=none", "--spring.main.banner-mode=off", "--logging.level.root=error")) {
+            var db = ctx.getBean(JdbcClient.class);
+            db.sql("create table account(id int primary key, cents bigint)").update();
+            db.sql("insert into account values (1, 100), (2, 0)").update();
+            var transfers = ctx.getBean(Transfers.class);
+            java.util.function.Function<Integer, Long> balance = id -> db.sql("select cents from account where id = ?").param(id).query(Long.class).single();
+            try {
+                transfers.move(1, 99, 10);
+                Expect.that(false, "an unknown destination must fail");
+            } catch (IllegalStateException expected) { }
+            Expect.equal(100L, balance.apply(1), "the debit is rolled back");
+            var ok = new java.util.concurrent.atomic.AtomicInteger();
+            try (var pool = Executors.newFixedThreadPool(8)) {
+                for (int i = 0; i < 20; i++) pool.submit(() -> {
+                    try { transfers.move(1, 2, 10); ok.incrementAndGet(); } catch (IllegalStateException e) { }
+                });
+            }
+            Expect.equal(10, ok.get(), "exactly ten transfers fit in the balance");
+            Expect.equal(0L, balance.apply(1), "never below zero");
+            Expect.equal(100L, balance.apply(2), "all received");
+        }
+    }
+}
+
+=== jpa-and-hibernate
+title: JPA and Hibernate
+level: advanced
+minutes: 45
+summary: Entities, the persistence context, lazy loading and the N+1 problem.
+goal: Explain dirty checking and flush
+goal: Detect and fix N+1 queries
+kp: Entities in a transaction are tracked; changes are written without calling save.
+kp: Lazy associations load on access, which can cost one query each.
+kp: Fetch what you need per use case.
+qa: What is the N+1 problem? || One query for a list, then one more per element for an association. Fix with a join fetch, an entity graph or a projection.
+qa: What causes LazyInitializationException? || Touching an unloaded association after the persistence context has closed.
+ref: Spring Data JPA reference | https://docs.spring.io/spring-data/jpa/reference/ | docs.spring.io
+flow: service:query|10 authors > db:books|1 query each > note:N+1|11 queries > service:join fetch|1 query
+> Map | setup | Classes to tables
+Annotations describe entities and relations.
+> Track | technique | Changes are detected
+At flush time Hibernate writes what changed.
+> Load | tradeoff | Lazy costs queries
+Convenient access can hide dozens of round trips.
+--- md
+## The persistence context
+
+Within a transaction, loaded entities are cached and watched. Changing a field is enough; Hibernate issues the `UPDATE` at flush. Repositories (`JpaRepository`) generate queries from method names or `@Query`.
+
+## Associations
+
+`@ManyToOne` and `@OneToMany` model relations. Make them lazy and fetch explicitly: `join fetch`, `@EntityGraph`, or query a projection record with only the columns the screen needs.
+
+## Decisions and trade-offs
+
+- **JPA or SQL?** JPA saves code for create, read, update, delete and rich domain models. Reporting and bulk work are clearer and faster in SQL. Mixing both is normal.
+- **Cascades** are convenient and can delete far more than intended.
+
+## How it fails
+
+- N+1 queries that are fine with 10 rows and time out with 10,000.
+- Loading a whole collection to count it.
+- Using entities as API responses, triggering lazy loads during serialisation.
+- Generated ids in `equals` and `hashCode`.
+
+## In production
+
+Log SQL in development and count queries in tests for important paths. Review query plans for new queries. Keep `open-in-view` off so lazy loading cannot leak into the web layer.
+--- lab
+// %% [lab] 45 | Count the queries
+// %% [task] Remove the N+1
+// `Library.report()` returns `"author:count"` lines, sorted by author. It works, but runs one query per
+// author. Make it use **one** query, including authors with no books.
+// %% [starter]
+import jakarta.persistence.*;
+import java.util.*;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Entity
+class Author {
+    @Id Long id;
+    String name;
+    @OneToMany(mappedBy = "author") List<Book> books = new ArrayList<>();
+    protected Author() {}
+    Author(Long id, String name) { this.id = id; this.name = name; }
+}
+
+@Entity
+class Book {
+    @Id Long id;
+    @ManyToOne(fetch = FetchType.LAZY) Author author;
+    protected Book() {}
+    Book(Long id, Author author) { this.id = id; this.author = author; }
+}
+
+interface Authors extends JpaRepository<Author, Long> {}
+
+@Service
+class Library {
+    private final Authors authors;
+    Library(Authors authors) { this.authors = authors; }
+
+    @Transactional(readOnly = true)
+    public List<String> report() {
+        return authors.findAll().stream().map(a -> a.name + ":" + a.books.size()).sorted().toList();
+    }
+}
+// %% [hint]
+// `@Query("select distinct a from Author a left join fetch a.books")`, or select `a.name, count(b)` grouped by author.
+// %% [solution]
+import jakarta.persistence.*;
+import java.util.*;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Entity
+class Author {
+    @Id Long id;
+    String name;
+    @OneToMany(mappedBy = "author") List<Book> books = new ArrayList<>();
+    protected Author() {}
+    Author(Long id, String name) { this.id = id; this.name = name; }
+}
+
+@Entity
+class Book {
+    @Id Long id;
+    @ManyToOne(fetch = FetchType.LAZY) Author author;
+    protected Book() {}
+    Book(Long id, Author author) { this.id = id; this.author = author; }
+}
+
+interface Authors extends JpaRepository<Author, Long> {
+    @Query("select concat(a.name, ':', count(b.id)) from Author a left join a.books b group by a.id, a.name order by a.name")
+    List<String> bookCounts();
+}
+
+@Service
+class Library {
+    private final Authors authors;
+    Library(Authors authors) { this.authors = authors; }
+
+    @Transactional(readOnly = true)
+    public List<String> report() { return authors.bookCounts(); }
+}
+// %% [check]
+import jakarta.persistence.EntityManagerFactory;
+import java.util.List;
+import org.hibernate.SessionFactory;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.transaction.support.TransactionTemplate;
+
+class Check {
+    @SpringBootApplication
+    static class TestApp {}
+
+    public static void main(String[] args) {
+        try (var ctx = SpringApplication.run(TestApp.class, "--spring.datasource.url=jdbc:h2:mem:j;DB_CLOSE_DELAY=-1",
+                "--spring.jpa.hibernate.ddl-auto=create", "--spring.jpa.properties.hibernate.generate_statistics=true",
+                "--spring.jpa.open-in-view=false", "--spring.main.web-application-type=none",
+                "--spring.main.banner-mode=off", "--logging.level.root=error")) {
+            var em = org.springframework.orm.jpa.SharedEntityManagerCreator.createSharedEntityManager(ctx.getBean(EntityManagerFactory.class));
+            ctx.getBean(TransactionTemplate.class).executeWithoutResult(tx -> {
+                long book = 1;
+                for (long a = 1; a <= 10; a++) {
+                    var author = new Author(a, "a%02d".formatted(a));
+                    em.persist(author);
+                    for (int b = 0; b < a % 3; b++) em.persist(new Book(book++, author));
+                }
+            });
+            var stats = ctx.getBean(EntityManagerFactory.class).unwrap(SessionFactory.class).getStatistics();
+            stats.clear();
+            List<String> report = ctx.getBean(Library.class).report();
+            Expect.equal(10, report.size(), "every author, including those with no books");
+            Expect.equal("a01:1", report.get(0), "first line");
+            Expect.equal("a03:0", report.get(2), "an author without books");
+            Expect.that(stats.getPrepareStatementCount() <= 1, "one query, ran " + stats.getPrepareStatementCount());
+        }
+    }
+}
+
+=== security
+title: Spring Security
+level: advanced
+minutes: 45
+summary: Authentication, authorisation and the mistakes that expose other people's data.
+goal: Configure which requests need which rights
+goal: Check ownership, not only login
+kp: Authentication says who; authorisation says what they may do.
+kp: Deny by default.
+kp: Object-level checks are the application's job.
+qa: Session cookie or JWT? || Sessions are easy to revoke and need server state. Signed tokens avoid a lookup but stay valid until expiry, so keep them short-lived.
+qa: How are passwords stored? || With a slow, salted password hash such as bcrypt, scrypt or Argon2. Never encrypted, never a fast hash.
+ref: Spring Security reference | https://docs.spring.io/spring-security/reference/ | docs.spring.io
+ref: OWASP API Security Top 10 | https://owasp.org/API-Security/ | owasp.org
+flow: client:request|credentials > gateway:filter chain|authenticate > lock:rules|authorise > service:handler|owner check
+> Authenticate | setup | Who is this
+A filter checks credentials before your code.
+> Authorise | technique | What may they do
+Rules by path and role, denying what is not listed.
+> Ownership | insight | Whose data
+Being logged in does not make order 812 yours.
+--- md
+## The filter chain
+
+A `SecurityFilterChain` bean declares rules: which paths are public, which need a role, and how to authenticate. Passwords go through a `PasswordEncoder`. For APIs, OAuth 2.0 and OpenID Connect with a trusted identity provider are preferable to home-made login.
+
+## Authorisation
+
+Path and role rules are coarse. Each handler that loads an object must check it belongs to the caller; `@PreAuthorize` can express this at the method.
+
+## Decisions and trade-offs
+
+- **CSRF protection** is needed for browser sessions with cookies; stateless token APIs that browsers do not attach automatically can disable it.
+- **Build or buy identity:** buy. Password reset, multi-factor and breach response are a product of their own.
+
+## How it fails
+
+- Broken object-level authorisation, at the top of the OWASP API list: changing an id reads someone else's record.
+- A new endpoint is public because the rules only protect listed paths.
+- Secrets in the repository; tokens in logs; `{noop}` passwords reaching production.
+
+## In production
+
+Use TLS everywhere, short-lived credentials, least privilege for the service's own database user, rate limits on login, and an audit log of sensitive actions. Patch dependencies quickly.
+--- lab
+// %% [lab] 45 | Lock down an API
+// %% [task] Deny by default, check ownership
+// Users `ada` and `bo` (password `pw`, role USER) and `root` (role ADMIN). `GET /health` is public.
+// `GET /notes/{id}` needs a login and returns the note only to its owner; anyone else gets **404**.
+// `/admin/**` needs ADMIN. Every other path needs a login.
+// %% [starter]
+import java.util.Map;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.*;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.provisioning.InMemoryUserDetailsManager;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.bind.annotation.*;
+
+@SpringBootApplication
+class App {}
+
+@Configuration
+class SecurityConfig {
+    @Bean
+    SecurityFilterChain chain(HttpSecurity http) throws Exception {
+        return http.authorizeHttpRequests(a -> a.anyRequest().permitAll()).httpBasic(Customizer.withDefaults()).build();
+    }
+
+    @Bean
+    UserDetailsService users() {
+        return new InMemoryUserDetailsManager(
+            User.withUsername("ada").password("{noop}pw").roles("USER").build(),
+            User.withUsername("bo").password("{noop}pw").roles("USER").build(),
+            User.withUsername("root").password("{noop}pw").roles("ADMIN").build());
+    }
+}
+
+@RestController
+class Api {
+    private final Map<Long, String[]> notes = Map.of(1L, new String[] {"ada", "ada's note"}, 2L, new String[] {"bo", "bo's note"});
+
+    @GetMapping("/health") String health() { return "ok"; }
+    @GetMapping("/admin/stats") String stats() { return "stats"; }
+    @GetMapping("/notes/{id}") String note(@PathVariable long id) { return notes.get(id)[1]; }
+}
+// %% [hint]
+// `requestMatchers("/health").permitAll().requestMatchers("/admin/**").hasRole("ADMIN").anyRequest().authenticated()`; add a `Principal` parameter and throw `ResponseStatusException(HttpStatus.NOT_FOUND)`.
+// %% [solution]
+import java.security.Principal;
+import java.util.Map;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.provisioning.InMemoryUserDetailsManager;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+@SpringBootApplication
+class App {}
+
+@Configuration
+class SecurityConfig {
+    @Bean
+    SecurityFilterChain chain(HttpSecurity http) throws Exception {
+        return http.authorizeHttpRequests(a -> a
+                .requestMatchers("/health", "/error").permitAll()
+                .requestMatchers("/admin/**").hasRole("ADMIN")
+                .anyRequest().authenticated())
+            .httpBasic(Customizer.withDefaults())
+            .build();
+    }
+
+    @Bean
+    UserDetailsService users() {
+        return new InMemoryUserDetailsManager(
+            User.withUsername("ada").password("{noop}pw").roles("USER").build(),
+            User.withUsername("bo").password("{noop}pw").roles("USER").build(),
+            User.withUsername("root").password("{noop}pw").roles("ADMIN").build());
+    }
+}
+
+@RestController
+class Api {
+    private final Map<Long, String[]> notes = Map.of(1L, new String[] {"ada", "ada's note"}, 2L, new String[] {"bo", "bo's note"});
+
+    @GetMapping("/health") String health() { return "ok"; }
+    @GetMapping("/admin/stats") String stats() { return "stats"; }
+
+    @GetMapping("/notes/{id}")
+    String note(@PathVariable long id, Principal caller) {
+        var note = notes.get(id);
+        if (note == null || !note[0].equals(caller.getName())) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        return note[1];
+    }
+}
+// %% [check]
+import org.springframework.boot.SpringApplication;
+import org.springframework.web.client.RestClient;
+
+class Check {
+    public static void main(String[] args) {
+        try (var ctx = SpringApplication.run(App.class, "--server.port=0", "--spring.main.banner-mode=off", "--logging.level.root=error")) {
+            var client = RestClient.create("http://127.0.0.1:" + ctx.getEnvironment().getProperty("local.server.port"));
+            java.util.function.BiFunction<String, String, Integer> get = (user, path) -> {
+                var request = client.get().uri(path);
+                if (user != null) request.headers(h -> h.setBasicAuth(user, "pw"));
+                return request.exchange((req, res) -> res.getStatusCode().value());
+            };
+            Expect.equal(200, get.apply(null, "/health"), "health is public");
+            Expect.equal(401, get.apply(null, "/notes/1"), "notes need a login");
+            Expect.equal(200, get.apply("ada", "/notes/1"), "owner reads");
+            Expect.equal(404, get.apply("bo", "/notes/1"), "someone else must not");
+            Expect.equal(404, get.apply("ada", "/notes/99"), "missing note");
+            Expect.equal(403, get.apply("ada", "/admin/stats"), "users are not admins");
+            Expect.equal(200, get.apply("root", "/admin/stats"), "admins are");
+            Expect.equal(401, get.apply(null, "/anything-new"), "deny by default");
+        }
+    }
+}

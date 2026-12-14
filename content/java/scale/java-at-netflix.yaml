@@ -1,0 +1,166 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: client
+      x: 0.0
+      y: 1.0
+      label: TV app
+      sub: one query
+    n1:
+      kind: gateway
+      x: 4.0
+      y: 2.6
+      label: GraphQL gateway
+      sub: federated
+    n2:
+      kind: service
+      x: 8.0
+      y: 1.0
+      label: Java services
+      sub: gRPC
+    n3:
+      kind: db
+      x: 12.0
+      y: 2.6
+      label: data
+      sub: stores
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: 'Case Study: Java at Netflix'
+level: advanced
+minutes: 30
+summary: How a large streaming company structures Java services and why it moves JVM versions.
+key_points:
+- Platform teams make the right way the easy way for thousands of applications.
+- A JDK upgrade can pay for itself in CPU.
+- New runtime features are adopted by measurement, not by default.
+interview:
+- q: What problem does GraphQL federation solve?
+  a: Each team owns its part of one shared schema, so clients make one query and there is no hand-written aggregation
+    layer per screen.
+  level: advanced
+- q: Why is a JVM upgrade hard at scale?
+  a: Thousands of applications and libraries must be compatible; the work is mostly dependencies, tooling and proof.
+  level: advanced
+further_reading:
+- title: How Netflix Really Uses Java (talk report, 2023)
+  url: https://www.infoq.com/news/2023/10/java-at-netflix-bakker/
+  source: infoq.com
+- title: 'Netflix: Generational ZGC'
+  url: https://inside.java/2024/03/06/generational-zgc-netflix
+  source: inside.java
+goals:
+- text: Explain a federated gateway in front of Java services
+  step: 1
+- text: Weigh a JVM upgrade as a performance project
+  step: 2
+steps:
+- short: Edge
+  chapter: setup
+  title: Many devices, one schema
+  body:
+  - Clients ask for exactly the fields a screen needs.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: TV app
+        sub: one query
+    links: {}
+    flows: []
+- short: Services
+  chapter: technique
+  title: Owned by teams
+  body:
+  - Each serves its slice of the schema.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: TV app
+        sub: one query
+      n1:
+        kind: gateway
+        x: 4.0
+        y: 2.6
+        label: GraphQL gateway
+        sub: federated
+        state: new
+      n2:
+        kind: service
+        x: 8.0
+        y: 1.0
+        label: Java services
+        sub: gRPC
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Platform
+  chapter: insight
+  title: Upgrade everyone
+  body:
+  - Shared build tooling and frameworks make fleet-wide change possible.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: TV app
+        sub: one query
+      n1:
+        kind: gateway
+        x: 4.0
+        y: 2.6
+        label: GraphQL gateway
+        sub: federated
+      n2:
+        kind: service
+        x: 8.0
+        y: 1.0
+        label: Java services
+        sub: gRPC
+      n3:
+        kind: db
+        x: 12.0
+        y: 2.6
+        label: data
+        sub: stores
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

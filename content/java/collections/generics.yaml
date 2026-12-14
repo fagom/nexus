@@ -1,0 +1,162 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: doc
+      x: 0.0
+      y: 1.0
+      label: List of T
+      sub: source
+    n1:
+      kind: worker
+      x: 4.0
+      y: 2.6
+      label: javac
+      sub: checks and casts
+    n2:
+      kind: doc
+      x: 8.0
+      y: 1.0
+      label: List
+      sub: erased at run time
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: wildcard
+      sub: extends or super
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Generics
+level: intermediate
+minutes: 35
+summary: Type parameters, wildcards and erasure — type safety the compiler enforces and the run time forgets.
+key_points:
+- Generics are checked at compile time and erased at run time.
+- Producer extends, consumer super.
+- List<Integer> is not a List<Number>.
+interview:
+- q: Why is List<Dog> not a List<Animal>?
+  a: You could add a Cat through the List<Animal> view. Use List<? extends Animal> to read.
+  level: advanced
+- q: What is type erasure?
+  a: Type arguments are removed after compilation, so you cannot do new T() or instanceof List<String>.
+  level: advanced
+further_reading:
+- title: Generics
+  url: https://docs.oracle.com/javase/tutorial/java/generics/index.html
+  source: docs.oracle.com
+goals:
+- text: Write generic methods with bounds
+  step: 1
+- text: Choose extends or super for a wildcard
+  step: 2
+steps:
+- short: Parameter
+  chapter: setup
+  title: Write once, type safely
+  body:
+  - '`<T> T first(List<T> list)` works for any element type.'
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: List of T
+        sub: source
+    links: {}
+    flows: []
+- short: Bounds
+  chapter: technique
+  title: What T can do
+  body:
+  - '`<T extends Comparable<? super T>>` lets you compare elements.'
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: List of T
+        sub: source
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: javac
+        sub: checks and casts
+        state: new
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: List
+        sub: erased at run time
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Erasure
+  chapter: tradeoff
+  title: Gone at run time
+  body:
+  - The JVM sees raw types; casts are inserted by the compiler.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: List of T
+        sub: source
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: javac
+        sub: checks and casts
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: List
+        sub: erased at run time
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: wildcard
+        sub: extends or super
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

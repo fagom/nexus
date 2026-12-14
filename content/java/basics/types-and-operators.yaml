@@ -1,0 +1,163 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: note
+      x: 0.0
+      y: 1.0
+      label: primitive
+      sub: int 42
+    n1:
+      kind: note
+      x: 4.0
+      y: 2.6
+      label: reference
+      sub: String s
+    n2:
+      kind: doc
+      x: 8.0
+      y: 1.0
+      label: object
+      sub: on the heap
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: overflow
+      sub: wraps silently
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Types, Variables and Operators
+level: beginner
+minutes: 30
+summary: Primitives and references, overflow, floating point and the conversions that silently lose data.
+key_points:
+- Primitives hold values; reference variables hold a reference to an object, or null.
+- int arithmetic wraps silently on overflow. Math.addExact and friends throw instead.
+- Never use double for money.
+interview:
+- q: Why is 0.1 + 0.2 not equal to 0.3?
+  a: double is binary floating point, so those decimals are approximations. Compare with a tolerance, or use BigDecimal
+    or integer minor units.
+  level: advanced
+- q: What does Integer a = 127, b = 127; a == b print, and with 128?
+  a: 'true, then false: boxed values from -128 to 127 are cached. Compare boxed values with equals.'
+  level: advanced
+further_reading:
+- title: Primitive data types
+  url: https://docs.oracle.com/javase/tutorial/java/nutsandbolts/datatypes.html
+  source: docs.oracle.com
+goals:
+- text: Choose the right numeric type for money, counts and ids
+  step: 1
+- text: Predict overflow, rounding and integer division
+  step: 2
+steps:
+- short: Values
+  chapter: setup
+  title: Eight primitives
+  body:
+  - '`byte`, `short`, `int`, `long`, `float`, `double`, `char` and `boolean` hold the value itself.'
+  scene:
+    entities:
+      n0:
+        kind: note
+        x: 0.0
+        y: 1.0
+        label: primitive
+        sub: int 42
+    links: {}
+    flows: []
+- short: References
+  chapter: technique
+  title: Everything else
+  body:
+  - A variable of a class type holds a reference. Copying it copies the reference, not the object.
+  scene:
+    entities:
+      n0:
+        kind: note
+        x: 0.0
+        y: 1.0
+        label: primitive
+        sub: int 42
+      n1:
+        kind: note
+        x: 4.0
+        y: 2.6
+        label: reference
+        sub: String s
+        state: new
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: object
+        sub: on the heap
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Limits
+  chapter: insight
+  title: Numbers have edges
+  body:
+  - '`Integer.MAX_VALUE + 1` is `Integer.MIN_VALUE`. No error, just a wrong answer.'
+  scene:
+    entities:
+      n0:
+        kind: note
+        x: 0.0
+        y: 1.0
+        label: primitive
+        sub: int 42
+      n1:
+        kind: note
+        x: 4.0
+        y: 2.6
+        label: reference
+        sub: String s
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: object
+        sub: on the heap
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: overflow
+        sub: wraps silently
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

@@ -1,0 +1,798 @@
+
+=== threads
+title: Threads and Their Cost
+level: intermediate
+minutes: 30
+summary: What a thread is, how it is scheduled, and why stopping one is cooperative.
+goal: Start, join and interrupt threads correctly
+goal: Distinguish CPU-bound from I/O-bound work
+kp: A platform thread maps to an operating system thread with its own stack.
+kp: Interrupt is a request; code must respond.
+kp: More threads than cores helps waiting work, not computing work.
+qa: What does Thread.interrupt do? || Sets a flag. Blocking calls throw InterruptedException; other code must check the flag.
+qa: How many threads for CPU-bound work? || About the number of cores. For I/O-bound work far more, or virtual threads.
+ref: Concurrency utilities | https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Thread.html | docs.oracle.com
+flow: worker:main|starts > worker:thread|runs > lock:blocked|waiting on I/O > worker:join|result
+> Start | setup | Work in parallel
+A thread runs its own stack of calls.
+> Wait | technique | Join, do not sleep
+`join` waits for completion.
+> Stop | insight | Ask, do not kill
+Interrupt and let the code clean up.
+--- md
+## Threads
+
+`new Thread(task).start()` or, better, submit to an executor. All threads share the heap, which is what makes communication easy and bugs subtle. `join` waits for a thread and also guarantees you see what it wrote.
+
+A platform thread reserves stack memory (often about 1 MB of address space) and is scheduled by the operating system. A few thousand are fine; hundreds of thousands are not.
+
+## Cancellation
+
+There is no safe way to kill a thread. `interrupt()` requests a stop. Code that catches `InterruptedException` should exit or restore the flag.
+
+## Decisions and trade-offs
+
+- **CPU or I/O?** CPU-bound work is limited by cores; extra threads add switching. I/O-bound work spends its time waiting, so many can be in progress.
+- **Raw threads or executors?** Executors give reuse, limits, naming and shutdown.
+
+## How it fails
+
+- A swallowed interrupt makes shutdown hang until the process is killed.
+- One thread per request without a limit collapses under a burst.
+- An uncaught exception ends a background thread silently, and the work simply stops.
+
+## In production
+
+Name threads so a thread dump is readable. Set an uncaught-exception handler. On shutdown, stop accepting work, wait a bounded time, then interrupt. Orchestrators give a fixed grace period; finish inside it.
+--- lab
+// %% [lab] 25 | Start, join, interrupt
+// %%
+class Main {
+    public static void main(String[] args) throws Exception {
+        var worker = new Thread(() -> {
+            try {
+                while (!Thread.currentThread().isInterrupted()) Thread.sleep(10);
+            } catch (InterruptedException e) {
+                System.out.println("interrupted, cleaning up");
+            }
+        }, "poller");
+        worker.start();
+        Thread.sleep(30);
+        worker.interrupt();
+        worker.join();
+        System.out.println(worker.getName() + " finished");
+    }
+}
+// %% [task] A worker that stops cleanly
+// Write `Worker(Queue<String> source, List<String> done)`, a `Runnable` that repeatedly takes an item
+// from the `BlockingQueue` and adds `item.toUpperCase()` to `done`. When interrupted it must finish
+// whatever is already queued, then return.
+// %% [starter]
+import java.util.*;
+import java.util.concurrent.*;
+
+class Worker implements Runnable {
+    private final BlockingQueue<String> source;
+    private final List<String> done;
+
+    Worker(BlockingQueue<String> source, List<String> done) { this.source = source; this.done = done; }
+
+    public void run() {
+        while (true) {
+            try {
+                done.add(source.take().toUpperCase());
+            } catch (InterruptedException e) {
+                // keep going
+            }
+        }
+    }
+}
+// %% [hint]
+// On interrupt, drain with `poll()` until it returns null, then restore the flag and return.
+// %% [solution]
+import java.util.*;
+import java.util.concurrent.*;
+
+class Worker implements Runnable {
+    private final BlockingQueue<String> source;
+    private final List<String> done;
+
+    Worker(BlockingQueue<String> source, List<String> done) { this.source = source; this.done = done; }
+
+    public void run() {
+        try {
+            while (!Thread.currentThread().isInterrupted()) done.add(source.take().toUpperCase());
+        } catch (InterruptedException e) {
+            // fall through to the drain
+        }
+        for (String item; (item = source.poll()) != null; ) done.add(item.toUpperCase());
+        Thread.currentThread().interrupt();
+    }
+}
+// %% [check]
+import java.util.*;
+import java.util.concurrent.*;
+
+class Check {
+    public static void main(String[] args) throws Exception {
+        var queue = new LinkedBlockingQueue<String>();
+        var done = Collections.synchronizedList(new ArrayList<String>());
+        var thread = new Thread(new Worker(queue, done));
+        thread.setDaemon(true);
+        thread.start();
+        queue.put("a");
+        Thread.sleep(100);
+        Expect.equal(List.of("A"), List.copyOf(done), "processes items as they arrive");
+        synchronized (done) {
+            queue.put("b");
+            queue.put("c");
+            queue.put("d");
+            thread.interrupt();
+        }
+        thread.join(2000);
+        Expect.that(!thread.isAlive(), "the worker must stop when interrupted");
+        Expect.equal(List.of("A", "B", "C", "D"), List.copyOf(done), "nothing queued is lost");
+    }
+}
+
+=== memory-model
+title: The Java Memory Model
+level: advanced
+minutes: 40
+summary: Why one thread may not see another's write, and the happens-before rules that fix it.
+goal: Recognise visibility and atomicity bugs
+goal: Use volatile, final and synchronized correctly
+kp: Without synchronisation there is no guarantee another thread sees a write, or sees writes in order.
+kp: volatile gives visibility and ordering, not atomic read-modify-write.
+kp: Unlocking happens-before the next lock of the same monitor.
+qa: Why is count++ unsafe even on a volatile? || It is three steps — read, add, write — and two threads can interleave them.
+qa: What does happens-before mean? || If A happens-before B, everything A wrote is visible to B. Locks, volatile writes, thread start and join create these edges.
+ref: JLS chapter 17, memory model | https://docs.oracle.com/javase/specs/jls/se21/html/jls-17.html | docs.oracle.com
+flow: worker:writer|data then flag > note:volatile|barrier > worker:reader|sees flag > db:data|visible
+> Problem | setup | Caches and reordering
+Compilers and CPUs may reorder and delay writes.
+> Publish | technique | Volatile as a gate
+Writing a volatile publishes everything written before it.
+> Atomicity | insight | Visibility is not enough
+Compound actions still need a lock or an atomic.
+--- md
+## Three separate problems
+
+- **Visibility:** a thread may keep using a stale value, such as a stop flag it never re-reads.
+- **Ordering:** writes may appear in a different order to other threads.
+- **Atomicity:** a compound operation can be interrupted.
+
+## The tools
+
+`volatile` solves the first two for one variable. `synchronized` and `Lock` solve all three for the region they guard. `final` fields set in a constructor are visible once the object is published. Atomics make single-variable updates indivisible.
+
+## Decisions and trade-offs
+
+- The easiest safe design is not to share mutable state: immutable objects, confinement to one thread, or passing messages through a queue.
+- A lock is simple to reason about; lock-free code is fast and hard to get right. Use the JDK's concurrent classes rather than writing your own.
+
+## How it fails
+
+These bugs pass tests. They depend on the JIT's optimisations, CPU architecture and load, so they appear on ARM servers or after warm-up: a loop that never sees `running = false`, or a half-initialised object read through a racy field.
+
+Double-checked locking without `volatile` is the classic example.
+
+## In production
+
+Document which lock guards which field. In code review, ask of every shared mutable field: who writes it, who reads it, and what creates the happens-before edge between them. If nobody can answer, it is a bug waiting for load.
+--- lab
+// %% [lab] 35 | See a race, then fix it
+// %%
+class Main {
+    static int plain;
+    static volatile int vol;
+
+    public static void main(String[] args) throws Exception {
+        Runnable r = () -> {
+            for (int i = 0; i < 200_000; i++) {
+                plain++;
+                vol++;
+            }
+        };
+        var a = new Thread(r);
+        var b = new Thread(r);
+        a.start(); b.start(); a.join(); b.join();
+        System.out.println("expected 400000, plain=" + plain + " volatile=" + vol);
+    }
+}
+// %% [task] A counter and a lazy singleton
+// Make `Metrics` thread-safe: `increment(name)` and `long get(name)` must never lose an update, and
+// `Metrics.instance()` must create exactly one object even when many threads ask at once.
+// %% [starter]
+import java.util.*;
+
+class Metrics {
+    private static Metrics shared;
+    static int created;
+    private final Map<String, Long> counts = new HashMap<>();
+
+    private Metrics() {
+        Thread.yield();
+        created++;
+    }
+
+    static Metrics instance() {
+        if (shared == null) shared = new Metrics();
+        return shared;
+    }
+
+    void increment(String name) {
+        long current = get(name);
+        Thread.yield();
+        counts.put(name, current + 1);
+    }
+    long get(String name) { return counts.getOrDefault(name, 0L); }
+}
+// %% [hint]
+// A static holder class initialises lazily and safely. `ConcurrentHashMap.merge` is atomic.
+// %% [solution]
+import java.util.*;
+import java.util.concurrent.*;
+
+class Metrics {
+    static int created;
+    private final Map<String, Long> counts = new ConcurrentHashMap<>();
+
+    private Metrics() {
+        Thread.yield();
+        created++;
+    }
+
+    private static final class Holder {
+        static final Metrics INSTANCE = new Metrics();
+    }
+
+    static Metrics instance() { return Holder.INSTANCE; }
+
+    void increment(String name) { counts.merge(name, 1L, Long::sum); }
+    long get(String name) { return counts.getOrDefault(name, 0L); }
+}
+// %% [check]
+import java.util.*;
+import java.util.concurrent.*;
+
+class Check {
+    public static void main(String[] args) throws Exception {
+        var start = new CountDownLatch(1);
+        var seen = ConcurrentHashMap.newKeySet();
+        var threads = new ArrayList<Thread>();
+        for (int t = 0; t < 16; t++) {
+            var thread = new Thread(() -> {
+                try { start.await(); } catch (InterruptedException e) { return; }
+                var m = Metrics.instance();
+                seen.add(System.identityHashCode(m));
+                for (int i = 0; i < 20_000; i++) m.increment("k" + (i % 4));
+            });
+            threads.add(thread);
+            thread.start();
+        }
+        start.countDown();
+        for (var t : threads) t.join();
+        Expect.equal(1, Metrics.created, "one instance");
+        Expect.equal(1, seen.size(), "everyone gets the same one");
+        for (int k = 0; k < 4; k++) Expect.equal(80_000L, Metrics.instance().get("k" + k), "no lost updates");
+    }
+}
+
+=== locks-and-atomics
+title: Locks, Atomics and Deadlock
+level: advanced
+minutes: 40
+summary: Guarding compound operations, lock-free counters and the conditions that freeze a system.
+goal: Guard invariants that span several fields
+goal: Prevent deadlock by ordering
+kp: A lock protects an invariant, not a variable.
+kp: Deadlock needs a cycle of waiting; a global lock order removes it.
+kp: Hold locks briefly and never across a remote call.
+qa: synchronized or ReentrantLock? || synchronized is simpler and released automatically. ReentrantLock adds timeouts, interruptible waits, try-lock and multiple conditions.
+qa: When is LongAdder better than AtomicLong? || Under heavy write contention: it spreads updates over several cells and sums on read.
+ref: java.util.concurrent.locks | https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/locks/package-summary.html | docs.oracle.com
+flow: worker:T1|holds A > lock:B|wants B > worker:T2|holds B > lock:A|wants A
+> Guard | setup | One lock per invariant
+Everything the rule involves is read and written under it.
+> Cycle | tradeoff | Deadlock
+Two threads each hold what the other needs.
+> Order | insight | Always the same way
+Acquire locks in a fixed order and the cycle cannot form.
+--- md
+## Mutual exclusion
+
+`synchronized (monitor)` or `lock.lock(); try { ... } finally { lock.unlock(); }`. `ReadWriteLock` lets readers share. Atomics (`AtomicInteger`, `AtomicReference`) use compare-and-set: read, compute, swap only if unchanged, else retry.
+
+## Contention
+
+A lock that many threads want turns parallel work into a queue. Reduce the time held, split the data into independent parts, or avoid sharing.
+
+## Decisions and trade-offs
+
+- **Coarse or fine locks?** Coarse is correct and may be slow; fine-grained is faster and riskier. Start coarse, measure.
+- **Optimistic (CAS, version columns) or pessimistic?** Optimistic wins when conflicts are rare, and wastes work when they are common.
+
+## How it fails
+
+- Deadlock: threads wait forever and the pool drains.
+- Calling unknown code (a listener) while holding a lock can re-enter or deadlock.
+- A remote call under a lock turns a slow dependency into a stopped service.
+- Locks in one process do nothing across several instances. That needs the database or a distributed lock with fencing.
+
+## In production
+
+A thread dump (`jcmd <pid> Thread.print`) shows who holds what; the JVM reports monitor deadlocks. Alert on stalled progress, not only on errors, since a deadlocked service returns nothing at all.
+--- lab
+// %% [lab] 35 | Transfers without deadlock
+// %%
+import java.util.concurrent.atomic.*;
+
+class Main {
+    public static void main(String[] args) {
+        var max = new AtomicInteger();
+        for (int v : new int[] {3, 9, 2}) max.accumulateAndGet(v, Math::max);
+        System.out.println(max.get());
+    }
+}
+// %% [task] A safe transfer
+// Write `Bank.transfer(Account from, Account to, long cents)`: move money atomically, throw
+// `IllegalStateException` if funds are short (changing nothing), and never deadlock, however many
+// threads transfer in opposite directions.
+// %% [starter]
+class Account {
+    final int id;
+    long balance;
+    Account(int id, long balance) { this.id = id; this.balance = balance; }
+}
+
+class Bank {
+    static void transfer(Account from, Account to, long cents) {
+        synchronized (from) {
+            Thread.yield();
+            synchronized (to) {
+                if (from.balance < cents) throw new IllegalStateException("insufficient funds");
+                from.balance -= cents;
+                to.balance += cents;
+            }
+        }
+    }
+}
+// %% [hint]
+// Lock the account with the smaller id first.
+// %% [solution]
+class Account {
+    final int id;
+    long balance;
+    Account(int id, long balance) { this.id = id; this.balance = balance; }
+}
+
+class Bank {
+    static void transfer(Account from, Account to, long cents) {
+        var first = from.id < to.id ? from : to;
+        var second = first == from ? to : from;
+        synchronized (first) {
+            synchronized (second) {
+                if (from.balance < cents) throw new IllegalStateException("insufficient funds");
+                from.balance -= cents;
+                to.balance += cents;
+            }
+        }
+    }
+}
+// %% [check]
+class Check {
+    public static void main(String[] args) throws Exception {
+        var a = new Account(1, 10_000);
+        var b = new Account(2, 10_000);
+        Runnable ab = () -> { for (int i = 0; i < 5000; i++) Bank.transfer(a, b, 1); };
+        Runnable ba = () -> { for (int i = 0; i < 5000; i++) Bank.transfer(b, a, 1); };
+        var threads = new Thread[] {new Thread(ab), new Thread(ba), new Thread(ab), new Thread(ba)};
+        for (var t : threads) { t.setDaemon(true); t.start(); }
+        for (var t : threads) {
+            t.join(10_000);
+            Expect.that(!t.isAlive(), "deadlock: a transfer never finished");
+        }
+        Expect.equal(20_000L, a.balance + b.balance, "no money created or lost");
+        try {
+            Bank.transfer(a, b, 1_000_000);
+            Expect.that(false, "reject an overdraft");
+        } catch (IllegalStateException expected) { }
+        Expect.equal(20_000L, a.balance + b.balance, "a rejected transfer changes nothing");
+    }
+}
+
+=== executors-and-pools
+title: Executors and Thread Pools
+level: advanced
+minutes: 40
+summary: Reusing threads, bounding queues and choosing what happens when the system is full.
+goal: Size a pool and its queue
+goal: Shut down without losing work
+kp: A pool has threads, a queue and a rejection policy; all three are decisions.
+kp: An unbounded queue turns overload into latency and memory growth.
+kp: submit hides exceptions in the Future until you ask.
+qa: What happens with newFixedThreadPool under overload? || Tasks queue without limit, so latency grows and memory fills; nothing is rejected.
+qa: How do you apply backpressure with an executor? || A bounded queue and a policy such as CallerRunsPolicy, or reject and tell the caller to retry later.
+ref: ThreadPoolExecutor | https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ThreadPoolExecutor.html | docs.oracle.com
+ref: Using load shedding to avoid overload | https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/ | aws.amazon.com
+flow: client:tasks|arrive > queue:queue|bounded > worker:pool|N threads > note:reject|when full
+> Submit | setup | Hand over work
+The executor decides which thread runs it.
+> Queue | tradeoff | Waiting room
+A short queue absorbs bursts; a long one hides overload.
+> Full | insight | Say no early
+Rejecting is better than answering after the caller gave up.
+--- md
+## Executors
+
+`ExecutorService` runs tasks and returns futures. `ThreadPoolExecutor(core, max, keepAlive, unit, queue, factory, handler)` exposes every choice. Note that extra threads beyond `core` start only when the queue is full.
+
+`shutdown()` stops new work and finishes queued tasks; `shutdownNow()` interrupts. Since Java 19 an executor is `AutoCloseable`.
+
+## Sizing
+
+For waiting-heavy work a common estimate is cores × (1 + wait ÷ compute). Then measure. The real limit is often downstream, such as a connection pool.
+
+## Decisions and trade-offs
+
+- **One shared pool or several?** Separate pools per dependency stop one slow call from consuming every thread (bulkheads), at the cost of idle threads.
+- **Queue length:** about what you can clear within the caller's timeout.
+
+## How it fails
+
+- Tasks waiting on other tasks in the same pool deadlock it.
+- Exceptions from `submit` are never read, so failures vanish.
+- Work queued longer than the client's timeout is done for nobody.
+
+Amazon's article on load shedding (Further reading) describes this loop: clients time out and retry, so an overloaded server spends its capacity on requests nobody is waiting for. Shedding excess load early keeps the accepted requests fast.
+
+## In production
+
+Export active threads, queue depth, queue wait and rejections. Queue wait is the earliest sign of trouble. Give each pool a name, and set limits from load tests rather than defaults.
+--- lab
+// %% [lab] 35 | A pool under pressure
+// %%
+import java.util.concurrent.*;
+
+class Main {
+    public static void main(String[] args) throws Exception {
+        var pool = new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(2));
+        int accepted = 0, rejected = 0;
+        for (int i = 0; i < 10; i++) {
+            try {
+                pool.submit(() -> { try { Thread.sleep(50); } catch (InterruptedException e) { } });
+                accepted++;
+            } catch (RejectedExecutionException e) {
+                rejected++;
+            }
+        }
+        System.out.println("accepted " + accepted + ", rejected " + rejected);
+        pool.shutdown();
+    }
+}
+// %% [task] Shed load
+// Write `Server(int threads, int queue)` with `boolean offer(Runnable task)` returning false, without
+// blocking, when all threads are busy and the queue is full, and `void close()` that runs everything
+// already accepted before returning.
+// %% [starter]
+import java.util.concurrent.*;
+
+class Server {
+    private final ExecutorService pool;
+
+    Server(int threads, int queue) { pool = Executors.newFixedThreadPool(threads); }
+
+    boolean offer(Runnable task) {
+        pool.execute(task);
+        return true;
+    }
+
+    void close() { pool.shutdownNow(); }
+}
+// %% [solution]
+import java.util.concurrent.*;
+
+class Server {
+    private final ThreadPoolExecutor pool;
+
+    Server(int threads, int queue) {
+        pool = new ThreadPoolExecutor(threads, threads, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(queue));
+    }
+
+    boolean offer(Runnable task) {
+        try {
+            pool.execute(task);
+            return true;
+        } catch (RejectedExecutionException e) {
+            return false;
+        }
+    }
+
+    void close() { pool.close(); }
+}
+// %% [check]
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.*;
+
+class Check {
+    public static void main(String[] args) throws Exception {
+        var server = new Server(2, 3);
+        var release = new CountDownLatch(1);
+        var ran = new AtomicInteger();
+        Runnable task = () -> {
+            try { release.await(); } catch (InterruptedException e) { return; }
+            ran.incrementAndGet();
+        };
+        int accepted = 0;
+        for (int i = 0; i < 12; i++) if (server.offer(task)) accepted++;
+        Expect.equal(5, accepted, "2 running plus 3 queued");
+        release.countDown();
+        server.close();
+        Expect.equal(5, ran.get(), "every accepted task runs before close returns");
+        Expect.that(!server.offer(task), "no new work after close");
+    }
+}
+
+=== completable-future
+title: CompletableFuture and Async Composition
+level: advanced
+minutes: 35
+summary: Combining concurrent calls, timeouts and failures without blocking a thread per step.
+goal: Fan out calls and join the results
+goal: Apply timeouts and fallbacks
+kp: thenApply transforms, thenCompose chains futures, thenCombine joins two.
+kp: Without an executor, async stages run on the common pool.
+kp: A timeout on a future does not stop the underlying work.
+qa: thenApply or thenCompose? || thenCompose when the function itself returns a future, to avoid a future of a future.
+qa: What does cancel(true) do on a CompletableFuture? || Completes it with a cancellation; it does not interrupt the thread doing the work.
+ref: CompletableFuture | https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/CompletableFuture.html | docs.oracle.com
+ref: JEP 453: Structured Concurrency (preview) | https://openjdk.org/jeps/453 | openjdk.org
+flow: client:request|one > worker:profile|async > worker:orders|async > service:combine|page
+> Fan out | setup | Start together
+Independent calls run at the same time.
+> Combine | technique | Join results
+Latency becomes the slowest call, not the sum.
+> Partial | insight | Degrade, do not fail
+A fallback keeps the page useful when one part is slow.
+--- md
+## Composition
+
+`supplyAsync(task, executor)` starts work; `thenApply`, `thenCompose`, `thenCombine`, `allOf` build a graph; `orTimeout` and `completeOnTimeout` bound it; `exceptionally` and `handle` recover. `join` waits and wraps failures in `CompletionException`.
+
+## Structured concurrency
+
+The structured concurrency API (preview in Java 21 and later) treats related tasks as one unit: if one fails the others are cancelled, and none outlives its scope. It removes most of the leak and error-handling problems below.
+
+## Decisions and trade-offs
+
+- **Futures, reactive or virtual threads?** With virtual threads, plain blocking code in parallel is usually clearer. Futures remain useful for combining and timeouts; reactive streams for backpressured pipelines.
+- **Which calls are optional?** Decide per dependency whether its failure fails the request.
+
+## How it fails
+
+- Blocking I/O on the common pool starves everything else that uses it.
+- After a timeout the call continues, still holding a connection.
+- An exception in a future nobody joins is lost.
+- Deep chains give stack traces with no sign of who started the work.
+
+## In production
+
+Give every remote call its own client-level timeout as well as the future's. Propagate trace and security context explicitly, since thread locals do not follow tasks across pools. Record which parts of a response were degraded.
+--- lab
+// %% [lab] 35 | Fan out with a deadline
+// %%
+import java.util.concurrent.*;
+
+class Main {
+    static CompletableFuture<String> slow(String value, int millis) {
+        return CompletableFuture.supplyAsync(() -> value, CompletableFuture.delayedExecutor(millis, TimeUnit.MILLISECONDS));
+    }
+
+    public static void main(String[] args) {
+        long start = System.nanoTime();
+        var both = slow("a", 200).thenCombine(slow("b", 200), (x, y) -> x + y);
+        System.out.println(both.join() + " in about " + (System.nanoTime() - start) / 1_000_000 + " ms, not 400");
+    }
+}
+// %% [task] A page with optional parts
+// Write `Page.load(user, orders, ads)` returning `CompletableFuture<String>` of `"user|orders|ads"`.
+// The three start immediately. `user` and `orders` are required: their failure fails the page. `ads` is
+// optional: if it fails or takes more than 100 ms, use `"none"`.
+// %% [starter]
+import java.util.concurrent.*;
+import java.util.function.Supplier;
+
+class Page {
+    static CompletableFuture<String> load(Supplier<String> user, Supplier<String> orders, Supplier<String> ads) {
+        return CompletableFuture.supplyAsync(() -> user.get() + "|" + orders.get() + "|" + ads.get());
+    }
+}
+// %% [hint]
+// `supplyAsync(ads).completeOnTimeout("none", 100, MILLISECONDS).exceptionally(e -> "none")`.
+// %% [solution]
+import java.util.concurrent.*;
+import java.util.function.Supplier;
+
+class Page {
+    private static final ExecutorService IO = Executors.newVirtualThreadPerTaskExecutor();
+
+    static CompletableFuture<String> load(Supplier<String> user, Supplier<String> orders, Supplier<String> ads) {
+        var u = CompletableFuture.supplyAsync(user, IO);
+        var o = CompletableFuture.supplyAsync(orders, IO);
+        var a = CompletableFuture.supplyAsync(ads, IO)
+            .completeOnTimeout("none", 100, TimeUnit.MILLISECONDS)
+            .exceptionally(e -> "none");
+        return u.thenCombine(o, (x, y) -> x + "|" + y).thenCombine(a, (xy, z) -> xy + "|" + z);
+    }
+}
+// %% [check]
+import java.util.concurrent.*;
+import java.util.function.Supplier;
+
+class Check {
+    static Supplier<String> after(int millis, String value) {
+        return () -> {
+            try { Thread.sleep(millis); } catch (InterruptedException e) { }
+            return value;
+        };
+    }
+
+    /** Answers only once all three calls have started, so calls made one after another fail. */
+    static Supplier<String> together(CountDownLatch started, String value) {
+        return () -> {
+            started.countDown();
+            try {
+                if (!started.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("one at a time");
+            } catch (InterruptedException e) { throw new IllegalStateException(e); }
+            return value;
+        };
+    }
+
+    public static void main(String[] args) {
+        Page.load(after(0, "u"), after(0, "o"), after(0, "a")).join(); // warm up before anything is timed
+        var started = new CountDownLatch(3);
+        Supplier<String> ads = () -> { started.countDown(); return "a"; };
+        try {
+            Expect.equal("u|o|a", Page.load(together(started, "u"), together(started, "o"), ads).join(), "all three");
+        } catch (CompletionException e) {
+            Expect.that(false, "run the calls at the same time");
+        }
+        Expect.equal("u|o|none", Page.load(after(0, "u"), after(0, "o"), after(2000, "a")).orTimeout(1, TimeUnit.SECONDS).join(), "slow ads are dropped");
+        Expect.equal("u|o|none", Page.load(after(0, "u"), after(0, "o"), () -> { throw new IllegalStateException(); }).join(), "failing ads are dropped");
+        try {
+            Page.load(after(0, "u"), () -> { throw new IllegalStateException("orders down"); }, after(0, "a")).join();
+            Expect.that(false, "a required call failing must fail the page");
+        } catch (CompletionException expected) { }
+    }
+}
+
+=== virtual-threads
+title: Virtual Threads
+level: advanced
+minutes: 40
+summary: Cheap threads for blocking code, what still limits throughput, and the pinning problem.
+goal: Explain mounting and unmounting
+goal: Limit concurrency without a thread pool
+kp: A blocked virtual thread releases its carrier thread.
+kp: Do not pool virtual threads; create one per task.
+kp: They raise concurrency, not CPU speed; limit scarce resources explicitly.
+qa: Do virtual threads make code faster? || They let many more tasks wait at once. CPU-bound work gains nothing.
+qa: What is pinning? || A virtual thread that cannot unmount while blocked holds its carrier. In Java 21 this happens inside synchronized blocks; JDK 24 (JEP 491) removes nearly all such cases.
+ref: JEP 444: Virtual Threads | https://openjdk.org/jeps/444 | openjdk.org
+ref: JEP 491: Synchronize Virtual Threads without Pinning | https://openjdk.org/jeps/491 | openjdk.org
+ref: How Netflix Really Uses Java (talk report) | https://www.infoq.com/news/2023/10/java-at-netflix-bakker/ | infoq.com
+flow: client:100k requests|waiting > worker:virtual threads|one each > server:carriers|few cores > db:connections|the real limit
+> Cheap | setup | One per task
+Creating a virtual thread costs little.
+> Unmount | technique | Waiting is free-ish
+When it blocks on I/O the carrier runs another.
+> Limit | insight | Guard the scarce thing
+Use a semaphore for connections or a downstream quota.
+--- md
+## How they work
+
+Virtual threads (Java 21) are scheduled by the JVM onto a small set of carrier platform threads. When one blocks in the JDK's I/O or locks, its stack moves to the heap and the carrier picks up another. You keep the simple thread-per-request style and straightforward stack traces.
+
+`Executors.newVirtualThreadPerTaskExecutor()` creates one per task. In Spring Boot, `spring.threads.virtual.enabled=true` uses them for request handling.
+
+## What changes
+
+A thread pool used to limit concurrency by accident. Now nothing does, so a surge reaches your database. Limit with a `Semaphore` around the scarce resource, and keep admission control at the edge.
+
+Thread-local caches that assumed a few hundred threads now multiply by hundreds of thousands.
+
+## Decisions and trade-offs
+
+- Good for I/O-bound services with much waiting. Little use for compute.
+- Simpler than reactive code for most services; reactive still has a case for streaming with backpressure.
+
+## How it fails
+
+- In Java 21 to 23, blocking inside `synchronized` pins the carrier; enough pinned threads and the application stalls. JEP 491, in JDK 24, addresses this.
+- Unlimited concurrency exhausts connection pools and floods dependencies.
+- Old thread dump tools show a flat or partial view; use `jcmd Thread.dump_to_file`.
+
+## In production
+
+Roll out per service and watch latency, carrier utilisation and downstream errors. A 2023 talk on Java at Netflix (Further reading) planned to replace thread pools with virtual threads, while warning that adding them to CPU-heavy work can reduce performance: "not a free lunch".
+--- lab
+// %% [lab] 35 | Ten thousand waiting tasks
+// %%
+import java.time.Duration;
+import java.util.concurrent.*;
+
+class Main {
+    public static void main(String[] args) {
+        long start = System.nanoTime();
+        try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            for (int i = 0; i < 10_000; i++) pool.submit(() -> { Thread.sleep(Duration.ofMillis(200)); return 1; });
+        }
+        System.out.println("10,000 tasks sleeping 200 ms each took " + (System.nanoTime() - start) / 1_000_000 + " ms");
+    }
+}
+// %% [task] Bounded fan-out
+// Write `Fetcher.all(ids, fetch, limit)`: call `fetch` for every id concurrently on virtual threads,
+// with at most `limit` calls in progress, and return results in the order of the ids. If any call
+// throws, the method throws.
+// %% [starter]
+import java.util.*;
+import java.util.function.Function;
+
+class Fetcher {
+    static List<String> all(List<Integer> ids, Function<Integer, String> fetch, int limit) throws Exception {
+        return ids.stream().map(fetch).toList();
+    }
+}
+// %% [hint]
+// A `Semaphore(limit)`: acquire, call, release in `finally`. Collect futures, then `get` each in order.
+// %% [solution]
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.function.Function;
+
+class Fetcher {
+    static List<String> all(List<Integer> ids, Function<Integer, String> fetch, int limit) throws Exception {
+        var permits = new Semaphore(limit);
+        try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            var futures = ids.stream().map(id -> pool.submit(() -> {
+                permits.acquire();
+                try {
+                    return fetch.apply(id);
+                } finally {
+                    permits.release();
+                }
+            })).toList();
+            var out = new ArrayList<String>();
+            for (var f : futures) out.add(f.get());
+            return out;
+        }
+    }
+}
+// %% [check]
+import java.util.*;
+import java.util.concurrent.atomic.*;
+import java.util.stream.IntStream;
+
+class Check {
+    public static void main(String[] args) throws Exception {
+        var running = new AtomicInteger();
+        var peak = new AtomicInteger();
+        var ids = IntStream.range(0, 100).boxed().toList();
+        long start = System.nanoTime();
+        var out = Fetcher.all(ids, id -> {
+            peak.accumulateAndGet(running.incrementAndGet(), Math::max);
+            try { Thread.sleep(50); } catch (InterruptedException e) { }
+            running.decrementAndGet();
+            return "r" + id;
+        }, 20);
+        long millis = (System.nanoTime() - start) / 1_000_000;
+        Expect.equal(ids.stream().map(i -> "r" + i).toList(), out, "results in order");
+        Expect.that(peak.get() <= 20, "no more than 20 at once, saw " + peak.get());
+        Expect.that(peak.get() > 1 && millis < 2500, "the calls must overlap, took " + millis + " ms");
+        try {
+            Fetcher.all(List.of(1), id -> { throw new IllegalStateException("x"); }, 2);
+            Expect.that(false, "a failed call must surface");
+        } catch (Exception expected) { }
+    }
+}

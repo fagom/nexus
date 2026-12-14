@@ -1,0 +1,162 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: doc
+      x: 0.0
+      y: 1.0
+      label: key
+      sub: object
+    n1:
+      kind: worker
+      x: 4.0
+      y: 2.6
+      label: hashCode
+      sub: bucket
+    n2:
+      kind: db
+      x: 8.0
+      y: 1.0
+      label: bucket
+      sub: candidates
+    n3:
+      kind: worker
+      x: 12.0
+      y: 2.6
+      label: equals
+      sub: match
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: equals, hashCode and Immutability
+level: intermediate
+minutes: 30
+summary: The contract every map and set relies on, and how to build values that are safe to share.
+key_points:
+- Equal objects must have equal hash codes.
+- Do not change fields used by hashCode while the object is in a set or map.
+- Immutable objects need no locks.
+interview:
+- q: What happens if you override equals but not hashCode?
+  a: Equal objects land in different buckets, so a HashSet holds duplicates and map lookups miss.
+  level: advanced
+- q: What makes a class immutable?
+  a: Final fields, no mutators, no leaking of mutable internals, and no `this` escaping during construction.
+  level: advanced
+further_reading:
+- title: Object contract
+  url: https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Object.html
+  source: docs.oracle.com
+goals:
+- text: Implement the equals and hashCode contract
+  step: 1
+- text: Make an object safely immutable
+  step: 2
+steps:
+- short: Hash
+  chapter: setup
+  title: Pick the bucket
+  body:
+  - The hash code narrows the search to a few candidates.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: key
+        sub: object
+    links: {}
+    flows: []
+- short: Compare
+  chapter: technique
+  title: Confirm with equals
+  body:
+  - '`equals` decides which candidate, if any, is the key.'
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: key
+        sub: object
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: hashCode
+        sub: bucket
+        state: new
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: bucket
+        sub: candidates
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Mutate
+  chapter: tradeoff
+  title: Lost in the map
+  body:
+  - 'Change a key''s field and its bucket is wrong: the entry is still there but cannot be found.'
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: key
+        sub: object
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: hashCode
+        sub: bucket
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: bucket
+        sub: candidates
+      n3:
+        kind: worker
+        x: 12.0
+        y: 2.6
+        label: equals
+        sub: match
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

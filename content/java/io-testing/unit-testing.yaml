@@ -1,0 +1,162 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: worker
+      x: 0.0
+      y: 1.0
+      label: arrange
+      sub: inputs
+    n1:
+      kind: worker
+      x: 4.0
+      y: 2.6
+      label: act
+      sub: one call
+    n2:
+      kind: note
+      x: 8.0
+      y: 1.0
+      label: assert
+      sub: outcome
+    n3:
+      kind: service
+      x: 12.0
+      y: 2.6
+      label: CI
+      sub: every change
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Unit Testing with JUnit
+level: intermediate
+minutes: 35
+summary: Tests that describe behaviour, run fast and fail with a useful message.
+key_points:
+- Test behaviour through the public interface, not internals.
+- Inject clocks, ids and randomness.
+- A test should fail for one clear reason.
+interview:
+- q: What makes a test flaky?
+  a: Dependence on time, ordering, shared state, the network or timing of threads.
+  level: advanced
+- q: What is the test pyramid?
+  a: Many fast unit tests, fewer integration tests, a few end-to-end tests, because cost and flakiness rise upward.
+  level: advanced
+further_reading:
+- title: JUnit user guide
+  url: https://docs.junit.org/current/user-guide/
+  source: junit.org
+goals:
+- text: Write parameterised tests
+  step: 1
+- text: Control time and randomness in tests
+  step: 2
+steps:
+- short: Shape
+  chapter: setup
+  title: Arrange, act, assert
+  body:
+  - Each test sets up, does one thing and checks it.
+  scene:
+    entities:
+      n0:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: arrange
+        sub: inputs
+    links: {}
+    flows: []
+- short: Cases
+  chapter: technique
+  title: Same test, many inputs
+  body:
+  - Parameterised tests cover the boundaries cheaply.
+  scene:
+    entities:
+      n0:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: arrange
+        sub: inputs
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: act
+        sub: one call
+        state: new
+      n2:
+        kind: note
+        x: 8.0
+        y: 1.0
+        label: assert
+        sub: outcome
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Determinism
+  chapter: insight
+  title: Control the world
+  body:
+  - Pass in a `Clock` instead of calling `now()`.
+  scene:
+    entities:
+      n0:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: arrange
+        sub: inputs
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: act
+        sub: one call
+      n2:
+        kind: note
+        x: 8.0
+        y: 1.0
+        label: assert
+        sub: outcome
+      n3:
+        kind: service
+        x: 12.0
+        y: 2.6
+        label: CI
+        sub: every change
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

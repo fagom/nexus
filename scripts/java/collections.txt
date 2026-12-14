@@ -1,0 +1,570 @@
+
+=== lists
+title: ArrayList, LinkedList and Iteration
+level: beginner
+minutes: 30
+summary: How the everyday list works inside, what each operation costs and how iteration fails.
+goal: State the cost of list operations
+goal: Modify a collection safely while iterating
+kp: ArrayList is a growable array: O(1) get, amortised O(1) add at the end.
+kp: Inserting or removing near the front shifts everything after it.
+kp: LinkedList is rarely the right choice; ArrayDeque is better for queues.
+qa: Why is LinkedList slow in practice even for middle insertion? || Reaching the position is a linear walk over scattered nodes, which costs more than shifting a contiguous array.
+qa: What is a ConcurrentModificationException? || A fail-fast iterator noticed the collection changed underneath it. It can happen in a single thread.
+ref: ArrayList | https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/ArrayList.html | docs.oracle.com
+flow: db:array|capacity 10 > worker:add|no room > db:bigger array|copy 1.5x > note:amortised|O(1)
+> Store | setup | An array with a count
+Elements sit in a backing array larger than the size.
+> Grow | technique | Copy to a bigger one
+When full, the array grows by about half and copies.
+> Cost | insight | Cheap on average
+Occasional copies spread over many appends.
+--- md
+## The interfaces
+
+`Collection` → `List`, `Set`, `Queue`; `Map` stands apart. Declare variables with the interface (`List<String>`) and choose the implementation where you create it.
+
+| Operation | ArrayList | LinkedList | ArrayDeque |
+|---|---|---|---|
+| get(i) | O(1) | O(n) | not offered |
+| add at end | O(1) amortised | O(1) | O(1) |
+| add/remove at front | O(n) | O(1) | O(1) |
+
+`List.of(...)` gives an unmodifiable list. `subList` is a view: changes go through to the original.
+
+## Iteration
+
+For-each uses an `Iterator`. Adding or removing through the list while iterating throws. Use `removeIf`, `Iterator.remove`, or build a new list. `remove(int)` removes by index while `remove(Object)` removes by value, an easy slip with `List<Integer>`.
+
+## Decisions and trade-offs
+
+- Give `new ArrayList<>(expectedSize)` when you know it, to avoid repeated copies.
+- Returning an unmodifiable view is cheap; returning a copy is safe even if the source changes later.
+- For membership tests on large collections use a set; `list.contains` in a loop is quadratic.
+
+## How it fails
+
+- A query that returns every row into one list works in test and runs out of memory in production.
+- A removed element is skipped or an index goes out of range when removing while counting up.
+- A small `subList` keeps the whole original list alive.
+
+## In production
+
+Unbounded collections are the most common memory failure. Page database results, cap request arrays, and give in-memory queues a maximum size with a defined policy for what happens when full.
+--- lab
+// %% [lab] 25 | Costs you can feel
+// %%
+import java.util.*;
+
+class Main {
+    static long time(List<Integer> list) {
+        long start = System.nanoTime();
+        for (int i = 0; i < 50_000; i++) list.add(0, i);
+        return (System.nanoTime() - start) / 1_000_000;
+    }
+
+    public static void main(String[] args) {
+        System.out.println("insert at front, ArrayList: " + time(new ArrayList<>()) + " ms");
+        System.out.println("insert at front, LinkedList: " + time(new LinkedList<>()) + " ms");
+        var numbers = new ArrayList<>(List.of(10, 20, 30));
+        numbers.remove(1);
+        numbers.remove(Integer.valueOf(10));
+        System.out.println(numbers);
+    }
+}
+// %% [task] Merge sorted pages
+// Write `Pages.merge(List<List<Integer>> pages, int limit)`: each page is sorted ascending; return the
+// smallest `limit` distinct values, without sorting everything. Do not modify the input.
+// %% [starter]
+import java.util.*;
+
+class Pages {
+    static List<Integer> merge(List<List<Integer>> pages, int limit) {
+        var all = new ArrayList<Integer>();
+        pages.forEach(all::addAll);
+        return all;
+    }
+}
+// %% [hint]
+// A priority queue holding one `{value, page, index}` per page; skip a value equal to the last one taken.
+// %% [solution]
+import java.util.*;
+
+class Pages {
+    static List<Integer> merge(List<List<Integer>> pages, int limit) {
+        var heap = new PriorityQueue<int[]>((a, b) -> Integer.compare(a[0], b[0]));
+        for (int p = 0; p < pages.size(); p++) {
+            if (!pages.get(p).isEmpty()) heap.add(new int[] {pages.get(p).get(0), p, 0});
+        }
+        var out = new ArrayList<Integer>();
+        while (!heap.isEmpty() && out.size() < limit) {
+            var head = heap.poll();
+            if (out.isEmpty() || out.get(out.size() - 1) != head[0]) out.add(head[0]);
+            var page = pages.get(head[1]);
+            if (head[2] + 1 < page.size()) heap.add(new int[] {page.get(head[2] + 1), head[1], head[2] + 1});
+        }
+        return out;
+    }
+}
+// %% [check]
+import java.util.*;
+
+class Check {
+    public static void main(String[] args) {
+        var pages = List.of(List.of(1, 4, 7, 2000), List.of(2, 4, 9, 2000), List.<Integer>of());
+        Expect.equal(List.of(1, 2, 4, 7), Pages.merge(pages, 4), "smallest four distinct values");
+        Expect.equal(List.of(1, 2, 4, 7, 9, 2000), Pages.merge(pages, 100), "large values compare by value, once each");
+        Expect.equal(List.of(), Pages.merge(List.of(), 3), "no pages");
+        Expect.equal(4, pages.get(0).size(), "input untouched");
+    }
+}
+
+=== hashmap
+title: How HashMap Works
+level: intermediate
+minutes: 40
+summary: Buckets, hashing, resizing and the failure modes of the most used data structure in Java services.
+goal: Explain lookup, collisions and resizing
+goal: Size a map and choose a key
+kp: A lookup hashes the key to a bucket, then compares with equals.
+kp: Long buckets become trees, bounding the worst case at O(log n) for comparable keys.
+kp: HashMap is not thread-safe.
+qa: What is the load factor? || The fraction of buckets that may fill before the table doubles; 0.75 by default, trading memory against collision chains.
+qa: How does HashMap defend against many colliding keys? || Since Java 8 a long chain is converted to a balanced tree, so lookups stay logarithmic.
+ref: HashMap | https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/HashMap.html | docs.oracle.com
+flow: doc:key|order-7 > worker:hash|spread bits > db:bucket 3|chain > note:resize|double at 75%
+> Hash | setup | Key to number
+`hashCode` is mixed and masked to a bucket index.
+> Collide | technique | Same bucket
+Entries share a chain, or a tree when it grows long.
+> Resize | tradeoff | Occasional pause
+Past the threshold the table doubles and entries are redistributed.
+--- md
+## Inside
+
+A `HashMap` is an array of buckets whose length is a power of two. The key's hash is spread so that high bits matter, then masked to an index. Each bucket holds a small chain; once a chain reaches eight entries (and the table is at least 64), it becomes a red-black tree.
+
+When size exceeds capacity × load factor, the table doubles. That single `put` costs O(n). `HashMap.newHashMap(n)` allocates enough to hold `n` entries without resizing.
+
+## Useful operations
+
+`getOrDefault`, `computeIfAbsent` (build a value once), `merge` (counting and summing) and `entrySet` (avoid a second lookup). `LinkedHashMap` keeps insertion or access order; `TreeMap` keeps keys sorted.
+
+## Decisions and trade-offs
+
+- **Memory:** each entry costs tens of bytes beyond the key and value. For millions of primitive pairs, a specialised primitive map saves a great deal.
+- **Ordering:** iteration order of `HashMap` is unspecified and can change after resizing. If output must be stable, use a linked or tree map.
+- **Keys:** immutable, with a well-distributed hash.
+
+## How it fails
+
+- Mutating a key after inserting it loses the entry.
+- Sharing a `HashMap` between threads that write can lose updates or corrupt it. Use `ConcurrentHashMap`.
+- `computeIfAbsent` that modifies the same map inside its function throws or misbehaves.
+- A map used as a cache with no eviction grows until the process dies.
+
+## In production
+
+Watch heap usage by dominator in a heap dump: oversized maps are a frequent finding. A cache needs a size limit, an expiry and a hit-rate metric; use a cache library such as Caffeine rather than a bare map.
+--- lab
+// %% [lab] 30 | Build a small hash map
+// %%
+import java.util.*;
+
+class Main {
+    record Bad(int id) {
+        @Override public int hashCode() { return 1; }
+    }
+
+    static long fill(java.util.function.IntFunction<Object> key) {
+        var map = new HashMap<Object, Integer>();
+        long start = System.nanoTime();
+        for (int i = 0; i < 5_000; i++) map.put(key.apply(i), i);
+        return (System.nanoTime() - start) / 1_000_000;
+    }
+
+    public static void main(String[] args) {
+        System.out.println("good hash: " + fill(i -> i) + " ms");
+        System.out.println("all collide: " + fill(Bad::new) + " ms");
+    }
+}
+// %% [task] LRU cache
+// Write `Lru<K, V>(int capacity)` with `V get(K)`, `void put(K, V)` and `int size()`. When a put would
+// exceed capacity, evict the least recently used entry. Both get and put count as use.
+// %% [starter]
+import java.util.*;
+
+class Lru<K, V> {
+    private final Map<K, V> data = new HashMap<>();
+    private final int capacity;
+
+    Lru(int capacity) { this.capacity = capacity; }
+
+    V get(K key) { return data.get(key); }
+    void put(K key, V value) { data.put(key, value); }
+    int size() { return data.size(); }
+}
+// %% [hint]
+// `LinkedHashMap` with `accessOrder = true` and `removeEldestEntry`.
+// %% [solution]
+import java.util.*;
+
+class Lru<K, V> {
+    private final LinkedHashMap<K, V> data;
+
+    Lru(int capacity) {
+        data = new LinkedHashMap<>(16, 0.75f, true) {
+            @Override protected boolean removeEldestEntry(Map.Entry<K, V> eldest) { return size() > capacity; }
+        };
+    }
+
+    V get(K key) { return data.get(key); }
+    void put(K key, V value) { data.put(key, value); }
+    int size() { return data.size(); }
+}
+// %% [check]
+class Check {
+    public static void main(String[] args) {
+        var lru = new Lru<String, Integer>(2);
+        lru.put("a", 1);
+        lru.put("b", 2);
+        lru.get("a");
+        lru.put("c", 3);
+        Expect.equal(null, lru.get("b"), "b was least recently used");
+        Expect.equal(1, lru.get("a"), "a was used and stays");
+        lru.put("a", 10);
+        lru.put("d", 4);
+        Expect.equal(10, lru.get("a"), "updating counts as use");
+        Expect.equal(2, lru.size(), "never exceed capacity");
+    }
+}
+
+=== sets-queues-trees
+title: Sets, Queues and Sorted Maps
+level: intermediate
+minutes: 30
+summary: Deques, priority queues and tree maps, and the problems each one solves.
+goal: Pick a structure from the operations you need
+goal: Use TreeMap's nearest-key queries
+kp: ArrayDeque is the default stack and queue.
+kp: PriorityQueue gives the smallest element in O(1) and removes it in O(log n).
+kp: TreeMap answers range and nearest-key questions.
+qa: Is iterating a PriorityQueue ordered? || No. Only poll returns elements in order.
+qa: How would you find the server responsible for a key with consistent hashing? || TreeMap of ring positions; ceilingEntry of the key's hash, wrapping to firstEntry.
+ref: NavigableMap | https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/NavigableMap.html | docs.oracle.com
+flow: queue:deque|both ends > db:heap|smallest first > db:tree|sorted keys > client:query|next after x
+> Queues | setup | First in, first out
+`ArrayDeque` adds and removes at either end.
+> Priority | technique | Most urgent first
+A heap keeps the minimum at the top.
+> Sorted | insight | Nearest key
+`floorKey` and `ceilingKey` find neighbours in O(log n).
+--- md
+## Choosing
+
+| Need | Use |
+|---|---|
+| Uniqueness | `HashSet` (`LinkedHashSet` to keep order) |
+| Stack or FIFO | `ArrayDeque` |
+| Always take the smallest | `PriorityQueue` |
+| Sorted keys, ranges, nearest | `TreeMap`, `TreeSet` |
+| Producer and consumer threads | `BlockingQueue` |
+
+Sorted collections compare with `compareTo` or a comparator, not `equals`. A comparator that returns 0 makes two elements "the same" to a `TreeSet`.
+
+## Decisions and trade-offs
+
+- A heap is cheaper than keeping a list sorted when you only need the top; for the top k of a stream keep a min-heap of size k.
+- A tree costs O(log n) per operation and more memory than a hash; pay it only if you need order.
+- `PriorityQueue` cannot efficiently change an element's priority. Insert a new entry and skip stale ones when polled.
+
+## How it fails
+
+- A comparator written as `a - b` overflows for large values; use `Integer.compare`.
+- Mutating a field used for ordering leaves the heap or tree inconsistent.
+- An unbounded work queue hides overload: latency grows while everything looks "up", until memory runs out.
+
+## In production
+
+A queue is a promise to do work later. Bound it, measure its depth and the age of the oldest item, and decide what happens when it is full: block the producer, drop the oldest, or reject the new request. Priority queues need a plan for starvation, such as ageing low priorities.
+--- lab
+// %% [lab] 30 | Heaps and ordered maps
+// %%
+import java.util.*;
+
+class Main {
+    public static void main(String[] args) {
+        var heap = new PriorityQueue<>(List.of(5, 1, 4, 2));
+        System.out.println("iteration: " + heap + "  first out: " + heap.peek());
+        var prices = new TreeMap<>(Map.of(100, "basic", 500, "pro", 2000, "team"));
+        System.out.println(prices.floorEntry(700) + " " + prices.ceilingKey(700) + " " + prices.headMap(500));
+    }
+}
+// %% [task] Sliding-window rate limiter
+// Write `Limiter(int max, long windowMillis)` with `boolean allow(String user, long nowMillis)`: allow
+// at most `max` requests per user in any window of that length (a request exactly `windowMillis` old
+// no longer counts). Times never go backwards. Rejected requests do not count.
+// %% [starter]
+import java.util.*;
+
+class Limiter {
+    private final int max;
+    private final long window;
+    private final Map<String, Integer> counts = new HashMap<>();
+
+    Limiter(int max, long windowMillis) { this.max = max; this.window = windowMillis; }
+
+    boolean allow(String user, long now) {
+        return counts.merge(user, 1, Integer::sum) <= max;
+    }
+}
+// %% [hint]
+// One `ArrayDeque<Long>` per user; drop old timestamps from the front.
+// %% [solution]
+import java.util.*;
+
+class Limiter {
+    private final int max;
+    private final long window;
+    private final Map<String, Deque<Long>> seen = new HashMap<>();
+
+    Limiter(int max, long windowMillis) { this.max = max; this.window = windowMillis; }
+
+    boolean allow(String user, long now) {
+        var times = seen.computeIfAbsent(user, u -> new ArrayDeque<>());
+        while (!times.isEmpty() && times.peekFirst() <= now - window) times.pollFirst();
+        if (times.size() >= max) return false;
+        times.addLast(now);
+        return true;
+    }
+}
+// %% [check]
+class Check {
+    public static void main(String[] args) {
+        var limit = new Limiter(2, 1000);
+        Expect.that(limit.allow("a", 0) && limit.allow("a", 400), "first two allowed");
+        Expect.that(!limit.allow("a", 999), "third within the window is rejected");
+        Expect.that(limit.allow("b", 999), "users are counted separately");
+        Expect.that(limit.allow("a", 1000), "the request at 0 has expired");
+        Expect.that(!limit.allow("a", 1399), "the one at 400 still counts");
+        Expect.that(limit.allow("a", 1400), "and now it has expired");
+    }
+}
+
+=== generics
+title: Generics
+level: intermediate
+minutes: 35
+summary: Type parameters, wildcards and erasure — type safety the compiler enforces and the run time forgets.
+goal: Write generic methods with bounds
+goal: Choose extends or super for a wildcard
+kp: Generics are checked at compile time and erased at run time.
+kp: Producer extends, consumer super.
+kp: List<Integer> is not a List<Number>.
+qa: Why is List<Dog> not a List<Animal>? || You could add a Cat through the List<Animal> view. Use List<? extends Animal> to read.
+qa: What is type erasure? || Type arguments are removed after compilation, so you cannot do new T() or instanceof List<String>.
+ref: Generics | https://docs.oracle.com/javase/tutorial/java/generics/index.html | docs.oracle.com
+flow: doc:List of T|source > worker:javac|checks and casts > doc:List|erased at run time > note:wildcard|extends or super
+> Parameter | setup | Write once, type safely
+`<T> T first(List<T> list)` works for any element type.
+> Bounds | technique | What T can do
+`<T extends Comparable<? super T>>` lets you compare elements.
+> Erasure | tradeoff | Gone at run time
+The JVM sees raw types; casts are inserted by the compiler.
+--- md
+## Type parameters
+
+A generic class or method declares parameters (`class Box<T>`, `<K, V> V lookup(...)`). The compiler checks every use and inserts casts. Bounds restrict what a parameter can be and therefore what you may call on it.
+
+## Wildcards
+
+`List<? extends Number>` is a list of some subtype of Number: you can read Numbers but not add. `List<? super Integer>` can accept Integers. The rule: a parameter that **produces** values uses `extends`, one that **consumes** them uses `super`.
+
+## Erasure
+
+At run time `List<String>` and `List<Integer>` are both `List`. So there are no generic arrays, no `T.class`, and no overloading that differs only in type arguments. Libraries that need the type, such as JSON mappers, take a `Class<T>` or a type token.
+
+## Decisions and trade-offs
+
+- Wildcards in parameters make an API flexible; wildcards in return types make callers suffer.
+- Raw types switch checking off. Treat the warnings as errors.
+- Heavily nested generics are a sign a named type (a record) would read better.
+
+## How it fails
+
+- A raw or unchecked cast puts the wrong type into a collection; the `ClassCastException` appears later, far from the cause.
+- Deserialising into `List<Order>` without type information yields a list of maps that fails on first use.
+- Boxing through `Map<Integer, Long>` in a hot path allocates heavily.
+
+## In production
+
+Design library signatures for the caller: accept the widest useful type (`Collection<? extends Event>`) and return a specific one. Enable `-Xlint:unchecked` and fail the build on new warnings, since each one is a potential run-time cast failure.
+--- lab
+// %% [lab] 25 | Bounds and wildcards
+// %%
+import java.util.*;
+
+class Main {
+    public static void main(String[] args) {
+        List<String> words = new ArrayList<>(List.of("a"));
+        @SuppressWarnings({"rawtypes", "unchecked"})
+        boolean added = ((List) words).add(42);
+        System.out.println("raw add succeeded: " + words);
+        try {
+            String second = words.get(1);
+        } catch (ClassCastException e) {
+            System.out.println("fails later, on read: " + e.getMessage());
+        }
+    }
+}
+// %% [task] A generic maximum and copy
+// Write `Lib.max(collection)` returning the largest element by natural order (empty collections throw
+// `NoSuchElementException`), and `Lib.copy(from, to)` that adds every element of `from` to `to`. The
+// signatures must accept a `List<Integer>` as source and a `List<Number>` as destination.
+// %% [starter]
+import java.util.*;
+
+class Lib {
+    static Integer max(List<Integer> items) { return items.get(0); }
+    static <T> void copy(List<T> from, List<T> to) { }
+}
+// %% [hint]
+// `<T extends Comparable<? super T>> T max(Collection<? extends T>)` and `copy(Collection<? extends T>, Collection<? super T>)`.
+// %% [solution]
+import java.util.*;
+
+class Lib {
+    static <T extends Comparable<? super T>> T max(Collection<? extends T> items) {
+        var it = items.iterator();
+        T best = it.next();
+        while (it.hasNext()) {
+            T x = it.next();
+            if (x.compareTo(best) > 0) best = x;
+        }
+        return best;
+    }
+
+    static <T> void copy(Collection<? extends T> from, Collection<? super T> to) {
+        for (T x : from) to.add(x);
+    }
+}
+// %% [check]
+import java.util.*;
+
+class Check {
+    public static void main(String[] args) {
+        Expect.equal(9, Lib.max(List.of(3, 9, 1)), "largest integer");
+        Expect.equal("pear", Lib.max(Set.of("apple", "pear")), "largest string");
+        List<Number> numbers = new ArrayList<>();
+        List<Integer> ints = List.of(1, 2);
+        Lib.copy(ints, numbers);
+        Expect.equal("[1, 2]", numbers.toString(), "copy into a wider list");
+        try {
+            Lib.max(List.<String>of());
+            Expect.that(false, "empty should throw");
+        } catch (NoSuchElementException expected) { }
+    }
+}
+
+=== comparators-and-sorting
+title: Comparators and Sorting
+level: intermediate
+minutes: 30
+summary: Natural order, composed comparators, stability and what sorting costs on large data.
+goal: Build multi-key orderings safely
+goal: Explain stability and when to avoid sorting everything
+kp: Comparator.comparing(...).thenComparing(...) reads like the rule.
+kp: Object sorts are stable; equal elements keep their order.
+kp: A comparator must be consistent and transitive.
+qa: Comparable or Comparator? || Comparable is the one natural order of a type. Comparators express other orders without changing the class.
+qa: Top 10 of a million: sort or heap? || A heap of size 10 is O(n log k) and needs little memory; sorting is O(n log n).
+ref: Comparator | https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Comparator.html | docs.oracle.com
+flow: db:items|unsorted > worker:comparator|price then name > db:sorted|stable > client:page|top N
+> Order | setup | Define "before"
+A comparator returns negative, zero or positive.
+> Compose | technique | Tie-breakers
+Chain keys so the order is total and repeatable.
+> Cost | insight | Sort only what you need
+For the top few, a heap or the database's index is cheaper.
+--- md
+## Ordering
+
+`Comparable.compareTo` defines natural order. `Comparator.comparing(Order::total).reversed().thenComparing(Order::id)` builds others. Handle missing values with `Comparator.nullsLast`.
+
+`List.sort` uses TimSort: stable, O(n log n), and fast on partly ordered data. Primitive arrays use a quicksort variant, where stability is meaningless.
+
+## Decisions and trade-offs
+
+- **Where to sort:** a database with a suitable index returns ordered pages without loading everything. Sorting in the application needs all rows in memory.
+- **Total order:** add a unique tie-breaker, or equal keys may appear in different positions between requests, and pagination skips or repeats rows.
+- **Precompute keys** when the comparison is expensive (normalised names, parsed dates).
+
+## How it fails
+
+- `a.age - b.age` overflows.
+- An inconsistent comparator throws "Comparison method violates its general contract!", usually only on large inputs.
+- Comparing text by code point orders `Z` before `a`; use a `Collator` for human-facing order.
+- Offset pagination over changing data shows duplicates.
+
+## In production
+
+Use keyset pagination (`WHERE (created, id) < (?, ?) ORDER BY created DESC, id DESC`) for large, live lists. Cap page sizes. Never let a client choose an arbitrary sort column without an index behind it: one request can scan the whole table.
+--- lab
+// %% [lab] 25 | Ordering and paging
+// %%
+import java.util.*;
+
+class Main {
+    record Item(String name, int price) {}
+
+    public static void main(String[] args) {
+        var items = new ArrayList<>(List.of(new Item("b", 2), new Item("a", 2), new Item("c", 1)));
+        items.sort(Comparator.comparingInt(Item::price));
+        System.out.println("by price (stable): " + items);
+        items.sort(Comparator.comparingInt(Item::price).thenComparing(Item::name));
+        System.out.println("price then name:  " + items);
+    }
+}
+// %% [task] Keyset pagination
+// Write `Feed.page(posts, after, size)`. Order is newest first, ties broken by the larger id first.
+// `after` is the last post of the previous page (null for the first). Return the next `size` posts.
+// It must stay correct when new posts appear between calls.
+// %% [starter]
+import java.util.*;
+
+record Post(long id, long created) {}
+
+class Feed {
+    static List<Post> page(List<Post> posts, Post after, int size) {
+        return posts.stream().limit(size).toList();
+    }
+}
+// %% [hint]
+// Sort with the comparator, then keep only posts that order strictly after `after`.
+// %% [solution]
+import java.util.*;
+
+record Post(long id, long created) {}
+
+class Feed {
+    static final Comparator<Post> NEWEST =
+        Comparator.comparingLong(Post::created).thenComparingLong(Post::id).reversed();
+
+    static List<Post> page(List<Post> posts, Post after, int size) {
+        return posts.stream().sorted(NEWEST).filter(p -> after == null || NEWEST.compare(p, after) > 0).limit(size).toList();
+    }
+}
+// %% [check]
+import java.util.*;
+
+class Check {
+    public static void main(String[] args) {
+        var posts = new ArrayList<>(List.of(new Post(1, 10), new Post(2, 20), new Post(3, 20), new Post(4, 30)));
+        var first = Feed.page(posts, null, 2);
+        Expect.equal(List.of(new Post(4, 30), new Post(3, 20)), first, "newest first, larger id wins a tie");
+        posts.add(new Post(5, 40));
+        var second = Feed.page(posts, first.get(1), 2);
+        Expect.equal(List.of(new Post(2, 20), new Post(1, 10)), second, "no repeats after a new post arrives");
+        Expect.equal(List.of(), Feed.page(posts, second.get(1), 2), "the end");
+    }
+}

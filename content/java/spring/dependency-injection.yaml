@@ -1,0 +1,163 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: service
+      x: 0.0
+      y: 1.0
+      label: container
+      sub: reads config
+    n1:
+      kind: worker
+      x: 4.0
+      y: 2.6
+      label: repository
+      sub: created first
+    n2:
+      kind: worker
+      x: 8.0
+      y: 1.0
+      label: service
+      sub: receives it
+    n3:
+      kind: gateway
+      x: 12.0
+      y: 2.6
+      label: controller
+      sub: receives service
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Spring and Dependency Injection
+level: intermediate
+minutes: 40
+summary: Who creates your objects, how Spring wires them and why constructor injection is the default.
+key_points:
+- A bean is an object the container creates and wires.
+- Prefer constructor injection; dependencies become explicit and final.
+- Singletons are shared by all requests, so keep them stateless.
+interview:
+- q: What problem does dependency injection solve?
+  a: A class states what it needs and does not construct it, so implementations can change and tests can substitute
+    them.
+  level: advanced
+- q: What happens with two beans of one type?
+  a: Injection fails at start-up unless one is @Primary or the injection point names it with @Qualifier.
+  level: advanced
+further_reading:
+- title: Spring IoC container
+  url: https://docs.spring.io/spring-framework/reference/core/beans.html
+  source: docs.spring.io
+goals:
+- text: Explain inversion of control
+  step: 1
+- text: Wire beans and resolve ambiguity
+  step: 2
+steps:
+- short: Declare
+  chapter: setup
+  title: Mark what Spring manages
+  body:
+  - '`@Component`, `@Service` and `@Bean` methods describe objects.'
+  scene:
+    entities:
+      n0:
+        kind: service
+        x: 0.0
+        y: 1.0
+        label: container
+        sub: reads config
+    links: {}
+    flows: []
+- short: Wire
+  chapter: technique
+  title: Constructor arguments
+  body:
+  - Spring builds the graph in dependency order.
+  scene:
+    entities:
+      n0:
+        kind: service
+        x: 0.0
+        y: 1.0
+        label: container
+        sub: reads config
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: repository
+        sub: created first
+        state: new
+      n2:
+        kind: worker
+        x: 8.0
+        y: 1.0
+        label: service
+        sub: receives it
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Fail fast
+  chapter: insight
+  title: At start-up
+  body:
+  - A missing or ambiguous dependency stops the application before traffic.
+  scene:
+    entities:
+      n0:
+        kind: service
+        x: 0.0
+        y: 1.0
+        label: container
+        sub: reads config
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: repository
+        sub: created first
+      n2:
+        kind: worker
+        x: 8.0
+        y: 1.0
+        label: service
+        sub: receives it
+      n3:
+        kind: gateway
+        x: 12.0
+        y: 2.6
+        label: controller
+        sub: receives service
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

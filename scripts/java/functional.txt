@@ -1,0 +1,456 @@
+
+=== lambdas
+title: Lambdas and Functional Interfaces
+level: intermediate
+minutes: 30
+summary: Passing behaviour as a value, the standard functional interfaces and what a lambda captures.
+goal: Use Function, Predicate, Supplier and Consumer
+goal: Explain effectively final capture
+kp: A lambda implements an interface with one abstract method.
+kp: Captured local variables must be effectively final.
+kp: Method references name existing behaviour.
+qa: What can a lambda capture? || Effectively final locals, parameters and any fields through this. A captured field can change; a captured local cannot.
+qa: Supplier versus value? || A Supplier delays the work until it is needed, such as building an expensive log message only when the level is enabled.
+ref: java.util.function | https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/function/package-summary.html | docs.oracle.com
+flow: note:lambda|x -> x * 2 > service:Function|one method > worker:caller|invokes later > note:capture|final locals
+> Behaviour | setup | Code as a value
+A lambda is an instance of a functional interface.
+> Standard types | technique | Do not invent your own
+`Function<T,R>`, `Predicate<T>`, `Supplier<T>`, `Consumer<T>`.
+> Delay | insight | Run it only if needed
+A supplier postpones work and can be retried or cached.
+--- md
+## Lambdas
+
+`x -> x * 2` implements whichever single-method interface the context expects. `String::length`, `Math::max` and `ArrayList::new` are method references. Functional interfaces compose: `f.andThen(g)`, `p.negate()`, `a.thenComparing(b)`.
+
+Unlike an anonymous class, a lambda has no `this` of its own and creates no extra class file per use.
+
+## Capture
+
+A lambda may use local variables that are never reassigned. This avoids confusion about lifetime and threads. It does not make the referenced object immutable or thread-safe.
+
+## Decisions and trade-offs
+
+- **Lambda or named method?** More than a few lines deserves a name, which also gives a useful stack trace and a unit to test.
+- **Custom interface or `Function`?** A named interface (`PriceRule`) documents intent and can carry default methods.
+- **Checked exceptions** do not fit the standard interfaces. Handle them inside, or define an interface that declares them.
+
+## How it fails
+
+- A lambda that mutates a shared list from a parallel context loses updates.
+- A long-lived callback keeps everything it captured reachable, a quiet memory leak.
+- Deeply chained lambdas produce stack traces that are hard to read.
+
+## In production
+
+Higher-order functions are how cross-cutting policy is written: `retry(() -> client.call(), 3)` or `timed("db.query", supplier)`. Keep such helpers few and well tested, since every call path goes through them, and give them names that show up clearly in profiles.
+--- lab
+// %% [lab] 25 | Functions as values
+// %%
+import java.util.function.*;
+
+class Main {
+    public static void main(String[] args) {
+        Function<Integer, Integer> twice = x -> x * 2;
+        Function<Integer, Integer> inc = x -> x + 1;
+        System.out.println(twice.andThen(inc).apply(5) + " " + twice.compose(inc).apply(5));
+        Predicate<String> empty = String::isEmpty;
+        System.out.println(empty.negate().test("a"));
+    }
+}
+// %% [task] Memoise a supplier
+// Write `Lazy.of(Supplier<T>)` returning a `Supplier<T>` that calls the original at most once, even if
+// it returns null, and only when first asked. If it throws, nothing is cached and the next call tries
+// again. It must be safe to call from many threads.
+// %% [starter]
+import java.util.function.Supplier;
+
+class Lazy {
+    static <T> Supplier<T> of(Supplier<T> source) {
+        return source;
+    }
+}
+// %% [hint]
+// A small class with a `boolean done`, a value and a `synchronized get()`.
+// %% [solution]
+import java.util.function.Supplier;
+
+class Lazy {
+    static <T> Supplier<T> of(Supplier<T> source) {
+        return new Supplier<T>() {
+            private boolean done;
+            private T value;
+
+            public synchronized T get() {
+                if (!done) {
+                    value = source.get();
+                    done = true;
+                }
+                return value;
+            }
+        };
+    }
+}
+// %% [check]
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
+
+class Check {
+    public static void main(String[] args) throws Exception {
+        var calls = new AtomicInteger();
+        Supplier<String> lazy = Lazy.of(() -> {
+            if (calls.incrementAndGet() == 1) throw new IllegalStateException("not yet");
+            try { Thread.sleep(5); } catch (InterruptedException e) { }
+            return null;
+        });
+        Expect.equal(0, calls.get(), "nothing runs until asked");
+        try {
+            lazy.get();
+            Expect.that(false, "the first failure must reach the caller");
+        } catch (IllegalStateException expected) { }
+        try (var pool = Executors.newFixedThreadPool(8)) {
+            for (int i = 0; i < 40; i++) pool.submit(lazy::get);
+        }
+        lazy.get();
+        Expect.equal(2, calls.get(), "one failure, then exactly one successful call");
+    }
+}
+
+=== streams
+title: The Streams API
+level: intermediate
+minutes: 35
+summary: Declarative pipelines over data, lazy evaluation and when a loop is the better tool.
+goal: Build filter, map and reduce pipelines
+goal: Explain laziness and single use
+kp: Intermediate operations are lazy; a terminal operation runs the pipeline.
+kp: A stream can be consumed once.
+kp: Avoid side effects inside pipeline stages.
+qa: What does lazy evaluation buy? || Elements flow through the whole pipeline one at a time, so findFirst can stop early and no intermediate collections are built.
+qa: map or flatMap? || map turns each element into one result; flatMap turns each into a stream and joins them.
+ref: java.util.stream | https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/stream/package-summary.html | docs.oracle.com
+flow: db:source|orders > worker:filter|paid > worker:map|total > doc:sum|terminal
+> Pipeline | setup | Source, stages, result
+Describe what you want rather than how to loop.
+> Lazy | technique | Nothing until asked
+Stages run only when the terminal operation pulls.
+> Limits | tradeoff | Not always clearer
+Index arithmetic and early exits with state often read better as loops.
+--- md
+## Pipelines
+
+A stream has a source (`list.stream()`, `IntStream.range`, `Files.lines`), intermediate operations (`filter`, `map`, `flatMap`, `distinct`, `sorted`, `limit`) and one terminal operation (`toList`, `count`, `findFirst`, `reduce`, `collect`).
+
+Primitive streams (`IntStream`, `LongStream`) avoid boxing and offer `sum` and `summaryStatistics`.
+
+`sorted` and `distinct` must see everything, so they break the one-element-at-a-time flow and need memory for the whole input.
+
+## Decisions and trade-offs
+
+- **Stream or loop?** Streams suit transformations and aggregation. Use a loop for checked exceptions, several accumulators or complex early exit.
+- **`toList()` or `Collectors.toList()`?** `toList()` returns an unmodifiable list.
+- **Stream from I/O** (`Files.lines`) holds a resource and must be closed with try-with-resources.
+
+## How it fails
+
+- Reusing a stream throws `IllegalStateException`.
+- `peek` used for work may not run if the terminal operation can answer without it, as `count` can.
+- Infinite streams without `limit` never end.
+- A query result streamed outside its transaction fails when the connection is gone.
+
+## In production
+
+Streaming a large file or result set keeps memory flat only if every stage is streaming and the source is too: a database driver may still load all rows unless a fetch size is set. Name complex stages as methods so profiles and stack traces stay readable.
+--- lab
+// %% [lab] 30 | Lazy pipelines
+// %%
+import java.util.stream.*;
+
+class Main {
+    public static void main(String[] args) {
+        var found = Stream.of("a", "bb", "ccc", "dddd")
+            .peek(s -> System.out.println("looking at " + s))
+            .filter(s -> s.length() > 1)
+            .findFirst();
+        System.out.println(found.get());
+    }
+}
+// %% [task] Top spenders
+// Write `Report.top(orders, n)`: from orders with status `PAID`, sum each customer's cents and return
+// the names of the `n` highest spenders, highest first, ties by name.
+// %% [starter]
+import java.util.*;
+
+record Order(String customer, long cents, String status) {}
+
+class Report {
+    static List<String> top(List<Order> orders, int n) {
+        return orders.stream().map(Order::customer).limit(n).toList();
+    }
+}
+// %% [solution]
+import java.util.*;
+import java.util.stream.*;
+
+record Order(String customer, long cents, String status) {}
+
+class Report {
+    static List<String> top(List<Order> orders, int n) {
+        return orders.stream()
+            .filter(o -> o.status().equals("PAID"))
+            .collect(Collectors.groupingBy(Order::customer, Collectors.summingLong(Order::cents)))
+            .entrySet().stream()
+            .sorted(Map.Entry.<String, Long>comparingByValue(Comparator.reverseOrder()).thenComparing(Map.Entry.comparingByKey()))
+            .limit(n)
+            .map(Map.Entry::getKey)
+            .toList();
+    }
+}
+// %% [check]
+import java.util.*;
+
+class Check {
+    public static void main(String[] args) {
+        var orders = List.of(new Order("bo", 500, "PAID"), new Order("al", 200, "PAID"), new Order("al", 300, "PAID"),
+                             new Order("cy", 9000, "CANCELLED"), new Order("di", 3_000_000_000L, "PAID"));
+        Expect.equal(List.of("di", "al", "bo"), Report.top(orders, 3), "paid only, summed, ties by name");
+        Expect.equal(List.of("di"), Report.top(orders, 1), "limit");
+        Expect.equal(List.of(), Report.top(List.of(), 3), "no orders");
+    }
+}
+
+=== collectors-and-parallel
+title: Collectors and Parallel Streams
+level: advanced
+minutes: 35
+summary: Grouping and partitioning results, and why parallel streams need care in a server.
+goal: Compose collectors
+goal: Decide when parallelism helps
+kp: groupingBy with a downstream collector aggregates in one pass.
+kp: toMap throws on duplicate keys unless you give a merge function.
+kp: Parallel streams share the common fork-join pool across the whole process.
+qa: When do parallel streams help? || Large, CPU-bound work over easily split sources such as arrays, with independent elements. Not for I/O or small inputs.
+qa: Why are they risky in a web service? || Every parallel stream shares one pool; a slow or blocking task in one request delays others.
+ref: Collectors | https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/stream/Collectors.html | docs.oracle.com
+flow: db:elements|source > worker:split|fork join > worker:combine|partial results > doc:map|grouped
+> Collect | setup | Fold into a container
+A collector describes how to create, add and combine.
+> Downstream | technique | Aggregate per group
+`groupingBy(key, counting())` counts in one pass.
+> Parallel | tradeoff | Shared pool
+Splitting has a cost, and the threads are everyone's.
+--- md
+## Collectors
+
+`groupingBy`, `partitioningBy`, `toMap`, `joining`, `mapping`, `teeing` and the summing and averaging collectors cover most aggregation. Pass a map factory (`TreeMap::new`) when you need order.
+
+## Parallel streams
+
+`.parallel()` splits the source and runs stages on the common `ForkJoinPool`, whose size is about the number of cores. Combining must be associative and the functions free of shared state. Sources that split badly, such as iterators and linked lists, gain little.
+
+## Decisions and trade-offs
+
+- Measure first. Splitting and merging costs more than the work for small inputs.
+- **Ordering** (`forEachOrdered`, `limit`) removes much of the benefit.
+- For I/O concurrency use virtual threads or an executor you own, where you control limits and timeouts.
+
+## How it fails
+
+- `toMap` with a duplicate key throws in production on data the tests never had.
+- A shared `ArrayList` in `forEach` of a parallel stream loses elements.
+- A blocking call inside a parallel stream starves the common pool, and unrelated features stall.
+
+## In production
+
+In a server, request threads already use the cores. Parallel streams inside requests add contention without adding capacity. Reserve them for batch jobs, and in containers check what the runtime thinks the CPU count is, because it sizes the pool.
+--- lab
+// %% [lab] 30 | Group and compare
+// %%
+import java.util.*;
+import java.util.stream.*;
+
+class Main {
+    public static void main(String[] args) {
+        var words = List.of("pear", "plum", "apple", "avocado", "fig");
+        TreeMap<Character, Long> byLetter = words.stream()
+            .collect(Collectors.groupingBy(w -> w.charAt(0), TreeMap::new, Collectors.counting()));
+        System.out.println(byLetter);
+        var unsafe = new ArrayList<Integer>();
+        try {
+            IntStream.range(0, 100_000).parallel().forEach(unsafe::add);
+        } catch (RuntimeException e) {
+            System.out.println("failed: " + e.getClass().getSimpleName());
+        }
+        System.out.println("unsafe size " + unsafe.size() + ", safe size " + IntStream.range(0, 100_000).parallel().boxed().toList().size());
+    }
+}
+// %% [task] Index without losing data
+// Write `Index.latest(events)` returning a map from user id to that user's most recent event (largest
+// `at`), and `Index.counts(events)` mapping event type to count, in alphabetical order.
+// %% [starter]
+import java.util.*;
+import java.util.stream.*;
+
+record Event(String user, String type, long at) {}
+
+class Index {
+    static Map<String, Event> latest(List<Event> events) {
+        return events.stream().collect(Collectors.toMap(Event::user, e -> e));
+    }
+
+    static Map<String, Long> counts(List<Event> events) {
+        return Map.of();
+    }
+}
+// %% [solution]
+import java.util.*;
+import java.util.function.BinaryOperator;
+import java.util.stream.*;
+
+record Event(String user, String type, long at) {}
+
+class Index {
+    static Map<String, Event> latest(List<Event> events) {
+        return events.stream().collect(Collectors.toMap(Event::user, e -> e,
+            BinaryOperator.maxBy(Comparator.comparingLong(Event::at))));
+    }
+
+    static Map<String, Long> counts(List<Event> events) {
+        return events.stream().collect(Collectors.groupingBy(Event::type, TreeMap::new, Collectors.counting()));
+    }
+}
+// %% [check]
+import java.util.*;
+
+class Check {
+    public static void main(String[] args) {
+        var events = List.of(new Event("u1", "view", 5), new Event("u1", "buy", 9), new Event("u1", "view", 7), new Event("u2", "view", 1));
+        var latest = Index.latest(events);
+        Expect.equal(9L, latest.get("u1").at(), "most recent, whatever the input order");
+        Expect.equal(2, latest.size(), "one per user");
+        Expect.equal("{buy=1, view=3}", Index.counts(events).toString(), "counts in alphabetical order");
+    }
+}
+
+=== optional-and-api-design
+title: Optional, Null and API Design
+level: intermediate
+minutes: 30
+summary: Representing absence honestly and designing methods that are hard to misuse.
+goal: Use Optional for return values that may be empty
+goal: Validate at boundaries and fail fast
+kp: Optional is for return types, not fields or parameters.
+kp: Return empty collections, never null.
+kp: Make invalid states impossible to express.
+qa: Why not call Optional.get() directly? || It throws when empty, which is the case Optional exists to make you handle. Use map, orElse or orElseThrow with a reason.
+qa: What is a good API smell test? || Can a caller use it wrongly while the code still compiles? If so, change types or names until that is hard.
+ref: Optional | https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Optional.html | docs.oracle.com
+flow: client:find|by id > db:store|maybe > doc:Optional|empty or value > worker:caller|must decide
+> Absence | setup | Say it in the type
+`Optional<User>` tells the caller there may be none.
+> Chain | technique | Work inside the box
+`map`, `filter` and `flatMap` skip cleanly when empty.
+> Boundaries | insight | Check once
+Validate inputs where they enter, then trust them inside.
+--- md
+## Null and Optional
+
+`null` says nothing about intent. `Optional<T>` as a return type makes absence explicit. Use `map`, `flatMap`, `filter`, `orElseGet` (computed only when empty) and `orElseThrow`.
+
+`orElse(expensive())` evaluates its argument even when a value is present; `orElseGet(() -> expensive())` does not.
+
+## Designing methods
+
+Prefer specific types to strings and booleans: `send(Priority.HIGH)` reads better than `send(true)`. Return the same shape on every path. Name what can go wrong and decide whether it is a result or an exception. Make the common case the short one.
+
+## Decisions and trade-offs
+
+- **Fail fast or be lenient?** Reject bad input loudly at your boundary. Lenient parsing spreads bad data into storage.
+- **Stability:** every public method is a promise. Expose less.
+- **Builders** help with many optional settings, at the cost of errors found at run time rather than compile time.
+
+## How it fails
+
+- A method that returns `null` for both "not found" and "lookup failed" makes outages look like empty results.
+- `Optional` fields break serialisation and add allocation.
+- Boolean parameters get swapped without any compiler complaint.
+
+## In production
+
+The difference between "absent" and "unknown because the dependency failed" matters: treating a timeout as "user has no permissions" or "no fraud signal" turns an outage into a wrong decision. Return distinct results, and choose per call whether to fail open or closed.
+--- lab
+// %% [lab] 25 | Absence without surprises
+// %%
+import java.util.*;
+
+class Main {
+    static String expensive() {
+        System.out.println("expensive() ran");
+        return "fallback";
+    }
+
+    public static void main(String[] args) {
+        var present = Optional.of("cached");
+        System.out.println(present.orElse(expensive()));
+        System.out.println(present.orElseGet(Main::expensive));
+    }
+}
+// %% [task] Absent is not the same as broken
+// `lookup(id)` returns an `Optional` flag set and throws when the flag service is down. Write
+// `Access.check(lookup, id)` returning `ALLOWED` when the user's flags contain `"beta"`, `DENIED` when
+// the user is unknown or lacks it, and `UNAVAILABLE` when the lookup throws. Also write
+// `Access.visible(decision, failOpen)`.
+// %% [starter]
+import java.util.*;
+import java.util.function.Function;
+
+enum Decision { ALLOWED, DENIED, UNAVAILABLE }
+
+class Access {
+    static Decision check(Function<String, Optional<Set<String>>> lookup, String id) {
+        return lookup.apply(id).get().contains("beta") ? Decision.ALLOWED : Decision.DENIED;
+    }
+
+    static boolean visible(Decision d, boolean failOpen) {
+        return d == Decision.ALLOWED;
+    }
+}
+// %% [solution]
+import java.util.*;
+import java.util.function.Function;
+
+enum Decision { ALLOWED, DENIED, UNAVAILABLE }
+
+class Access {
+    static Decision check(Function<String, Optional<Set<String>>> lookup, String id) {
+        try {
+            return lookup.apply(id).filter(flags -> flags.contains("beta")).isPresent() ? Decision.ALLOWED : Decision.DENIED;
+        } catch (RuntimeException e) {
+            return Decision.UNAVAILABLE;
+        }
+    }
+
+    static boolean visible(Decision d, boolean failOpen) {
+        return switch (d) {
+            case ALLOWED -> true;
+            case DENIED -> false;
+            case UNAVAILABLE -> failOpen;
+        };
+    }
+}
+// %% [check]
+import java.util.*;
+import java.util.function.Function;
+
+class Check {
+    public static void main(String[] args) {
+        Function<String, Optional<Set<String>>> ok = id -> id.equals("a") ? Optional.of(Set.of("beta")) : Optional.empty();
+        Expect.equal(Decision.ALLOWED, Access.check(ok, "a"), "has the flag");
+        Expect.equal(Decision.DENIED, Access.check(ok, "zz"), "unknown user");
+        Expect.equal(Decision.UNAVAILABLE, Access.check(id -> { throw new IllegalStateException("down"); }, "a"), "outage");
+        Expect.that(Access.visible(Decision.UNAVAILABLE, true) && !Access.visible(Decision.UNAVAILABLE, false), "the caller chooses");
+        Expect.that(!Access.visible(Decision.DENIED, true), "failing open never overrides a real no");
+    }
+}

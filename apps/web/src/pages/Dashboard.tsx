@@ -70,7 +70,7 @@ export function Dashboard() {
           <div className="mb-3 flex items-center gap-2">
             <CalendarDays className="size-4 text-nexus-accent" />
             <h2 className="text-sm font-semibold">Today</h2>
-            {plan.data && <span className="text-xs text-muted-foreground">· week {plan.data.week} · {plan.data.phase?.title}</span>}
+            {plan.data && <span className="text-xs text-muted-foreground">· week {plan.data.week}{plan.data.phase ? ` · ${plan.data.phase.title}` : ""}</span>}
             <span className="ml-auto font-mono text-[11px] text-muted-foreground">{left ? `${minutes(left)} left` : ""}</span>
           </div>
           {!t?.plan ? (

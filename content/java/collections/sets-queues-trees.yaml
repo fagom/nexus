@@ -1,0 +1,162 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: queue
+      x: 0.0
+      y: 1.0
+      label: deque
+      sub: both ends
+    n1:
+      kind: db
+      x: 4.0
+      y: 2.6
+      label: heap
+      sub: smallest first
+    n2:
+      kind: db
+      x: 8.0
+      y: 1.0
+      label: tree
+      sub: sorted keys
+    n3:
+      kind: client
+      x: 12.0
+      y: 2.6
+      label: query
+      sub: next after x
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Sets, Queues and Sorted Maps
+level: intermediate
+minutes: 30
+summary: Deques, priority queues and tree maps, and the problems each one solves.
+key_points:
+- ArrayDeque is the default stack and queue.
+- PriorityQueue gives the smallest element in O(1) and removes it in O(log n).
+- TreeMap answers range and nearest-key questions.
+interview:
+- q: Is iterating a PriorityQueue ordered?
+  a: No. Only poll returns elements in order.
+  level: advanced
+- q: How would you find the server responsible for a key with consistent hashing?
+  a: TreeMap of ring positions; ceilingEntry of the key's hash, wrapping to firstEntry.
+  level: advanced
+further_reading:
+- title: NavigableMap
+  url: https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/NavigableMap.html
+  source: docs.oracle.com
+goals:
+- text: Pick a structure from the operations you need
+  step: 1
+- text: Use TreeMap's nearest-key queries
+  step: 2
+steps:
+- short: Queues
+  chapter: setup
+  title: First in, first out
+  body:
+  - '`ArrayDeque` adds and removes at either end.'
+  scene:
+    entities:
+      n0:
+        kind: queue
+        x: 0.0
+        y: 1.0
+        label: deque
+        sub: both ends
+    links: {}
+    flows: []
+- short: Priority
+  chapter: technique
+  title: Most urgent first
+  body:
+  - A heap keeps the minimum at the top.
+  scene:
+    entities:
+      n0:
+        kind: queue
+        x: 0.0
+        y: 1.0
+        label: deque
+        sub: both ends
+      n1:
+        kind: db
+        x: 4.0
+        y: 2.6
+        label: heap
+        sub: smallest first
+        state: new
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: tree
+        sub: sorted keys
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Sorted
+  chapter: insight
+  title: Nearest key
+  body:
+  - '`floorKey` and `ceilingKey` find neighbours in O(log n).'
+  scene:
+    entities:
+      n0:
+        kind: queue
+        x: 0.0
+        y: 1.0
+        label: deque
+        sub: both ends
+      n1:
+        kind: db
+        x: 4.0
+        y: 2.6
+        label: heap
+        sub: smallest first
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: tree
+        sub: sorted keys
+      n3:
+        kind: client
+        x: 12.0
+        y: 2.6
+        label: query
+        sub: next after x
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

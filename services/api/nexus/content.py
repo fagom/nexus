@@ -4,6 +4,7 @@ content/
   tracks.yaml                              tracks → modules → ordered lesson slugs
   <track>/<module>/<lesson>.yaml           one lesson (steps, diagram, code …)
   <track>/<module>/<lesson>.md             its written deep-dive (markdown)
+  <track>/<module>/<lesson>.depth.md       engineering depth, appended to the deep-dive
   problems/<slug>.yaml                     coding problems
   problem-lists.yaml                       curated lists
   paths/<id>.yaml                          learning paths per level
@@ -444,6 +445,15 @@ def _model(cls, data, where: Path | str):
         raise ContentError(f"{where}: {e}") from e
 
 
+def _with_depth(data: dict, md: Path) -> dict:
+    """Append `<lesson>.depth.md`, the hand-written engineering depth, to the lesson's write-up.
+    It is a separate file so that regenerating `<lesson>.md` from scripts/ does not overwrite it."""
+    depth = md.with_suffix(".depth.md")
+    if depth.exists():
+        data["explanation"] = f"{data.get('explanation', '')}\n\n{depth.read_text(encoding='utf-8')}".strip()
+    return data
+
+
 class Content:
     def __init__(self, root: Path, allow_missing: bool = False):
         self.root = root
@@ -462,10 +472,10 @@ class Content:
                     extra_md = {"explanation": md.read_text(encoding="utf-8").strip()} if md.exists() else {}
                     if p.exists():
                         # A lesson file layers over its outline entry (summary, videos, Q&A… stay shared).
-                        data = {**(outline.get(slug) or {}), **_load(p), **extra_md}
+                        data = _with_depth({**(outline.get(slug) or {}), **_load(p), **extra_md}, md)
                         self.lessons[f"{t.id}/{m.slug}/{slug}"] = _model(Lesson, data, p)
                     elif slug in outline:
-                        data = {**outline[slug], **extra_md}
+                        data = _with_depth({**outline[slug], **extra_md}, md)
                         self.lessons[f"{t.id}/{m.slug}/{slug}"] = _model(Lesson, data, f"{op}:{slug}")
                     elif allow_missing:
                         self.missing.append(f"{t.id}/{m.slug}/{slug}")
@@ -576,7 +586,7 @@ def seed(engine: Engine, content: Content) -> dict[str, int]:
                 "module_id = excluded.module_id, lesson_id = excluded.lesson_id, title = excluded.title, "
                 "minutes = excluded.minutes, sort = excluded.sort, body = excluded.body"),
                 {"i": lab_id, "m": lab["module_id"], "l": lab["lesson_id"], "t": lab["title"],
-                 "mi": lab["minutes"], "o": n, "b": j({"items": lab["items"]})})
+                 "mi": lab["minutes"], "o": n, "b": j({"items": lab["items"], "language": lab["language"]})})
         c.execute(text("delete from labs where not (id = any(:ids))"), {"ids": list(content.labs)})
         c.execute(text("delete from modules where not (id = any(:ids))"), {"ids": content.module_ids()})
         c.execute(text("delete from tracks where not (id = any(:ids))"), {"ids": [t.id for t in content.tracks]})

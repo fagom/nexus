@@ -1,0 +1,694 @@
+
+=== jvm-and-tooling
+title: The JVM, the JDK and Your First Program
+level: beginner
+minutes: 30
+summary: What happens between a .java file and a running process, and the tools a Java engineer uses every day.
+goal: Explain source, bytecode, class files and the JIT
+goal: Read a stack trace and find the line that failed
+kp: javac compiles source to bytecode; the JVM loads, verifies and runs it, compiling hot methods to machine code.
+kp: The same jar runs on any operating system with a JVM of the right version or newer.
+kp: Long-term-support releases (17, 21, 25) are what most companies run.
+qa: What is the difference between the JDK and the JVM? || The JVM runs bytecode. The JDK is the JVM plus the compiler, debugger, profilers and standard library used to build programs.
+qa: Why can a Java service be slow right after a deploy? || Code starts in the interpreter and is compiled as it gets hot, and caches and connection pools are empty. Warm up before taking full traffic.
+ref: JEP 444: Virtual Threads (how releases ship features) | https://openjdk.org/jeps/444 | openjdk.org
+ref: How Netflix Really Uses Java (talk report) | https://www.infoq.com/news/2023/10/java-at-netflix-bakker/ | infoq.com
+flow: doc:Main.java|source > server:javac|compiler > doc:Main.class|bytecode > server:JVM|load and verify > worker:JIT|hot code to native
+> Source | setup | From text to a class file
+`javac` checks types and turns each class into a `.class` file of bytecode. Type errors stop here, before anything runs.
+> Run | technique | The JVM takes over
+`java` loads classes as they are first used, verifies them and starts interpreting.
+> Hot code | insight | Compiled while running
+Methods that run often are compiled to machine code using what the JVM has observed, so long-running services get faster as they warm up.
+> Trade-off | tradeoff | Start-up versus peak speed
+That design favours long-lived processes. Short commands and scale-to-zero functions pay the start-up cost every time.
+--- md
+## The path from source to process
+
+Every Java program is a set of classes. `javac` compiles each to bytecode, a compact instruction set for a virtual machine. `java` starts that machine, which loads classes on first use, verifies that the bytecode is safe, and interprets it. A profiler inside the JVM watches which methods are hot and compiles them to native code, inlining small calls and specialising for the types it has actually seen.
+
+`public static void main(String[] args)` is the classic entry point. Since Java 25 a small program can omit the class and `static`, which is handy for scripts, but production code still uses the full form. Java 11 and later can also run a single source file directly: `java Main.java`.
+
+## The tools you will use
+
+- **JDK** builds: `javac`, `jar`, `jshell` (a REPL), `jcmd`, `jfr`.
+- **Build tools:** Maven or Gradle resolve dependencies, compile, test and package.
+- **IDE:** IntelliJ IDEA is the common choice; learn its debugger early.
+
+## Reading a stack trace
+
+A trace lists frames from the failure outwards. Read the exception type and message, then the first line that is in your own code. In wrapped errors, the deepest `Caused by` is usually the real problem.
+
+## Decisions and trade-offs
+
+- **Which version?** Pick a long-term-support release and plan the next upgrade before you need it. Staying several versions behind means a harder jump later.
+- **Which distribution?** OpenJDK builds from Eclipse Temurin, Amazon Corretto, Azul Zulu, Oracle and others are largely interchangeable; they differ in support terms and patch timing.
+- **JIT or native image?** Ahead-of-time compilation with GraalVM starts far faster and uses less memory, but builds are slower, some reflection needs configuration and peak throughput can be lower. Choose it for command-line tools and functions, not by default.
+
+## How it fails
+
+- `UnsupportedClassVersionError`: compiled for a newer Java than the one running it. Set the compiler's `--release` to match production.
+- `NoClassDefFoundError` or `NoSuchMethodError` at run time: two versions of a library on the classpath. Inspect the dependency tree.
+- Slow first requests after a deploy, which can trip timeouts and health checks.
+
+## In production
+
+Run the same major version in development, CI and production. Put the version, the commit and the start time in a health or info endpoint so an on-call engineer can tell what is running. Patch the JDK as routinely as any dependency: it has security fixes every quarter.
+
+## At large companies
+
+A 2023 talk on Java at Netflix (see Further reading) reported about 2,800 Java applications, an OpenJDK distribution from Azul, Gradle and IntelliJ, and a 20% drop in CPU use after moving from Java 8 to 17, mostly from a better garbage collector. The lesson for you: the platform version is a performance decision, not only housekeeping.
+--- lab
+// %% [lab] 20 | Compile, run and read a stack trace
+// Each cell is a complete program with a `Main` class. Run it, then change it.
+// %%
+class Main {
+    public static void main(String[] args) {
+        System.out.println("Java " + Runtime.version().feature());
+        System.out.println("CPUs: " + Runtime.getRuntime().availableProcessors());
+        System.out.println("Max heap MB: " + Runtime.getRuntime().maxMemory() / (1024 * 1024));
+    }
+}
+// %% [md]
+// This one fails on purpose. Find the first line of the trace that points into this code, and the cause underneath it.
+// %%
+class Main {
+    static int parsePort(String text) {
+        return Integer.parseInt(text);
+    }
+
+    public static void main(String[] args) {
+        try {
+            parsePort("80a");
+        } catch (NumberFormatException e) {
+            new IllegalStateException("bad configuration", e).printStackTrace();
+        }
+    }
+}
+// %% [task] A helpful failure
+// Write `Ports.parse`. Return the port for a number from 1 to 65535. For anything else throw
+// `IllegalArgumentException` whose message contains the text that was given, and keep the original
+// exception as the cause when parsing failed.
+// %% [starter]
+class Ports {
+    static int parse(String text) {
+        return Integer.parseInt(text);
+    }
+}
+// %% [hint]
+// Trim the text, catch `NumberFormatException`, and pass it as the second constructor argument.
+// %% [solution]
+class Ports {
+    static int parse(String text) {
+        int port;
+        try {
+            port = Integer.parseInt(text.trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("not a port number: '" + text + "'", e);
+        }
+        if (port < 1 || port > 65535) throw new IllegalArgumentException("port out of range: '" + text + "'");
+        return port;
+    }
+}
+// %% [check]
+class Check {
+    public static void main(String[] args) {
+        Expect.equal(8080, Ports.parse(" 8080 "), "surrounding spaces are fine");
+        for (var bad : new String[] {"80a", "0", "70000"}) {
+            try {
+                Ports.parse(bad);
+                Expect.that(false, bad + " should be rejected");
+            } catch (IllegalArgumentException e) {
+                Expect.that(e.getMessage().contains(bad), "name the bad input in the message: " + bad);
+                if (bad.equals("80a")) Expect.that(e.getCause() != null, "keep the cause when parsing fails");
+            }
+        }
+    }
+}
+
+=== types-and-operators
+title: Types, Variables and Operators
+level: beginner
+minutes: 30
+summary: Primitives and references, overflow, floating point and the conversions that silently lose data.
+goal: Choose the right numeric type for money, counts and ids
+goal: Predict overflow, rounding and integer division
+kp: Primitives hold values; reference variables hold a reference to an object, or null.
+kp: int arithmetic wraps silently on overflow. Math.addExact and friends throw instead.
+kp: Never use double for money.
+qa: Why is 0.1 + 0.2 not equal to 0.3? || double is binary floating point, so those decimals are approximations. Compare with a tolerance, or use BigDecimal or integer minor units.
+qa: What does Integer a = 127, b = 127; a == b print, and with 128? || true, then false: boxed values from -128 to 127 are cached. Compare boxed values with equals.
+ref: Primitive data types | https://docs.oracle.com/javase/tutorial/java/nutsandbolts/datatypes.html | docs.oracle.com
+flow: note:primitive|int 42 > note:reference|String s > doc:object|on the heap > note:overflow|wraps silently
+> Values | setup | Eight primitives
+`byte`, `short`, `int`, `long`, `float`, `double`, `char` and `boolean` hold the value itself.
+> References | technique | Everything else
+A variable of a class type holds a reference. Copying it copies the reference, not the object.
+> Limits | insight | Numbers have edges
+`Integer.MAX_VALUE + 1` is `Integer.MIN_VALUE`. No error, just a wrong answer.
+--- md
+## Two kinds of variable
+
+A primitive variable holds its value. A reference variable holds the location of an object, or `null`. `var` infers the type of a local from its initialiser; the type is still fixed at compile time.
+
+| Type | Size | Typical use |
+|---|---|---|
+| `int` | 32 bits | counts, indexes (about ±2.1 billion) |
+| `long` | 64 bits | ids, timestamps, money in minor units |
+| `double` | 64-bit float | measurements, ratios, scores |
+| `boolean` | | flags |
+
+## Operators and conversions
+
+Integer division truncates: `7 / 2` is `3`. `%` keeps the sign of the left side, so `-7 % 3` is `-1`; use `Math.floorMod` for a bucket index. Widening (`int` to `long`) is automatic. Narrowing needs a cast and can drop bits. `a * b` with two ints is an int even when assigned to a long, so convert first: `(long) a * b`.
+
+## Boxing
+
+Collections hold objects, so `int` is boxed into `Integer`. Boxing allocates, can produce `NullPointerException` on unboxing a null, and makes `==` compare identity. In hot loops prefer primitive arrays and streams such as `IntStream`.
+
+## Decisions and trade-offs
+
+- **Money:** store minor units in a `long` (cents) or use `BigDecimal` with an explicit scale and rounding mode. `long` is fast and simple; `BigDecimal` handles many currencies and intermediate precision.
+- **Identifiers:** `long` or UUID. Sequential numbers are compact and index well but reveal volume and need coordination; random UUIDs need neither but index worse.
+- **null or a value?** A primitive cannot be missing. If "unknown" is a real state, say so in the type rather than with a magic number like `-1`.
+
+## How it fails
+
+Overflow is the classic production bug: a byte counter in an `int` wraps after 2 GB, `(low + high) / 2` goes negative on large arrays, and a duration in milliseconds overflows after about 25 days. Use `long` for anything that grows, `Math.addExact` where wrong answers are worse than errors, and `Duration` instead of raw numbers.
+
+Floating-point sums depend on the order of addition, so totals computed in parallel can differ in the last digits.
+
+## In production
+
+Validate numeric input at the boundary, including upper limits. Put units in names (`timeoutMillis`, `sizeBytes`) or better, in types. When serialising large ids to JSON for browsers, send them as strings: JavaScript numbers lose precision above 2^53.
+--- lab
+// %% [lab] 20 | Overflow, division and money
+// %%
+class Main {
+    public static void main(String[] args) {
+        System.out.println(Integer.MAX_VALUE + 1);
+        System.out.println(7 / 2 + " " + -7 % 3 + " " + Math.floorMod(-7, 3));
+        System.out.println(0.1 + 0.2);
+        Integer a = 127, b = 127, c = 128, d = 128;
+        System.out.println((a == b) + " " + (c == d) + " " + c.equals(d));
+    }
+}
+// %% [task] Split a bill without losing a cent
+// Write `Money.split(long cents, int people)` returning each share. Shares must add up exactly to
+// `cents`, differ by at most one cent, and the larger shares come first. Reject zero or fewer people
+// and negative amounts with `IllegalArgumentException`.
+// %% [starter]
+class Money {
+    static long[] split(long cents, int people) {
+        var shares = new long[people];
+        java.util.Arrays.fill(shares, cents / people);
+        return shares;
+    }
+}
+// %% [hint]
+// `cents % people` shares get one extra cent.
+// %% [solution]
+class Money {
+    static long[] split(long cents, int people) {
+        if (people <= 0 || cents < 0) throw new IllegalArgumentException("need people > 0 and cents >= 0");
+        var shares = new long[people];
+        for (int i = 0; i < people; i++) shares[i] = cents / people + (i < cents % people ? 1 : 0);
+        return shares;
+    }
+}
+// %% [check]
+import java.util.Arrays;
+
+class Check {
+    public static void main(String[] args) {
+        Expect.equal("[34, 33, 33]", Arrays.toString(Money.split(100, 3)), "100 cents among 3");
+        Expect.equal(10_000_000_001L, Arrays.stream(Money.split(10_000_000_001L, 7)).sum(), "large amounts must add up");
+        for (int people : new int[] {0, -1}) {
+            try {
+                Money.split(10, people);
+                Expect.that(false, "reject " + people + " people");
+            } catch (IllegalArgumentException expected) { }
+        }
+    }
+}
+
+=== control-flow
+title: Control Flow and Switch
+level: beginner
+minutes: 25
+summary: Branches, loops and the modern switch expression that the compiler can check for you.
+goal: Use switch expressions and pattern matching
+goal: Replace nested conditions with guard clauses
+kp: A switch expression returns a value and does not fall through.
+kp: Over an enum or sealed type the compiler can check that every case is handled.
+kp: Return early for errors; keep the normal path unindented.
+qa: What does a switch expression over an enum give you over if/else? || Exhaustiveness: adding a constant makes the compiler point at every switch that must change, as long as there is no default.
+qa: Can you modify a list while looping over it with for-each? || No. It throws ConcurrentModificationException. Use removeIf or an iterator's remove.
+ref: Pattern matching for switch | https://openjdk.org/jeps/441 | openjdk.org
+flow: client:input|status > worker:switch|cases > note:value|returned > note:default|unknown
+> Branch | setup | One value in, one out
+`var label = switch (code) { case 200 -> "ok"; default -> "other"; };`
+> Exhaustive | insight | Let the compiler check
+Leave out `default` on enums and sealed types so a new case breaks the build instead of production.
+> Guards | technique | Return early
+Handle invalid input first and leave the main logic flat.
+--- md
+## Branches and loops
+
+`if`, `for`, `while` and `do` behave as in most C-family languages. The for-each loop walks arrays and any `Iterable`. `break` and `continue` work inside loops; labelled breaks exist but usually mean the loop belongs in its own method.
+
+## Switch today
+
+The arrow form has no fall-through and can produce a value:
+
+```java
+int days = switch (month) {
+    case FEB -> 28;
+    case APR, JUN, SEP, NOV -> 30;
+    default -> 31;
+};
+```
+
+Since Java 21 a case can match a type and bind it, with a guard: `case Circle c when c.radius() > 10 -> ...`. `yield` returns a value from a block case.
+
+## Decisions and trade-offs
+
+- **switch or polymorphism?** A switch keeps one operation over all types in one place; a method on each type keeps one type's behaviour together. Choose by which changes more often: operations or types.
+- **default or exhaustive?** `default` hides new cases. For your own enums, omit it. For values from another system, keep it and log the unknown value.
+- **Tables over chains:** a map from key to handler is easier to extend than a long `if`/`else if`.
+
+## How it fails
+
+- Deep nesting hides the one path that forgets to set a result.
+- A retry loop with no limit or delay turns one failure into a flood.
+- Off-by-one errors at boundaries: write tests for empty, one and many.
+- A `default` that silently does nothing turns a new message type into lost data.
+
+## In production
+
+Every loop that depends on outside input needs a bound: maximum attempts, maximum pages, maximum batch size. Long loops in request threads should check for interruption or a deadline. When an unknown value arrives from another service, count it in a metric; a rising count is an early warning that the two sides have drifted apart.
+--- lab
+// %% [lab] 20 | Switch expressions and guards
+// %%
+class Main {
+    enum Day { MON, TUE, WED, THU, FRI, SAT, SUN }
+
+    public static void main(String[] args) {
+        for (var day : Day.values()) {
+            var kind = switch (day) {
+                case SAT, SUN -> "weekend";
+                case MON, TUE, WED, THU, FRI -> "work";
+            };
+            System.out.print(day + "=" + kind + " ");
+        }
+    }
+}
+// %% [task] Retry decision
+// Write `Retry.decide(int status, int attempt)` returning `"ok"`, `"retry"` or `"fail"`.
+// 2xx is ok. 429 and 5xx (except 501) are retried while `attempt` is below 3. Everything else fails.
+// %% [starter]
+class Retry {
+    static String decide(int status, int attempt) {
+        return status == 200 ? "ok" : "retry";
+    }
+}
+// %% [hint]
+// Handle the success case first, then the retryable ones; fail is what is left.
+// %% [solution]
+class Retry {
+    static String decide(int status, int attempt) {
+        if (status >= 200 && status < 300) return "ok";
+        boolean retryable = status == 429 || (status >= 500 && status != 501);
+        return retryable && attempt < 3 ? "retry" : "fail";
+    }
+}
+// %% [check]
+class Check {
+    public static void main(String[] args) {
+        Expect.equal("ok", Retry.decide(204, 1), "204");
+        Expect.equal("retry", Retry.decide(503, 1), "503, first attempt");
+        Expect.equal("retry", Retry.decide(429, 2), "429, second attempt");
+        Expect.equal("fail", Retry.decide(503, 3), "no attempts left");
+        Expect.equal("fail", Retry.decide(404, 1), "404 will not get better");
+        Expect.equal("fail", Retry.decide(501, 1), "501 will not get better");
+    }
+}
+
+=== methods-and-strings
+title: Methods, Strings and Text
+level: beginner
+minutes: 30
+summary: How arguments are passed, why strings are immutable and how text goes wrong across encodings and locales.
+goal: Explain pass-by-value of references
+goal: Build strings efficiently and compare them correctly
+kp: Java passes everything by value; for objects the value is a reference.
+kp: String is immutable. Use StringBuilder for repeated appends.
+kp: Always name the charset and, for case conversion of identifiers, Locale.ROOT.
+qa: Can a method reassign the caller's variable? || No. It receives a copy of the reference. It can mutate the object, but assigning the parameter changes only the local copy.
+qa: Why are strings immutable? || Safe sharing between threads, stable hash codes for map keys, and protection for values such as paths and class names after they are checked.
+ref: String | https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html | docs.oracle.com
+flow: note:caller|list > worker:method|copy of ref > doc:same object|mutated > note:caller|sees change
+> Call | setup | A copy of the reference
+The method and the caller point at one object.
+> Mutate | technique | Visible outside
+Adding to the list changes what the caller sees. Reassigning the parameter does not.
+> Strings | insight | Every change is a new object
+`s.toUpperCase()` returns a new string and leaves `s` alone.
+--- md
+## Methods
+
+A method has a name, parameters and a return type; overloads share a name and differ in parameters. Java is always pass-by-value. For an object, the value copied is the reference, so a method can change the object but cannot make the caller's variable point elsewhere. Varargs (`String... parts`) accept any number of arguments as an array.
+
+## Strings
+
+Strings are immutable sequences of UTF-16 code units. Compare with `equals`, not `==`. Concatenating in a loop creates a new string each time, which is quadratic; use `StringBuilder`. Text blocks (`""" ... """`) hold multi-line JSON or SQL readably, and `formatted` fills placeholders.
+
+A character outside the basic plane, such as many emoji, takes two `char`s. `length()` counts code units, not what a person sees; use `codePoints()` when that matters.
+
+## Decisions and trade-offs
+
+- **Return null, empty or Optional?** Return empty collections and strings, never null. Use `Optional` for a return value that may be absent.
+- **Parameters:** more than three or four positional arguments, especially of the same type, invite mistakes. Group them in a record.
+- **Formatting:** `+` is fine for a few parts. `formatted` reads better but is slower; do not use it in a hot loop without measuring.
+
+## How it fails
+
+- Text read with the wrong charset becomes garbage. Since Java 18 the default is UTF-8, but say it anyway at boundaries.
+- `"TITLE".toLowerCase()` in a Turkish locale does not give `"title"`. Use `Locale.ROOT` for keys and protocol values.
+- Building SQL or shell commands by concatenation allows injection. Bind parameters instead.
+- Logging whole request bodies leaks passwords and personal data.
+
+## In production
+
+Bound the size of any string you accept. Normalise identifiers (trim, case, Unicode form) once, at the edge, so the same user cannot exist twice. Keep secrets out of `toString` and exception messages, because both end up in logs that many people can read.
+--- lab
+// %% [lab] 20 | References, immutability and builders
+// %%
+import java.util.*;
+
+class Main {
+    static void change(List<String> names, String suffix) {
+        names.add("added");
+        names = new ArrayList<>();
+        names.add("lost");
+        suffix = suffix + "!";
+    }
+
+    public static void main(String[] args) {
+        var names = new ArrayList<>(List.of("ada"));
+        var suffix = "x";
+        change(names, suffix);
+        System.out.println(names + " " + suffix);
+        System.out.println("😀".length() + " code units, " + "😀".codePointCount(0, 2) + " character");
+    }
+}
+// %% [task] Slugs
+// Write `Slug.of(String title)`: lower case (independent of the machine's locale), runs of anything
+// that is not a letter or digit become a single `-`, with no `-` at either end. Cap the result at 40
+// characters without leaving a trailing `-`.
+// %% [starter]
+class Slug {
+    static String of(String title) {
+        return title.toLowerCase().replace(' ', '-');
+    }
+}
+// %% [hint]
+// `replaceAll("[^\\p{L}\\p{N}]+", "-")`, then strip the ends, cut, and strip the end again.
+// %% [solution]
+import java.util.Locale;
+
+class Slug {
+    static String of(String title) {
+        var s = title.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", "-").replaceAll("^-|-$", "");
+        return s.length() <= 40 ? s : s.substring(0, 40).replaceAll("-$", "");
+    }
+}
+// %% [check]
+import java.util.Locale;
+
+class Check {
+    public static void main(String[] args) {
+        Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+        Expect.equal("title-ii", Slug.of("  TITLE: II! "), "punctuation and a Turkish default locale");
+        Expect.equal("café-2", Slug.of("Café #2"), "keep letters from any language");
+        var longOne = Slug.of("abcdefghi ".repeat(8));
+        Expect.that(longOne.length() <= 40 && !longOne.endsWith("-"), "cap at 40 without a trailing dash, got " + longOne);
+    }
+}
+
+=== arrays
+title: Arrays and Memory
+level: beginner
+minutes: 30
+summary: Fixed-size contiguous storage, why it is fast, and what goes wrong with indexes and sharing.
+goal: Use arrays and the Arrays utility methods
+goal: Explain why locality makes arrays fast
+kp: An array has a fixed length and O(1) indexed access.
+kp: A primitive array stores values contiguously; an object array stores references.
+kp: Copy arrays before keeping or returning them when callers must not change your state.
+qa: Why can an int[] be far faster to sum than a List<Integer>? || The values sit next to each other, so the CPU cache is used well and there is no unboxing or pointer chasing.
+qa: What does array.clone() copy? || The array itself. For object arrays the new array refers to the same objects.
+ref: Arrays | https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Arrays.html | docs.oracle.com
+flow: note:index|i > db:int[]|side by side > note:cache line|64 bytes > note:bounds|exception
+> Layout | setup | One block of memory
+Element `i` is found by arithmetic, not by searching.
+> Locality | insight | Neighbours come free
+The CPU loads a cache line at a time, so sequential access is very cheap.
+> Bounds | technique | Checked at run time
+An invalid index throws rather than reading other memory.
+--- md
+## Arrays
+
+`int[] a = new int[n]` makes `n` zeros; object arrays start as nulls. Length is fixed. `Arrays` offers `sort`, `binarySearch`, `fill`, `copyOf`, `equals`, `hashCode` and `toString`, which you need because arrays themselves compare by identity and print as a type code.
+
+`System.arraycopy` and `Arrays.copyOf` are optimised and clearer than hand-written loops. A two-dimensional array is an array of arrays, so rows can differ in length and may be scattered in memory.
+
+## Why they are fast
+
+Memory is read in cache lines. Walking an array in order gets most elements almost free, and the hardware prefetches what comes next. Walking a two-dimensional array column by column can be many times slower than row by row for the same work.
+
+## Decisions and trade-offs
+
+- **Array or ArrayList?** Use `ArrayList` for most application code: it grows and works with generics. Use arrays for primitives in hot paths, buffers and fixed-size tables.
+- **Copy or share?** Defensive copies cost time and memory but keep your invariants. Returning `List.copyOf` is usually clearer than exposing an array.
+- **Preallocate** when you know the size; repeated growing copies data.
+
+## How it fails
+
+- `ArrayIndexOutOfBoundsException` from `<=` in a loop condition.
+- A getter returns the internal array and a caller sorts it, silently changing your object.
+- Allocating an array from an untrusted length field: a single message asking for two billion entries crashes the process. Check the limit first.
+- A maximum array size near 2^31 means very large data needs chunking or a different structure.
+
+## In production
+
+Large short-lived arrays create garbage-collection pressure; reuse buffers or stream the data. Set explicit limits on batch and payload sizes, and reject oversize input with a clear error instead of running out of memory.
+--- lab
+// %% [lab] 20 | Arrays, copies and locality
+// %%
+import java.util.Arrays;
+
+class Main {
+    public static void main(String[] args) {
+        int n = 2048;
+        var grid = new int[n][n];
+        long sum = 0;
+        long start = System.nanoTime();
+        for (int r = 0; r < n; r++) for (int c = 0; c < n; c++) sum += grid[r][c];
+        System.out.println("by row:    " + (System.nanoTime() - start) / 1_000_000 + " ms");
+        start = System.nanoTime();
+        for (int c = 0; c < n; c++) for (int r = 0; r < n; r++) sum += grid[r][c];
+        System.out.println("by column: " + (System.nanoTime() - start) / 1_000_000 + " ms");
+        System.out.println(Arrays.toString(new int[] {3, 1, 2}) + " sum=" + sum);
+    }
+}
+// %% [task] A ring buffer of recent values
+// Write `Recent(int capacity)` with `add(int)` and `int[] values()` returning the last `capacity`
+// values, oldest first. Changing the returned array must not change the buffer. Reject a capacity
+// below 1.
+// %% [starter]
+class Recent {
+    private final int[] data;
+    private int count;
+
+    Recent(int capacity) { data = new int[capacity]; }
+
+    void add(int value) { data[count++] = value; }
+
+    int[] values() { return data; }
+}
+// %% [hint]
+// Write at `count % capacity`; to read, start `min(count, capacity)` places back.
+// %% [solution]
+class Recent {
+    private final int[] data;
+    private long count;
+
+    Recent(int capacity) {
+        if (capacity < 1) throw new IllegalArgumentException("capacity must be at least 1");
+        data = new int[capacity];
+    }
+
+    void add(int value) { data[(int) (count++ % data.length)] = value; }
+
+    int[] values() {
+        int size = (int) Math.min(count, data.length);
+        var out = new int[size];
+        for (int i = 0; i < size; i++) out[i] = data[(int) ((count - size + i) % data.length)];
+        return out;
+    }
+}
+// %% [check]
+import java.util.Arrays;
+
+class Check {
+    public static void main(String[] args) {
+        var r = new Recent(3);
+        Expect.equal("[]", Arrays.toString(r.values()), "empty to start");
+        for (int i = 1; i <= 5; i++) r.add(i);
+        Expect.equal("[3, 4, 5]", Arrays.toString(r.values()), "last three, oldest first");
+        r.values()[0] = 99;
+        Expect.equal("[3, 4, 5]", Arrays.toString(r.values()), "return a copy");
+        try {
+            new Recent(0);
+            Expect.that(false, "reject capacity 0");
+        } catch (IllegalArgumentException expected) { }
+    }
+}
+
+=== classes-and-objects
+title: Classes, Objects and Encapsulation
+level: beginner
+minutes: 35
+summary: State and behaviour together, constructors that guarantee validity, and keeping internals private.
+goal: Design a class that cannot be put into an invalid state
+goal: Use static and instance members correctly
+kp: A constructor should leave the object valid or throw.
+kp: Keep fields private and final where possible.
+kp: static mutable state is global state: shared by every thread and every test.
+qa: What is encapsulation for? || Keeping the rules about an object's state in one place, so no other code can break them and the representation can change freely.
+qa: When is a static method the right choice? || For a pure function or factory that needs no instance state. Not for anything you will want to replace in a test.
+ref: Classes and objects | https://docs.oracle.com/javase/tutorial/java/javaOO/index.html | docs.oracle.com
+flow: gateway:caller|deposit(50) > worker:method|checks rules > doc:state|private > note:invalid|rejected
+> Object | setup | State with its rules
+Fields hold the state; methods are the only way to change it.
+> Construct | technique | Valid from birth
+Check arguments in the constructor and throw on bad ones.
+> Hide | insight | Small public surface
+What you do not expose you can change later.
+--- md
+## Classes and objects
+
+A class declares fields and methods; `new` creates an instance. `this` is the current object. Constructors have the class name and no return type, and can call each other with `this(...)`. Objects are reclaimed by the garbage collector when nothing reaches them.
+
+Access levels: `private` (this class), package (no keyword), `protected` (package and subclasses) and `public`. Start private and open up only when needed.
+
+## static and final
+
+`static` members belong to the class. A `static final` constant is fine; a `static` mutable field is shared by everything in the process. `final` on a field means it is assigned once, which makes objects easier to reason about and safe to publish to other threads. It does not freeze the object a field refers to.
+
+## Decisions and trade-offs
+
+- **Mutable or immutable?** Immutable objects are thread-safe and predictable, at the price of allocating new ones on change. Default to immutable for values; use mutable objects for things with identity and a lifecycle.
+- **Getters and setters** for every field are not encapsulation. Offer operations (`withdraw`) rather than access (`setBalance`).
+- **Constructor or factory method?** A named factory (`Money.ofCents`) can validate, cache and return a subtype.
+
+## How it fails
+
+- A setter lets one caller skip a rule that another path enforces.
+- A static cache with no bound is a memory leak that appears days after deploy.
+- Calling an overridable method from a constructor runs subclass code before the subclass is initialised.
+- Exposing an internal mutable list lets callers change your state without your knowledge.
+
+## In production
+
+Objects that hold resources (files, sockets, connections) implement `AutoCloseable` and belong in try-with-resources. In server applications a single instance of a service class is shared by many threads, so keep request data out of its fields: that mistake shows one user another user's data.
+--- lab
+// %% [lab] 25 | An object that protects its own rules
+// %%
+class Main {
+    static final class Counter {
+        private static int created;
+        private int value;
+        Counter() { created++; }
+        void increment() { value++; }
+    }
+
+    public static void main(String[] args) {
+        var a = new Counter();
+        var b = new Counter();
+        a.increment();
+        System.out.println(a.value + " " + b.value + " created=" + Counter.created);
+    }
+}
+// %% [task] A bank account
+// Write `Account` with `deposit(long)`, `withdraw(long)`, `long balance()` and `List<String> history()`.
+// Amounts must be positive (`IllegalArgumentException`); withdrawing more than the balance throws
+// `IllegalStateException` and changes nothing. History records `+50` and `-20` style entries and
+// cannot be changed by the caller.
+// %% [starter]
+import java.util.*;
+
+class Account {
+    long total;
+    final List<String> entries = new ArrayList<>();
+
+    void deposit(long amount) { total += amount; entries.add("+" + amount); }
+    void withdraw(long amount) { total -= amount; entries.add("-" + amount); }
+    long balance() { return total; }
+    List<String> history() { return entries; }
+}
+// %% [solution]
+import java.util.*;
+
+class Account {
+    private long total;
+    private final List<String> entries = new ArrayList<>();
+
+    void deposit(long amount) {
+        requirePositive(amount);
+        total = Math.addExact(total, amount);
+        entries.add("+" + amount);
+    }
+
+    void withdraw(long amount) {
+        requirePositive(amount);
+        if (amount > total) throw new IllegalStateException("insufficient funds");
+        total -= amount;
+        entries.add("-" + amount);
+    }
+
+    long balance() { return total; }
+
+    List<String> history() { return List.copyOf(entries); }
+
+    private static void requirePositive(long amount) {
+        if (amount <= 0) throw new IllegalArgumentException("amount must be positive");
+    }
+}
+// %% [check]
+class Check {
+    static boolean throwsA(Class<? extends Exception> type, Runnable action) {
+        try {
+            action.run();
+            return false;
+        } catch (Exception e) {
+            return type.isInstance(e);
+        }
+    }
+
+    public static void main(String[] args) {
+        var a = new Account();
+        a.deposit(50);
+        a.withdraw(20);
+        Expect.equal(30L, a.balance(), "balance");
+        Expect.that(throwsA(IllegalStateException.class, () -> a.withdraw(31)), "cannot overdraw");
+        Expect.that(throwsA(IllegalArgumentException.class, () -> a.deposit(-5)), "deposits must be positive");
+        Expect.that(throwsA(IllegalArgumentException.class, () -> a.withdraw(0)), "withdrawals must be positive");
+        try {
+            a.history().add("+1000000");
+        } catch (UnsupportedOperationException expected) { }
+        Expect.equal("[+50, -20]", a.history().toString(), "history is protected and records only successes");
+        Expect.equal(30L, a.balance(), "failed operations change nothing");
+    }
+}

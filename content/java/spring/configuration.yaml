@@ -1,0 +1,162 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: doc
+      x: 0.0
+      y: 1.0
+      label: application.yaml
+      sub: defaults
+    n1:
+      kind: server
+      x: 4.0
+      y: 2.6
+      label: environment
+      sub: overrides
+    n2:
+      kind: doc
+      x: 8.0
+      y: 1.0
+      label: record
+      sub: typed
+    n3:
+      kind: worker
+      x: 12.0
+      y: 2.6
+      label: beans
+      sub: use it
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Configuration and Profiles
+level: intermediate
+minutes: 30
+summary: One build, many environments, with settings that are typed, validated and kept out of the code.
+key_points:
+- Configuration varies by environment; the artifact does not.
+- 'Later sources override earlier ones: files, environment variables, command line.'
+- Validate settings at start-up.
+interview:
+- q: Where should a database password come from?
+  a: A secret manager or injected environment or file at run time, never the repository or the image.
+  level: advanced
+- q: '@Value or @ConfigurationProperties?'
+  a: Properties classes group related settings, are typed and can be validated. @Value is for one-off values.
+  level: advanced
+further_reading:
+- title: Externalized configuration
+  url: https://docs.spring.io/spring-boot/reference/features/external-config.html
+  source: docs.spring.io
+goals:
+- text: Bind settings to typed records
+  step: 1
+- text: Keep secrets out of the repository
+  step: 2
+steps:
+- short: Sources
+  chapter: setup
+  title: Layered
+  body:
+  - Defaults in the jar, overrides from outside.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: application.yaml
+        sub: defaults
+    links: {}
+    flows: []
+- short: Bind
+  chapter: technique
+  title: A typed object
+  body:
+  - Prefixes map to record components.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: application.yaml
+        sub: defaults
+      n1:
+        kind: server
+        x: 4.0
+        y: 2.6
+        label: environment
+        sub: overrides
+        state: new
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: record
+        sub: typed
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Check
+  chapter: insight
+  title: Refuse to start
+  body:
+  - A bad value should fail the deploy, not the first request.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: application.yaml
+        sub: defaults
+      n1:
+        kind: server
+        x: 4.0
+        y: 2.6
+        label: environment
+        sub: overrides
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: record
+        sub: typed
+      n3:
+        kind: worker
+        x: 12.0
+        y: 2.6
+        label: beans
+        sub: use it
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

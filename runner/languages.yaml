@@ -95,3 +95,18 @@ python-ds:
 
     df = pd.DataFrame({"x": np.arange(5), "y": np.arange(5) ** 2})
     print(df)
+
+# Java labs: the source is a small script that writes the lab's classes, compiles and runs them
+# against the Spring Boot and test jars baked into the image.
+java-lab:
+  label: Java 21 + Spring Boot
+  image: nexus-java-lab:1
+  build: java-lab
+  judge: false
+  playground: false
+  file: lab.sh
+  monaco: java
+  run: sh lab.sh
+  memory: 1g
+  timeout_s: 60
+  starter: ""

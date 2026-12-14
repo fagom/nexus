@@ -1,0 +1,168 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: note
+      x: 0.0
+      y: 1.0
+      label: goal
+      sub: latency or throughput
+    n1:
+      kind: worker
+      x: 4.0
+      y: 2.6
+      label: collector
+      sub: G1 or ZGC
+    n2:
+      kind: server
+      x: 8.0
+      y: 1.0
+      label: measure
+      sub: pauses
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: heap
+      sub: right size
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Choosing a Garbage Collector
+level: advanced
+minutes: 35
+summary: Serial, Parallel, G1 and ZGC, what each optimises and how to tune without guessing.
+key_points:
+- G1 is the default and a good general choice.
+- ZGC keeps pauses very short at some cost in memory and CPU.
+- Change one setting at a time and measure.
+interview:
+- q: When would you choose Parallel GC?
+  a: Batch jobs where total throughput matters and pauses do not.
+  level: advanced
+- q: What problem does ZGC solve?
+  a: 'Long pauses on large heaps: it does most work concurrently with the application.'
+  level: advanced
+further_reading:
+- title: 'JEP 439: Generational ZGC'
+  url: https://openjdk.org/jeps/439
+  source: openjdk.org
+- title: 'Netflix: Generational ZGC'
+  url: https://inside.java/2024/03/06/generational-zgc-netflix
+  source: inside.java
+- title: LinkedIn's journey to Java 11
+  url: https://engineering.linkedin.com/blog/2022/linkedin-s-journey-to-java-11
+  source: linkedin.com
+goals:
+- text: Match a collector to latency and throughput goals
+  step: 1
+- text: Tune heap size before exotic flags
+  step: 2
+steps:
+- short: Goals
+  chapter: setup
+  title: Decide what matters
+  body:
+  - 'Pause time, throughput or footprint: you cannot maximise all three.'
+  scene:
+    entities:
+      n0:
+        kind: note
+        x: 0.0
+        y: 1.0
+        label: goal
+        sub: latency or throughput
+    links: {}
+    flows: []
+- short: Collectors
+  chapter: technique
+  title: Pick one
+  body:
+  - Serial for tiny, Parallel for batch, G1 by default, ZGC for short pauses.
+  scene:
+    entities:
+      n0:
+        kind: note
+        x: 0.0
+        y: 1.0
+        label: goal
+        sub: latency or throughput
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: collector
+        sub: G1 or ZGC
+        state: new
+      n2:
+        kind: server
+        x: 8.0
+        y: 1.0
+        label: measure
+        sub: pauses
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Tune
+  chapter: insight
+  title: Evidence first
+  body:
+  - Read the GC log before changing anything.
+  scene:
+    entities:
+      n0:
+        kind: note
+        x: 0.0
+        y: 1.0
+        label: goal
+        sub: latency or throughput
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: collector
+        sub: G1 or ZGC
+      n2:
+        kind: server
+        x: 8.0
+        y: 1.0
+        label: measure
+        sub: pauses
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: heap
+        sub: right size
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

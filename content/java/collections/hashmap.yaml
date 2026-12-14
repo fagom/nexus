@@ -1,0 +1,163 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: doc
+      x: 0.0
+      y: 1.0
+      label: key
+      sub: order-7
+    n1:
+      kind: worker
+      x: 4.0
+      y: 2.6
+      label: hash
+      sub: spread bits
+    n2:
+      kind: db
+      x: 8.0
+      y: 1.0
+      label: bucket 3
+      sub: chain
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: resize
+      sub: double at 75%
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: How HashMap Works
+level: intermediate
+minutes: 40
+summary: Buckets, hashing, resizing and the failure modes of the most used data structure in Java services.
+key_points:
+- A lookup hashes the key to a bucket, then compares with equals.
+- Long buckets become trees, bounding the worst case at O(log n) for comparable keys.
+- HashMap is not thread-safe.
+interview:
+- q: What is the load factor?
+  a: The fraction of buckets that may fill before the table doubles; 0.75 by default, trading memory against collision
+    chains.
+  level: advanced
+- q: How does HashMap defend against many colliding keys?
+  a: Since Java 8 a long chain is converted to a balanced tree, so lookups stay logarithmic.
+  level: advanced
+further_reading:
+- title: HashMap
+  url: https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/HashMap.html
+  source: docs.oracle.com
+goals:
+- text: Explain lookup, collisions and resizing
+  step: 1
+- text: Size a map and choose a key
+  step: 2
+steps:
+- short: Hash
+  chapter: setup
+  title: Key to number
+  body:
+  - '`hashCode` is mixed and masked to a bucket index.'
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: key
+        sub: order-7
+    links: {}
+    flows: []
+- short: Collide
+  chapter: technique
+  title: Same bucket
+  body:
+  - Entries share a chain, or a tree when it grows long.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: key
+        sub: order-7
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: hash
+        sub: spread bits
+        state: new
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: bucket 3
+        sub: chain
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Resize
+  chapter: tradeoff
+  title: Occasional pause
+  body:
+  - Past the threshold the table doubles and entries are redistributed.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: key
+        sub: order-7
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: hash
+        sub: spread bits
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: bucket 3
+        sub: chain
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: resize
+        sub: double at 75%
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

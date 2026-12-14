@@ -1,0 +1,164 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: note
+      x: 0.0
+      y: 1.0
+      label: lambda
+      sub: x -> x * 2
+    n1:
+      kind: service
+      x: 4.0
+      y: 2.6
+      label: Function
+      sub: one method
+    n2:
+      kind: worker
+      x: 8.0
+      y: 1.0
+      label: caller
+      sub: invokes later
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: capture
+      sub: final locals
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Lambdas and Functional Interfaces
+level: intermediate
+minutes: 30
+summary: Passing behaviour as a value, the standard functional interfaces and what a lambda captures.
+key_points:
+- A lambda implements an interface with one abstract method.
+- Captured local variables must be effectively final.
+- Method references name existing behaviour.
+interview:
+- q: What can a lambda capture?
+  a: Effectively final locals, parameters and any fields through this. A captured field can change; a captured local
+    cannot.
+  level: advanced
+- q: Supplier versus value?
+  a: A Supplier delays the work until it is needed, such as building an expensive log message only when the level
+    is enabled.
+  level: advanced
+further_reading:
+- title: java.util.function
+  url: https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/function/package-summary.html
+  source: docs.oracle.com
+goals:
+- text: Use Function, Predicate, Supplier and Consumer
+  step: 1
+- text: Explain effectively final capture
+  step: 2
+steps:
+- short: Behaviour
+  chapter: setup
+  title: Code as a value
+  body:
+  - A lambda is an instance of a functional interface.
+  scene:
+    entities:
+      n0:
+        kind: note
+        x: 0.0
+        y: 1.0
+        label: lambda
+        sub: x -> x * 2
+    links: {}
+    flows: []
+- short: Standard types
+  chapter: technique
+  title: Do not invent your own
+  body:
+  - '`Function<T,R>`, `Predicate<T>`, `Supplier<T>`, `Consumer<T>`.'
+  scene:
+    entities:
+      n0:
+        kind: note
+        x: 0.0
+        y: 1.0
+        label: lambda
+        sub: x -> x * 2
+      n1:
+        kind: service
+        x: 4.0
+        y: 2.6
+        label: Function
+        sub: one method
+        state: new
+      n2:
+        kind: worker
+        x: 8.0
+        y: 1.0
+        label: caller
+        sub: invokes later
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Delay
+  chapter: insight
+  title: Run it only if needed
+  body:
+  - A supplier postpones work and can be retried or cached.
+  scene:
+    entities:
+      n0:
+        kind: note
+        x: 0.0
+        y: 1.0
+        label: lambda
+        sub: x -> x * 2
+      n1:
+        kind: service
+        x: 4.0
+        y: 2.6
+        label: Function
+        sub: one method
+      n2:
+        kind: worker
+        x: 8.0
+        y: 1.0
+        label: caller
+        sub: invokes later
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: capture
+        sub: final locals
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

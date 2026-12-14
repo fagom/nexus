@@ -1,0 +1,162 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: server
+      x: 0.0
+      y: 1.0
+      label: roots
+      sub: stacks and statics
+    n1:
+      kind: db
+      x: 4.0
+      y: 2.6
+      label: young
+      sub: new objects
+    n2:
+      kind: db
+      x: 8.0
+      y: 1.0
+      label: old
+      sub: survivors
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: unreachable
+      sub: reclaimed
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Memory Areas and Garbage Collection
+level: advanced
+minutes: 45
+summary: Where objects live, how they are reclaimed and why most are cheap.
+key_points:
+- Objects are reclaimed when unreachable from roots.
+- Most objects die young; generational collectors exploit that.
+- A memory leak in Java is something still referenced that should not be.
+interview:
+- q: What are GC roots?
+  a: Thread stacks, static fields, JNI references and similar starting points from which reachability is traced.
+  level: advanced
+- q: Can Java leak memory?
+  a: 'Yes: an ever-growing map, unremoved listeners, or thread locals on pooled threads keep objects reachable.'
+  level: advanced
+further_reading:
+- title: HotSpot GC tuning guide
+  url: https://docs.oracle.com/en/java/javase/21/gctuning/
+  source: docs.oracle.com
+goals:
+- text: Describe the heap, stacks and metaspace
+  step: 1
+- text: Explain generational collection and reachability
+  step: 2
+steps:
+- short: Allocate
+  chapter: setup
+  title: Bump a pointer
+  body:
+  - New objects go to the young generation very cheaply.
+  scene:
+    entities:
+      n0:
+        kind: server
+        x: 0.0
+        y: 1.0
+        label: roots
+        sub: stacks and statics
+    links: {}
+    flows: []
+- short: Survive
+  chapter: technique
+  title: Copy what lives
+  body:
+  - A young collection pays for survivors, not garbage.
+  scene:
+    entities:
+      n0:
+        kind: server
+        x: 0.0
+        y: 1.0
+        label: roots
+        sub: stacks and statics
+      n1:
+        kind: db
+        x: 4.0
+        y: 2.6
+        label: young
+        sub: new objects
+        state: new
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: old
+        sub: survivors
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Promote
+  chapter: tradeoff
+  title: Old generation
+  body:
+  - Long-lived objects move on and are collected less often.
+  scene:
+    entities:
+      n0:
+        kind: server
+        x: 0.0
+        y: 1.0
+        label: roots
+        sub: stacks and statics
+      n1:
+        kind: db
+        x: 4.0
+        y: 2.6
+        label: young
+        sub: new objects
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: old
+        sub: survivors
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: unreachable
+        sub: reclaimed
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

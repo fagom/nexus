@@ -1,0 +1,163 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: client
+      x: 0.0
+      y: 1.0
+      label: symptom
+      sub: slow
+    n1:
+      kind: server
+      x: 4.0
+      y: 2.6
+      label: metrics
+      sub: which resource
+    n2:
+      kind: worker
+      x: 8.0
+      y: 1.0
+      label: dump or profile
+      sub: evidence
+    n3:
+      kind: service
+      x: 12.0
+      y: 2.6
+      label: fix
+      sub: and verify
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Profiling and Troubleshooting a JVM
+level: advanced
+minutes: 40
+summary: Finding where time and memory go, and diagnosing a service that is slow or stuck.
+key_points:
+- Profile before optimising.
+- Thread dumps show what a stuck service is doing.
+- Java Flight Recorder is low-overhead enough for production.
+interview:
+- q: CPU is at 100%. What do you do?
+  a: Record a profile, or take several thread dumps and match hot threads; check GC activity first, since it may
+    be the collector.
+  level: advanced
+- q: Latency is high and CPU is low. What does that suggest?
+  a: 'Threads are waiting: on a pool, a lock or a dependency. A thread dump shows where.'
+  level: advanced
+further_reading:
+- title: Java Flight Recorder
+  url: https://docs.oracle.com/en/java/javase/21/jfapi/
+  source: docs.oracle.com
+goals:
+- text: Choose the right tool for CPU, memory and threads
+  step: 1
+- text: Work from symptom to evidence
+  step: 2
+steps:
+- short: Symptom
+  chapter: setup
+  title: What changed
+  body:
+  - Deploy, traffic, data or a dependency.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: symptom
+        sub: slow
+    links: {}
+    flows: []
+- short: Evidence
+  chapter: technique
+  title: Ask the JVM
+  body:
+  - '`jcmd`, thread dumps, heap dumps and JFR.'
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: symptom
+        sub: slow
+      n1:
+        kind: server
+        x: 4.0
+        y: 2.6
+        label: metrics
+        sub: which resource
+        state: new
+      n2:
+        kind: worker
+        x: 8.0
+        y: 1.0
+        label: dump or profile
+        sub: evidence
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Verify
+  chapter: insight
+  title: Measure again
+  body:
+  - A fix is a hypothesis until the numbers move.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: symptom
+        sub: slow
+      n1:
+        kind: server
+        x: 4.0
+        y: 2.6
+        label: metrics
+        sub: which resource
+      n2:
+        kind: worker
+        x: 8.0
+        y: 1.0
+        label: dump or profile
+        sub: evidence
+      n3:
+        kind: service
+        x: 12.0
+        y: 2.6
+        label: fix
+        sub: and verify
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

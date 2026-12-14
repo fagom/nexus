@@ -1,0 +1,162 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: doc
+      x: 0.0
+      y: 1.0
+      label: record
+      sub: Money
+    n1:
+      kind: worker
+      x: 4.0
+      y: 2.6
+      label: constructor
+      sub: validates
+    n2:
+      kind: doc
+      x: 8.0
+      y: 1.0
+      label: value
+      sub: immutable
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: enum
+      sub: Currency
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Records and Enums
+level: beginner
+minutes: 25
+summary: Concise immutable data carriers and fixed sets of values that carry behaviour.
+key_points:
+- A record generates the constructor, accessors, equals, hashCode and toString.
+- A compact constructor validates and normalises.
+- Never persist an enum's ordinal; reordering constants corrupts data.
+interview:
+- q: Is a record deeply immutable?
+  a: No. The fields cannot be reassigned, but a list inside can still change unless you copy it with List.copyOf.
+  level: advanced
+- q: Why use EnumMap?
+  a: 'It is an array indexed by ordinal: smaller and faster than HashMap and iterates in declaration order.'
+  level: advanced
+further_reading:
+- title: Records
+  url: https://openjdk.org/jeps/395
+  source: openjdk.org
+goals:
+- text: Model values with records and validate them
+  step: 1
+- text: Use enums with fields and EnumMap
+  step: 2
+steps:
+- short: Data
+  chapter: setup
+  title: Say what it holds
+  body:
+  - '`record Money(long cents, Currency currency) {}` is a complete value type.'
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: record
+        sub: Money
+    links: {}
+    flows: []
+- short: Validate
+  chapter: technique
+  title: Compact constructor
+  body:
+  - Reject bad values once, at creation.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: record
+        sub: Money
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: constructor
+        sub: validates
+        state: new
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: value
+        sub: immutable
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Sets
+  chapter: insight
+  title: Enums are classes
+  body:
+  - Constants can hold fields and implement behaviour.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: record
+        sub: Money
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: constructor
+        sub: validates
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: value
+        sub: immutable
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: enum
+        sub: Currency
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

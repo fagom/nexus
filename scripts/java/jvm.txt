@@ -1,0 +1,610 @@
+
+=== class-loading-and-jit
+title: Class Loading and JIT Compilation
+level: advanced
+minutes: 35
+summary: How code is found, verified, initialised and then optimised while it runs.
+goal: Explain class initialisation order
+goal: Read a benchmark with warm-up in mind
+kp: A class is loaded and initialised when first used.
+kp: The JIT compiles hot methods using observed types and branches, and can deoptimise.
+kp: Measure with a benchmark harness; naive timing misleads.
+qa: Why does the first request take longer? || Classes are loading and code is interpreted until it is hot enough to compile.
+qa: What is deoptimisation? || When an assumption the compiled code relied on stops being true, the JVM returns to the interpreter and compiles again.
+ref: JVM specification, loading and linking | https://docs.oracle.com/javase/specs/jvms/se21/html/jvms-5.html | docs.oracle.com
+flow: doc:class file|on classpath > worker:loader|find and verify > server:interpreter|profile > worker:JIT|optimise
+> Load | setup | On first use
+The class loader finds bytes and the verifier checks them.
+> Profile | technique | Watch what happens
+Invocation and branch counts guide compilation.
+> Optimise | insight | Speculate
+Inline the common case, with a guard for the rest.
+--- md
+## Loading
+
+Class loaders form a hierarchy and normally ask their parent first. Loading is followed by linking (verification, preparation) and initialisation, which runs static initialisers once, thread-safely, at first use.
+
+## Compilation
+
+HotSpot uses two compilers in tiers: a quick one first, then an optimising one for the hottest code. Inlining unlocks further optimisations such as escape analysis, which can avoid heap allocation altogether.
+
+## Decisions and trade-offs
+
+- **Warm-up:** send synthetic traffic before joining the load balancer, or use class data sharing and similar start-up caches.
+- **Small methods** help the JIT inline; hand-tuning for imagined compiler behaviour usually does not.
+
+## How it fails
+
+- A static initialiser that throws leaves the class unusable: later uses throw `NoClassDefFoundError`, hiding the first cause.
+- Two loaders loading the same class give `ClassCastException: X cannot be cast to X`, common in plugin systems.
+- A microbenchmark measures dead code that the compiler removed.
+
+## In production
+
+Treat start-up time as a feature if you scale often. Measure latency separately for the first minutes after deploy. Use JMH for benchmarks, and Java Flight Recorder to see what is actually hot before optimising anything.
+--- lab
+// %% [lab] 30 | Watch warm-up
+// %%
+class Main {
+    static long work() {
+        long sum = 0;
+        for (int i = 0; i < 2_000_000; i++) sum += Integer.bitCount(i);
+        return sum;
+    }
+
+    public static void main(String[] args) {
+        for (int round = 1; round <= 8; round++) {
+            long start = System.nanoTime();
+            long result = work();
+            System.out.println("round " + round + ": " + (System.nanoTime() - start) / 1_000 + " us, " + result);
+        }
+    }
+}
+// %% [task] Initialisation on demand
+// `Registry.log` records events. Make `Config.get()` create the expensive configuration only on the
+// first call, never when the class is merely referenced through `Config.NAME`, and only once.
+// %% [starter]
+import java.util.*;
+
+class Registry {
+    static final List<String> log = new ArrayList<>();
+}
+
+class Config {
+    static final String NAME = "service";
+    private static final Config INSTANCE = new Config();
+    static { Registry.log.add("class initialised"); }
+
+    private Config() { Registry.log.add("loaded config"); }
+
+    static Config get() { return INSTANCE; }
+    static int version() { return 1; }
+}
+// %% [hint]
+// Put the instance in a nested holder class; it initialises only when `get()` touches it.
+// %% [solution]
+import java.util.*;
+
+class Registry {
+    static final List<String> log = new ArrayList<>();
+}
+
+class Config {
+    static final String NAME = "service";
+
+    private Config() { Registry.log.add("loaded config"); }
+
+    private static final class Holder {
+        static final Config INSTANCE = new Config();
+    }
+
+    static Config get() { return Holder.INSTANCE; }
+    static int version() { return 1; }
+}
+// %% [check]
+class Check {
+    public static void main(String[] args) {
+        Expect.equal("service", Config.NAME, "a constant");
+        Expect.equal(1, Config.version(), "a static method");
+        Expect.that(!Registry.log.contains("loaded config"), "using other members must not load the configuration");
+        var a = Config.get();
+        var b = Config.get();
+        Expect.that(a == b, "one instance");
+        Expect.equal(1L, Registry.log.stream().filter("loaded config"::equals).count(), "loaded exactly once");
+    }
+}
+
+=== memory-and-garbage-collection
+title: Memory Areas and Garbage Collection
+level: advanced
+minutes: 45
+summary: Where objects live, how they are reclaimed and why most are cheap.
+goal: Describe the heap, stacks and metaspace
+goal: Explain generational collection and reachability
+kp: Objects are reclaimed when unreachable from roots.
+kp: Most objects die young; generational collectors exploit that.
+kp: A memory leak in Java is something still referenced that should not be.
+qa: What are GC roots? || Thread stacks, static fields, JNI references and similar starting points from which reachability is traced.
+qa: Can Java leak memory? || Yes: an ever-growing map, unremoved listeners, or thread locals on pooled threads keep objects reachable.
+ref: HotSpot GC tuning guide | https://docs.oracle.com/en/java/javase/21/gctuning/ | docs.oracle.com
+flow: server:roots|stacks and statics > db:young|new objects > db:old|survivors > note:unreachable|reclaimed
+> Allocate | setup | Bump a pointer
+New objects go to the young generation very cheaply.
+> Survive | technique | Copy what lives
+A young collection pays for survivors, not garbage.
+> Promote | tradeoff | Old generation
+Long-lived objects move on and are collected less often.
+--- md
+## Areas
+
+- **Heap:** objects and arrays, shared by all threads.
+- **Thread stacks:** frames and local variables.
+- **Metaspace:** class metadata, outside the heap.
+- **Direct buffers** and native allocations, also outside the heap.
+
+A container's memory limit covers all of these, not only the heap.
+
+## Collection
+
+The collector marks what is reachable and reclaims the rest, usually compacting. Young collections are frequent and quick when most objects are dead. Old generation collection is more expensive.
+
+## Decisions and trade-offs
+
+Collectors trade throughput, pause time and memory footprint. More heap means fewer collections and, for some collectors, longer ones.
+
+- Allocate freely for short-lived objects; do not pool ordinary objects, which promotes them and adds bugs.
+- Cache deliberately, with a bound.
+
+## How it fails
+
+- `OutOfMemoryError: Java heap space` from unbounded growth; `Metaspace` from class generation or repeated redeploys.
+- The process is killed by the container runtime with no Java error, because native memory plus heap exceeded the limit.
+- Constant full collections: the service is alive but does almost nothing else.
+
+## In production
+
+Enable GC logging (`-Xlog:gc*`) and `-XX:+HeapDumpOnOutOfMemoryError` with somewhere to write it. Watch heap after collection: a floor that keeps rising is a leak. Analyse dumps with a tool such as Eclipse MAT, and remember they contain real user data.
+--- lab
+// %% [lab] 35 | Reachability and leaks
+// %%
+import java.lang.management.*;
+import java.util.*;
+
+class Main {
+    public static void main(String[] args) {
+        var keep = new ArrayList<byte[]>();
+        for (int i = 0; i < 2000; i++) {
+            var block = new byte[100_000];
+            if (i % 100 == 0) keep.add(block);
+        }
+        for (var gc : ManagementFactory.getGarbageCollectorMXBeans()) {
+            System.out.println(gc.getName() + ": " + gc.getCollectionCount() + " collections, " + gc.getCollectionTime() + " ms");
+        }
+        System.out.println("kept " + keep.size() + " blocks");
+    }
+}
+// %% [task] Fix the listener leak
+// `Bus` keeps every subscriber for ever. Make `subscribe` return an `AutoCloseable` that removes it,
+// make publishing safe if a listener unsubscribes during delivery, and make `size()` report the number
+// of active listeners.
+// %% [starter]
+import java.util.*;
+import java.util.function.Consumer;
+
+class Bus {
+    private final List<Consumer<String>> listeners = new ArrayList<>();
+
+    AutoCloseable subscribe(Consumer<String> listener) {
+        listeners.add(listener);
+        return () -> {};
+    }
+
+    void publish(String event) { for (var l : listeners) l.accept(event); }
+
+    int size() { return listeners.size(); }
+}
+// %% [hint]
+// `CopyOnWriteArrayList`, and return `() -> listeners.remove(listener)`.
+// %% [solution]
+import java.util.*;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
+
+class Bus {
+    private final List<Consumer<String>> listeners = new CopyOnWriteArrayList<>();
+
+    AutoCloseable subscribe(Consumer<String> listener) {
+        listeners.add(listener);
+        return () -> listeners.remove(listener);
+    }
+
+    void publish(String event) { for (var l : listeners) l.accept(event); }
+
+    int size() { return listeners.size(); }
+}
+// %% [check]
+import java.util.*;
+
+class Check {
+    public static void main(String[] args) throws Exception {
+        var bus = new Bus();
+        var seen = new ArrayList<String>();
+        var first = bus.subscribe(e -> seen.add("a:" + e));
+        AutoCloseable[] self = new AutoCloseable[1];
+        self[0] = bus.subscribe(e -> {
+            seen.add("once:" + e);
+            try { self[0].close(); } catch (Exception ex) { throw new RuntimeException(ex); }
+        });
+        bus.subscribe(e -> seen.add("b:" + e));
+        bus.publish("1");
+        bus.publish("2");
+        Expect.equal("[a:1, once:1, b:1, a:2, b:2]", seen.toString(), "unsubscribing during delivery is safe");
+        first.close();
+        first.close();
+        Expect.equal(1, bus.size(), "closed listeners are released");
+    }
+}
+
+=== garbage-collectors
+title: Choosing a Garbage Collector
+level: advanced
+minutes: 35
+summary: Serial, Parallel, G1 and ZGC, what each optimises and how to tune without guessing.
+goal: Match a collector to latency and throughput goals
+goal: Tune heap size before exotic flags
+kp: G1 is the default and a good general choice.
+kp: ZGC keeps pauses very short at some cost in memory and CPU.
+kp: Change one setting at a time and measure.
+qa: When would you choose Parallel GC? || Batch jobs where total throughput matters and pauses do not.
+qa: What problem does ZGC solve? || Long pauses on large heaps: it does most work concurrently with the application.
+ref: JEP 439: Generational ZGC | https://openjdk.org/jeps/439 | openjdk.org
+ref: Netflix: Generational ZGC | https://inside.java/2024/03/06/generational-zgc-netflix | inside.java
+ref: LinkedIn's journey to Java 11 | https://engineering.linkedin.com/blog/2022/linkedin-s-journey-to-java-11 | linkedin.com
+flow: note:goal|latency or throughput > worker:collector|G1 or ZGC > server:measure|pauses > note:heap|right size
+> Goals | setup | Decide what matters
+Pause time, throughput or footprint: you cannot maximise all three.
+> Collectors | technique | Pick one
+Serial for tiny, Parallel for batch, G1 by default, ZGC for short pauses.
+> Tune | insight | Evidence first
+Read the GC log before changing anything.
+--- md
+## The collectors
+
+| Collector | Optimises | Typical use |
+|---|---|---|
+| Serial | footprint | small containers, one core |
+| Parallel | throughput | batch jobs |
+| G1 (default) | balance, pause target | most services |
+| ZGC | very short pauses | latency-sensitive, large heaps |
+
+Generational ZGC arrived in Java 21 and applies the young/old idea to ZGC.
+
+## Decisions and trade-offs
+
+Start with the default and the right heap size. `-XX:MaxGCPauseMillis` tells G1 the target; it is a goal, not a promise. ZGC needs headroom: if allocation outruns collection, threads stall.
+
+## How it fails
+
+- Small containers may silently get the Serial collector, because the JVM chooses by available CPU and memory.
+- Copying old flags from a blog into a new JDK: options are removed or change meaning.
+- Tuning the collector when the real problem is an allocation hot spot or a leak.
+
+## At large companies
+
+- Netflix reported switching by default from G1 to Generational ZGC on JDK 21 and later, with more than half of its critical streaming video services running that way at the time of writing.
+- A Netflix talk in 2023 attributed a 20% CPU improvement from Java 8 to 17 mostly to better G1.
+- LinkedIn's Java 11 migration report, covering over 1,000 applications, noted G1 in use by 80% of them, and that no application it tested got slower after the upgrade.
+
+The common thread: upgrading the JDK is often the cheapest performance work available.
+
+## In production
+
+Canary any collector change and compare p99 latency, CPU and resident memory, not only pause times.
+--- lab
+// %% [lab] 30 | Compare what you are running
+// %%
+import java.lang.management.*;
+
+class Main {
+    public static void main(String[] args) {
+        for (var gc : ManagementFactory.getGarbageCollectorMXBeans()) System.out.println(gc.getName());
+        System.out.println("max heap MB: " + Runtime.getRuntime().maxMemory() / 1_048_576);
+        System.out.println("This sandbox runs with -XX:+UseSerialGC, the usual choice for a tiny, single-core process.");
+    }
+}
+// %% [task] Read a GC log
+// Each log line is `"<pauseMillis> <heapAfterMB>"`. Write `GcReport.of(lines)` returning
+// `Report(p99PauseMillis, maxPauseMillis, leakSuspected)`. p99 uses the nearest-rank method. A leak is
+// suspected when heap-after-GC never goes down and ends at least 50% above where it started (needs at
+// least 5 samples).
+// %% [starter]
+import java.util.*;
+
+record Report(long p99PauseMillis, long maxPauseMillis, boolean leakSuspected) {}
+
+class GcReport {
+    static Report of(List<String> lines) {
+        return new Report(0, 0, false);
+    }
+}
+// %% [hint]
+// Nearest rank: the value at position `ceil(0.99 * n)` (1-based) in the sorted pauses.
+// %% [solution]
+import java.util.*;
+
+record Report(long p99PauseMillis, long maxPauseMillis, boolean leakSuspected) {}
+
+class GcReport {
+    static Report of(List<String> lines) {
+        var pauses = new long[lines.size()];
+        var heap = new long[lines.size()];
+        for (int i = 0; i < lines.size(); i++) {
+            var parts = lines.get(i).trim().split("\\s+");
+            pauses[i] = Long.parseLong(parts[0]);
+            heap[i] = Long.parseLong(parts[1]);
+        }
+        boolean rising = heap.length >= 5 && heap[heap.length - 1] * 2 >= heap[0] * 3;
+        for (int i = 1; i < heap.length; i++) rising &= heap[i] >= heap[i - 1];
+        Arrays.sort(pauses);
+        int rank = (int) Math.ceil(0.99 * pauses.length);
+        return new Report(pauses[rank - 1], pauses[pauses.length - 1], rising);
+    }
+}
+// %% [check]
+import java.util.*;
+import java.util.stream.*;
+
+class Check {
+    public static void main(String[] args) {
+        var leak = List.of("5 100", "7 110", "6 130", "9 150", "40 180");
+        var r = GcReport.of(leak);
+        Expect.equal(40L, r.maxPauseMillis(), "max");
+        Expect.equal(40L, r.p99PauseMillis(), "with five samples p99 is the largest");
+        Expect.that(r.leakSuspected(), "a floor that only rises");
+        var healthy = IntStream.rangeClosed(1, 200).mapToObj(i -> i + " " + (100 + i % 7)).toList();
+        Expect.equal(198L, GcReport.of(healthy).p99PauseMillis(), "nearest rank of 200 samples");
+        Expect.that(!GcReport.of(healthy).leakSuspected(), "a sawtooth is normal");
+        Expect.that(!GcReport.of(List.of("1 100", "1 300")).leakSuspected(), "too few samples");
+    }
+}
+
+=== profiling-and-troubleshooting
+title: Profiling and Troubleshooting a JVM
+level: advanced
+minutes: 40
+summary: Finding where time and memory go, and diagnosing a service that is slow or stuck.
+goal: Choose the right tool for CPU, memory and threads
+goal: Work from symptom to evidence
+kp: Profile before optimising.
+kp: Thread dumps show what a stuck service is doing.
+kp: Java Flight Recorder is low-overhead enough for production.
+qa: CPU is at 100%. What do you do? || Record a profile, or take several thread dumps and match hot threads; check GC activity first, since it may be the collector.
+qa: Latency is high and CPU is low. What does that suggest? || Threads are waiting: on a pool, a lock or a dependency. A thread dump shows where.
+ref: Java Flight Recorder | https://docs.oracle.com/en/java/javase/21/jfapi/ | docs.oracle.com
+flow: client:symptom|slow > server:metrics|which resource > worker:dump or profile|evidence > service:fix|and verify
+> Symptom | setup | What changed
+Deploy, traffic, data or a dependency.
+> Evidence | technique | Ask the JVM
+`jcmd`, thread dumps, heap dumps and JFR.
+> Verify | insight | Measure again
+A fix is a hypothesis until the numbers move.
+--- md
+## Tools
+
+- `jcmd <pid> Thread.print` — thread dump.
+- `jcmd <pid> GC.heap_info`, `GC.class_histogram` — memory summary.
+- `jcmd <pid> JFR.start duration=60s filename=rec.jfr` — sampled CPU, allocation, locks and I/O; open it in JDK Mission Control.
+- async-profiler — flame graphs including native frames.
+
+## Method
+
+Start from saturation: CPU, memory, threads, connections, disk, network. Find the saturated or waiting resource, then look at the code using it. Change one thing and compare.
+
+## Decisions and trade-offs
+
+Sampling profilers have low overhead and miss rare events; instrumentation sees everything and distorts timing. Continuous profiling costs a little all the time and saves hours when something happens.
+
+## How it fails
+
+- Restarting destroys the evidence. Capture dumps first.
+- A single thread dump shows a moment; take three a few seconds apart.
+- Averages hide the slow tail that users feel.
+
+## In production
+
+Make diagnostics available before you need them: `jcmd` in the image, permission to run it, a place to put large files, and a runbook. Heap dumps contain secrets and personal data, so restrict and delete them.
+--- lab
+// %% [lab] 30 | Read your own threads
+// %%
+import java.lang.management.*;
+import java.util.concurrent.locks.*;
+
+class Main {
+    public static void main(String[] args) throws Exception {
+        var lock = new ReentrantLock();
+        lock.lock();
+        var waiter = new Thread(lock::lock, "waiting-for-lock");
+        waiter.setDaemon(true);
+        waiter.start();
+        Thread.sleep(100);
+        for (var info : ManagementFactory.getThreadMXBean().dumpAllThreads(false, false)) {
+            if (info.getThreadName().startsWith("waiting")) System.out.println(info.getThreadName() + " " + info.getThreadState() + " " + info.getLockName());
+        }
+    }
+}
+// %% [task] Summarise a thread dump
+// Given `ThreadSample(String name, String state, String topFrame)`, write `Triage.summarise(samples)`
+// returning lines `"<count> <state> <topFrame>"` for every group that is not `RUNNABLE`, largest first,
+// ties by frame name. Also `Triage.saturated(samples, prefix)`: true when at least 90% of the threads
+// whose names start with `prefix` are not `RUNNABLE` (false if there are none).
+// %% [starter]
+import java.util.*;
+
+record ThreadSample(String name, String state, String topFrame) {}
+
+class Triage {
+    static List<String> summarise(List<ThreadSample> samples) { return List.of(); }
+    static boolean saturated(List<ThreadSample> samples, String prefix) { return false; }
+}
+// %% [solution]
+import java.util.*;
+import java.util.stream.*;
+
+record ThreadSample(String name, String state, String topFrame) {}
+
+class Triage {
+    static List<String> summarise(List<ThreadSample> samples) {
+        record Group(String state, String frame) {}
+        return samples.stream()
+            .filter(s -> !s.state().equals("RUNNABLE"))
+            .collect(Collectors.groupingBy(s -> new Group(s.state(), s.topFrame()), Collectors.counting()))
+            .entrySet().stream()
+            .sorted(Comparator.<Map.Entry<Group, Long>>comparingLong(Map.Entry::getValue).reversed()
+                .thenComparing(e -> e.getKey().frame()))
+            .map(e -> e.getValue() + " " + e.getKey().state() + " " + e.getKey().frame())
+            .toList();
+    }
+
+    static boolean saturated(List<ThreadSample> samples, String prefix) {
+        var pool = samples.stream().filter(s -> s.name().startsWith(prefix)).toList();
+        long stuck = pool.stream().filter(s -> !s.state().equals("RUNNABLE")).count();
+        return !pool.isEmpty() && stuck * 10 >= pool.size() * 9L;
+    }
+}
+// %% [check]
+import java.util.*;
+import java.util.stream.*;
+
+class Check {
+    public static void main(String[] args) {
+        var samples = new ArrayList<ThreadSample>();
+        for (int i = 0; i < 9; i++) samples.add(new ThreadSample("http-" + i, "WAITING", "HikariPool.getConnection"));
+        samples.add(new ThreadSample("http-9", "RUNNABLE", "Json.write"));
+        samples.add(new ThreadSample("gc-1", "BLOCKED", "Cache.get"));
+        Expect.equal(List.of("9 WAITING HikariPool.getConnection", "1 BLOCKED Cache.get"), Triage.summarise(samples), "group what is waiting");
+        Expect.that(Triage.saturated(samples, "http-"), "9 of 10 request threads wait for a connection");
+        samples.add(new ThreadSample("http-10", "RUNNABLE", "x"));
+        Expect.that(!Triage.saturated(samples, "http-"), "below 90%");
+        Expect.that(!Triage.saturated(samples, "none-"), "no such threads");
+    }
+}
+
+=== jvm-in-containers
+title: Running the JVM in Containers
+level: advanced
+minutes: 35
+summary: Memory limits, CPU shares, start-up and shutdown when the JVM runs under an orchestrator.
+goal: Size heap and non-heap within a limit
+goal: Shut down gracefully
+kp: The container limit must cover heap, metaspace, stacks, buffers and the JVM itself.
+kp: MaxRAMPercentage sizes the heap relative to the limit.
+kp: Handle SIGTERM and finish in-flight work within the grace period.
+qa: Why was the pod OOM-killed although the heap was fine? || Non-heap memory plus heap exceeded the container limit; the kernel kills the process without a Java exception.
+qa: What does a CPU limit do to a JVM? || It reduces the processors the JVM sees, which sizes pools and may select a different collector; throttling shows up as latency spikes.
+ref: java command, container options | https://docs.oracle.com/en/java/javase/21/docs/specs/man/java.html | docs.oracle.com
+ref: Implementing health checks | https://aws.amazon.com/builders-library/implementing-health-checks/ | aws.amazon.com
+flow: server:limit|1 GB > db:heap|percentage > note:non-heap|metaspace, stacks > client:SIGTERM|drain
+> Budget | setup | Everything counts
+Heap is only part of the process.
+> Signals | technique | Drain on SIGTERM
+Stop accepting, finish, then exit.
+> Probes | insight | Alive is not ready
+Ready means able to serve now.
+--- md
+## Memory
+
+The JVM reads the cgroup limit. `-XX:MaxRAMPercentage=70` leaves room for metaspace, thread stacks, code cache, direct buffers and libraries. The default percentage is much lower, which wastes memory in containers.
+
+## CPU
+
+`availableProcessors` reflects the limit and sizes GC threads, the common pool and many libraries. Very low limits cause throttling: the process is paused for the rest of the period, which looks like random latency.
+
+## Start and stop
+
+Liveness says "restart me if this fails"; readiness says "send me traffic". On `SIGTERM`, mark not ready, wait for the load balancer to notice, finish requests, close pools. Spring Boot has graceful shutdown built in.
+
+## Decisions and trade-offs
+
+- A few large instances share caches and waste less memory; many small ones isolate failures better.
+- CPU limits give predictability and cost throttling; many teams set requests and leave limits generous.
+
+## How it fails
+
+- A liveness check that calls the database restarts every instance when the database blips.
+- A health check that only says the process is up keeps routing traffic to a server that returns errors; Amazon's article on health checks (Further reading) describes exactly such a case.
+- Shutdown that ignores in-flight work loses or duplicates it on every deploy.
+
+## In production
+
+Alert on restarts and on memory close to the limit. Test a rolling deploy under load and count failed requests; it should be zero.
+--- lab
+// %% [lab] 30 | What the JVM sees
+// %%
+class Main {
+    public static void main(String[] args) {
+        var r = Runtime.getRuntime();
+        System.out.println("processors " + r.availableProcessors() + ", max heap " + r.maxMemory() / 1_048_576 + " MB (the sandbox limit is 1 GB)");
+        r.addShutdownHook(new Thread(() -> System.out.println("shutdown hook ran")));
+        System.out.println("main finished");
+    }
+}
+// %% [task] A graceful gate
+// Write `Gate` with `boolean enter()`, `void leave()`, `boolean ready()` and
+// `boolean drain(long millis)`. After `drain` begins, `enter` returns false and `ready` is false. `drain`
+// waits until every request that entered has left, returning true, or false if time runs out.
+// %% [starter]
+class Gate {
+    private int active;
+
+    boolean enter() { active++; return true; }
+    void leave() { active--; }
+    boolean ready() { return true; }
+    boolean drain(long millis) throws InterruptedException { return true; }
+}
+// %% [hint]
+// `synchronized` methods with `wait` and `notifyAll`, looping until `active == 0` or the deadline.
+// %% [solution]
+class Gate {
+    private int active;
+    private boolean draining;
+
+    synchronized boolean enter() {
+        if (draining) return false;
+        active++;
+        return true;
+    }
+
+    synchronized void leave() {
+        active--;
+        notifyAll();
+    }
+
+    synchronized boolean ready() { return !draining; }
+
+    synchronized boolean drain(long millis) throws InterruptedException {
+        draining = true;
+        long deadline = System.nanoTime() + millis * 1_000_000;
+        while (active > 0) {
+            long left = (deadline - System.nanoTime()) / 1_000_000;
+            if (left <= 0) return false;
+            wait(left);
+        }
+        return true;
+    }
+}
+// %% [check]
+class Check {
+    public static void main(String[] args) throws Exception {
+        var gate = new Gate();
+        Expect.that(gate.ready() && gate.enter(), "open to begin with");
+        Expect.that(!gate.drain(50), "a request is still running");
+        Expect.that(!gate.ready() && !gate.enter(), "no new requests while draining");
+        new Thread(() -> {
+            try { Thread.sleep(100); } catch (InterruptedException e) { }
+            gate.leave();
+        }).start();
+        long start = System.nanoTime();
+        Expect.that(gate.drain(2000), "drained once the request left");
+        Expect.that((System.nanoTime() - start) / 1_000_000 < 1500, "return as soon as it is empty");
+    }
+}

@@ -39,6 +39,8 @@ export function PlanNewPage() {
   const [labs, setLabs] = useState(false);
   const profile = useProfile();
   const [trackSel, setTrackSel] = useState(["system-design", "ai-system-design", "low-level-design", "coding"]);
+  const [open, setOpen] = useState(false);
+  const [perWeek, setPerWeek] = useState(3);
   const [mods, setMods] = useState<Record<string, "study" | "skim" | "skip">>({});
   useEffect(() => {
     if (!tid && templates.data?.length) { setTid(templates.data[0]!.id); setWeeks(templates.data[0]!.weeks); }
@@ -50,16 +52,17 @@ export function PlanNewPage() {
     if (p.tracks.length) setTrackSel(p.tracks);
     if (p.strong.length) setMods(Object.fromEntries(p.strong.map((m) => [m, "skim" as const])));
   }, [profile.data]);
-  const tmpl = templates.data?.find((t) => t.id === tid);
+  const tmpl = open ? undefined : templates.data?.find((t) => t.id === tid);
+  const template_id = open ? null : tid;
   const settings: PlanSettings = {
-    start, weeks, minutes: mins, tracks: trackSel, reviews: true, fit, labs,
+    start, weeks, minutes: mins, tracks: trackSel, reviews: true, fit, labs, problems_per_week: perWeek,
     skip_modules: Object.entries(mods).filter(([, v]) => v === "skip").map(([k]) => k),
     skim_modules: Object.entries(mods).filter(([, v]) => v === "skim").map(([k]) => k),
   };
-  const key = JSON.stringify([tid, settings]);
+  const key = JSON.stringify([template_id, settings]);
   useEffect(() => {
-    if (!tid) return;
-    const t = setTimeout(() => preview.mutate({ template_id: tid, settings }), 350);
+    if (template_id === "") return;
+    const t = setTimeout(() => preview.mutate({ template_id, settings }), 350);
     return () => clearTimeout(t);
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const pv = preview.data;
@@ -74,12 +77,17 @@ export function PlanNewPage() {
             <SectionTitle>1 · Pick a plan</SectionTitle>
             <div className="grid gap-2 sm:grid-cols-2">
               {templates.data?.map((t) => (
-                <button key={t.id} type="button" onClick={() => { setTid(t.id); setWeeks(t.weeks); }}
-                        className={cn("rounded-xl border p-3 text-left", tid === t.id ? "border-foreground bg-muted/40" : "border-border hover:border-foreground/40")}>
+                <button key={t.id} type="button" onClick={() => { setOpen(false); setTid(t.id); setWeeks(t.weeks); }}
+                        className={cn("rounded-xl border p-3 text-left", !open && tid === t.id ? "border-foreground bg-muted/40" : "border-border hover:border-foreground/40")}>
                   <div className="flex items-center gap-2"><span className="text-sm font-semibold">{t.title}</span><span className="ml-auto font-mono text-[11px] text-muted-foreground">{t.weeks} wk</span></div>
                   <p className="mt-1 text-xs text-muted-foreground">{t.summary}</p>
                 </button>
               ))}
+              <button type="button" aria-pressed={open} onClick={() => setOpen(true)}
+                      className={cn("rounded-xl border p-3 text-left", open ? "border-foreground bg-muted/40" : "border-border hover:border-foreground/40")}>
+                <div className="flex items-center gap-2"><span className="text-sm font-semibold">Custom, at my own pace</span><span className="ml-auto font-mono text-[11px] text-muted-foreground">no end date</span></div>
+                <p className="mt-1 text-xs text-muted-foreground">Cover everything you choose, mixed every week, at the number of days you can give. Nothing is trimmed.</p>
+              </button>
             </div>
             {tmpl && (
               <ol className="mt-3 flex flex-col gap-1 text-xs">
@@ -92,32 +100,41 @@ export function PlanNewPage() {
             <SectionTitle>2 · When and how much</SectionTitle>
             <div className="flex flex-wrap items-end gap-4">
               <label className="flex flex-col gap-1 text-xs text-muted-foreground">Start<input type="date" value={start} onChange={(e) => setStart(e.target.value)} className="rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground" /></label>
-              <label className="flex flex-col gap-1 text-xs text-muted-foreground">Weeks<input type="number" min={2} max={104} value={weeks} onChange={(e) => setWeeks(Number(e.target.value) || 1)} className="w-20 rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground" /></label>
-              <span className="pb-2 text-xs text-muted-foreground">ends {isoDay(addDays(parseDay(start), weeks * 7))} · interview-ready around then</span>
+              {open ? (
+                <>
+                  <label className="flex flex-col gap-1 text-xs text-muted-foreground">Coding problems a week<input type="number" min={0} max={14} value={perWeek} onChange={(e) => setPerWeek(Math.min(14, Math.max(0, Number(e.target.value) || 0)))} className="w-24 rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground" /></label>
+                  <span className="pb-2 text-xs text-muted-foreground">{preview.data ? `projected finish ${preview.data.end}` : "working out the finish date…"}</span>
+                </>
+              ) : (
+                <>
+                  <label className="flex flex-col gap-1 text-xs text-muted-foreground">Weeks<input type="number" min={2} max={104} value={weeks} onChange={(e) => setWeeks(Number(e.target.value) || 1)} className="w-20 rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground" /></label>
+                  <span className="pb-2 text-xs text-muted-foreground">ends {isoDay(addDays(parseDay(start), weeks * 7))} · interview-ready around then</span>
+                </>
+              )}
             </div>
             <div className="mt-3"><StudyDaysPicker value={mins} onChange={setMins} /></div>
-            <label className="mt-3 flex items-start gap-2 text-sm">
+            {!open && <label className="mt-3 flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-1" checked={fit} onChange={(e) => setFit(e.target.checked)} />
               <span>Fit the plan to my time <span className="block text-xs text-muted-foreground">Trims extra reviews and coding volume first, then skims or drops the least important modules.</span></span>
-            </label>
+            </label>}
           </section>
 
           <section>
             <SectionTitle>3 · What to cover</SectionTitle>
             <div className="mb-3 flex flex-wrap gap-2">
-              {([["system-design", "System design"], ["ai-system-design", "AI system design"], ["low-level-design", "Low-level design"], ["coding", "Coding (DSA + problems)"], ["python", "Python"]] as const).map(([k, l]) => (
+              {([["system-design", "System design"], ["ai-system-design", "AI system design"], ["low-level-design", "Low-level design"], ["coding", "Coding (DSA + problems)"], ["python", "Python"], ["java", "Java"]] as const).map(([k, l]) => (
                 <label key={k} className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={trackSel.includes(k)} onChange={() => toggleTrack(k)} /> {l}</label>
               ))}
             </div>
             <label className="mb-3 flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-1" checked={labs} onChange={(e) => setLabs(e.target.checked)} />
-              <span>Schedule hands-on labs <span className="block text-xs text-muted-foreground">Each lab follows its lesson. They are the first thing trimmed if time is short.</span></span>
+              <span>Schedule hands-on labs <span className="block text-xs text-muted-foreground">Each lab follows its lesson.{open ? "" : " They are the first thing trimmed if time is short."}</span></span>
             </label>
             <p className="mb-2 text-xs text-muted-foreground">Already strong in a module? Skim it (half time) or skip it. Shaky? Leave it on “study”.</p>
             <div className="flex max-h-80 flex-col overflow-y-auto rounded-lg border border-border p-1">
               {tracks.data?.filter((t) => trackSel.includes(t.id)).flatMap((t) => t.modules.map((m) => (
                 <div key={m.id} className="flex items-center gap-2 rounded px-2 py-1 hover:bg-muted/50">
-                  <span className="font-mono text-[10px] text-muted-foreground">{t.id === "system-design" ? "SD" : t.id === "low-level-design" ? "LLD" : t.id === "dsa" ? "DSA" : t.id === "python" ? "PY" : "AI"} {m.num}</span>
+                  <span className="font-mono text-[10px] text-muted-foreground">{t.id === "system-design" ? "SD" : t.id === "low-level-design" ? "LLD" : t.id === "dsa" ? "DSA" : t.id === "python" ? "PY" : t.id === "java" ? "JV" : "AI"} {m.num}</span>
                   <span className="min-w-0 flex-1 truncate text-sm">{m.title}</span>
                   <div className="flex rounded-md border border-border p-0.5">
                     {(["study", "skim", "skip"] as const).map((v) => (
@@ -153,7 +170,7 @@ export function PlanNewPage() {
             )}
           </div>
           {create.error && <p className="text-sm text-destructive">{create.error.message}</p>}
-          <Button disabled={!tid || create.isPending || !trackSel.length} onClick={() => create.mutate({ template_id: tid, settings }, { onSuccess: () => navigate("/calendar") })}>
+          <Button disabled={template_id === "" || create.isPending || !trackSel.length} onClick={() => create.mutate({ template_id, settings }, { onSuccess: () => navigate("/calendar") })}>
             {create.isPending ? <Loader2 className="size-4 animate-spin" /> : <CalendarPlus className="size-4" />} Create plan
           </Button>
           <p className="text-xs text-muted-foreground">Creating a plan replaces your current one. Finished lessons and solved problems are never rescheduled.</p>
@@ -211,7 +228,7 @@ export function CalendarPage() {
   if (!p) {
     return (
       <Page title="Study plan">
-        <EmptyState title="No study plan yet" body="Tell Nexus how many weeks you have and how much time each day; it lays out lessons, coding problems, spaced reviews and mock interviews across a calendar, and rebalances when life happens."
+        <EmptyState title="No study plan yet" body="Give Nexus a date, or none at all, and the time you can spare; it lays out lessons, coding problems, spaced reviews and mock interviews across a calendar, and rebalances when life happens."
                     action={<Link to="/plan/new"><Button size="sm"><CalendarPlus className="size-4" /> Create a study plan</Button></Link>} />
       </Page>
     );
@@ -227,7 +244,7 @@ export function CalendarPage() {
     <Page title="Study plan" wide actions={
       <div className="flex items-center gap-2">
         {ics && <a href={ics} download="nexus-plan.ics"><Button size="sm" variant="ghost"><Download className="size-3.5" /> .ics</Button></a>}
-        <Button size="sm" variant="outline" disabled={rebalance.isPending} onClick={() => rebalance.mutate()} title="Repack everything not done from today to the end date">
+        <Button size="sm" variant="outline" disabled={rebalance.isPending} onClick={() => rebalance.mutate()} title={p.open ? "Move missed items forward and add new content" : "Repack everything not done from today to the end date"}>
           {rebalance.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Scale className="size-3.5" />} Rebalance
         </Button>
         <Link to="/plan/new"><Button size="sm" variant="ghost"><RefreshCw className="size-3.5" /> New plan</Button></Link>
@@ -237,15 +254,15 @@ export function CalendarPage() {
         <div className="rounded-xl border border-border p-4">
           <div className="flex flex-wrap items-baseline gap-x-3">
             <h2 className="font-semibold">{p.title}</h2>
-            <span className="text-xs text-muted-foreground">{p.start_date} → {p.end_date} · week {p.week}</span>
+            <span className="text-xs text-muted-foreground">{p.open ? `started ${p.start_date} · week ${p.week} · projected finish ${p.projected_end}` : `${p.start_date} → ${p.end_date} · week ${p.week}`}</span>
           </div>
           {p.phase && <p className="mt-1 text-sm"><span className="font-medium">Phase {p.phase.index}: {p.phase.title}</span> <span className="text-muted-foreground">(weeks {p.phase.week_from}–{p.phase.week_to}) — {p.phase.focus}</span></p>}
           <div className="mt-3 flex items-center gap-3">
             <div className="h-2 flex-1 rounded-full bg-muted"><div className="h-2 rounded-full bg-nexus-accent" style={{ width: `${pct}%` }} /></div>
             <span className="font-mono text-xs">{p.stats.done}/{p.stats.total} · {pct}%</span>
           </div>
-          {p.stats.overdue > 0 && <p className="mt-2 text-xs text-medium">{p.stats.overdue} items overdue — press Rebalance to spread them over the remaining weeks.</p>}
-          {rebalance.data && <p className="mt-2 text-xs">{rebalance.data.fits ? <span className="text-ok">Rebalanced: everything fits.</span> : <span className="text-medium">{rebalance.data.advice}</span>}</p>}
+          {p.stats.overdue > 0 && <p className="mt-2 text-xs text-medium">{p.stats.overdue} items overdue — press Rebalance to {p.open ? "move them forward" : "spread them over the remaining weeks"}.</p>}
+          {rebalance.data && <p className="mt-2 text-xs">{rebalance.data.fits ? <span className="text-ok">{p.open ? "Rebalanced." : "Rebalanced: everything fits."}</span> : <span className="text-medium">{rebalance.data.advice}</span>}</p>}
           <div className="mt-3 flex flex-wrap gap-1">
             {p.phases.map((ph, i) => <span key={i} className={cn("rounded-full border px-2 py-0.5 text-[11px]", p.phase?.index === i + 1 ? "border-foreground" : "border-border text-muted-foreground")}>{i + 1}. {ph.title} · {ph.weeks}w</span>)}
           </div>

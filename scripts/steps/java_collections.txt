@@ -1,0 +1,159 @@
+@java/collections/lists
+title: ArrayList, LinkedList and Iteration
+level: beginner
+minutes: 30
+summary: How the everyday list works inside, what each operation costs and how iteration fails.
+goal: State the cost of list operations
+goal: Modify a collection safely while iterating
+kp: ArrayList is a growable array: O(1) get, amortised O(1) add at the end.
+kp: Inserting or removing near the front shifts everything after it.
+kp: LinkedList is rarely the right choice; ArrayDeque is better for queues.
+qa: Why is LinkedList slow in practice even for middle insertion? || Reaching the position is a linear walk over scattered nodes, which costs more than shifting a contiguous array.
+qa: What is a ConcurrentModificationException? || A fail-fast iterator noticed the collection changed underneath it. It can happen in a single thread.
+ref: ArrayList | https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/ArrayList.html | docs.oracle.com
+e n0 db 0.0 1.0 array|capacity 10
+e n1 worker 4.0 2.6 add|no room
+e n2 db 8.0 1.0 bigger array|copy 1.5x
+e n3 note 12.0 2.6 amortised|O(1)
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Store | setup | An array with a count
++ n0
+Elements sit in a backing array larger than the size.
+> Grow | technique | Copy to a bigger one
++ n1 n2
+f: l1
+When full, the array grows by about half and copies.
+> Cost | insight | Cheap on average
++ n3
+f: l2
+Occasional copies spread over many appends.
+
+@java/collections/hashmap
+title: How HashMap Works
+level: intermediate
+minutes: 40
+summary: Buckets, hashing, resizing and the failure modes of the most used data structure in Java services.
+goal: Explain lookup, collisions and resizing
+goal: Size a map and choose a key
+kp: A lookup hashes the key to a bucket, then compares with equals.
+kp: Long buckets become trees, bounding the worst case at O(log n) for comparable keys.
+kp: HashMap is not thread-safe.
+qa: What is the load factor? || The fraction of buckets that may fill before the table doubles; 0.75 by default, trading memory against collision chains.
+qa: How does HashMap defend against many colliding keys? || Since Java 8 a long chain is converted to a balanced tree, so lookups stay logarithmic.
+ref: HashMap | https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/HashMap.html | docs.oracle.com
+e n0 doc 0.0 1.0 key|order-7
+e n1 worker 4.0 2.6 hash|spread bits
+e n2 db 8.0 1.0 bucket 3|chain
+e n3 note 12.0 2.6 resize|double at 75%
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Hash | setup | Key to number
++ n0
+`hashCode` is mixed and masked to a bucket index.
+> Collide | technique | Same bucket
++ n1 n2
+f: l1
+Entries share a chain, or a tree when it grows long.
+> Resize | tradeoff | Occasional pause
++ n3
+f: l2
+Past the threshold the table doubles and entries are redistributed.
+
+@java/collections/sets-queues-trees
+title: Sets, Queues and Sorted Maps
+level: intermediate
+minutes: 30
+summary: Deques, priority queues and tree maps, and the problems each one solves.
+goal: Pick a structure from the operations you need
+goal: Use TreeMap's nearest-key queries
+kp: ArrayDeque is the default stack and queue.
+kp: PriorityQueue gives the smallest element in O(1) and removes it in O(log n).
+kp: TreeMap answers range and nearest-key questions.
+qa: Is iterating a PriorityQueue ordered? || No. Only poll returns elements in order.
+qa: How would you find the server responsible for a key with consistent hashing? || TreeMap of ring positions; ceilingEntry of the key's hash, wrapping to firstEntry.
+ref: NavigableMap | https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/NavigableMap.html | docs.oracle.com
+e n0 queue 0.0 1.0 deque|both ends
+e n1 db 4.0 2.6 heap|smallest first
+e n2 db 8.0 1.0 tree|sorted keys
+e n3 client 12.0 2.6 query|next after x
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Queues | setup | First in, first out
++ n0
+`ArrayDeque` adds and removes at either end.
+> Priority | technique | Most urgent first
++ n1 n2
+f: l1
+A heap keeps the minimum at the top.
+> Sorted | insight | Nearest key
++ n3
+f: l2
+`floorKey` and `ceilingKey` find neighbours in O(log n).
+
+@java/collections/generics
+title: Generics
+level: intermediate
+minutes: 35
+summary: Type parameters, wildcards and erasure — type safety the compiler enforces and the run time forgets.
+goal: Write generic methods with bounds
+goal: Choose extends or super for a wildcard
+kp: Generics are checked at compile time and erased at run time.
+kp: Producer extends, consumer super.
+kp: List<Integer> is not a List<Number>.
+qa: Why is List<Dog> not a List<Animal>? || You could add a Cat through the List<Animal> view. Use List<? extends Animal> to read.
+qa: What is type erasure? || Type arguments are removed after compilation, so you cannot do new T() or instanceof List<String>.
+ref: Generics | https://docs.oracle.com/javase/tutorial/java/generics/index.html | docs.oracle.com
+e n0 doc 0.0 1.0 List of T|source
+e n1 worker 4.0 2.6 javac|checks and casts
+e n2 doc 8.0 1.0 List|erased at run time
+e n3 note 12.0 2.6 wildcard|extends or super
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Parameter | setup | Write once, type safely
++ n0
+`<T> T first(List<T> list)` works for any element type.
+> Bounds | technique | What T can do
++ n1 n2
+f: l1
+`<T extends Comparable<? super T>>` lets you compare elements.
+> Erasure | tradeoff | Gone at run time
++ n3
+f: l2
+The JVM sees raw types; casts are inserted by the compiler.
+
+@java/collections/comparators-and-sorting
+title: Comparators and Sorting
+level: intermediate
+minutes: 30
+summary: Natural order, composed comparators, stability and what sorting costs on large data.
+goal: Build multi-key orderings safely
+goal: Explain stability and when to avoid sorting everything
+kp: Comparator.comparing(...).thenComparing(...) reads like the rule.
+kp: Object sorts are stable; equal elements keep their order.
+kp: A comparator must be consistent and transitive.
+qa: Comparable or Comparator? || Comparable is the one natural order of a type. Comparators express other orders without changing the class.
+qa: Top 10 of a million: sort or heap? || A heap of size 10 is O(n log k) and needs little memory; sorting is O(n log n).
+ref: Comparator | https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Comparator.html | docs.oracle.com
+e n0 db 0.0 1.0 items|unsorted
+e n1 worker 4.0 2.6 comparator|price then name
+e n2 db 8.0 1.0 sorted|stable
+e n3 client 12.0 2.6 page|top N
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Order | setup | Define "before"
++ n0
+A comparator returns negative, zero or positive.
+> Compose | technique | Tie-breakers
++ n1 n2
+f: l1
+Chain keys so the order is total and repeatable.
+> Cost | insight | Sort only what you need
++ n3
+f: l2
+For the top few, a heap or the database's index is cheaper.

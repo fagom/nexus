@@ -1,0 +1,127 @@
+@java/functional/lambdas
+title: Lambdas and Functional Interfaces
+level: intermediate
+minutes: 30
+summary: Passing behaviour as a value, the standard functional interfaces and what a lambda captures.
+goal: Use Function, Predicate, Supplier and Consumer
+goal: Explain effectively final capture
+kp: A lambda implements an interface with one abstract method.
+kp: Captured local variables must be effectively final.
+kp: Method references name existing behaviour.
+qa: What can a lambda capture? || Effectively final locals, parameters and any fields through this. A captured field can change; a captured local cannot.
+qa: Supplier versus value? || A Supplier delays the work until it is needed, such as building an expensive log message only when the level is enabled.
+ref: java.util.function | https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/function/package-summary.html | docs.oracle.com
+e n0 note 0.0 1.0 lambda|x -> x * 2
+e n1 service 4.0 2.6 Function|one method
+e n2 worker 8.0 1.0 caller|invokes later
+e n3 note 12.0 2.6 capture|final locals
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Behaviour | setup | Code as a value
++ n0
+A lambda is an instance of a functional interface.
+> Standard types | technique | Do not invent your own
++ n1 n2
+f: l1
+`Function<T,R>`, `Predicate<T>`, `Supplier<T>`, `Consumer<T>`.
+> Delay | insight | Run it only if needed
++ n3
+f: l2
+A supplier postpones work and can be retried or cached.
+
+@java/functional/streams
+title: The Streams API
+level: intermediate
+minutes: 35
+summary: Declarative pipelines over data, lazy evaluation and when a loop is the better tool.
+goal: Build filter, map and reduce pipelines
+goal: Explain laziness and single use
+kp: Intermediate operations are lazy; a terminal operation runs the pipeline.
+kp: A stream can be consumed once.
+kp: Avoid side effects inside pipeline stages.
+qa: What does lazy evaluation buy? || Elements flow through the whole pipeline one at a time, so findFirst can stop early and no intermediate collections are built.
+qa: map or flatMap? || map turns each element into one result; flatMap turns each into a stream and joins them.
+ref: java.util.stream | https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/stream/package-summary.html | docs.oracle.com
+e n0 db 0.0 1.0 source|orders
+e n1 worker 4.0 2.6 filter|paid
+e n2 worker 8.0 1.0 map|total
+e n3 doc 12.0 2.6 sum|terminal
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Pipeline | setup | Source, stages, result
++ n0
+Describe what you want rather than how to loop.
+> Lazy | technique | Nothing until asked
++ n1 n2
+f: l1
+Stages run only when the terminal operation pulls.
+> Limits | tradeoff | Not always clearer
++ n3
+f: l2
+Index arithmetic and early exits with state often read better as loops.
+
+@java/functional/collectors-and-parallel
+title: Collectors and Parallel Streams
+level: advanced
+minutes: 35
+summary: Grouping and partitioning results, and why parallel streams need care in a server.
+goal: Compose collectors
+goal: Decide when parallelism helps
+kp: groupingBy with a downstream collector aggregates in one pass.
+kp: toMap throws on duplicate keys unless you give a merge function.
+kp: Parallel streams share the common fork-join pool across the whole process.
+qa: When do parallel streams help? || Large, CPU-bound work over easily split sources such as arrays, with independent elements. Not for I/O or small inputs.
+qa: Why are they risky in a web service? || Every parallel stream shares one pool; a slow or blocking task in one request delays others.
+ref: Collectors | https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/stream/Collectors.html | docs.oracle.com
+e n0 db 0.0 1.0 elements|source
+e n1 worker 4.0 2.6 split|fork join
+e n2 worker 8.0 1.0 combine|partial results
+e n3 doc 12.0 2.6 map|grouped
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Collect | setup | Fold into a container
++ n0
+A collector describes how to create, add and combine.
+> Downstream | technique | Aggregate per group
++ n1 n2
+f: l1
+`groupingBy(key, counting())` counts in one pass.
+> Parallel | tradeoff | Shared pool
++ n3
+f: l2
+Splitting has a cost, and the threads are everyone's.
+
+@java/functional/optional-and-api-design
+title: Optional, Null and API Design
+level: intermediate
+minutes: 30
+summary: Representing absence honestly and designing methods that are hard to misuse.
+goal: Use Optional for return values that may be empty
+goal: Validate at boundaries and fail fast
+kp: Optional is for return types, not fields or parameters.
+kp: Return empty collections, never null.
+kp: Make invalid states impossible to express.
+qa: Why not call Optional.get() directly? || It throws when empty, which is the case Optional exists to make you handle. Use map, orElse or orElseThrow with a reason.
+qa: What is a good API smell test? || Can a caller use it wrongly while the code still compiles? If so, change types or names until that is hard.
+ref: Optional | https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Optional.html | docs.oracle.com
+e n0 client 0.0 1.0 find|by id
+e n1 db 4.0 2.6 store|maybe
+e n2 doc 8.0 1.0 Optional|empty or value
+e n3 worker 12.0 2.6 caller|must decide
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Absence | setup | Say it in the type
++ n0
+`Optional<User>` tells the caller there may be none.
+> Chain | technique | Work inside the box
++ n1 n2
+f: l1
+`map`, `filter` and `flatMap` skip cleanly when empty.
+> Boundaries | insight | Check once
++ n3
+f: l2
+Validate inputs where they enter, then trust them inside.

@@ -66,7 +66,7 @@ export function PlaygroundPage() {
       } />
       <div className="flex items-center gap-2 border-b border-border px-4 py-2">
         <div className="flex rounded-md border border-border p-0.5">
-          {langs.data?.map((l) => (
+          {langs.data?.filter((l) => l.playground).map((l) => (
             <button key={l.id} type="button" onClick={() => switchLang(l.id)}
                     className={cn("flex items-center gap-1.5 rounded px-2.5 py-1 text-xs", l.id === lang ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}>
               {runtimes.data && (runtimes.data.images[l.id] ? <span className="size-1.5 rounded-full bg-ok" /> : <span className="size-1.5 rounded-full bg-bad" title="Runtime image not downloaded" />)}
@@ -80,7 +80,7 @@ export function PlaygroundPage() {
       </div>
       {missing && <div className="border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs">{runtimes.data?.docker ? <>The {lang} runtime isn't downloaded yet. Run <code className="font-mono">./nexus runtimes</code> once.</> : "Docker isn't running. Start Docker Desktop to run code."}</div>}
       <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <div className="min-h-[360px] border-r border-border">{code !== null && <CodeEditor value={code} onChange={setCode} language={lang} onRun={go} />}</div>
+        <div className="min-h-[360px] border-r border-border">{code !== null && <CodeEditor value={code} onChange={setCode} language={langs.data?.find((l) => l.id === lang)?.monaco ?? lang} onRun={go} />}</div>
         <div className="flex min-h-0 flex-col">
           <div className="border-b border-border">
             <div className="px-3 pt-2 font-mono text-[10px] tracking-widest text-muted-foreground uppercase">stdin</div>
@@ -218,7 +218,7 @@ export function SettingsPage() {
           <SectionTitle>Code runtimes</SectionTitle>
           <p className="mb-2 text-sm">Docker: {runtimes.data?.docker ? <span className="text-ok">running</span> : <span className="text-bad">not reachable</span>}</p>
           <ul className="flex flex-col gap-1 text-sm">
-            {langs.data?.map((l) => (
+            {langs.data?.filter((l) => l.playground).map((l) => (
               <li key={l.id} className="flex items-center gap-2">{runtimes.data?.images[l.id] ? <CheckCircle2 className="size-4 text-ok" /> : <XCircle className="size-4 text-bad" />} {l.label}</li>
             ))}
           </ul>

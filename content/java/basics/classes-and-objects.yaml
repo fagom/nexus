@@ -1,0 +1,164 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: gateway
+      x: 0.0
+      y: 1.0
+      label: caller
+      sub: deposit(50)
+    n1:
+      kind: worker
+      x: 4.0
+      y: 2.6
+      label: method
+      sub: checks rules
+    n2:
+      kind: doc
+      x: 8.0
+      y: 1.0
+      label: state
+      sub: private
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: invalid
+      sub: rejected
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Classes, Objects and Encapsulation
+level: beginner
+minutes: 35
+summary: State and behaviour together, constructors that guarantee validity, and keeping internals private.
+key_points:
+- A constructor should leave the object valid or throw.
+- Keep fields private and final where possible.
+- 'static mutable state is global state: shared by every thread and every test.'
+interview:
+- q: What is encapsulation for?
+  a: Keeping the rules about an object's state in one place, so no other code can break them and the representation
+    can change freely.
+  level: advanced
+- q: When is a static method the right choice?
+  a: For a pure function or factory that needs no instance state. Not for anything you will want to replace in a
+    test.
+  level: advanced
+further_reading:
+- title: Classes and objects
+  url: https://docs.oracle.com/javase/tutorial/java/javaOO/index.html
+  source: docs.oracle.com
+goals:
+- text: Design a class that cannot be put into an invalid state
+  step: 1
+- text: Use static and instance members correctly
+  step: 2
+steps:
+- short: Object
+  chapter: setup
+  title: State with its rules
+  body:
+  - Fields hold the state; methods are the only way to change it.
+  scene:
+    entities:
+      n0:
+        kind: gateway
+        x: 0.0
+        y: 1.0
+        label: caller
+        sub: deposit(50)
+    links: {}
+    flows: []
+- short: Construct
+  chapter: technique
+  title: Valid from birth
+  body:
+  - Check arguments in the constructor and throw on bad ones.
+  scene:
+    entities:
+      n0:
+        kind: gateway
+        x: 0.0
+        y: 1.0
+        label: caller
+        sub: deposit(50)
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: method
+        sub: checks rules
+        state: new
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: state
+        sub: private
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Hide
+  chapter: insight
+  title: Small public surface
+  body:
+  - What you do not expose you can change later.
+  scene:
+    entities:
+      n0:
+        kind: gateway
+        x: 0.0
+        y: 1.0
+        label: caller
+        sub: deposit(50)
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: method
+        sub: checks rules
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: state
+        sub: private
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: invalid
+        sub: rejected
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

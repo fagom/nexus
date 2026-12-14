@@ -26,6 +26,9 @@ REVIEW_MINUTES = 15
 REVIEW_SPILL_MINUTES = 30   # how far an overdue review may push a day past its budget
 LESSON_REVIEW_DAYS = (3, 10, 30)
 TRACKS = ("system-design", "ai-system-design", "low-level-design", "coding")
+OPEN_MOCK_EVERY = 2          # weeks between mock interviews in an open-ended plan
+OPEN_MOCK_FROM_WEEK = 4      # … starting once there is something to be asked about
+OPEN_MAX_WEEKS = 520
 PROBLEM_RETRY_DAYS = (2, 7)
 
 
@@ -53,6 +56,7 @@ class Settings:
     reviews: bool = True
     fit: bool = True                                # trim by priority when the days chosen are too few
     labs: bool = False                              # put hands-on labs after their lessons
+    problems_per_week: int = 3                      # open-ended plans only
     #: Set by fit_plan while trimming; not learner input.
     review_rounds: int = 3
     problem_scale: float = 1.0
@@ -69,12 +73,13 @@ class Settings:
                         minutes={k: int(d["minutes"].get(k, 0)) for k in WEEKDAYS},
                         tracks=list(d.get("tracks") or TRACKS),
                         skip_modules=list(d.get("skip_modules") or []), skim_modules=list(d.get("skim_modules") or []),
-                        reviews=bool(d.get("reviews", True)), fit=bool(d.get("fit", True)), labs=bool(d.get("labs", False)))
+                        reviews=bool(d.get("reviews", True)), fit=bool(d.get("fit", True)), labs=bool(d.get("labs", False)),
+                        problems_per_week=int(d.get("problems_per_week", 3)))
 
     def to_json(self) -> dict:
         return {"start": self.start.isoformat(), "weeks": self.weeks, "minutes": self.minutes, "tracks": self.tracks,
                 "skip_modules": self.skip_modules, "skim_modules": self.skim_modules, "reviews": self.reviews,
-                "fit": self.fit, "labs": self.labs}
+                "fit": self.fit, "labs": self.labs, "problems_per_week": self.problems_per_week}
 
 
 @dataclass
@@ -142,15 +147,23 @@ def _track_of(module_id: str) -> str:
     return "coding" if track == "dsa" else track
 
 
-def _with_python(template: dict, cat: Catalog, s: Settings) -> list[list[str]]:
-    """Each phase's modules. Templates don't list the Python track, so when it is chosen its modules are
-    spread over the phases in teaching order, each at the front of its phase."""
+# Tracks no template lists. When one is chosen, its modules are spread over the template's phases.
+LANGUAGE_TRACKS = ("python", "java")
+
+
+def _with_languages(template: dict, cat: Catalog, s: Settings) -> list[list[str]]:
+    """Each phase's modules. Each chosen language track is spread over the phases in teaching order,
+    at the front of its phase."""
     per_phase = [list(ph.get("modules", [])) for ph in template["phases"]]
-    if "python" in s.tracks:
-        python = [m for m in cat.modules if m.startswith("python/") and not any(m in p for p in per_phase)]
-        for i, mods in enumerate(per_phase):
-            mods[:0] = python[i * len(python) // len(per_phase): (i + 1) * len(python) // len(per_phase)]
-    return per_phase
+    listed = {m for mods in per_phase for m in mods}
+    spread: list[list[str]] = [[] for _ in per_phase]
+    for track in LANGUAGE_TRACKS:
+        if track not in s.tracks:
+            continue
+        chosen = [m for m in cat.modules if m.startswith(f"{track}/") and m not in listed]
+        for i, mods in enumerate(spread):
+            mods += chosen[i * len(chosen) // len(per_phase): (i + 1) * len(chosen) // len(per_phase)]
+    return [extra + mods for extra, mods in zip(spread, per_phase)]
 
 
 def phase_work(template: dict, cat: Catalog, s: Settings, done: set[str]) -> list[tuple[int, int, int, list[Work], list[Work], list[Work]]]:
@@ -158,7 +171,7 @@ def phase_work(template: dict, cat: Catalog, s: Settings, done: set[str]) -> lis
     used_problems: set[str] = set()
     out = []
     rotation, mock_cursor = _mock_rotation(list(cat.interviews), cat, s.tracks, done), 0
-    modules = _with_python(template, cat, s)
+    modules = _with_languages(template, cat, s)
     for idx, ph, w0, w1 in _phase_weeks(template):
         lessons: list[Work] = []
 
@@ -371,6 +384,133 @@ def generate(template: dict, cat: Catalog, s: Settings, *, done: set[str] | None
     return Plan(items, overflow, budget, sum(i.minutes for i in items))
 
 
+# ----------------------------------------------------------- open-ended ---
+
+
+def _open_concepts(cat: Catalog, s: Settings, done: set[str]) -> list[Work]:
+    """Every chosen lesson (and lab) still to do. Each track keeps its teaching order, and the tracks
+    are merged in proportion to their size, so they advance together and finish together."""
+    per_track: dict[str, list[Work]] = {}
+    for mid, lessons in cat.modules.items():
+        track = _track_of(mid)
+        if mid in s.skip_modules or track not in s.tracks:
+            continue
+        queue = per_track.setdefault(track, [])
+
+        def add_lab(key: str) -> None:
+            if s.labs and key in cat.labs and f"lab:{key}" not in done:
+                title, minutes = cat.labs[key]
+                queue.append(Work("lab", key, f"Lab: {title}", minutes, 1, {"module": mid}))
+
+        skim = mid in s.skim_modules
+        for lid, title, minutes in lessons:
+            if f"lesson:{lid}" not in done:
+                queue.append(Work("lesson", lid, title, max(5, minutes // 2) if skim else minutes, 1,
+                                  {"module": mid, "skim": skim}))
+            add_lab(lid)
+        add_lab(f"{mid}/_project")
+
+    ranked: list[tuple[float, int, int, Work]] = []
+    for t, queue in enumerate(per_track.values()):
+        total, before = sum(w.minutes for w in queue) or 1, 0
+        for n, w in enumerate(queue):
+            ranked.append((before / total, t, n, w))
+            before += w.minutes
+    return [w for *_, w in sorted(ranked, key=lambda r: r[:3])]
+
+
+def _open_problems(cat: Catalog, s: Settings, done: set[str]) -> list[Work]:
+    """The curated lists first, then everything else from easy to hard."""
+    if "coding" not in s.tracks or not s.problems_per_week:
+        return []
+    rank = {"easy": 0, "medium": 1, "hard": 2}
+    pool = [slug for slugs in cat.lists.values() for slug in slugs]
+    pool += sorted(cat.problems, key=lambda slug: rank[cat.problems[slug][1]])
+    out: list[Work] = []
+    for slug in dict.fromkeys(pool):
+        if slug in cat.problems and f"problem:{slug}" not in done:
+            title, diff, _ = cat.problems[slug]
+            out.append(Work("problem", slug, title, PROBLEM_MINUTES[diff], 1, {"difficulty": diff}))
+    return out
+
+
+def generate_open(cat: Catalog, s: Settings, *, done: set[str] | None = None, from_day: dt.date | None = None,
+                  extra: list[tuple[dt.date, Work]] | None = None) -> Plan:
+    """A plan with no end date: week after week until every chosen lesson has been scheduled.
+
+    Nothing is trimmed. Coding problems run alongside at a fixed weekly number while lessons remain,
+    and a mock interview comes every other week. The last item's day is the projected finish."""
+    done = done or set()
+    first = max(s.start, from_day or s.start)
+    lessons, problems = deque(_open_concepts(cat, s, done)), deque(_open_problems(cat, s, done))
+    mocks = _mock_rotation(list(cat.interviews), cat, s.tracks, done)
+    reviews: list[tuple[dt.date, Work]] = list(extra or [])
+    items: list[Item] = []
+    used: dict[dt.date, int] = {}
+    pos: dict[dt.date, int] = {}
+    budget = 0
+
+    def cap(d: dt.date) -> int:
+        return s.minutes.get(WEEKDAYS[d.weekday()], 0)
+
+    def fits(d: dt.date, w: Work) -> bool:
+        # An item longer than the whole day takes an otherwise empty day.
+        return cap(d) - used.get(d, 0) >= w.minutes or (not used.get(d) and w.minutes > cap(d))
+
+    def put(d: dt.date, w: Work) -> None:
+        used[d] = used.get(d, 0) + w.minutes
+        pos[d] = pos.get(d, 0) + 1
+        items.append(Item(d, w.kind, w.ref_id, w.title, w.minutes, w.phase, pos[d], dict(w.meta)))
+
+    def put_lesson(d: dt.date) -> None:
+        w = lessons.popleft()
+        put(d, w)
+        if w.kind == "lesson" and s.reviews:
+            for k, gap in enumerate(LESSON_REVIEW_DAYS, start=1):
+                reviews.append((d + dt.timedelta(days=gap),
+                                Work("review", w.ref_id, f"Review: {w.title}", REVIEW_MINUTES, 1, {"round": k})))
+
+    mock_no = 0
+    for week in range((first - s.start).days // 7, OPEN_MAX_WEEKS):
+        if not lessons and not reviews:
+            break
+        monday = s.start + dt.timedelta(weeks=week)
+        days = [d for d in (monday + dt.timedelta(days=k) for k in range(7)) if d >= first and cap(d) > 0]
+        if not days:
+            continue
+        studying = bool(lessons)
+        if studying:
+            budget += sum(cap(d) for d in days)
+        if studying and mocks and week + 1 >= OPEN_MOCK_FROM_WEEK and (week + 1) % OPEN_MOCK_EVERY == 0:
+            pid = mocks[mock_no % len(mocks)]
+            put(max(days, key=cap), Work("mock", pid, "Mock interview: " + cat.interviews[pid], MOCK_MINUTES, 1))
+            mock_no += 1
+        placed = solved = 0
+        for k, d in enumerate(days):
+            for r in [r for r in reviews if r[0] <= d]:
+                overdue = r[0] < d - dt.timedelta(days=3)
+                if fits(d, r[1]) or (overdue and cap(d) - used.get(d, 0) + REVIEW_SPILL_MINUTES >= r[1].minutes):
+                    put(d, r[1])
+                    reviews.remove(r)
+            due = round(s.problems_per_week * (k + 1) / len(days)) if studying else 0
+            while problems and solved < due and fits(d, problems[0]):
+                put(d, problems.popleft())
+                solved += 1
+            while lessons and fits(d, lessons[0]):
+                put_lesson(d)
+                placed += 1
+        # Reviews and problems must never starve the lessons: at least one a week.
+        if lessons and not placed:
+            put_lesson(max(days, key=lambda d: cap(d) - used.get(d, 0)))
+        if studying:
+            pos[days[-1]] = pos.get(days[-1], 0) + 1
+            items.append(Item(days[-1], "milestone", f"week-{week + 1}", f"Week {week + 1} checkpoint", 0, 1,
+                              pos[days[-1]], {"week": week + 1}))
+
+    items.sort(key=lambda i: (i.day, i.position))
+    return Plan(items, list(lessons), budget, sum(i.minutes for i in items))
+
+
 # --------------------------------------------------------------- fitting ---
 
 
@@ -416,7 +556,7 @@ def _ladder(template: dict, cat: Catalog, s: Settings):
     for scale in (0.66, 0.4):
         cur = replace(cur, mock_scale=scale)
         yield cur
-    used = {m for mods in _with_python(template, cat, s) for m in mods}
+    used = {m for mods in _with_languages(template, cat, s) for m in mods}
     optional = [m for m in template.get("optional", [])
                 if m in used and m not in s.skip_modules and _track_of(m) in s.tracks]
     for m in optional:

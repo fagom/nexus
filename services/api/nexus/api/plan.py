@@ -12,14 +12,14 @@ from sqlalchemy import Connection, text
 
 from nexus.api.deps import engine, j, row, rows, uid
 from nexus.planner import (LESSON_REVIEW_DAYS, PROBLEM_RETRY_DAYS, REVIEW_MINUTES, TRACKS, WEEKDAYS, Catalog, Settings,
-                           Work, fit_plan, to_ics)
+                           Work, fit_plan, generate_open, to_ics)
 
 router = APIRouter()
 
 
 def catalog(c: Connection) -> Catalog:
     mods: dict[str, list] = {}
-    # Module order matters: tracks that no template lists (Python) are scheduled in this order.
+    # Module order matters: tracks that no template lists (Python, Java) are scheduled in this order.
     for l in rows(c, "select l.id, l.module_id, l.title, l.minutes from lessons l join modules m on m.id = l.module_id "
                      "order by m.track_id, m.sort, l.sort"):
         mods.setdefault(l["module_id"], []).append((l["id"], l["title"], l["minutes"]))
@@ -40,9 +40,10 @@ def _template(c: Connection, tid: str) -> dict:
 
 class SettingsBody(BaseModel):
     start: dt.date
-    weeks: int = Field(ge=1, le=104)
+    weeks: int = Field(26, ge=1, le=104)          # ignored by open-ended plans
+    problems_per_week: int = Field(3, ge=0, le=14)  # open-ended plans only
     minutes: dict[str, int]
-    tracks: list[Literal["system-design", "ai-system-design", "low-level-design", "coding", "python"]] = list(TRACKS)
+    tracks: list[Literal["system-design", "ai-system-design", "low-level-design", "coding", "python", "java"]] = list(TRACKS)
     skip_modules: list[str] = []
     skim_modules: list[str] = []
     reviews: bool = True
@@ -59,7 +60,7 @@ class SettingsBody(BaseModel):
 
 
 class PlanBody(BaseModel):
-    template_id: str
+    template_id: str | None = None                # none: an open-ended plan with no end date
     title: str | None = None
     settings: SettingsBody
 
@@ -88,10 +89,14 @@ def _weekly(items) -> list[dict]:
 def preview(body: PlanBody, request: Request):
     s = body.settings.settings()
     with engine(request).connect() as c:
-        t = _template(c, body.template_id)
-        plan = fit_plan(t["body"], catalog(c), s)
+        if body.template_id is None:
+            plan = generate_open(catalog(c), s, done=_done_keys(c, uid(request), None))
+            end = plan.items[-1].day if plan.items else s.start
+        else:
+            plan = fit_plan(_template(c, body.template_id)["body"], catalog(c), s)
+            end = s.end
     return {"summary": plan.summary(), "weeks": _weekly(plan.items),
-            "overflow": [w.__dict__ for w in plan.overflow[:50]], "end": s.end.isoformat()}
+            "overflow": [w.__dict__ for w in plan.overflow[:50]], "end": end.isoformat()}
 
 
 def _insert_items(c: Connection, plan_id: str, items) -> None:
@@ -126,14 +131,21 @@ def create(body: PlanBody, request: Request):
     s = body.settings.settings()
     u = uid(request)
     with engine(request).begin() as c:
-        t = _template(c, body.template_id)
-        plan = fit_plan(t["body"], catalog(c), s, done=_done_keys(c, u, None))
+        if body.template_id is None:
+            tid, title, end = None, "My plan", None
+            plan = generate_open(catalog(c), s, done=_done_keys(c, u, None))
+            if not plan.items:
+                raise HTTPException(422, "Nothing left to schedule in the tracks you picked")
+        else:
+            t = _template(c, body.template_id)
+            tid, title, end = t["id"], t["title"], s.end
+            plan = fit_plan(t["body"], catalog(c), s, done=_done_keys(c, u, None))
         c.execute(text("update study_plans set active = false, updated_at = now() "
                        "where user_id = cast(:u as uuid) and active"), {"u": u})
         pid = c.execute(text(
             "insert into study_plans (user_id, template_id, title, start_date, end_date, settings) "
             "values (cast(:u as uuid), :t, :ti, :s, :e, cast(:st as jsonb)) returning id"),
-            {"u": u, "t": t["id"], "ti": body.title or t["title"], "s": s.start, "e": s.end,
+            {"u": u, "t": tid, "ti": body.title or title, "s": s.start, "e": end,
              "st": j(s.to_json() | {"phase_weeks": plan.phase_weeks})}).scalar_one()
         _insert_items(c, str(pid), plan.items)
     return {"id": str(pid), "summary": plan.summary()}
@@ -141,7 +153,7 @@ def create(body: PlanBody, request: Request):
 
 def _active(c: Connection, u: str) -> dict | None:
     return row(c, "select p.*, t.title as template_title, t.body as template from study_plans p "
-                  "join plan_templates t on t.id = p.template_id where p.user_id = cast(:u as uuid) and p.active", u=u)
+                  "left join plan_templates t on t.id = p.template_id where p.user_id = cast(:u as uuid) and p.active", u=u)
 
 
 @router.get("/plan")
@@ -165,7 +177,9 @@ def active(request: Request):
                    sum(minutes) filter (where kind <> 'milestone') as planned,
                    coalesce(sum(minutes) filter (where status = 'done'), 0) as done
             from plan_items where plan_id = :p group by 1 order by 1""", p=p["id"])
-    tmpl = p.pop("template")
+        rows_end = row(c, "select max(day) as d from plan_items where plan_id = :p", p=p["id"])["d"]
+    tmpl = p.pop("template") or {"phases": []}
+    open_ended = p["template_id"] is None
     for ph, n in zip(tmpl["phases"], p["settings"].get("phase_weeks") or []):
         ph["weeks"] = n  # phases may have been resized to fit
     weeks_in = max(0, (today - p["start_date"]).days // 7)
@@ -176,8 +190,10 @@ def active(request: Request):
                      "week_to": acc + ph["weeks"]}
             break
         acc += ph["weeks"]
+    total_weeks = max(1, (rows_end - p["start_date"]).days // 7 + 1) if rows_end else 1
     return {**p, "stats": stats, "burn": burn, "phase": phase, "phases": tmpl["phases"],
-            "week": min(weeks_in + 1, tmpl["weeks"])}
+            "open": open_ended, "projected_end": rows_end if open_ended else p["end_date"],
+            "week": min(weeks_in + 1, total_weeks if open_ended else tmpl["weeks"])}
 
 
 @router.get("/plan/items")
@@ -224,6 +240,10 @@ def rebalance(request: Request):
             raise HTTPException(404, "No active plan")
         s = Settings.from_json(p["settings"])
         done = _done_keys(c, u, str(p["id"]))
+        if p["template_id"] is None:  # "skip" sticks: an open-ended plan would otherwise bring it back
+            done |= {f"{r['kind']}:{r['ref_id']}" for r in rows(
+                c, "select kind, ref_id from plan_items where plan_id = cast(:p as uuid) and status = 'skipped'",
+                p=str(p["id"]))}
         extra: list[tuple[dt.date, Work]] = []
         # Spaced reviews for lessons already completed.
         reviewed = {r["ref_id"]: r["n"] for r in rows(
@@ -259,7 +279,10 @@ def rebalance(request: Request):
                                                              25, 0, {"remedial": True})))
         c.execute(text("delete from plan_items where plan_id = :p and status <> 'done' "
                        "and (day >= :d or status = 'todo')"), {"p": p["id"], "d": today})
-        plan = fit_plan(p["template"], catalog(c), s, done=done, from_day=today, extra=extra)
+        if p["template_id"] is None:
+            plan = generate_open(catalog(c), s, done=done, from_day=today, extra=extra)
+        else:
+            plan = fit_plan(p["template"], catalog(c), s, done=done, from_day=today, extra=extra)
         _insert_items(c, str(p["id"]), plan.items)
         c.execute(text("update study_plans set updated_at = now(), settings = cast(:st as jsonb) where id = :p"),
                   {"p": p["id"], "st": j(s.to_json() | {"phase_weeks": plan.phase_weeks})})

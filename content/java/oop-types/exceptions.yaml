@@ -1,0 +1,163 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: worker
+      x: 0.0
+      y: 1.0
+      label: call
+      sub: fails
+    n1:
+      kind: note
+      x: 4.0
+      y: 2.6
+      label: exception
+      sub: with cause
+    n2:
+      kind: service
+      x: 8.0
+      y: 1.0
+      label: boundary
+      sub: handles once
+    n3:
+      kind: client
+      x: 12.0
+      y: 2.6
+      label: response
+      sub: clear error
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Exceptions and Resource Safety
+level: intermediate
+minutes: 35
+summary: Checked and unchecked exceptions, try-with-resources and error handling that helps the person on call.
+key_points:
+- try-with-resources closes in reverse order, even when the body throws.
+- Catch only what you can act on; add context when you rethrow.
+- Log once, at the boundary that handles the error.
+interview:
+- q: Checked or unchecked?
+  a: Checked forces callers to deal with a recoverable condition at compile time. Unchecked suits programming errors
+    and failures handled centrally. Most modern frameworks prefer unchecked.
+  level: advanced
+- q: What happens to an exception thrown while closing?
+  a: In try-with-resources it is added as a suppressed exception to the original one, which is kept.
+  level: advanced
+further_reading:
+- title: The try-with-resources statement
+  url: https://docs.oracle.com/javase/tutorial/essential/exceptions/tryResourceClose.html
+  source: docs.oracle.com
+goals:
+- text: Choose what to catch, wrap or let through
+  step: 1
+- text: Never lose a cause or leak a resource
+  step: 2
+steps:
+- short: Throw
+  chapter: setup
+  title: Fail where it happens
+  body:
+  - The exception carries a message, a type and the stack.
+  scene:
+    entities:
+      n0:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: call
+        sub: fails
+    links: {}
+    flows: []
+- short: Wrap
+  chapter: technique
+  title: Add context
+  body:
+  - Translate low-level errors into your domain's, keeping the cause.
+  scene:
+    entities:
+      n0:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: call
+        sub: fails
+      n1:
+        kind: note
+        x: 4.0
+        y: 2.6
+        label: exception
+        sub: with cause
+        state: new
+      n2:
+        kind: service
+        x: 8.0
+        y: 1.0
+        label: boundary
+        sub: handles once
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Handle
+  chapter: insight
+  title: One place
+  body:
+  - A boundary logs it once and turns it into a response.
+  scene:
+    entities:
+      n0:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: call
+        sub: fails
+      n1:
+        kind: note
+        x: 4.0
+        y: 2.6
+        label: exception
+        sub: with cause
+      n2:
+        kind: service
+        x: 8.0
+        y: 1.0
+        label: boundary
+        sub: handles once
+      n3:
+        kind: client
+        x: 12.0
+        y: 2.6
+        label: response
+        sub: clear error
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

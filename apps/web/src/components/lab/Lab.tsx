@@ -68,7 +68,7 @@ function Cell({ lab, index, item, step, value, onChange, payload }: {
   const [hints, setHints] = useState(0);
   const [solution, setSolution] = useState<string | null>(null);
   const task = item.type === "task" ? item : null;
-  const usesModel = value.includes("nexus_lab.model");
+  const usesModel = lab.language === "python" && value.includes("nexus_lab.model");
   const active = last === "run" ? run : check;
   const busy = run.isPending || check.isPending;
   const go = (live = false) => { setLast("run"); run.mutate({ item: index, code: payload(), live }); };
@@ -87,7 +87,7 @@ function Cell({ lab, index, item, step, value, onChange, payload }: {
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/40 px-3 py-1.5">
-        <span className="font-mono text-[11px] text-muted-foreground">{task ? "your code" : "python"}</span>
+        <span className="font-mono text-[11px] text-muted-foreground">{task ? "your code" : lab.language}</span>
         <div className="flex-1" />
         <Button size="sm" variant="ghost" title="Reset code" onClick={() => { onChange(original(item)); run.reset(); check.reset(); }}><RotateCcw className="size-3.5" /></Button>
         {usesModel && (
@@ -106,7 +106,7 @@ function Cell({ lab, index, item, step, value, onChange, payload }: {
         )}
       </div>
       <div style={{ height: lines * 19 + 20 }}>
-        <CodeEditor value={value} onChange={onChange} language="python" onRun={() => go(false)} />
+        <CodeEditor value={value} onChange={onChange} language={lab.language} onRun={() => go(false)} />
       </div>
       {(active.data || active.error || active.isPending) && <Result data={active.data} error={active.error} pending={active.isPending} />}
       {task && (

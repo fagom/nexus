@@ -1,0 +1,165 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: service
+      x: 0.0
+      y: 1.0
+      label: method
+      sub: begin
+    n1:
+      kind: db
+      x: 4.0
+      y: 2.6
+      label: debit
+      sub: row lock
+    n2:
+      kind: db
+      x: 8.0
+      y: 1.0
+      label: credit
+      sub: same tx
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: commit
+      sub: or roll back
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: JDBC and Transactions
+level: advanced
+minutes: 45
+summary: Queries, connection pools, transaction boundaries and the isolation anomalies behind lost updates.
+key_points:
+- A transaction is all or nothing.
+- Always use parameters, never string concatenation.
+- '@Transactional works through a proxy: self-calls bypass it.'
+interview:
+- q: Which exceptions roll back by default?
+  a: Unchecked exceptions and errors; checked exceptions do not unless configured.
+  level: advanced
+- q: How do you stop two requests overselling stock?
+  a: A conditional update (set stock = stock - 1 where stock > 0), a row lock, or a version column.
+  level: advanced
+further_reading:
+- title: Using @Transactional
+  url: https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/annotations.html
+  source: docs.spring.io
+- title: 'HikariCP: About Pool Sizing'
+  url: https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing
+  source: github.com
+goals:
+- text: Put a transaction around a unit of work
+  step: 1
+- text: Prevent lost updates
+  step: 2
+steps:
+- short: Boundary
+  chapter: setup
+  title: One unit of work
+  body:
+  - Everything inside commits together.
+  scene:
+    entities:
+      n0:
+        kind: service
+        x: 0.0
+        y: 1.0
+        label: method
+        sub: begin
+    links: {}
+    flows: []
+- short: Proxy
+  chapter: tradeoff
+  title: Outside calls only
+  body:
+  - A method calling its own annotated method gets no transaction.
+  scene:
+    entities:
+      n0:
+        kind: service
+        x: 0.0
+        y: 1.0
+        label: method
+        sub: begin
+      n1:
+        kind: db
+        x: 4.0
+        y: 2.6
+        label: debit
+        sub: row lock
+        state: new
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: credit
+        sub: same tx
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Concurrency
+  chapter: insight
+  title: Check in the write
+  body:
+  - A condition in the `UPDATE` makes the check and the change atomic.
+  scene:
+    entities:
+      n0:
+        kind: service
+        x: 0.0
+        y: 1.0
+        label: method
+        sub: begin
+      n1:
+        kind: db
+        x: 4.0
+        y: 2.6
+        label: debit
+        sub: row lock
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: credit
+        sub: same tx
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: commit
+        sub: or roll back
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

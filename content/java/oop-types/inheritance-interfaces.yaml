@@ -1,0 +1,164 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: client
+      x: 0.0
+      y: 1.0
+      label: caller
+      sub: uses Sender
+    n1:
+      kind: service
+      x: 4.0
+      y: 2.6
+      label: Sender
+      sub: interface
+    n2:
+      kind: worker
+      x: 8.0
+      y: 1.0
+      label: EmailSender
+      sub: implements
+    n3:
+      kind: worker
+      x: 12.0
+      y: 2.6
+      label: RetryingSender
+      sub: wraps it
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Interfaces, Inheritance and Composition
+level: beginner
+minutes: 35
+summary: Depending on contracts rather than classes, and why composition usually beats extending.
+key_points:
+- An interface is a contract; a class can implement many but extend only one class.
+- Extending a class depends on its internals; composing one depends on its public behaviour.
+- Overridden methods are chosen by the object's run-time type.
+interview:
+- q: Why prefer composition over inheritance?
+  a: A subclass depends on how the parent calls itself, which can change. A wrapper uses only the public contract
+    and can be combined freely.
+  level: advanced
+- q: Abstract class or interface?
+  a: Interface for a capability many unrelated classes can have. Abstract class to share state and a fixed skeleton
+    among closely related ones.
+  level: advanced
+further_reading:
+- title: Interfaces and inheritance
+  url: https://docs.oracle.com/javase/tutorial/java/IandI/index.html
+  source: docs.oracle.com
+goals:
+- text: Design against interfaces so implementations can be swapped
+  step: 1
+- text: Recognise when inheritance couples too tightly
+  step: 2
+steps:
+- short: Contract
+  chapter: setup
+  title: Code to the interface
+  body:
+  - The caller knows only what a `Sender` can do.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: caller
+        sub: uses Sender
+    links: {}
+    flows: []
+- short: Implement
+  chapter: technique
+  title: Many implementations
+  body:
+  - Email, SMS and a fake for tests all satisfy the same contract.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: caller
+        sub: uses Sender
+      n1:
+        kind: service
+        x: 4.0
+        y: 2.6
+        label: Sender
+        sub: interface
+        state: new
+      n2:
+        kind: worker
+        x: 8.0
+        y: 1.0
+        label: EmailSender
+        sub: implements
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Compose
+  chapter: insight
+  title: Add behaviour by wrapping
+  body:
+  - A retrying sender holds another sender. No subclass per combination.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: caller
+        sub: uses Sender
+      n1:
+        kind: service
+        x: 4.0
+        y: 2.6
+        label: Sender
+        sub: interface
+      n2:
+        kind: worker
+        x: 8.0
+        y: 1.0
+        label: EmailSender
+        sub: implements
+      n3:
+        kind: worker
+        x: 12.0
+        y: 2.6
+        label: RetryingSender
+        sub: wraps it
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

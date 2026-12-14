@@ -14,8 +14,6 @@ from nexus.runner import MAX_LAB_OUTPUT, RunnerError
 
 router = APIRouter()
 
-LANGUAGE = "python-ds"
-
 
 @router.get("/labs")
 def lab_list(request: Request):
@@ -49,14 +47,15 @@ async def _execute(request: Request, lab: dict, body: RunBody, check: bool) -> d
         raise HTTPException(400, "That is more code than a lab can run (48 KB).")
     items = lab["body"]["items"]
     try:
-        blocks = labs.blocks_until(lab["body"], body.item, body.code)
         bridge = None
         if body.live:
+            if lab["body"].get("language", "python") != "python":
+                raise labs.LabError("only Python labs can use a real model")
             bridge = live.Bridge(current(engine(request)))
-        expect = items[body.item].get("check") if check else None
-        source = labs.program(blocks, mode="live" if body.live else "sim", trace=tracing.enabled(), check=expect)
+        runtime, source = labs.request(lab["body"], body.item, body.code, check=check,
+                                       mode="live" if body.live else "sim", trace=tracing.enabled())
         res = await request.app.state.runner.run(
-            LANGUAGE, source, max_output=MAX_LAB_OUTPUT, bridge=bridge,
+            runtime, source, max_output=MAX_LAB_OUTPUT, bridge=bridge,
             timeout_s=live.TIMEOUT_S if body.live else None)
     except (labs.LabError, RunnerError) as e:
         raise HTTPException(400, str(e)) from e
@@ -84,7 +83,7 @@ def lab_detail(lab_id: str, request: Request):
         items.append(public)
     cfg = current(engine(request))
     return {"id": lab["id"], "title": lab["title"], "minutes": lab["minutes"], "lesson_id": lab["lesson_id"],
-            "module_id": lab["module_id"], "items": items,
+            "module_id": lab["module_id"], "language": lab["body"].get("language", "python"), "items": items,
             "live": {"ready": live.ready(cfg), "provider": cfg.provider, "model": cfg.model,
                      "max_calls": live.MAX_CALLS},
             "tracing": tracing.public_url()}

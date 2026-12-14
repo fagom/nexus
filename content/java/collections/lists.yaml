@@ -1,0 +1,162 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: db
+      x: 0.0
+      y: 1.0
+      label: array
+      sub: capacity 10
+    n1:
+      kind: worker
+      x: 4.0
+      y: 2.6
+      label: add
+      sub: no room
+    n2:
+      kind: db
+      x: 8.0
+      y: 1.0
+      label: bigger array
+      sub: copy 1.5x
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: amortised
+      sub: O(1)
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: ArrayList, LinkedList and Iteration
+level: beginner
+minutes: 30
+summary: How the everyday list works inside, what each operation costs and how iteration fails.
+key_points:
+- 'ArrayList is a growable array: O(1) get, amortised O(1) add at the end.'
+- Inserting or removing near the front shifts everything after it.
+- LinkedList is rarely the right choice; ArrayDeque is better for queues.
+interview:
+- q: Why is LinkedList slow in practice even for middle insertion?
+  a: Reaching the position is a linear walk over scattered nodes, which costs more than shifting a contiguous array.
+  level: advanced
+- q: What is a ConcurrentModificationException?
+  a: A fail-fast iterator noticed the collection changed underneath it. It can happen in a single thread.
+  level: advanced
+further_reading:
+- title: ArrayList
+  url: https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/ArrayList.html
+  source: docs.oracle.com
+goals:
+- text: State the cost of list operations
+  step: 1
+- text: Modify a collection safely while iterating
+  step: 2
+steps:
+- short: Store
+  chapter: setup
+  title: An array with a count
+  body:
+  - Elements sit in a backing array larger than the size.
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: array
+        sub: capacity 10
+    links: {}
+    flows: []
+- short: Grow
+  chapter: technique
+  title: Copy to a bigger one
+  body:
+  - When full, the array grows by about half and copies.
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: array
+        sub: capacity 10
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: add
+        sub: no room
+        state: new
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: bigger array
+        sub: copy 1.5x
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Cost
+  chapter: insight
+  title: Cheap on average
+  body:
+  - Occasional copies spread over many appends.
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: array
+        sub: capacity 10
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: add
+        sub: no room
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: bigger array
+        sub: copy 1.5x
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: amortised
+        sub: O(1)
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

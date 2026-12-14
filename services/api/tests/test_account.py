@@ -126,3 +126,22 @@ def test_the_plan_catalog_keeps_modules_in_teaching_order(test_engine, content):
     with test_engine.connect() as c:
         modules = [m for m in catalog(c).modules if m.startswith("python/")]
     assert modules == [f"python/{m.slug}" for t in content.tracks if t.id == "python" for m in t.modules]
+
+
+def test_an_open_plan_has_no_end_date_and_rebalances(app_client):
+    setup(app_client)
+    body = {"settings": {"start": "2027-01-04", "minutes": {"sat": 120, "sun": 120}, "tracks": ["python"],
+                         "problems_per_week": 0}}
+    preview = app_client.post("/api/plan/preview", json=body).json()
+    assert preview["summary"]["fits"] and preview["end"] > "2027-01-04"
+    assert app_client.post("/api/plan", json=body).status_code == 200
+    plan = app_client.get("/api/plan").json()
+    assert plan["open"] and plan["end_date"] is None and plan["projected_end"] == preview["end"]
+    assert plan["phase"] is None and plan["phases"] == []
+
+    first = app_client.get("/api/plan/items?start=2027-01-04&end=2027-01-11").json()
+    skipped = next(i for i in first if i["kind"] == "lesson")
+    assert app_client.patch(f"/api/plan/items/{skipped['id']}", json={"status": "skipped"}).status_code == 200
+    assert app_client.post("/api/plan/rebalance").status_code == 200
+    later = app_client.get("/api/plan/items?start=2027-01-04&end=2029-01-01").json()
+    assert [i["ref_id"] for i in later if i["kind"] == "lesson" and i["status"] == "todo"].count(skipped["ref_id"]) == 0

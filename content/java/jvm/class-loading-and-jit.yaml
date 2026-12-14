@@ -1,0 +1,163 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: doc
+      x: 0.0
+      y: 1.0
+      label: class file
+      sub: on classpath
+    n1:
+      kind: worker
+      x: 4.0
+      y: 2.6
+      label: loader
+      sub: find and verify
+    n2:
+      kind: server
+      x: 8.0
+      y: 1.0
+      label: interpreter
+      sub: profile
+    n3:
+      kind: worker
+      x: 12.0
+      y: 2.6
+      label: JIT
+      sub: optimise
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Class Loading and JIT Compilation
+level: advanced
+minutes: 35
+summary: How code is found, verified, initialised and then optimised while it runs.
+key_points:
+- A class is loaded and initialised when first used.
+- The JIT compiles hot methods using observed types and branches, and can deoptimise.
+- Measure with a benchmark harness; naive timing misleads.
+interview:
+- q: Why does the first request take longer?
+  a: Classes are loading and code is interpreted until it is hot enough to compile.
+  level: advanced
+- q: What is deoptimisation?
+  a: When an assumption the compiled code relied on stops being true, the JVM returns to the interpreter and compiles
+    again.
+  level: advanced
+further_reading:
+- title: JVM specification, loading and linking
+  url: https://docs.oracle.com/javase/specs/jvms/se21/html/jvms-5.html
+  source: docs.oracle.com
+goals:
+- text: Explain class initialisation order
+  step: 1
+- text: Read a benchmark with warm-up in mind
+  step: 2
+steps:
+- short: Load
+  chapter: setup
+  title: On first use
+  body:
+  - The class loader finds bytes and the verifier checks them.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: class file
+        sub: on classpath
+    links: {}
+    flows: []
+- short: Profile
+  chapter: technique
+  title: Watch what happens
+  body:
+  - Invocation and branch counts guide compilation.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: class file
+        sub: on classpath
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: loader
+        sub: find and verify
+        state: new
+      n2:
+        kind: server
+        x: 8.0
+        y: 1.0
+        label: interpreter
+        sub: profile
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Optimise
+  chapter: insight
+  title: Speculate
+  body:
+  - Inline the common case, with a guard for the rest.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: class file
+        sub: on classpath
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: loader
+        sub: find and verify
+      n2:
+        kind: server
+        x: 8.0
+        y: 1.0
+        label: interpreter
+        sub: profile
+      n3:
+        kind: worker
+        x: 12.0
+        y: 2.6
+        label: JIT
+        sub: optimise
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

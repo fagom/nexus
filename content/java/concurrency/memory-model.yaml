@@ -1,0 +1,163 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: worker
+      x: 0.0
+      y: 1.0
+      label: writer
+      sub: data then flag
+    n1:
+      kind: note
+      x: 4.0
+      y: 2.6
+      label: volatile
+      sub: barrier
+    n2:
+      kind: worker
+      x: 8.0
+      y: 1.0
+      label: reader
+      sub: sees flag
+    n3:
+      kind: db
+      x: 12.0
+      y: 2.6
+      label: data
+      sub: visible
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: The Java Memory Model
+level: advanced
+minutes: 40
+summary: Why one thread may not see another's write, and the happens-before rules that fix it.
+key_points:
+- Without synchronisation there is no guarantee another thread sees a write, or sees writes in order.
+- volatile gives visibility and ordering, not atomic read-modify-write.
+- Unlocking happens-before the next lock of the same monitor.
+interview:
+- q: Why is count++ unsafe even on a volatile?
+  a: It is three steps — read, add, write — and two threads can interleave them.
+  level: advanced
+- q: What does happens-before mean?
+  a: If A happens-before B, everything A wrote is visible to B. Locks, volatile writes, thread start and join create
+    these edges.
+  level: advanced
+further_reading:
+- title: JLS chapter 17, memory model
+  url: https://docs.oracle.com/javase/specs/jls/se21/html/jls-17.html
+  source: docs.oracle.com
+goals:
+- text: Recognise visibility and atomicity bugs
+  step: 1
+- text: Use volatile, final and synchronized correctly
+  step: 2
+steps:
+- short: Problem
+  chapter: setup
+  title: Caches and reordering
+  body:
+  - Compilers and CPUs may reorder and delay writes.
+  scene:
+    entities:
+      n0:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: writer
+        sub: data then flag
+    links: {}
+    flows: []
+- short: Publish
+  chapter: technique
+  title: Volatile as a gate
+  body:
+  - Writing a volatile publishes everything written before it.
+  scene:
+    entities:
+      n0:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: writer
+        sub: data then flag
+      n1:
+        kind: note
+        x: 4.0
+        y: 2.6
+        label: volatile
+        sub: barrier
+        state: new
+      n2:
+        kind: worker
+        x: 8.0
+        y: 1.0
+        label: reader
+        sub: sees flag
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Atomicity
+  chapter: insight
+  title: Visibility is not enough
+  body:
+  - Compound actions still need a lock or an atomic.
+  scene:
+    entities:
+      n0:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: writer
+        sub: data then flag
+      n1:
+        kind: note
+        x: 4.0
+        y: 2.6
+        label: volatile
+        sub: barrier
+      n2:
+        kind: worker
+        x: 8.0
+        y: 1.0
+        label: reader
+        sub: sees flag
+      n3:
+        kind: db
+        x: 12.0
+        y: 2.6
+        label: data
+        sub: visible
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

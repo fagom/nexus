@@ -1,0 +1,516 @@
+
+=== files-and-nio
+title: Files and Streaming I/O
+level: intermediate
+minutes: 35
+summary: Reading and writing without running out of memory, buffering, encodings and surviving a crash mid-write.
+goal: Process a large file in constant memory
+goal: Write a file atomically
+kp: Stream large data; do not load it all.
+kp: Buffer small reads and writes.
+kp: Write to a temporary file and rename to replace a file safely.
+qa: How do you update a config file so readers never see half of it? || Write a temporary file in the same directory, flush it, then atomically move it over the original.
+qa: Does close() guarantee data is on disk? || No. It reaches the operating system. FileChannel.force asks it to persist.
+ref: Files | https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/file/Files.html | docs.oracle.com
+flow: doc:big file|10 GB > worker:reader|line by line > doc:temp file|write > doc:target|atomic rename
+> Stream | setup | A piece at a time
+`Files.lines` and `BufferedReader` keep memory flat.
+> Buffer | technique | Fewer system calls
+Buffered writers batch small writes.
+> Replace | insight | All or nothing
+Rename is atomic on the same file system.
+--- md
+## Paths and files
+
+`Path` names a file; `Files` does the work: `readString`, `lines`, `newBufferedReader`, `newBufferedWriter`, `walk`, `createTempFile`, `move`. Close anything that holds a file with try-with-resources, including the stream from `Files.lines`.
+
+Bytes and text are different things: name the charset when converting.
+
+## Durability
+
+A successful write sits in the operating system's cache. A power failure can lose it, or leave a file half written if you overwrite in place. Writing elsewhere, forcing to disk and atomically renaming avoids the half-written state.
+
+## Decisions and trade-offs
+
+- **Read whole or stream?** Whole is simpler for small, bounded files. Stream anything a user can make large.
+- **fsync every write** is safe and slow. Databases group commits for this reason.
+- **Local disk or object storage?** In containers local disk disappears on restart.
+
+## How it fails
+
+- `readAllBytes` on an unexpected 4 GB upload ends the process.
+- A path built from user input escapes the intended directory (`../../etc/passwd`). Resolve, normalise, then check it still starts with the base.
+- File descriptors run out because streams are not closed.
+- Disk full: writes fail part-way, and logging may fail too.
+
+## In production
+
+Limit upload size at the edge and in code. Put temporary files on a volume with monitored space and clean them up on startup. Treat file names from users as data, not as paths: generate your own names and keep the original as metadata.
+--- lab
+// %% [lab] 30 | Stream, then replace safely
+// %%
+import java.nio.file.*;
+import java.util.stream.*;
+
+class Main {
+    public static void main(String[] args) throws Exception {
+        var file = Files.createTempFile("log", ".txt");
+        Files.write(file, IntStream.range(0, 100_000).mapToObj(i -> (i % 10 == 0 ? "ERROR " : "INFO ") + i).toList());
+        try (var lines = Files.lines(file)) {
+            System.out.println("errors: " + lines.filter(l -> l.startsWith("ERROR")).count());
+        }
+        System.out.println("bytes: " + Files.size(file));
+    }
+}
+// %% [task] Safe upload storage
+// Write `Store.save(base, name, content)`: resolve `name` inside `base` and reject anything that would
+// escape it (`IllegalArgumentException`). Write atomically, replacing an existing file, leaving no
+// temporary files behind. Return the final path.
+// %% [starter]
+import java.io.IOException;
+import java.nio.file.*;
+
+class Store {
+    static Path save(Path base, String name, String content) throws IOException {
+        return Files.writeString(base.resolve(name), content);
+    }
+}
+// %% [hint]
+// `base.resolve(name).normalize()` then `startsWith(base.normalize())`; `Files.createTempFile(base, ...)` and `Files.move(..., ATOMIC_MOVE, REPLACE_EXISTING)`.
+// %% [solution]
+import java.io.IOException;
+import java.nio.file.*;
+
+class Store {
+    static Path save(Path base, String name, String content) throws IOException {
+        var root = base.toAbsolutePath().normalize();
+        var target = root.resolve(name).normalize();
+        if (!root.equals(target.getParent())) throw new IllegalArgumentException("bad file name: " + name);
+        var temp = Files.createTempFile(root, "upload", ".tmp");
+        try {
+            Files.writeString(temp, content);
+            Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(temp);
+        }
+        return target;
+    }
+}
+// %% [check]
+import java.nio.file.*;
+
+class Check {
+    public static void main(String[] args) throws Exception {
+        var base = Files.createTempDirectory("store");
+        var p = Store.save(base, "a.txt", "one");
+        Store.save(base, "a.txt", "two");
+        Expect.equal("two", Files.readString(p), "replace the content");
+        for (var bad : new String[] {"../evil", "/etc/passwd", "a/../../x", ".."}) {
+            try {
+                Store.save(base, bad, "x");
+                Expect.that(false, "reject " + bad);
+            } catch (IllegalArgumentException expected) { }
+        }
+        try (var files = Files.list(base)) {
+            Expect.equal(1L, files.count(), "no leftovers");
+        }
+    }
+}
+
+=== serialization-and-json
+title: Serialisation and JSON
+level: intermediate
+minutes: 35
+summary: Turning objects into bytes and back, evolving formats safely and why native serialisation is avoided.
+goal: Map records to JSON and back
+goal: Change a schema without breaking readers
+kp: Never deserialise untrusted data with Java native serialisation.
+kp: Readers should ignore unknown fields; new fields should be optional.
+kp: The wire format is an API, separate from your internal classes.
+qa: Why is Java serialisation dangerous? || Deserialising can instantiate arbitrary classes on the classpath and run their code, which has led to many remote code execution flaws.
+qa: JSON or a binary format? || JSON is readable and universal. Protobuf or Avro are smaller, faster and carry a schema with compatibility rules.
+ref: JEP 395: Records | https://openjdk.org/jeps/395 | openjdk.org
+flow: doc:record|object > worker:mapper|writes > doc:JSON|wire > worker:older reader|ignores extras
+> Write | setup | Object to bytes
+A mapper such as Jackson turns records into JSON.
+> Read | technique | Bytes to object
+Validate after parsing; the input is untrusted.
+> Evolve | insight | Old and new at once
+During a rollout both versions run side by side.
+--- md
+## JSON with Jackson
+
+Spring Boot 4 ships Jackson 3, whose classes are in `tools.jackson`. A `JsonMapper` writes and reads records: `mapper.writeValueAsString(order)` and `mapper.readValue(text, Order.class)`. Configure it once and reuse it; it is thread-safe.
+
+Generic types need a type reference, because of erasure.
+
+## Evolution
+
+Services are never all upgraded at once, so new code reads old data and old code reads new data. Safe changes: add an optional field; stop requiring one. Unsafe: rename, change type, change meaning, reuse a removed name.
+
+## Decisions and trade-offs
+
+- **Expose entities directly?** It couples your database schema to your API and can leak fields. Map to separate request and response types.
+- **Strict or tolerant reading?** Tolerate unknown fields between services; be strict for user input where a typo should be an error.
+- **Schema registry** adds process but catches breaking changes before deploy.
+
+## How it fails
+
+- A renamed field silently becomes null in an old consumer.
+- A huge or deeply nested document exhausts memory or the stack.
+- Money as a JSON number loses precision in some clients.
+- Time without a zone is read differently by different services. Use `Instant` in ISO-8601.
+
+## In production
+
+Set maximum body and string sizes. Keep sample payloads from earlier versions as test fixtures and parse them in CI. Never enable polymorphic typing that takes class names from the input.
+--- lab
+// %% [lab] 30 | Records on the wire
+// %%
+import tools.jackson.databind.json.JsonMapper;
+
+class Main {
+    record User(long id, String name) {}
+
+    public static void main(String[] args) {
+        var mapper = JsonMapper.builder().build();
+        var json = mapper.writeValueAsString(new User(7, "Ada"));
+        System.out.println(json);
+        System.out.println(mapper.readValue("{\"id\":8,\"name\":\"Bo\",\"added_later\":true}", User.class));
+    }
+}
+// %% [task] A tolerant, safe reader
+// Write `Events.parse(String json)` returning `Event(String id, String type, long amount)`. Unknown
+// fields are ignored; a missing `amount` is 0; a missing or blank `id` or `type`, or text that is not
+// JSON, throws `IllegalArgumentException`; documents over 1,000 characters are rejected before parsing.
+// %% [starter]
+import tools.jackson.databind.json.JsonMapper;
+
+record Event(String id, String type, long amount) {}
+
+class Events {
+    static Event parse(String json) {
+        return JsonMapper.builder().build().readValue(json, Event.class);
+    }
+}
+// %% [hint]
+// `mapper.readTree(json)` gives a `JsonNode`; use `node.path("amount").asLong(0)` and `node.path("id").asString("")`.
+// %% [solution]
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+record Event(String id, String type, long amount) {}
+
+class Events {
+    private static final JsonMapper MAPPER = JsonMapper.builder().build();
+
+    static Event parse(String json) {
+        if (json.length() > 1000) throw new IllegalArgumentException("document too large");
+        JsonNode node;
+        try {
+            node = MAPPER.readTree(json);
+        } catch (JacksonException e) {
+            throw new IllegalArgumentException("not JSON", e);
+        }
+        var id = node.path("id").asString("");
+        var type = node.path("type").asString("");
+        if (id.isBlank() || type.isBlank()) throw new IllegalArgumentException("id and type are required");
+        return new Event(id, type, node.path("amount").asLong(0));
+    }
+}
+// %% [check]
+class Check {
+    static boolean rejects(String json) {
+        try {
+            Events.parse(json);
+            return false;
+        } catch (IllegalArgumentException e) {
+            return true;
+        }
+    }
+
+    public static void main(String[] args) {
+        Expect.equal(new Event("e1", "pay", 5), Events.parse("{\"id\":\"e1\",\"type\":\"pay\",\"amount\":5,\"new\":{}}"), "ignore unknown fields");
+        Expect.equal(0L, Events.parse("{\"id\":\"e1\",\"type\":\"pay\"}").amount(), "default amount");
+        Expect.that(rejects("{\"type\":\"pay\"}"), "id is required");
+        Expect.that(rejects("{\"id\":\" \",\"type\":\"pay\"}"), "blank id");
+        Expect.that(rejects("{oops"), "malformed input");
+        Expect.that(rejects("{\"id\":\"e1\",\"type\":\"pay\",\"pad\":\"" + "x".repeat(2000) + "\"}"), "size limit");
+    }
+}
+
+=== unit-testing
+title: Unit Testing with JUnit
+level: intermediate
+minutes: 35
+summary: Tests that describe behaviour, run fast and fail with a useful message.
+goal: Write parameterised tests
+goal: Control time and randomness in tests
+kp: Test behaviour through the public interface, not internals.
+kp: Inject clocks, ids and randomness.
+kp: A test should fail for one clear reason.
+qa: What makes a test flaky? || Dependence on time, ordering, shared state, the network or timing of threads.
+qa: What is the test pyramid? || Many fast unit tests, fewer integration tests, a few end-to-end tests, because cost and flakiness rise upward.
+ref: JUnit user guide | https://docs.junit.org/current/user-guide/ | junit.org
+flow: worker:arrange|inputs > worker:act|one call > note:assert|outcome > service:CI|every change
+> Shape | setup | Arrange, act, assert
+Each test sets up, does one thing and checks it.
+> Cases | technique | Same test, many inputs
+Parameterised tests cover the boundaries cheaply.
+> Determinism | insight | Control the world
+Pass in a `Clock` instead of calling `now()`.
+--- md
+## JUnit
+
+Tests are methods annotated `@Test`; `@ParameterizedTest` with `@CsvSource` or `@MethodSource` runs one body with many inputs. `@BeforeEach` prepares fresh state. AssertJ gives readable assertions: `assertThat(result).containsExactly(1, 2)`.
+
+## What to test
+
+Boundaries (empty, one, many, maximum), error paths and every bug you fix. Name tests after behaviour: `rejectsOverdraft`, not `testWithdraw2`.
+
+## Decisions and trade-offs
+
+- **Coverage** shows what was not run, not what was checked. Chasing a percentage produces tests with no assertions.
+- **Test-first** helps with clear rules; exploratory code may need a sketch first.
+- **Real dependencies or fakes?** Use a real database in integration tests; an in-memory substitute behaves differently in SQL details.
+
+## How it fails
+
+- Tests that depend on execution order pass alone and fail together.
+- `Thread.sleep` to wait for asynchronous work is slow and still flaky.
+- Tests that assert on internal calls break on every refactor and catch no bugs.
+- A test that was never seen failing may not test anything.
+
+## In production
+
+The test suite is what lets a team deploy often. Keep it fast enough to run on every push, quarantine and fix flaky tests promptly, and add a regression test with each incident fix so it cannot return unnoticed.
+--- lab
+// %% [lab] 35 | Make time testable
+// The task's check runs your class with a fake clock.
+// %%
+import java.time.*;
+
+class Main {
+    public static void main(String[] args) {
+        var fixed = Clock.fixed(Instant.parse("2027-01-01T00:00:00Z"), ZoneOffset.UTC);
+        System.out.println(Instant.now(fixed));
+        System.out.println(Instant.now(fixed).plus(Duration.ofMinutes(5)));
+    }
+}
+// %% [task] A token that expires
+// Write `Tokens(Clock clock, Duration ttl)` with `String issue(String user)` and
+// `Optional<String> userFor(String token)`. A token is valid until exactly `ttl` has passed (invalid at
+// that instant), unknown tokens are empty, two tokens are never equal, and expired ones are removed
+// (`size()` reports how many are stored).
+// %% [starter]
+import java.time.*;
+import java.util.*;
+
+class Tokens {
+    private final Map<String, String> users = new HashMap<>();
+
+    Tokens(Clock clock, Duration ttl) {}
+
+    String issue(String user) {
+        users.put(user, user);
+        return user;
+    }
+
+    Optional<String> userFor(String token) { return Optional.ofNullable(users.get(token)); }
+
+    int size() { return users.size(); }
+}
+// %% [solution]
+import java.time.*;
+import java.util.*;
+
+class Tokens {
+    private record Entry(String user, Instant expires) {}
+
+    private final Map<String, Entry> entries = new HashMap<>();
+    private final Clock clock;
+    private final Duration ttl;
+
+    Tokens(Clock clock, Duration ttl) {
+        this.clock = clock;
+        this.ttl = ttl;
+    }
+
+    String issue(String user) {
+        var token = UUID.randomUUID().toString();
+        entries.put(token, new Entry(user, clock.instant().plus(ttl)));
+        return token;
+    }
+
+    Optional<String> userFor(String token) {
+        var entry = entries.get(token);
+        if (entry == null) return Optional.empty();
+        if (!clock.instant().isBefore(entry.expires())) {
+            entries.remove(token);
+            return Optional.empty();
+        }
+        return Optional.of(entry.user());
+    }
+
+    int size() { return entries.size(); }
+}
+// %% [check]
+import java.time.*;
+
+class Check {
+    static class TestClock extends Clock {
+        Instant now = Instant.parse("2027-01-01T00:00:00Z");
+        public ZoneId getZone() { return ZoneOffset.UTC; }
+        public Clock withZone(ZoneId zone) { return this; }
+        public Instant instant() { return now; }
+    }
+
+    public static void main(String[] args) {
+        var clock = new TestClock();
+        var tokens = new Tokens(clock, Duration.ofMinutes(10));
+        var a = tokens.issue("ada");
+        var b = tokens.issue("ada");
+        Expect.that(!a.equals(b), "tokens must be unique");
+        clock.now = clock.now.plus(Duration.ofMinutes(10)).minusMillis(1);
+        Expect.equal("ada", tokens.userFor(a).orElse(null), "still valid just before expiry");
+        clock.now = clock.now.plusMillis(1);
+        Expect.that(tokens.userFor(a).isEmpty(), "expired at exactly ttl");
+        Expect.equal(1, tokens.size(), "remove the expired token");
+        Expect.that(tokens.userFor("nope").isEmpty(), "unknown token");
+    }
+}
+
+=== test-design-and-mocks
+title: Fakes, Mocks and Integration Tests
+level: advanced
+minutes: 35
+summary: Replacing dependencies without testing your own mocks, and where integration tests earn their cost.
+goal: Choose between a fake, a stub and a mock
+goal: Test failure behaviour of dependencies
+kp: A fake is a working lightweight implementation; a mock verifies interactions.
+kp: Mock what you own; wrap third-party APIs behind your own interface.
+kp: Test the unhappy paths of every dependency.
+qa: When is verifying a call appropriate? || When the call is the effect, such as sending an email once. Not for queries whose result you can assert on.
+qa: Why test against a real database? || Constraints, isolation, query plans and SQL dialect differ in substitutes, and those are where bugs live.
+ref: Mockito | https://site.mockito.org | mockito.org
+flow: worker:service|under test > service:Gateway|your interface > worker:fake|in memory > db:real DB|integration test
+> Seam | setup | Depend on an interface
+That is where a test substitutes behaviour.
+> Fake | technique | Simple and real enough
+An in-memory implementation reads better than many stubs.
+> Failures | insight | Make it throw
+Timeouts and errors are the cases production will find.
+--- md
+## Test doubles
+
+- **Stub:** returns prepared answers.
+- **Fake:** a working implementation, such as a map-backed repository.
+- **Mock:** records calls so the test can verify them.
+
+Mockito creates mocks (`mock(Gateway.class)`, `when(...).thenReturn(...)`, `verify(...)`). A few hand-written fakes often read better and survive refactoring.
+
+## Integration tests
+
+Run the real database, broker or HTTP server, usually in containers (Testcontainers is the common tool). Spring offers test slices that start only the web or data layer.
+
+## Decisions and trade-offs
+
+- More mocks give speed and weaker confidence. A test whose setup mirrors the implementation only proves the code does what it does.
+- **Contract tests** between services check that provider and consumer agree without running the whole system.
+
+## How it fails
+
+- A mock returns something the real dependency never would, so tests pass and production fails.
+- Shared database state between tests causes order dependence.
+- Nobody tests a timeout, so the first one in production is handled by luck.
+
+## In production
+
+For each dependency, write tests for slow, failing, returning nonsense and returning partial data. Where a test environment cannot reproduce a failure, inject faults deliberately in staging and watch whether alerts fire and users see something sensible.
+--- lab
+// %% [lab] 35 | Test the failure paths
+// %%
+import static org.mockito.Mockito.*;
+
+class Main {
+    interface Mailer { void send(String to); }
+
+    public static void main(String[] args) {
+        var mailer = mock(Mailer.class);
+        mailer.send("ada@example.com");
+        verify(mailer, times(1)).send("ada@example.com");
+        System.out.println("verified one send");
+    }
+}
+// %% [task] Charge exactly once
+// Write `Checkout(Gateway gateway, Orders orders)` with `String pay(String orderId, long cents)`.
+// If the order is already paid return `"already-paid"` without calling the gateway. Otherwise charge,
+// then mark it paid and return `"paid"`. If the gateway throws `Timeout`, do not mark it paid and return
+// `"unknown"`. If it throws `Declined`, return `"declined"`.
+// %% [starter]
+interface Gateway { void charge(String orderId, long cents); }
+interface Orders { boolean isPaid(String id); void markPaid(String id); }
+class Timeout extends RuntimeException {}
+class Declined extends RuntimeException {}
+
+class Checkout {
+    private final Gateway gateway;
+    private final Orders orders;
+
+    Checkout(Gateway gateway, Orders orders) { this.gateway = gateway; this.orders = orders; }
+
+    String pay(String orderId, long cents) {
+        orders.markPaid(orderId);
+        gateway.charge(orderId, cents);
+        return "paid";
+    }
+}
+// %% [solution]
+interface Gateway { void charge(String orderId, long cents); }
+interface Orders { boolean isPaid(String id); void markPaid(String id); }
+class Timeout extends RuntimeException {}
+class Declined extends RuntimeException {}
+
+class Checkout {
+    private final Gateway gateway;
+    private final Orders orders;
+
+    Checkout(Gateway gateway, Orders orders) { this.gateway = gateway; this.orders = orders; }
+
+    String pay(String orderId, long cents) {
+        if (orders.isPaid(orderId)) return "already-paid";
+        try {
+            gateway.charge(orderId, cents);
+        } catch (Timeout e) {
+            return "unknown";
+        } catch (Declined e) {
+            return "declined";
+        }
+        orders.markPaid(orderId);
+        return "paid";
+    }
+}
+// %% [check]
+import static org.mockito.Mockito.*;
+
+class Check {
+    public static void main(String[] args) {
+        var gateway = mock(Gateway.class);
+        var orders = mock(Orders.class);
+        var checkout = new Checkout(gateway, orders);
+        Expect.equal("paid", checkout.pay("o1", 500), "happy path");
+        var order = inOrder(gateway, orders);
+        order.verify(gateway).charge("o1", 500);
+        order.verify(orders).markPaid("o1");
+        when(orders.isPaid("o2")).thenReturn(true);
+        Expect.equal("already-paid", checkout.pay("o2", 500), "do not charge twice");
+        verify(gateway, never()).charge(eq("o2"), anyLong());
+        doThrow(new Timeout()).when(gateway).charge(eq("o3"), anyLong());
+        Expect.equal("unknown", checkout.pay("o3", 1), "a timeout is not a failure or a success");
+        doThrow(new Declined()).when(gateway).charge(eq("o4"), anyLong());
+        Expect.equal("declined", checkout.pay("o4", 1), "declined");
+        verify(orders, never()).markPaid("o3");
+        verify(orders, never()).markPaid("o4");
+    }
+}

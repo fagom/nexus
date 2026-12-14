@@ -1,0 +1,162 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: worker
+      x: 0.0
+      y: 1.0
+      label: main
+      sub: starts
+    n1:
+      kind: worker
+      x: 4.0
+      y: 2.6
+      label: thread
+      sub: runs
+    n2:
+      kind: lock
+      x: 8.0
+      y: 1.0
+      label: blocked
+      sub: waiting on I/O
+    n3:
+      kind: worker
+      x: 12.0
+      y: 2.6
+      label: join
+      sub: result
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Threads and Their Cost
+level: intermediate
+minutes: 30
+summary: What a thread is, how it is scheduled, and why stopping one is cooperative.
+key_points:
+- A platform thread maps to an operating system thread with its own stack.
+- Interrupt is a request; code must respond.
+- More threads than cores helps waiting work, not computing work.
+interview:
+- q: What does Thread.interrupt do?
+  a: Sets a flag. Blocking calls throw InterruptedException; other code must check the flag.
+  level: advanced
+- q: How many threads for CPU-bound work?
+  a: About the number of cores. For I/O-bound work far more, or virtual threads.
+  level: advanced
+further_reading:
+- title: Concurrency utilities
+  url: https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Thread.html
+  source: docs.oracle.com
+goals:
+- text: Start, join and interrupt threads correctly
+  step: 1
+- text: Distinguish CPU-bound from I/O-bound work
+  step: 2
+steps:
+- short: Start
+  chapter: setup
+  title: Work in parallel
+  body:
+  - A thread runs its own stack of calls.
+  scene:
+    entities:
+      n0:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: main
+        sub: starts
+    links: {}
+    flows: []
+- short: Wait
+  chapter: technique
+  title: Join, do not sleep
+  body:
+  - '`join` waits for completion.'
+  scene:
+    entities:
+      n0:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: main
+        sub: starts
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: thread
+        sub: runs
+        state: new
+      n2:
+        kind: lock
+        x: 8.0
+        y: 1.0
+        label: blocked
+        sub: waiting on I/O
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Stop
+  chapter: insight
+  title: Ask, do not kill
+  body:
+  - Interrupt and let the code clean up.
+  scene:
+    entities:
+      n0:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: main
+        sub: starts
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: thread
+        sub: runs
+      n2:
+        kind: lock
+        x: 8.0
+        y: 1.0
+        label: blocked
+        sub: waiting on I/O
+      n3:
+        kind: worker
+        x: 12.0
+        y: 2.6
+        label: join
+        sub: result
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

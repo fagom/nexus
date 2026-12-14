@@ -1,0 +1,163 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: service
+      x: 0.0
+      y: 1.0
+      label: query
+      sub: 10 authors
+    n1:
+      kind: db
+      x: 4.0
+      y: 2.6
+      label: books
+      sub: 1 query each
+    n2:
+      kind: note
+      x: 8.0
+      y: 1.0
+      label: N+1
+      sub: 11 queries
+    n3:
+      kind: service
+      x: 12.0
+      y: 2.6
+      label: join fetch
+      sub: 1 query
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: JPA and Hibernate
+level: advanced
+minutes: 45
+summary: Entities, the persistence context, lazy loading and the N+1 problem.
+key_points:
+- Entities in a transaction are tracked; changes are written without calling save.
+- Lazy associations load on access, which can cost one query each.
+- Fetch what you need per use case.
+interview:
+- q: What is the N+1 problem?
+  a: One query for a list, then one more per element for an association. Fix with a join fetch, an entity graph
+    or a projection.
+  level: advanced
+- q: What causes LazyInitializationException?
+  a: Touching an unloaded association after the persistence context has closed.
+  level: advanced
+further_reading:
+- title: Spring Data JPA reference
+  url: https://docs.spring.io/spring-data/jpa/reference/
+  source: docs.spring.io
+goals:
+- text: Explain dirty checking and flush
+  step: 1
+- text: Detect and fix N+1 queries
+  step: 2
+steps:
+- short: Map
+  chapter: setup
+  title: Classes to tables
+  body:
+  - Annotations describe entities and relations.
+  scene:
+    entities:
+      n0:
+        kind: service
+        x: 0.0
+        y: 1.0
+        label: query
+        sub: 10 authors
+    links: {}
+    flows: []
+- short: Track
+  chapter: technique
+  title: Changes are detected
+  body:
+  - At flush time Hibernate writes what changed.
+  scene:
+    entities:
+      n0:
+        kind: service
+        x: 0.0
+        y: 1.0
+        label: query
+        sub: 10 authors
+      n1:
+        kind: db
+        x: 4.0
+        y: 2.6
+        label: books
+        sub: 1 query each
+        state: new
+      n2:
+        kind: note
+        x: 8.0
+        y: 1.0
+        label: N+1
+        sub: 11 queries
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Load
+  chapter: tradeoff
+  title: Lazy costs queries
+  body:
+  - Convenient access can hide dozens of round trips.
+  scene:
+    entities:
+      n0:
+        kind: service
+        x: 0.0
+        y: 1.0
+        label: query
+        sub: 10 authors
+      n1:
+        kind: db
+        x: 4.0
+        y: 2.6
+        label: books
+        sub: 1 query each
+      n2:
+        kind: note
+        x: 8.0
+        y: 1.0
+        label: N+1
+        sub: 11 queries
+      n3:
+        kind: service
+        x: 12.0
+        y: 2.6
+        label: join fetch
+        sub: 1 query
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

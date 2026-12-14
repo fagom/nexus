@@ -3,6 +3,7 @@
     uv run python -m nexus.cli seed               validate content/ and load it into the database
     uv run python -m nexus.cli check              validate content/ only (no database)
     uv run python -m nexus.cli verify-videos      every YouTube id resolves (oEmbed)
+    uv run python -m nexus.cli verify-links       every linked source still resolves
     uv run python -m nexus.cli verify-solutions   every reference solution is Accepted by the judge
     uv run python -m nexus.cli runtimes           pull the language images
 """
@@ -12,6 +13,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import re
 import sys
 
 import httpx
@@ -80,6 +82,66 @@ def cmd_verify_videos(args: argparse.Namespace) -> None:
     if bad:
         sys.exit(1)
     print(f"✓ {len(vids)} videos resolve")
+
+
+_MARKDOWN_LINK = re.compile(r"\]\((https?://(?:[^\s()]|\([^\s()]*\))+)\)")
+_FENCE = re.compile(r"```.*?```", re.S)
+
+
+def linked_sources(content: Content) -> dict[str, list[str]]:
+    """Every source a reader can click, mapped to where it appears. Links inside code are examples."""
+    found: dict[str, set[str]] = {}
+
+    def walk(value, where: str) -> None:
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if key == "url" and isinstance(item, str) and item.startswith("http"):
+                    found.setdefault(item, set()).add(where)
+                else:
+                    walk(item, where)
+        elif isinstance(value, list):
+            for item in value:
+                walk(item, where)
+        elif isinstance(value, str):
+            for url in _MARKDOWN_LINK.findall(_FENCE.sub("", value)):
+                found.setdefault(url, set()).add(where)
+
+    for group in (content.lessons, content.problems, content.paths, content.plans, content.interviews):
+        for key, model in group.items():
+            walk(model.model_dump() if hasattr(model, "model_dump") else model, key)
+    return {url: sorted(where) for url, where in sorted(found.items())}
+
+
+def cmd_verify_links(args: argparse.Namespace) -> None:
+    links = linked_sources(_content(allow_missing=True))
+
+    async def run():
+        sem = asyncio.Semaphore(8)
+        headers = {"User-Agent": "Mozilla/5.0 (compatible; nexus-content-check)", "Accept": "text/html,*/*"}
+        async with httpx.AsyncClient(timeout=30, headers=headers, follow_redirects=True) as client:
+            async def one(url: str) -> tuple[str, int | str]:
+                async with sem:
+                    try:
+                        async with client.stream("GET", url) as r:
+                            return url, r.status_code
+                    except httpx.HTTPError as e:
+                        return url, type(e).__name__
+            return await asyncio.gather(*(one(u) for u in links))
+
+    broken = unchecked = 0
+    for url, status in asyncio.run(run()):
+        if status == 200:
+            if args.verbose:
+                print(f"✓ {url}")
+            continue
+        gone = status in (404, 410)
+        broken += gone
+        unchecked += not gone
+        print(f"{'✗' if gone else '?'} {url} ({status}) in {', '.join(links[url][:4])}")
+    print(f"{'✗' if broken else '✓'} {len(links) - broken - unchecked}/{len(links)} links resolve, "
+          f"{broken} broken, {unchecked} could not be checked (open those by hand)")
+    if broken:
+        sys.exit(1)
 
 
 def cmd_verify_solutions(args: argparse.Namespace) -> None:
@@ -190,21 +252,21 @@ def cmd_verify_labs(args: argparse.Namespace) -> None:
         lab, bad = content.labs[lab_id], []
         items = lab["items"]
 
-        async def run(index: int, code: dict, check: str | None):
-            res = await runner.run("python-ds", labs.program(labs.blocks_until(lab, index, code), check=check),
-                                   max_output=MAX_LAB_OUTPUT, timeout_s=90)
+        async def run(index: int, code: dict, check: bool = False):
+            runtime, source = labs.request(lab, index, code, check=check)
+            res = await runner.run(runtime, source, max_output=MAX_LAB_OUTPUT, timeout_s=120)
             return res, labs.split_output(res.stdout)
 
         for i, item in enumerate(items):
             if item["type"] == "code":
-                res, _ = await run(i, {}, None)
+                res, _ = await run(i, {})
                 if res.exit_code != 0:
                     bad.append(f"cell at item {i}: {res.stderr.strip()[-600:]}")
             elif item["type"] == "task":
-                res, out = await run(i, {i: item["solution"]}, item["check"])
+                res, out = await run(i, {i: item["solution"]}, check=True)
                 if not (out.result and out.result["passed"]):
                     bad.append(f"task {item['title']!r}: solution fails: {out.result} {res.stderr.strip()[-600:]}")
-                _, out = await run(i, {}, item["check"])
+                _, out = await run(i, {}, check=True)
                 if out.result and out.result["passed"]:
                     bad.append(f"task {item['title']!r}: the starter already passes")
         return bad
@@ -257,6 +319,9 @@ def main() -> None:
     v = sub.add_parser("verify-videos")
     v.add_argument("-v", "--verbose", action="store_true")
     v.set_defaults(fn=cmd_verify_videos)
+    ln = sub.add_parser("verify-links")
+    ln.add_argument("-v", "--verbose", action="store_true")
+    ln.set_defaults(fn=cmd_verify_links)
     s = sub.add_parser("verify-solutions")
     s.add_argument("-v", "--verbose", action="store_true")
     s.add_argument("-j", "--jobs", type=int, default=4)

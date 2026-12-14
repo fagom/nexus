@@ -1,0 +1,163 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: db
+      x: 0.0
+      y: 1.0
+      label: source
+      sub: orders
+    n1:
+      kind: worker
+      x: 4.0
+      y: 2.6
+      label: filter
+      sub: paid
+    n2:
+      kind: worker
+      x: 8.0
+      y: 1.0
+      label: map
+      sub: total
+    n3:
+      kind: doc
+      x: 12.0
+      y: 2.6
+      label: sum
+      sub: terminal
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: The Streams API
+level: intermediate
+minutes: 35
+summary: Declarative pipelines over data, lazy evaluation and when a loop is the better tool.
+key_points:
+- Intermediate operations are lazy; a terminal operation runs the pipeline.
+- A stream can be consumed once.
+- Avoid side effects inside pipeline stages.
+interview:
+- q: What does lazy evaluation buy?
+  a: Elements flow through the whole pipeline one at a time, so findFirst can stop early and no intermediate collections
+    are built.
+  level: advanced
+- q: map or flatMap?
+  a: map turns each element into one result; flatMap turns each into a stream and joins them.
+  level: advanced
+further_reading:
+- title: java.util.stream
+  url: https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/stream/package-summary.html
+  source: docs.oracle.com
+goals:
+- text: Build filter, map and reduce pipelines
+  step: 1
+- text: Explain laziness and single use
+  step: 2
+steps:
+- short: Pipeline
+  chapter: setup
+  title: Source, stages, result
+  body:
+  - Describe what you want rather than how to loop.
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: source
+        sub: orders
+    links: {}
+    flows: []
+- short: Lazy
+  chapter: technique
+  title: Nothing until asked
+  body:
+  - Stages run only when the terminal operation pulls.
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: source
+        sub: orders
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: filter
+        sub: paid
+        state: new
+      n2:
+        kind: worker
+        x: 8.0
+        y: 1.0
+        label: map
+        sub: total
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Limits
+  chapter: tradeoff
+  title: Not always clearer
+  body:
+  - Index arithmetic and early exits with state often read better as loops.
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: source
+        sub: orders
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: filter
+        sub: paid
+      n2:
+        kind: worker
+        x: 8.0
+        y: 1.0
+        label: map
+        sub: total
+      n3:
+        kind: doc
+        x: 12.0
+        y: 2.6
+        label: sum
+        sub: terminal
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

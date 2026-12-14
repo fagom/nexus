@@ -1,0 +1,165 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: worker
+      x: 0.0
+      y: 1.0
+      label: build tools
+      sub: first
+    n1:
+      kind: service
+      x: 4.0
+      y: 2.6
+      label: libraries
+      sub: compatible
+    n2:
+      kind: server
+      x: 8.0
+      y: 1.0
+      label: early services
+      sub: measure
+    n3:
+      kind: server
+      x: 12.0
+      y: 2.6
+      label: fleet
+      sub: automate
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: 'Case Study: JDK Upgrades at LinkedIn and Salesforce'
+level: advanced
+minutes: 30
+summary: What it takes to move thousands of applications, or one very large one, to a new Java version.
+key_points:
+- Build tools and libraries are upgraded before the runtime.
+- Automate the mechanical changes and measure each service.
+- Run old and new side by side so you can go back.
+interview:
+- q: What usually breaks?
+  a: Libraries that reach into JDK internals, bytecode tools, build plugins and removed APIs.
+  level: advanced
+- q: How do you de-risk the switch?
+  a: Early adopters with the most traffic, performance comparison, gradual rollout and a quick rollback.
+  level: advanced
+further_reading:
+- title: LinkedIn's journey to Java 11
+  url: https://engineering.linkedin.com/blog/2022/linkedin-s-journey-to-java-11
+  source: linkedin.com
+- title: Behind Salesforce's JDK 11 to JDK 17 migration
+  url: https://engineering.salesforce.com/behind-salesforces-jdk-11-to-jdk-17-migration-lessons-for-modernizing-large-scale-java-applications/
+  source: salesforce.com
+goals:
+- text: Plan a staged migration
+  step: 1
+- text: Identify what breaks in an upgrade
+  step: 2
+steps:
+- short: Inventory
+  chapter: setup
+  title: Know what you run
+  body:
+  - Applications, libraries, frameworks and their owners.
+  scene:
+    entities:
+      n0:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: build tools
+        sub: first
+    links: {}
+    flows: []
+- short: Pilot
+  chapter: technique
+  title: The demanding ones first
+  body:
+  - Large heaps and high traffic reveal problems early.
+  scene:
+    entities:
+      n0:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: build tools
+        sub: first
+      n1:
+        kind: service
+        x: 4.0
+        y: 2.6
+        label: libraries
+        sub: compatible
+        state: new
+      n2:
+        kind: server
+        x: 8.0
+        y: 1.0
+        label: early services
+        sub: measure
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Roll out
+  chapter: insight
+  title: Automate and verify
+  body:
+  - Scripts make the changes; metrics approve them.
+  scene:
+    entities:
+      n0:
+        kind: worker
+        x: 0.0
+        y: 1.0
+        label: build tools
+        sub: first
+      n1:
+        kind: service
+        x: 4.0
+        y: 2.6
+        label: libraries
+        sub: compatible
+      n2:
+        kind: server
+        x: 8.0
+        y: 1.0
+        label: early services
+        sub: measure
+      n3:
+        kind: server
+        x: 12.0
+        y: 2.6
+        label: fleet
+        sub: automate
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

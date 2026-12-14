@@ -1,0 +1,225 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: doc
+      x: 0.0
+      y: 1.0
+      label: Main.java
+      sub: source
+    n1:
+      kind: server
+      x: 3.0
+      y: 2.6
+      label: javac
+      sub: compiler
+    n2:
+      kind: doc
+      x: 6.0
+      y: 1.0
+      label: Main.class
+      sub: bytecode
+    n3:
+      kind: server
+      x: 9.0
+      y: 2.6
+      label: JVM
+      sub: load and verify
+    n4:
+      kind: worker
+      x: 12.0
+      y: 1.0
+      label: JIT
+      sub: hot code to native
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+    l3:
+      from: n3
+      to: n4
+  flows: []
+title: The JVM, the JDK and Your First Program
+level: beginner
+minutes: 30
+summary: What happens between a .java file and a running process, and the tools a Java engineer uses every day.
+key_points:
+- javac compiles source to bytecode; the JVM loads, verifies and runs it, compiling hot methods to machine code.
+- The same jar runs on any operating system with a JVM of the right version or newer.
+- Long-term-support releases (17, 21, 25) are what most companies run.
+interview:
+- q: What is the difference between the JDK and the JVM?
+  a: The JVM runs bytecode. The JDK is the JVM plus the compiler, debugger, profilers and standard library used
+    to build programs.
+  level: advanced
+- q: Why can a Java service be slow right after a deploy?
+  a: Code starts in the interpreter and is compiled as it gets hot, and caches and connection pools are empty. Warm
+    up before taking full traffic.
+  level: advanced
+further_reading:
+- title: 'JEP 444: Virtual Threads (how releases ship features)'
+  url: https://openjdk.org/jeps/444
+  source: openjdk.org
+- title: How Netflix Really Uses Java (talk report)
+  url: https://www.infoq.com/news/2023/10/java-at-netflix-bakker/
+  source: infoq.com
+goals:
+- text: Explain source, bytecode, class files and the JIT
+  step: 1
+- text: Read a stack trace and find the line that failed
+  step: 3
+steps:
+- short: Source
+  chapter: setup
+  title: From text to a class file
+  body:
+  - '`javac` checks types and turns each class into a `.class` file of bytecode. Type errors stop here, before anything
+    runs.'
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: Main.java
+        sub: source
+    links: {}
+    flows: []
+- short: Run
+  chapter: technique
+  title: The JVM takes over
+  body:
+  - '`java` loads classes as they are first used, verifies them and starts interpreting.'
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: Main.java
+        sub: source
+      n1:
+        kind: server
+        x: 3.0
+        y: 2.6
+        label: javac
+        sub: compiler
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+    flows:
+    - route:
+      - l0
+      kind: req
+- short: Hot code
+  chapter: insight
+  title: Compiled while running
+  body:
+  - Methods that run often are compiled to machine code using what the JVM has observed, so long-running services
+    get faster as they warm up.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: Main.java
+        sub: source
+      n1:
+        kind: server
+        x: 3.0
+        y: 2.6
+        label: javac
+        sub: compiler
+      n2:
+        kind: doc
+        x: 6.0
+        y: 1.0
+        label: Main.class
+        sub: bytecode
+        state: new
+      n3:
+        kind: server
+        x: 9.0
+        y: 2.6
+        label: JVM
+        sub: load and verify
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req
+- short: Trade-off
+  chapter: tradeoff
+  title: Start-up versus peak speed
+  body:
+  - That design favours long-lived processes. Short commands and scale-to-zero functions pay the start-up cost every
+    time.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: Main.java
+        sub: source
+      n1:
+        kind: server
+        x: 3.0
+        y: 2.6
+        label: javac
+        sub: compiler
+      n2:
+        kind: doc
+        x: 6.0
+        y: 1.0
+        label: Main.class
+        sub: bytecode
+      n3:
+        kind: server
+        x: 9.0
+        y: 2.6
+        label: JVM
+        sub: load and verify
+      n4:
+        kind: worker
+        x: 12.0
+        y: 1.0
+        label: JIT
+        sub: hot code to native
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+      l3:
+        from: n3
+        to: n4
+    flows:
+    - route:
+      - l3
+      kind: req

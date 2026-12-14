@@ -1,0 +1,131 @@
+@java/scale/java-at-netflix
+title: Case Study: Java at Netflix
+level: advanced
+minutes: 30
+summary: How a large streaming company structures Java services and why it moves JVM versions.
+goal: Explain a federated gateway in front of Java services
+goal: Weigh a JVM upgrade as a performance project
+kp: Platform teams make the right way the easy way for thousands of applications.
+kp: A JDK upgrade can pay for itself in CPU.
+kp: New runtime features are adopted by measurement, not by default.
+qa: What problem does GraphQL federation solve? || Each team owns its part of one shared schema, so clients make one query and there is no hand-written aggregation layer per screen.
+qa: Why is a JVM upgrade hard at scale? || Thousands of applications and libraries must be compatible; the work is mostly dependencies, tooling and proof.
+ref: How Netflix Really Uses Java (talk report, 2023) | https://www.infoq.com/news/2023/10/java-at-netflix-bakker/ | infoq.com
+ref: Netflix: Generational ZGC | https://inside.java/2024/03/06/generational-zgc-netflix | inside.java
+e n0 client 0.0 1.0 TV app|one query
+e n1 gateway 4.0 2.6 GraphQL gateway|federated
+e n2 service 8.0 1.0 Java services|gRPC
+e n3 db 12.0 2.6 data|stores
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Edge | setup | Many devices, one schema
++ n0
+Clients ask for exactly the fields a screen needs.
+> Services | technique | Owned by teams
++ n1 n2
+f: l1
+Each serves its slice of the schema.
+> Platform | insight | Upgrade everyone
++ n3
+f: l2
+Shared build tooling and frameworks make fleet-wide change possible.
+
+@java/scale/upgrading-at-scale
+title: Case Study: JDK Upgrades at LinkedIn and Salesforce
+level: advanced
+minutes: 30
+summary: What it takes to move thousands of applications, or one very large one, to a new Java version.
+goal: Plan a staged migration
+goal: Identify what breaks in an upgrade
+kp: Build tools and libraries are upgraded before the runtime.
+kp: Automate the mechanical changes and measure each service.
+kp: Run old and new side by side so you can go back.
+qa: What usually breaks? || Libraries that reach into JDK internals, bytecode tools, build plugins and removed APIs.
+qa: How do you de-risk the switch? || Early adopters with the most traffic, performance comparison, gradual rollout and a quick rollback.
+ref: LinkedIn's journey to Java 11 | https://engineering.linkedin.com/blog/2022/linkedin-s-journey-to-java-11 | linkedin.com
+ref: Behind Salesforce's JDK 11 to JDK 17 migration | https://engineering.salesforce.com/behind-salesforces-jdk-11-to-jdk-17-migration-lessons-for-modernizing-large-scale-java-applications/ | salesforce.com
+e n0 worker 0.0 1.0 build tools|first
+e n1 service 4.0 2.6 libraries|compatible
+e n2 server 8.0 1.0 early services|measure
+e n3 server 12.0 2.6 fleet|automate
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Inventory | setup | Know what you run
++ n0
+Applications, libraries, frameworks and their owners.
+> Pilot | technique | The demanding ones first
++ n1 n2
+f: l1
+Large heaps and high traffic reveal problems early.
+> Roll out | insight | Automate and verify
++ n3
+f: l2
+Scripts make the changes; metrics approve them.
+
+@java/scale/resilience-at-scale
+title: Case Study: Surviving Overload at Amazon and Google
+level: advanced
+minutes: 30
+summary: The habits large operators describe for keeping services up when demand exceeds capacity.
+goal: Explain client-side throttling
+goal: Prioritise requests by criticality
+kp: Overload feeds itself through timeouts and retries.
+kp: Clients can throttle themselves before the server has to reject.
+kp: Not all requests matter equally.
+qa: Why throttle in the client? || Rejecting costs the server something; a client that sees mostly rejections can stop sending.
+qa: What is criticality? || A label on each request saying how bad its failure is, so the least important are dropped first.
+ref: Google SRE book: Handling Overload | https://sre.google/sre-book/handling-overload/ | sre.google
+ref: Using load shedding to avoid overload | https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/ | aws.amazon.com
+e n0 client 0.0 1.0 clients|count rejections
+e n1 gateway 4.0 2.6 throttle|locally
+e n2 server 8.0 1.0 backend|protected
+e n3 note 12.0 2.6 criticality|shed low first
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Loop | setup | Overload amplifies
++ n0
+Slow responses cause retries, which cause more load.
+> Client side | technique | Back off collectively
++ n1 n2
+f: l1
+Each client limits itself from what it observes.
+> Priority | insight | Drop the right things
++ n3
+f: l2
+Batch work before user requests.
+
+@java/scale/capacity-and-performance
+title: Capacity Planning for Java Services
+level: advanced
+minutes: 45
+summary: Little's law, pool sizes and turning a load test into an instance count you can defend.
+goal: Apply Little's law
+goal: Size instances, threads and connections
+kp: Concurrency = arrival rate × time in the system.
+kp: The smallest limit on the path sets capacity.
+kp: Keep headroom for failures and spikes.
+qa: A service takes 2,000 requests a second at 50 ms. How many are in flight? || 2000 × 0.05 = 100 on average.
+qa: Why can a bigger connection pool reduce throughput? || The database has limited cores and disks; more active connections add contention and switching.
+ref: HikariCP: About Pool Sizing | https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing | github.com
+ref: Google SRE book: Addressing Cascading Failures | https://sre.google/sre-book/addressing-cascading-failures/ | sre.google
+e n0 client 0.0 1.0 2000 rps|demand
+e n1 server 4.0 2.6 instances|N plus spare
+e n2 db 8.0 1.0 pool|small
+e n3 note 12.0 2.6 headroom|failure
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Demand | setup | Peak, not average
++ n0
+Plan from the busiest minute and expected growth.
+> Little | technique | In flight
++ n1 n2
+f: l1
+Rate times duration gives the concurrency you must hold.
+> Spare | insight | Lose a zone
++ n3
+f: l2
+The rest must carry the load.

@@ -1,0 +1,165 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: client
+      x: 0.0
+      y: 1.0
+      label: caller
+      sub: deadline
+    n1:
+      kind: worker
+      x: 4.0
+      y: 2.6
+      label: retry
+      sub: backoff
+    n2:
+      kind: server
+      x: 8.0
+      y: 1.0
+      label: dependency
+      sub: slow
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: budget
+      sub: stop
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Timeouts, Retries and Backoff
+level: advanced
+minutes: 45
+summary: Bounding every remote call and retrying without turning a small failure into an outage.
+key_points:
+- Every remote call needs a connect and a request timeout.
+- Retry only what is safe to repeat, with growing, randomised delays.
+- Retries at several layers multiply.
+interview:
+- q: Why jitter?
+  a: Clients that failed together would retry together. Randomness spreads them out.
+  level: advanced
+- q: Where should retries happen?
+  a: Usually at one layer only; three layers with three attempts each can produce 27 calls.
+  level: advanced
+further_reading:
+- title: Timeouts, retries, and backoff with jitter
+  url: https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/
+  source: aws.amazon.com
+- title: 'Google SRE book: Handling Overload'
+  url: https://sre.google/sre-book/handling-overload/
+  source: sre.google
+goals:
+- text: Set timeouts from latency data
+  step: 1
+- text: Retry with backoff, jitter and a budget
+  step: 2
+steps:
+- short: Bound
+  chapter: setup
+  title: Never wait for ever
+  body:
+  - A call without a timeout holds a thread as long as the other side likes.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: caller
+        sub: deadline
+    links: {}
+    flows: []
+- short: Retry
+  chapter: technique
+  title: Wait, then wait longer
+  body:
+  - Exponential backoff with a random factor.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: caller
+        sub: deadline
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: retry
+        sub: backoff
+        state: new
+      n2:
+        kind: server
+        x: 8.0
+        y: 1.0
+        label: dependency
+        sub: slow
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Budget
+  chapter: insight
+  title: Limit the extra load
+  body:
+  - Stop retrying when most calls are already failing.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: caller
+        sub: deadline
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: retry
+        sub: backoff
+      n2:
+        kind: server
+        x: 8.0
+        y: 1.0
+        label: dependency
+        sub: slow
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: budget
+        sub: stop
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

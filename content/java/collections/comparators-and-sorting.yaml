@@ -1,0 +1,162 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: db
+      x: 0.0
+      y: 1.0
+      label: items
+      sub: unsorted
+    n1:
+      kind: worker
+      x: 4.0
+      y: 2.6
+      label: comparator
+      sub: price then name
+    n2:
+      kind: db
+      x: 8.0
+      y: 1.0
+      label: sorted
+      sub: stable
+    n3:
+      kind: client
+      x: 12.0
+      y: 2.6
+      label: page
+      sub: top N
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Comparators and Sorting
+level: intermediate
+minutes: 30
+summary: Natural order, composed comparators, stability and what sorting costs on large data.
+key_points:
+- Comparator.comparing(...).thenComparing(...) reads like the rule.
+- Object sorts are stable; equal elements keep their order.
+- A comparator must be consistent and transitive.
+interview:
+- q: Comparable or Comparator?
+  a: Comparable is the one natural order of a type. Comparators express other orders without changing the class.
+  level: advanced
+- q: 'Top 10 of a million: sort or heap?'
+  a: A heap of size 10 is O(n log k) and needs little memory; sorting is O(n log n).
+  level: advanced
+further_reading:
+- title: Comparator
+  url: https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Comparator.html
+  source: docs.oracle.com
+goals:
+- text: Build multi-key orderings safely
+  step: 1
+- text: Explain stability and when to avoid sorting everything
+  step: 2
+steps:
+- short: Order
+  chapter: setup
+  title: Define "before"
+  body:
+  - A comparator returns negative, zero or positive.
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: items
+        sub: unsorted
+    links: {}
+    flows: []
+- short: Compose
+  chapter: technique
+  title: Tie-breakers
+  body:
+  - Chain keys so the order is total and repeatable.
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: items
+        sub: unsorted
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: comparator
+        sub: price then name
+        state: new
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: sorted
+        sub: stable
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Cost
+  chapter: insight
+  title: Sort only what you need
+  body:
+  - For the top few, a heap or the database's index is cheaper.
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: items
+        sub: unsorted
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: comparator
+        sub: price then name
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: sorted
+        sub: stable
+      n3:
+        kind: client
+        x: 12.0
+        y: 2.6
+        label: page
+        sub: top N
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

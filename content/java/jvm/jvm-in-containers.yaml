@@ -1,0 +1,166 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: server
+      x: 0.0
+      y: 1.0
+      label: limit
+      sub: 1 GB
+    n1:
+      kind: db
+      x: 4.0
+      y: 2.6
+      label: heap
+      sub: percentage
+    n2:
+      kind: note
+      x: 8.0
+      y: 1.0
+      label: non-heap
+      sub: metaspace, stacks
+    n3:
+      kind: client
+      x: 12.0
+      y: 2.6
+      label: SIGTERM
+      sub: drain
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Running the JVM in Containers
+level: advanced
+minutes: 35
+summary: Memory limits, CPU shares, start-up and shutdown when the JVM runs under an orchestrator.
+key_points:
+- The container limit must cover heap, metaspace, stacks, buffers and the JVM itself.
+- MaxRAMPercentage sizes the heap relative to the limit.
+- Handle SIGTERM and finish in-flight work within the grace period.
+interview:
+- q: Why was the pod OOM-killed although the heap was fine?
+  a: Non-heap memory plus heap exceeded the container limit; the kernel kills the process without a Java exception.
+  level: advanced
+- q: What does a CPU limit do to a JVM?
+  a: It reduces the processors the JVM sees, which sizes pools and may select a different collector; throttling
+    shows up as latency spikes.
+  level: advanced
+further_reading:
+- title: java command, container options
+  url: https://docs.oracle.com/en/java/javase/21/docs/specs/man/java.html
+  source: docs.oracle.com
+- title: Implementing health checks
+  url: https://aws.amazon.com/builders-library/implementing-health-checks/
+  source: aws.amazon.com
+goals:
+- text: Size heap and non-heap within a limit
+  step: 1
+- text: Shut down gracefully
+  step: 2
+steps:
+- short: Budget
+  chapter: setup
+  title: Everything counts
+  body:
+  - Heap is only part of the process.
+  scene:
+    entities:
+      n0:
+        kind: server
+        x: 0.0
+        y: 1.0
+        label: limit
+        sub: 1 GB
+    links: {}
+    flows: []
+- short: Signals
+  chapter: technique
+  title: Drain on SIGTERM
+  body:
+  - Stop accepting, finish, then exit.
+  scene:
+    entities:
+      n0:
+        kind: server
+        x: 0.0
+        y: 1.0
+        label: limit
+        sub: 1 GB
+      n1:
+        kind: db
+        x: 4.0
+        y: 2.6
+        label: heap
+        sub: percentage
+        state: new
+      n2:
+        kind: note
+        x: 8.0
+        y: 1.0
+        label: non-heap
+        sub: metaspace, stacks
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Probes
+  chapter: insight
+  title: Alive is not ready
+  body:
+  - Ready means able to serve now.
+  scene:
+    entities:
+      n0:
+        kind: server
+        x: 0.0
+        y: 1.0
+        label: limit
+        sub: 1 GB
+      n1:
+        kind: db
+        x: 4.0
+        y: 2.6
+        label: heap
+        sub: percentage
+      n2:
+        kind: note
+        x: 8.0
+        y: 1.0
+        label: non-heap
+        sub: metaspace, stacks
+      n3:
+        kind: client
+        x: 12.0
+        y: 2.6
+        label: SIGTERM
+        sub: drain
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

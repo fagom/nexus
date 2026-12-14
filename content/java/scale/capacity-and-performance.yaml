@@ -1,0 +1,165 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: client
+      x: 0.0
+      y: 1.0
+      label: 2000 rps
+      sub: demand
+    n1:
+      kind: server
+      x: 4.0
+      y: 2.6
+      label: instances
+      sub: N plus spare
+    n2:
+      kind: db
+      x: 8.0
+      y: 1.0
+      label: pool
+      sub: small
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: headroom
+      sub: failure
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Capacity Planning for Java Services
+level: advanced
+minutes: 45
+summary: Little's law, pool sizes and turning a load test into an instance count you can defend.
+key_points:
+- Concurrency = arrival rate × time in the system.
+- The smallest limit on the path sets capacity.
+- Keep headroom for failures and spikes.
+interview:
+- q: A service takes 2,000 requests a second at 50 ms. How many are in flight?
+  a: 2000 × 0.05 = 100 on average.
+  level: advanced
+- q: Why can a bigger connection pool reduce throughput?
+  a: The database has limited cores and disks; more active connections add contention and switching.
+  level: advanced
+further_reading:
+- title: 'HikariCP: About Pool Sizing'
+  url: https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing
+  source: github.com
+- title: 'Google SRE book: Addressing Cascading Failures'
+  url: https://sre.google/sre-book/addressing-cascading-failures/
+  source: sre.google
+goals:
+- text: Apply Little's law
+  step: 1
+- text: Size instances, threads and connections
+  step: 2
+steps:
+- short: Demand
+  chapter: setup
+  title: Peak, not average
+  body:
+  - Plan from the busiest minute and expected growth.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: 2000 rps
+        sub: demand
+    links: {}
+    flows: []
+- short: Little
+  chapter: technique
+  title: In flight
+  body:
+  - Rate times duration gives the concurrency you must hold.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: 2000 rps
+        sub: demand
+      n1:
+        kind: server
+        x: 4.0
+        y: 2.6
+        label: instances
+        sub: N plus spare
+        state: new
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: pool
+        sub: small
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Spare
+  chapter: insight
+  title: Lose a zone
+  body:
+  - The rest must carry the load.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: 2000 rps
+        sub: demand
+      n1:
+        kind: server
+        x: 4.0
+        y: 2.6
+        label: instances
+        sub: N plus spare
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: pool
+        sub: small
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: headroom
+        sub: failure
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

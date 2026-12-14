@@ -1,0 +1,165 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: client
+      x: 0.0
+      y: 1.0
+      label: traffic
+      sub: surge
+    n1:
+      kind: gateway
+      x: 4.0
+      y: 2.6
+      label: shed
+      sub: excess
+    n2:
+      kind: worker
+      x: 8.0
+      y: 1.0
+      label: breaker
+      sub: open
+    n3:
+      kind: server
+      x: 12.0
+      y: 2.6
+      label: dependency
+      sub: recovers
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Circuit Breakers, Bulkheads and Load Shedding
+level: advanced
+minutes: 45
+summary: Keeping one failing part from taking the whole service with it.
+key_points:
+- A breaker stops calling a failing dependency and probes it later.
+- A bulkhead limits how much one dependency can consume.
+- Under overload, reject early and keep accepted requests fast.
+interview:
+- q: What are the breaker states?
+  a: Closed (calls pass), open (fail immediately), half-open (a trial call decides).
+  level: advanced
+- q: Which requests do you shed first?
+  a: The least important and those whose callers have likely given up; keep health checks working.
+  level: advanced
+further_reading:
+- title: Using load shedding to avoid overload
+  url: https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/
+  source: aws.amazon.com
+- title: 'Google SRE book: Addressing Cascading Failures'
+  url: https://sre.google/sre-book/addressing-cascading-failures/
+  source: sre.google
+goals:
+- text: Implement a circuit breaker
+  step: 1
+- text: Choose what to shed under overload
+  step: 2
+steps:
+- short: Cascade
+  chapter: setup
+  title: One slow part
+  body:
+  - Waiting requests pile up until everything is waiting.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: traffic
+        sub: surge
+    links: {}
+    flows: []
+- short: Isolate
+  chapter: technique
+  title: Limit and trip
+  body:
+  - Caps and breakers contain the damage.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: traffic
+        sub: surge
+      n1:
+        kind: gateway
+        x: 4.0
+        y: 2.6
+        label: shed
+        sub: excess
+        state: new
+      n2:
+        kind: worker
+        x: 8.0
+        y: 1.0
+        label: breaker
+        sub: open
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Shed
+  chapter: insight
+  title: Goodput over throughput
+  body:
+  - Serve fewer requests well.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: traffic
+        sub: surge
+      n1:
+        kind: gateway
+        x: 4.0
+        y: 2.6
+        label: shed
+        sub: excess
+      n2:
+        kind: worker
+        x: 8.0
+        y: 1.0
+        label: breaker
+        sub: open
+      n3:
+        kind: server
+        x: 12.0
+        y: 2.6
+        label: dependency
+        sub: recovers
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

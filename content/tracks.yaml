@@ -299,6 +299,93 @@
       summary: Traces, Langfuse, cost and latency, evaluation datasets and prompt versions.
       lessons: [tracing, langfuse, cost-and-latency, evals, prompt-management]
 
+- id: java
+  title: Java
+  summary: Java from the first program to the JVM, concurrency, Spring Boot and how large companies run it.
+  modules:
+    - slug: basics
+      num: "01"
+      title: Java Basics
+      color: green
+      level: beginner
+      summary: The JVM and tools, types, control flow, strings, arrays and classes.
+      lessons: [jvm-and-tooling, types-and-operators, control-flow, methods-and-strings, arrays, classes-and-objects]
+
+    - slug: oop-types
+      num: "02"
+      title: Objects and Types
+      color: violet
+      level: beginner
+      summary: Interfaces, records, sealed types, equality, exceptions and dependencies.
+      lessons: [inheritance-interfaces, records-and-enums, sealed-and-pattern-matching, equals-hashcode-immutability,
+                exceptions, packages-and-modules]
+
+    - slug: collections
+      num: "03"
+      title: Collections and Generics
+      color: blue
+      level: intermediate
+      summary: How lists, maps, queues and sorting work inside, and type-safe generic code.
+      lessons: [lists, hashmap, sets-queues-trees, generics, comparators-and-sorting]
+
+    - slug: functional
+      num: "04"
+      title: Functional Java
+      color: teal
+      level: intermediate
+      summary: Lambdas, streams, collectors, parallelism and APIs that handle absence.
+      lessons: [lambdas, streams, collectors-and-parallel, optional-and-api-design]
+
+    - slug: io-testing
+      num: "05"
+      title: I/O and Testing
+      color: olive
+      level: intermediate
+      summary: Files, JSON, JUnit, fakes and integration tests.
+      lessons: [files-and-nio, serialization-and-json, unit-testing, test-design-and-mocks]
+
+    - slug: concurrency
+      num: "06"
+      title: Concurrency
+      color: orange
+      level: advanced
+      summary: Threads, the memory model, locks, pools, futures and virtual threads.
+      lessons: [threads, memory-model, locks-and-atomics, executors-and-pools, completable-future, virtual-threads]
+
+    - slug: jvm
+      num: "07"
+      title: The JVM and Performance
+      color: slate
+      level: advanced
+      summary: Loading and JIT, memory, garbage collectors, profiling and containers.
+      lessons: [class-loading-and-jit, memory-and-garbage-collection, garbage-collectors, profiling-and-troubleshooting,
+                jvm-in-containers]
+
+    - slug: spring
+      num: "08"
+      title: Spring Boot
+      color: green
+      level: advanced
+      summary: Dependency injection, configuration, REST, validation, data access and security.
+      lessons: [dependency-injection, configuration, rest-apis, validation-and-errors, jdbc-and-transactions,
+                jpa-and-hibernate, security]
+
+    - slug: production
+      num: "09"
+      title: Production Services
+      color: rose
+      level: advanced
+      summary: Timeouts and retries, breakers, idempotency, messaging, caching and observability.
+      lessons: [timeouts-and-retries, resilience-patterns, idempotency-and-outbox, messaging, caching, observability]
+
+    - slug: scale
+      num: "10"
+      title: Java at Scale
+      color: sand
+      level: advanced
+      summary: Public accounts from large companies, and the capacity arithmetic behind them.
+      lessons: [java-at-netflix, upgrading-at-scale, resilience-at-scale, capacity-and-performance]
+
 - id: dsa
   title: Data Structures & Algorithms
   summary: The patterns behind coding interviews, each shown step by step and runnable in Python, Go and Java.

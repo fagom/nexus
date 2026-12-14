@@ -1,0 +1,162 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: service
+      x: 0.0
+      y: 1.0
+      label: producer
+      sub: key by customer
+    n1:
+      kind: queue
+      x: 4.0
+      y: 2.6
+      label: partition
+      sub: ordered log
+    n2:
+      kind: worker
+      x: 8.0
+      y: 1.0
+      label: consumer
+      sub: offset
+    n3:
+      kind: db
+      x: 12.0
+      y: 2.6
+      label: dead letters
+      sub: poison
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Messaging and Consumers
+level: advanced
+minutes: 40
+summary: Partitions, consumer groups, offsets and handling messages that cannot be processed.
+key_points:
+- Order is guaranteed only within a partition.
+- Commit after processing gives at-least-once delivery.
+- A message that always fails needs a dead-letter path.
+interview:
+- q: Commit before or after processing?
+  a: 'After: a crash repeats messages. Before: a crash loses them.'
+  level: advanced
+- q: How do you keep one customer's events in order?
+  a: Use the customer id as the partition key.
+  level: advanced
+further_reading:
+- title: 'Confluent: Exactly-once semantics in Apache Kafka'
+  url: https://www.confluent.io/blog/exactly-once-semantics-are-possible-heres-how-apache-kafka-does-it/
+  source: confluent.io
+goals:
+- text: Explain ordering per partition
+  step: 1
+- text: Commit offsets safely and handle poison messages
+  step: 2
+steps:
+- short: Log
+  chapter: setup
+  title: Append and read by offset
+  body:
+  - Consumers track their own position.
+  scene:
+    entities:
+      n0:
+        kind: service
+        x: 0.0
+        y: 1.0
+        label: producer
+        sub: key by customer
+    links: {}
+    flows: []
+- short: Scale
+  chapter: technique
+  title: One consumer per partition
+  body:
+  - The partition count limits parallelism.
+  scene:
+    entities:
+      n0:
+        kind: service
+        x: 0.0
+        y: 1.0
+        label: producer
+        sub: key by customer
+      n1:
+        kind: queue
+        x: 4.0
+        y: 2.6
+        label: partition
+        sub: ordered log
+        state: new
+      n2:
+        kind: worker
+        x: 8.0
+        y: 1.0
+        label: consumer
+        sub: offset
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Failure
+  chapter: insight
+  title: Do not block for ever
+  body:
+  - Retry a few times, then set the message aside.
+  scene:
+    entities:
+      n0:
+        kind: service
+        x: 0.0
+        y: 1.0
+        label: producer
+        sub: key by customer
+      n1:
+        kind: queue
+        x: 4.0
+        y: 2.6
+        label: partition
+        sub: ordered log
+      n2:
+        kind: worker
+        x: 8.0
+        y: 1.0
+        label: consumer
+        sub: offset
+      n3:
+        kind: db
+        x: 12.0
+        y: 2.6
+        label: dead letters
+        sub: poison
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

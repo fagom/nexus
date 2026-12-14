@@ -1,0 +1,163 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: client
+      x: 0.0
+      y: 1.0
+      label: request
+      sub: GET /orders/7
+    n1:
+      kind: gateway
+      x: 4.0
+      y: 2.6
+      label: controller
+      sub: parse
+    n2:
+      kind: service
+      x: 8.0
+      y: 1.0
+      label: service
+      sub: logic
+    n3:
+      kind: client
+      x: 12.0
+      y: 2.6
+      label: response
+      sub: 200 or 404
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: REST APIs with Spring MVC
+level: intermediate
+minutes: 45
+summary: Controllers, status codes, pagination and contracts that clients can depend on.
+key_points:
+- Status codes tell clients what to do next.
+- GET, PUT and DELETE should be safe to repeat; POST needs help to be.
+- Never expose internal entities as the API.
+interview:
+- q: PUT or PATCH or POST?
+  a: PUT replaces a resource at a known URL and is idempotent; PATCH changes part; POST creates or acts and is not
+    idempotent by itself.
+  level: advanced
+- q: 401 versus 403?
+  a: '401: not authenticated. 403: authenticated but not allowed.'
+  level: advanced
+further_reading:
+- title: Spring Web MVC
+  url: https://docs.spring.io/spring-framework/reference/web/webmvc.html
+  source: docs.spring.io
+goals:
+- text: Map requests to methods and return correct status codes
+  step: 1
+- text: Design an API that can evolve
+  step: 2
+steps:
+- short: Route
+  chapter: setup
+  title: Method and path
+  body:
+  - Annotations map requests to handler methods.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: request
+        sub: GET /orders/7
+    links: {}
+    flows: []
+- short: Convert
+  chapter: technique
+  title: JSON in and out
+  body:
+  - Records are read from and written to the body.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: request
+        sub: GET /orders/7
+      n1:
+        kind: gateway
+        x: 4.0
+        y: 2.6
+        label: controller
+        sub: parse
+        state: new
+      n2:
+        kind: service
+        x: 8.0
+        y: 1.0
+        label: service
+        sub: logic
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Answer
+  chapter: insight
+  title: The right code
+  body:
+  - 201 with a location for created, 404 for absent, 409 for conflict.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: request
+        sub: GET /orders/7
+      n1:
+        kind: gateway
+        x: 4.0
+        y: 2.6
+        label: controller
+        sub: parse
+      n2:
+        kind: service
+        x: 8.0
+        y: 1.0
+        label: service
+        sub: logic
+      n3:
+        kind: client
+        x: 12.0
+        y: 2.6
+        label: response
+        sub: 200 or 404
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

@@ -1,0 +1,163 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: client
+      x: 0.0
+      y: 1.0
+      label: requests
+      sub: same key
+    n1:
+      kind: cache
+      x: 4.0
+      y: 2.6
+      label: cache
+      sub: miss
+    n2:
+      kind: worker
+      x: 8.0
+      y: 1.0
+      label: single flight
+      sub: load once
+    n3:
+      kind: db
+      x: 12.0
+      y: 2.6
+      label: database
+      sub: protected
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Caching in Java Services
+level: advanced
+minutes: 40
+summary: Local and shared caches, expiry, stampedes and the service that cannot survive without its cache.
+key_points:
+- A cache needs a bound and an expiry.
+- Concurrent misses for one key should load it once.
+- Plan for the cache being empty or unavailable.
+interview:
+- q: What is a stampede?
+  a: Many requests miss the same expired key at once and all hit the database.
+  level: advanced
+- q: Local or shared cache?
+  a: Local is fastest and each instance differs; shared is consistent across instances and adds a network call and
+    a dependency.
+  level: advanced
+further_reading:
+- title: Caching challenges and strategies
+  url: https://aws.amazon.com/builders-library/caching-challenges-and-strategies/
+  source: aws.amazon.com
+goals:
+- text: Prevent a cache stampede
+  step: 1
+- text: Choose what to cache and for how long
+  step: 2
+steps:
+- short: Speed
+  chapter: setup
+  title: Keep the answer close
+  body:
+  - Repeated reads skip the slow path.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: requests
+        sub: same key
+    links: {}
+    flows: []
+- short: Stampede
+  chapter: tradeoff
+  title: All miss together
+  body:
+  - Expiry can send a crowd to the database.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: requests
+        sub: same key
+      n1:
+        kind: cache
+        x: 4.0
+        y: 2.6
+        label: cache
+        sub: miss
+        state: new
+      n2:
+        kind: worker
+        x: 8.0
+        y: 1.0
+        label: single flight
+        sub: load once
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Coalesce
+  chapter: insight
+  title: One loader, many waiters
+  body:
+  - Others wait for the first load.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: requests
+        sub: same key
+      n1:
+        kind: cache
+        x: 4.0
+        y: 2.6
+        label: cache
+        sub: miss
+      n2:
+        kind: worker
+        x: 8.0
+        y: 1.0
+        label: single flight
+        sub: load once
+      n3:
+        kind: db
+        x: 12.0
+        y: 2.6
+        label: database
+        sub: protected
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

@@ -1,0 +1,166 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: service
+      x: 0.0
+      y: 1.0
+      label: Result
+      sub: sealed
+    n1:
+      kind: doc
+      x: 4.0
+      y: 2.6
+      label: Success
+      sub: value
+    n2:
+      kind: doc
+      x: 8.0
+      y: 1.0
+      label: Failure
+      sub: reason
+    n3:
+      kind: worker
+      x: 12.0
+      y: 2.6
+      label: switch
+      sub: handles all
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Sealed Types and Pattern Matching
+level: intermediate
+minutes: 30
+summary: Closed type hierarchies that the compiler can check, and switches that take objects apart.
+key_points:
+- A sealed type lists exactly which types may implement it.
+- A switch over a sealed type needs no default and fails to compile when a case is missing.
+- Record patterns bind components directly.
+interview:
+- q: What problem do sealed types solve?
+  a: '"A value is one of these shapes" becomes something the compiler knows, so missing cases are build errors rather
+    than run-time surprises.'
+  level: advanced
+- q: Sealed interface or visitor pattern?
+  a: A sealed interface with a switch gives the same exhaustiveness with far less code.
+  level: advanced
+further_reading:
+- title: Sealed classes
+  url: https://openjdk.org/jeps/409
+  source: openjdk.org
+- title: Record patterns
+  url: https://openjdk.org/jeps/440
+  source: openjdk.org
+goals:
+- text: Model alternatives with sealed interfaces
+  step: 1
+- text: Use record patterns in switch
+  step: 2
+steps:
+- short: Close
+  chapter: setup
+  title: Name the alternatives
+  body:
+  - '`sealed interface Result permits Success, Failure {}`.'
+  scene:
+    entities:
+      n0:
+        kind: service
+        x: 0.0
+        y: 1.0
+        label: Result
+        sub: sealed
+    links: {}
+    flows: []
+- short: Match
+  chapter: technique
+  title: Take it apart
+  body:
+  - '`case Success(var value) -> ...` tests the type and binds the field.'
+  scene:
+    entities:
+      n0:
+        kind: service
+        x: 0.0
+        y: 1.0
+        label: Result
+        sub: sealed
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: Success
+        sub: value
+        state: new
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: Failure
+        sub: reason
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Safety
+  chapter: insight
+  title: No forgotten case
+  body:
+  - Add a third type and every switch stops compiling until handled.
+  scene:
+    entities:
+      n0:
+        kind: service
+        x: 0.0
+        y: 1.0
+        label: Result
+        sub: sealed
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: Success
+        sub: value
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: Failure
+        sub: reason
+      n3:
+        kind: worker
+        x: 12.0
+        y: 2.6
+        label: switch
+        sub: handles all
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

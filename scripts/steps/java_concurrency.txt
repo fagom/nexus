@@ -1,0 +1,195 @@
+@java/concurrency/threads
+title: Threads and Their Cost
+level: intermediate
+minutes: 30
+summary: What a thread is, how it is scheduled, and why stopping one is cooperative.
+goal: Start, join and interrupt threads correctly
+goal: Distinguish CPU-bound from I/O-bound work
+kp: A platform thread maps to an operating system thread with its own stack.
+kp: Interrupt is a request; code must respond.
+kp: More threads than cores helps waiting work, not computing work.
+qa: What does Thread.interrupt do? || Sets a flag. Blocking calls throw InterruptedException; other code must check the flag.
+qa: How many threads for CPU-bound work? || About the number of cores. For I/O-bound work far more, or virtual threads.
+ref: Concurrency utilities | https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Thread.html | docs.oracle.com
+e n0 worker 0.0 1.0 main|starts
+e n1 worker 4.0 2.6 thread|runs
+e n2 lock 8.0 1.0 blocked|waiting on I/O
+e n3 worker 12.0 2.6 join|result
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Start | setup | Work in parallel
++ n0
+A thread runs its own stack of calls.
+> Wait | technique | Join, do not sleep
++ n1 n2
+f: l1
+`join` waits for completion.
+> Stop | insight | Ask, do not kill
++ n3
+f: l2
+Interrupt and let the code clean up.
+
+@java/concurrency/memory-model
+title: The Java Memory Model
+level: advanced
+minutes: 40
+summary: Why one thread may not see another's write, and the happens-before rules that fix it.
+goal: Recognise visibility and atomicity bugs
+goal: Use volatile, final and synchronized correctly
+kp: Without synchronisation there is no guarantee another thread sees a write, or sees writes in order.
+kp: volatile gives visibility and ordering, not atomic read-modify-write.
+kp: Unlocking happens-before the next lock of the same monitor.
+qa: Why is count++ unsafe even on a volatile? || It is three steps — read, add, write — and two threads can interleave them.
+qa: What does happens-before mean? || If A happens-before B, everything A wrote is visible to B. Locks, volatile writes, thread start and join create these edges.
+ref: JLS chapter 17, memory model | https://docs.oracle.com/javase/specs/jls/se21/html/jls-17.html | docs.oracle.com
+e n0 worker 0.0 1.0 writer|data then flag
+e n1 note 4.0 2.6 volatile|barrier
+e n2 worker 8.0 1.0 reader|sees flag
+e n3 db 12.0 2.6 data|visible
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Problem | setup | Caches and reordering
++ n0
+Compilers and CPUs may reorder and delay writes.
+> Publish | technique | Volatile as a gate
++ n1 n2
+f: l1
+Writing a volatile publishes everything written before it.
+> Atomicity | insight | Visibility is not enough
++ n3
+f: l2
+Compound actions still need a lock or an atomic.
+
+@java/concurrency/locks-and-atomics
+title: Locks, Atomics and Deadlock
+level: advanced
+minutes: 40
+summary: Guarding compound operations, lock-free counters and the conditions that freeze a system.
+goal: Guard invariants that span several fields
+goal: Prevent deadlock by ordering
+kp: A lock protects an invariant, not a variable.
+kp: Deadlock needs a cycle of waiting; a global lock order removes it.
+kp: Hold locks briefly and never across a remote call.
+qa: synchronized or ReentrantLock? || synchronized is simpler and released automatically. ReentrantLock adds timeouts, interruptible waits, try-lock and multiple conditions.
+qa: When is LongAdder better than AtomicLong? || Under heavy write contention: it spreads updates over several cells and sums on read.
+ref: java.util.concurrent.locks | https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/locks/package-summary.html | docs.oracle.com
+e n0 worker 0.0 1.0 T1|holds A
+e n1 lock 4.0 2.6 B|wants B
+e n2 worker 8.0 1.0 T2|holds B
+e n3 lock 12.0 2.6 A|wants A
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Guard | setup | One lock per invariant
++ n0
+Everything the rule involves is read and written under it.
+> Cycle | tradeoff | Deadlock
++ n1 n2
+f: l1
+Two threads each hold what the other needs.
+> Order | insight | Always the same way
++ n3
+f: l2
+Acquire locks in a fixed order and the cycle cannot form.
+
+@java/concurrency/executors-and-pools
+title: Executors and Thread Pools
+level: advanced
+minutes: 40
+summary: Reusing threads, bounding queues and choosing what happens when the system is full.
+goal: Size a pool and its queue
+goal: Shut down without losing work
+kp: A pool has threads, a queue and a rejection policy; all three are decisions.
+kp: An unbounded queue turns overload into latency and memory growth.
+kp: submit hides exceptions in the Future until you ask.
+qa: What happens with newFixedThreadPool under overload? || Tasks queue without limit, so latency grows and memory fills; nothing is rejected.
+qa: How do you apply backpressure with an executor? || A bounded queue and a policy such as CallerRunsPolicy, or reject and tell the caller to retry later.
+ref: ThreadPoolExecutor | https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ThreadPoolExecutor.html | docs.oracle.com
+ref: Using load shedding to avoid overload | https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/ | aws.amazon.com
+e n0 client 0.0 1.0 tasks|arrive
+e n1 queue 4.0 2.6 queue|bounded
+e n2 worker 8.0 1.0 pool|N threads
+e n3 note 12.0 2.6 reject|when full
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Submit | setup | Hand over work
++ n0
+The executor decides which thread runs it.
+> Queue | tradeoff | Waiting room
++ n1 n2
+f: l1
+A short queue absorbs bursts; a long one hides overload.
+> Full | insight | Say no early
++ n3
+f: l2
+Rejecting is better than answering after the caller gave up.
+
+@java/concurrency/completable-future
+title: CompletableFuture and Async Composition
+level: advanced
+minutes: 35
+summary: Combining concurrent calls, timeouts and failures without blocking a thread per step.
+goal: Fan out calls and join the results
+goal: Apply timeouts and fallbacks
+kp: thenApply transforms, thenCompose chains futures, thenCombine joins two.
+kp: Without an executor, async stages run on the common pool.
+kp: A timeout on a future does not stop the underlying work.
+qa: thenApply or thenCompose? || thenCompose when the function itself returns a future, to avoid a future of a future.
+qa: What does cancel(true) do on a CompletableFuture? || Completes it with a cancellation; it does not interrupt the thread doing the work.
+ref: CompletableFuture | https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/CompletableFuture.html | docs.oracle.com
+ref: JEP 453: Structured Concurrency (preview) | https://openjdk.org/jeps/453 | openjdk.org
+e n0 client 0.0 1.0 request|one
+e n1 worker 4.0 2.6 profile|async
+e n2 worker 8.0 1.0 orders|async
+e n3 service 12.0 2.6 combine|page
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Fan out | setup | Start together
++ n0
+Independent calls run at the same time.
+> Combine | technique | Join results
++ n1 n2
+f: l1
+Latency becomes the slowest call, not the sum.
+> Partial | insight | Degrade, do not fail
++ n3
+f: l2
+A fallback keeps the page useful when one part is slow.
+
+@java/concurrency/virtual-threads
+title: Virtual Threads
+level: advanced
+minutes: 40
+summary: Cheap threads for blocking code, what still limits throughput, and the pinning problem.
+goal: Explain mounting and unmounting
+goal: Limit concurrency without a thread pool
+kp: A blocked virtual thread releases its carrier thread.
+kp: Do not pool virtual threads; create one per task.
+kp: They raise concurrency, not CPU speed; limit scarce resources explicitly.
+qa: Do virtual threads make code faster? || They let many more tasks wait at once. CPU-bound work gains nothing.
+qa: What is pinning? || A virtual thread that cannot unmount while blocked holds its carrier. In Java 21 this happens inside synchronized blocks; JDK 24 (JEP 491) removes nearly all such cases.
+ref: JEP 444: Virtual Threads | https://openjdk.org/jeps/444 | openjdk.org
+ref: JEP 491: Synchronize Virtual Threads without Pinning | https://openjdk.org/jeps/491 | openjdk.org
+ref: How Netflix Really Uses Java (talk report) | https://www.infoq.com/news/2023/10/java-at-netflix-bakker/ | infoq.com
+e n0 client 0.0 1.0 100k requests|waiting
+e n1 worker 4.0 2.6 virtual threads|one each
+e n2 server 8.0 1.0 carriers|few cores
+e n3 db 12.0 2.6 connections|the real limit
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Cheap | setup | One per task
++ n0
+Creating a virtual thread costs little.
+> Unmount | technique | Waiting is free-ish
++ n1 n2
+f: l1
+When it blocks on I/O the carrier runs another.
+> Limit | insight | Guard the scarce thing
++ n3
+f: l2
+Use a semaphore for connections or a downstream quota.

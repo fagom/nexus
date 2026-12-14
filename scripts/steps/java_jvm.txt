@@ -1,0 +1,162 @@
+@java/jvm/class-loading-and-jit
+title: Class Loading and JIT Compilation
+level: advanced
+minutes: 35
+summary: How code is found, verified, initialised and then optimised while it runs.
+goal: Explain class initialisation order
+goal: Read a benchmark with warm-up in mind
+kp: A class is loaded and initialised when first used.
+kp: The JIT compiles hot methods using observed types and branches, and can deoptimise.
+kp: Measure with a benchmark harness; naive timing misleads.
+qa: Why does the first request take longer? || Classes are loading and code is interpreted until it is hot enough to compile.
+qa: What is deoptimisation? || When an assumption the compiled code relied on stops being true, the JVM returns to the interpreter and compiles again.
+ref: JVM specification, loading and linking | https://docs.oracle.com/javase/specs/jvms/se21/html/jvms-5.html | docs.oracle.com
+e n0 doc 0.0 1.0 class file|on classpath
+e n1 worker 4.0 2.6 loader|find and verify
+e n2 server 8.0 1.0 interpreter|profile
+e n3 worker 12.0 2.6 JIT|optimise
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Load | setup | On first use
++ n0
+The class loader finds bytes and the verifier checks them.
+> Profile | technique | Watch what happens
++ n1 n2
+f: l1
+Invocation and branch counts guide compilation.
+> Optimise | insight | Speculate
++ n3
+f: l2
+Inline the common case, with a guard for the rest.
+
+@java/jvm/memory-and-garbage-collection
+title: Memory Areas and Garbage Collection
+level: advanced
+minutes: 45
+summary: Where objects live, how they are reclaimed and why most are cheap.
+goal: Describe the heap, stacks and metaspace
+goal: Explain generational collection and reachability
+kp: Objects are reclaimed when unreachable from roots.
+kp: Most objects die young; generational collectors exploit that.
+kp: A memory leak in Java is something still referenced that should not be.
+qa: What are GC roots? || Thread stacks, static fields, JNI references and similar starting points from which reachability is traced.
+qa: Can Java leak memory? || Yes: an ever-growing map, unremoved listeners, or thread locals on pooled threads keep objects reachable.
+ref: HotSpot GC tuning guide | https://docs.oracle.com/en/java/javase/21/gctuning/ | docs.oracle.com
+e n0 server 0.0 1.0 roots|stacks and statics
+e n1 db 4.0 2.6 young|new objects
+e n2 db 8.0 1.0 old|survivors
+e n3 note 12.0 2.6 unreachable|reclaimed
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Allocate | setup | Bump a pointer
++ n0
+New objects go to the young generation very cheaply.
+> Survive | technique | Copy what lives
++ n1 n2
+f: l1
+A young collection pays for survivors, not garbage.
+> Promote | tradeoff | Old generation
++ n3
+f: l2
+Long-lived objects move on and are collected less often.
+
+@java/jvm/garbage-collectors
+title: Choosing a Garbage Collector
+level: advanced
+minutes: 35
+summary: Serial, Parallel, G1 and ZGC, what each optimises and how to tune without guessing.
+goal: Match a collector to latency and throughput goals
+goal: Tune heap size before exotic flags
+kp: G1 is the default and a good general choice.
+kp: ZGC keeps pauses very short at some cost in memory and CPU.
+kp: Change one setting at a time and measure.
+qa: When would you choose Parallel GC? || Batch jobs where total throughput matters and pauses do not.
+qa: What problem does ZGC solve? || Long pauses on large heaps: it does most work concurrently with the application.
+ref: JEP 439: Generational ZGC | https://openjdk.org/jeps/439 | openjdk.org
+ref: Netflix: Generational ZGC | https://inside.java/2024/03/06/generational-zgc-netflix | inside.java
+ref: LinkedIn's journey to Java 11 | https://engineering.linkedin.com/blog/2022/linkedin-s-journey-to-java-11 | linkedin.com
+e n0 note 0.0 1.0 goal|latency or throughput
+e n1 worker 4.0 2.6 collector|G1 or ZGC
+e n2 server 8.0 1.0 measure|pauses
+e n3 note 12.0 2.6 heap|right size
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Goals | setup | Decide what matters
++ n0
+Pause time, throughput or footprint: you cannot maximise all three.
+> Collectors | technique | Pick one
++ n1 n2
+f: l1
+Serial for tiny, Parallel for batch, G1 by default, ZGC for short pauses.
+> Tune | insight | Evidence first
++ n3
+f: l2
+Read the GC log before changing anything.
+
+@java/jvm/profiling-and-troubleshooting
+title: Profiling and Troubleshooting a JVM
+level: advanced
+minutes: 40
+summary: Finding where time and memory go, and diagnosing a service that is slow or stuck.
+goal: Choose the right tool for CPU, memory and threads
+goal: Work from symptom to evidence
+kp: Profile before optimising.
+kp: Thread dumps show what a stuck service is doing.
+kp: Java Flight Recorder is low-overhead enough for production.
+qa: CPU is at 100%. What do you do? || Record a profile, or take several thread dumps and match hot threads; check GC activity first, since it may be the collector.
+qa: Latency is high and CPU is low. What does that suggest? || Threads are waiting: on a pool, a lock or a dependency. A thread dump shows where.
+ref: Java Flight Recorder | https://docs.oracle.com/en/java/javase/21/jfapi/ | docs.oracle.com
+e n0 client 0.0 1.0 symptom|slow
+e n1 server 4.0 2.6 metrics|which resource
+e n2 worker 8.0 1.0 dump or profile|evidence
+e n3 service 12.0 2.6 fix|and verify
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Symptom | setup | What changed
++ n0
+Deploy, traffic, data or a dependency.
+> Evidence | technique | Ask the JVM
++ n1 n2
+f: l1
+`jcmd`, thread dumps, heap dumps and JFR.
+> Verify | insight | Measure again
++ n3
+f: l2
+A fix is a hypothesis until the numbers move.
+
+@java/jvm/jvm-in-containers
+title: Running the JVM in Containers
+level: advanced
+minutes: 35
+summary: Memory limits, CPU shares, start-up and shutdown when the JVM runs under an orchestrator.
+goal: Size heap and non-heap within a limit
+goal: Shut down gracefully
+kp: The container limit must cover heap, metaspace, stacks, buffers and the JVM itself.
+kp: MaxRAMPercentage sizes the heap relative to the limit.
+kp: Handle SIGTERM and finish in-flight work within the grace period.
+qa: Why was the pod OOM-killed although the heap was fine? || Non-heap memory plus heap exceeded the container limit; the kernel kills the process without a Java exception.
+qa: What does a CPU limit do to a JVM? || It reduces the processors the JVM sees, which sizes pools and may select a different collector; throttling shows up as latency spikes.
+ref: java command, container options | https://docs.oracle.com/en/java/javase/21/docs/specs/man/java.html | docs.oracle.com
+ref: Implementing health checks | https://aws.amazon.com/builders-library/implementing-health-checks/ | aws.amazon.com
+e n0 server 0.0 1.0 limit|1 GB
+e n1 db 4.0 2.6 heap|percentage
+e n2 note 8.0 1.0 non-heap|metaspace, stacks
+e n3 client 12.0 2.6 SIGTERM|drain
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Budget | setup | Everything counts
++ n0
+Heap is only part of the process.
+> Signals | technique | Drain on SIGTERM
++ n1 n2
+f: l1
+Stop accepting, finish, then exit.
+> Probes | insight | Alive is not ready
++ n3
+f: l2
+Ready means able to serve now.

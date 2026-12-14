@@ -1,0 +1,741 @@
+
+=== inheritance-interfaces
+title: Interfaces, Inheritance and Composition
+level: beginner
+minutes: 35
+summary: Depending on contracts rather than classes, and why composition usually beats extending.
+goal: Design against interfaces so implementations can be swapped
+goal: Recognise when inheritance couples too tightly
+kp: An interface is a contract; a class can implement many but extend only one class.
+kp: Extending a class depends on its internals; composing one depends on its public behaviour.
+kp: Overridden methods are chosen by the object's run-time type.
+qa: Why prefer composition over inheritance? || A subclass depends on how the parent calls itself, which can change. A wrapper uses only the public contract and can be combined freely.
+qa: Abstract class or interface? || Interface for a capability many unrelated classes can have. Abstract class to share state and a fixed skeleton among closely related ones.
+ref: Interfaces and inheritance | https://docs.oracle.com/javase/tutorial/java/IandI/index.html | docs.oracle.com
+flow: client:caller|uses Sender > service:Sender|interface > worker:EmailSender|implements > worker:RetryingSender|wraps it
+> Contract | setup | Code to the interface
+The caller knows only what a `Sender` can do.
+> Implement | technique | Many implementations
+Email, SMS and a fake for tests all satisfy the same contract.
+> Compose | insight | Add behaviour by wrapping
+A retrying sender holds another sender. No subclass per combination.
+--- md
+## Contracts and implementations
+
+`interface Sender { void send(Message m); }` says what, not how. A class states `implements Sender`. A variable of the interface type can hold any implementation, and the method that runs is picked from the object at run time. Interfaces can have `default` methods, which lets a published interface grow without breaking implementers.
+
+`extends` inherits fields and behaviour from one superclass. `@Override` makes the compiler check you really are overriding. `super.method()` calls the parent's version; `final` stops further overriding.
+
+## Substitutability
+
+A subtype must honour the parent's promises: accept at least the same inputs, return results the caller can use, and not throw surprising exceptions. If `ReadOnlyList.add` throws, code written for lists breaks at run time.
+
+## Composition
+
+Wrap an object to add logging, retries, caching or metrics. Each wrapper is small, can be tested alone and can be stacked in any order. This is the decorator pattern, and it is how much of the JDK's I/O and many frameworks are built.
+
+## Decisions and trade-offs
+
+- **Where to put an interface:** at boundaries you want to fake or replace (storage, network, clock). An interface for every class adds indirection with no benefit.
+- **Order of wrappers matters:** retry outside a timeout means each attempt gets its own timeout; timeout outside retry bounds the whole operation. Decide which you mean.
+
+## How it fails
+
+The fragile base class problem: a parent starts calling its own `add` from `addAll`, and a subclass that counts in both now counts twice. Deep hierarchies also make it hard to find which method actually runs.
+
+## In production
+
+Put cross-cutting behaviour (metrics, tracing, retries) in wrappers around the interface so every implementation gets it. When you change a public interface used by other teams, add a default method or a new interface; removing or changing a signature breaks their builds, or worse, fails at run time with `AbstractMethodError` if they do not rebuild.
+--- lab
+// %% [lab] 25 | Wrappers instead of subclasses
+// %%
+import java.util.*;
+
+class Main {
+    static class CountingList extends ArrayList<String> {
+        int added;
+        @Override public boolean add(String s) { added++; return super.add(s); }
+        @Override public boolean addAll(Collection<? extends String> c) { added += c.size(); return super.addAll(c); }
+    }
+
+    public static void main(String[] args) {
+        var list = new CountingList();
+        list.addAll(List.of("a", "b"));
+        System.out.println("added=" + list.added + " (right today, only because ArrayList.addAll does not call add)");
+    }
+}
+// %% [task] Retries as a wrapper
+// `Sender.send` may throw. Write `RetryingSender(Sender inner, int attempts)`: try up to `attempts`
+// times in total, return as soon as one succeeds, and if all fail throw the **last** exception.
+// %% [starter]
+interface Sender { void send(String message); }
+
+class RetryingSender implements Sender {
+    private final Sender inner;
+    private final int attempts;
+
+    RetryingSender(Sender inner, int attempts) { this.inner = inner; this.attempts = attempts; }
+
+    public void send(String message) { inner.send(message); }
+}
+// %% [solution]
+interface Sender { void send(String message); }
+
+class RetryingSender implements Sender {
+    private final Sender inner;
+    private final int attempts;
+
+    RetryingSender(Sender inner, int attempts) {
+        if (attempts < 1) throw new IllegalArgumentException("attempts must be at least 1");
+        this.inner = inner;
+        this.attempts = attempts;
+    }
+
+    public void send(String message) {
+        RuntimeException last = null;
+        for (int i = 0; i < attempts; i++) {
+            try {
+                inner.send(message);
+                return;
+            } catch (RuntimeException e) {
+                last = e;
+            }
+        }
+        throw last;
+    }
+}
+// %% [check]
+class Check {
+    static int calls;
+
+    static Sender failing(int times) {
+        calls = 0;
+        return m -> {
+            if (++calls <= times) throw new IllegalStateException("attempt " + calls);
+        };
+    }
+
+    public static void main(String[] args) {
+        new RetryingSender(failing(2), 3).send("hi");
+        Expect.equal(3, calls, "two failures then success");
+        new RetryingSender(failing(0), 3).send("hi");
+        Expect.equal(1, calls, "stop after the first success");
+        try {
+            new RetryingSender(failing(9), 3).send("hi");
+            Expect.that(false, "should give up");
+        } catch (IllegalStateException e) {
+            Expect.equal("attempt 3", e.getMessage(), "throw the last failure");
+        }
+    }
+}
+
+=== records-and-enums
+title: Records and Enums
+level: beginner
+minutes: 25
+summary: Concise immutable data carriers and fixed sets of values that carry behaviour.
+goal: Model values with records and validate them
+goal: Use enums with fields and EnumMap
+kp: A record generates the constructor, accessors, equals, hashCode and toString.
+kp: A compact constructor validates and normalises.
+kp: Never persist an enum's ordinal; reordering constants corrupts data.
+qa: Is a record deeply immutable? || No. The fields cannot be reassigned, but a list inside can still change unless you copy it with List.copyOf.
+qa: Why use EnumMap? || It is an array indexed by ordinal: smaller and faster than HashMap and iterates in declaration order.
+ref: Records | https://openjdk.org/jeps/395 | openjdk.org
+flow: doc:record|Money > worker:constructor|validates > doc:value|immutable > note:enum|Currency
+> Data | setup | Say what it holds
+`record Money(long cents, Currency currency) {}` is a complete value type.
+> Validate | technique | Compact constructor
+Reject bad values once, at creation.
+> Sets | insight | Enums are classes
+Constants can hold fields and implement behaviour.
+--- md
+## Records
+
+A record is a class whose purpose is its data. Components become private final fields with accessors such as `money.cents()`. Equality is by value. A compact constructor runs before assignment:
+
+```java
+record Range(int low, int high) {
+    Range {
+        if (low > high) throw new IllegalArgumentException("low > high");
+    }
+}
+```
+
+Records can implement interfaces and declare methods, but cannot extend classes or add instance fields.
+
+## Enums
+
+An enum is a class with a fixed set of instances. Each constant can carry data (`EUR("€", 2)`) and methods, and `switch` over it can be checked for completeness. `valueOf` turns a name into a constant and throws for unknown names.
+
+## Decisions and trade-offs
+
+- **Record or class?** A record exposes its components: good for messages, keys and results; wrong when you want to hide representation or mutate state.
+- **Enum or database table?** An enum for sets that change with a release; data for sets that operators change at run time.
+- **Records as map keys** work well because `equals` and `hashCode` are generated, provided the components are immutable.
+
+## How it fails
+
+- A record holding the caller's list changes when the caller changes the list.
+- Storing `ordinal()` and later inserting a constant shifts every stored value.
+- Deserialising a new constant sent by a newer service throws in the older one.
+
+## In production
+
+For anything that crosses a service boundary, plan for unknown values: map them to an explicit `UNKNOWN` and count them. Add enum constants in two releases: first teach readers to accept the new value, then start writing it. Store enum names or your own stable codes. Arrays in records compare by identity, so prefer lists.
+--- lab
+// %% [lab] 20 | Records and enums
+// %%
+import java.util.*;
+
+class Main {
+    record Point(int x, int y) {}
+    enum Size { S, M, L }
+
+    public static void main(String[] args) {
+        System.out.println(new Point(1, 2).equals(new Point(1, 2)) + " " + new Point(1, 2));
+        var counts = new EnumMap<Size, Integer>(Size.class);
+        counts.put(Size.L, 1);
+        counts.put(Size.S, 3);
+        System.out.println(counts);
+    }
+}
+// %% [task] A value that stays valid
+// Make `Order` immutable for real: the id must not be blank, the items list must not be empty, and
+// changing the list you passed in (or the one returned) must not change the order. Add
+// `Status.parse(String)` that ignores case and returns `UNKNOWN` for anything it does not know.
+// %% [starter]
+import java.util.*;
+
+record Order(String id, List<String> items) {}
+
+enum Status {
+    NEW, PAID, UNKNOWN;
+
+    static Status parse(String text) { return Status.valueOf(text); }
+}
+// %% [solution]
+import java.util.*;
+
+record Order(String id, List<String> items) {
+    Order {
+        if (id == null || id.isBlank()) throw new IllegalArgumentException("id is required");
+        if (items == null || items.isEmpty()) throw new IllegalArgumentException("an order needs items");
+        items = List.copyOf(items);
+    }
+}
+
+enum Status {
+    NEW, PAID, UNKNOWN;
+
+    static Status parse(String text) {
+        for (var s : values()) if (s.name().equalsIgnoreCase(text)) return s;
+        return UNKNOWN;
+    }
+}
+// %% [check]
+import java.util.*;
+
+class Check {
+    public static void main(String[] args) {
+        var mine = new ArrayList<>(List.of("book"));
+        var order = new Order("o1", mine);
+        mine.add("pen");
+        Expect.equal(List.of("book"), order.items(), "copy the incoming list");
+        try {
+            order.items().add("x");
+        } catch (UnsupportedOperationException expected) { }
+        Expect.equal(1, order.items().size(), "the returned list must not change the order");
+        for (var bad : new Object[][] {{" ", List.of("a")}, {"o2", List.of()}}) {
+            try {
+                @SuppressWarnings("unchecked") var items = (List<String>) bad[1];
+                new Order((String) bad[0], items);
+                Expect.that(false, "reject invalid order");
+            } catch (IllegalArgumentException expected) { }
+        }
+        Expect.equal(Status.PAID, Status.parse("paid"), "ignore case");
+        Expect.equal(Status.UNKNOWN, Status.parse("REFUNDED"), "unknown values must not throw");
+    }
+}
+
+=== sealed-and-pattern-matching
+title: Sealed Types and Pattern Matching
+level: intermediate
+minutes: 30
+summary: Closed type hierarchies that the compiler can check, and switches that take objects apart.
+goal: Model alternatives with sealed interfaces
+goal: Use record patterns in switch
+kp: A sealed type lists exactly which types may implement it.
+kp: A switch over a sealed type needs no default and fails to compile when a case is missing.
+kp: Record patterns bind components directly.
+qa: What problem do sealed types solve? || "A value is one of these shapes" becomes something the compiler knows, so missing cases are build errors rather than run-time surprises.
+qa: Sealed interface or visitor pattern? || A sealed interface with a switch gives the same exhaustiveness with far less code.
+ref: Sealed classes | https://openjdk.org/jeps/409 | openjdk.org
+ref: Record patterns | https://openjdk.org/jeps/440 | openjdk.org
+flow: service:Result|sealed > doc:Success|value > doc:Failure|reason > worker:switch|handles all
+> Close | setup | Name the alternatives
+`sealed interface Result permits Success, Failure {}`.
+> Match | technique | Take it apart
+`case Success(var value) -> ...` tests the type and binds the field.
+> Safety | insight | No forgotten case
+Add a third type and every switch stops compiling until handled.
+--- md
+## Sealed hierarchies
+
+`sealed` restricts implementers to those listed in `permits` (or those in the same file). Each must be `final`, `sealed` or `non-sealed`; records are implicitly final. This is the Java form of a tagged union.
+
+## Pattern matching
+
+`if (shape instanceof Circle c && c.radius() > 0)` binds `c`. In a switch, record patterns can nest: `case Line(Point(var x1, var y1), Point(var x2, var y2)) ->`. Guards with `when` refine a case. A `null` value throws unless there is a `case null`.
+
+## Decisions and trade-offs
+
+- **Result types or exceptions?** A sealed `Result` makes expected failures (validation, not found) part of the signature and forces handling. Exceptions suit unexpected failures that should travel up. Mixing both without a rule confuses callers.
+- **Sealed or open?** Seal what you own and want handled completely. Leave open what other teams extend.
+
+## How it fails
+
+- A `default` branch in a switch over a sealed type silently swallows new cases.
+- Old compiled code meeting a new permitted type throws `MatchException`; rebuild and redeploy consumers together with the library.
+- Deserialisers need to be told the subtypes, usually with a type field. Trusting a class name from the payload is a remote code execution risk.
+
+## In production
+
+State machines benefit most: model `Pending`, `Charged(receipt)` and `Rejected(reason)` as records, so impossible combinations, such as a receipt on a rejected payment, cannot be built. Log the variant name in metrics to see the distribution of outcomes.
+--- lab
+// %% [lab] 25 | Closed hierarchies
+// %%
+class Main {
+    sealed interface Shape {}
+    record Circle(double r) implements Shape {}
+    record Rect(double w, double h) implements Shape {}
+
+    static String describe(Shape s) {
+        return switch (s) {
+            case Circle(var r) when r > 10 -> "big circle";
+            case Circle(var r) -> "circle of " + r;
+            case Rect(var w, var h) -> "rectangle " + w + " x " + h;
+        };
+    }
+
+    public static void main(String[] args) {
+        System.out.println(describe(new Circle(2)) + ", " + describe(new Rect(3, 4)));
+    }
+}
+// %% [task] A payment state machine
+// States: `Pending()`, `Charged(String receipt)`, `Rejected(String reason)`. Write
+// `Payments.apply(state, event)` where events are the strings `"ok:<receipt>"` and `"no:<reason>"`.
+// Only a pending payment changes; any event on a settled payment returns it unchanged (events can be
+// delivered twice). An unknown event throws `IllegalArgumentException`.
+// %% [starter]
+sealed interface Payment {}
+record Pending() implements Payment {}
+record Charged(String receipt) implements Payment {}
+record Rejected(String reason) implements Payment {}
+
+class Payments {
+    static Payment apply(Payment state, String event) {
+        return new Charged(event.substring(3));
+    }
+}
+// %% [solution]
+sealed interface Payment {}
+record Pending() implements Payment {}
+record Charged(String receipt) implements Payment {}
+record Rejected(String reason) implements Payment {}
+
+class Payments {
+    static Payment apply(Payment state, String event) {
+        if (!event.startsWith("ok:") && !event.startsWith("no:")) {
+            throw new IllegalArgumentException("unknown event " + event);
+        }
+        return switch (state) {
+            case Pending p -> event.startsWith("ok:") ? new Charged(event.substring(3)) : new Rejected(event.substring(3));
+            case Charged c -> c;
+            case Rejected r -> r;
+        };
+    }
+}
+// %% [check]
+class Check {
+    public static void main(String[] args) {
+        var charged = Payments.apply(new Pending(), "ok:r1");
+        Expect.equal(new Charged("r1"), charged, "pending to charged");
+        Expect.equal(new Rejected("funds"), Payments.apply(new Pending(), "no:funds"), "pending to rejected");
+        Expect.equal(charged, Payments.apply(charged, "ok:r2"), "a duplicate must not charge again");
+        Expect.equal(charged, Payments.apply(charged, "no:late"), "settled payments do not change");
+        try {
+            Payments.apply(new Pending(), "maybe");
+            Expect.that(false, "reject unknown events");
+        } catch (IllegalArgumentException expected) { }
+    }
+}
+
+=== equals-hashcode-immutability
+title: equals, hashCode and Immutability
+level: intermediate
+minutes: 30
+summary: The contract every map and set relies on, and how to build values that are safe to share.
+goal: Implement the equals and hashCode contract
+goal: Make an object safely immutable
+kp: Equal objects must have equal hash codes.
+kp: Do not change fields used by hashCode while the object is in a set or map.
+kp: Immutable objects need no locks.
+qa: What happens if you override equals but not hashCode? || Equal objects land in different buckets, so a HashSet holds duplicates and map lookups miss.
+qa: What makes a class immutable? || Final fields, no mutators, no leaking of mutable internals, and no `this` escaping during construction.
+ref: Object contract | https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Object.html | docs.oracle.com
+flow: doc:key|object > worker:hashCode|bucket > db:bucket|candidates > worker:equals|match
+> Hash | setup | Pick the bucket
+The hash code narrows the search to a few candidates.
+> Compare | technique | Confirm with equals
+`equals` decides which candidate, if any, is the key.
+> Mutate | tradeoff | Lost in the map
+Change a key's field and its bucket is wrong: the entry is still there but cannot be found.
+--- md
+## The contract
+
+`equals` must be reflexive, symmetric, transitive, consistent and false for null. Equal objects must return the same `hashCode`. Unequal objects should usually return different codes, but need not. `Objects.equals` and `Objects.hash` handle the boilerplate; records generate both.
+
+Identity (`==`) is the right equality for entities with a lifecycle, until you have a stable identifier to compare instead.
+
+## Immutability
+
+Make fields `final`, copy mutable inputs and outputs, and offer methods that return a new object (`plus`, `withName`). The Java memory model guarantees that final fields set in the constructor are visible to every thread that sees the object, so immutable values can be shared without synchronisation.
+
+## Decisions and trade-offs
+
+- **Which fields define equality?** For values, all of them. For database entities, a business key or id; including mutable fields breaks sets.
+- **Copy cost:** copying a large list on every change is wasteful. Persistent collections or a builder can help.
+- **`instanceof` or `getClass()` in equals?** With subclasses either choice has problems; making value classes final avoids the question.
+
+## How it fails
+
+- A poor hash (a constant, or few distinct values) turns a hash map into a list and latency climbs with size.
+- JPA entities hashing a generated id change hash when saved.
+- `BigDecimal("1.0").equals(new BigDecimal("1.00"))` is false; use `compareTo`.
+
+## In production
+
+Cache keys are the usual place this bites: a key that omits the tenant or locale serves one customer's data to another. Include everything that changes the answer in the key, and test equality explicitly for key classes.
+--- lab
+// %% [lab] 25 | Keys that work
+// %%
+import java.util.*;
+
+class Main {
+    static final class Box {
+        int value;
+        Box(int value) { this.value = value; }
+        @Override public boolean equals(Object o) { return o instanceof Box b && b.value == value; }
+        @Override public int hashCode() { return value; }
+    }
+
+    public static void main(String[] args) {
+        var set = new HashSet<Box>();
+        var box = new Box(1);
+        set.add(box);
+        box.value = 2;
+        System.out.println("contains after change? " + set.contains(box) + ", size " + set.size());
+    }
+}
+// %% [task] A cache key
+// Write `Key(tenant, resource, locale)` as a final class. Two keys are equal when the tenant matches
+// exactly and the resource and locale match ignoring case. It must work in a `HashMap`, and must not
+// accept nulls.
+// %% [starter]
+final class Key {
+    final String tenant, resource, locale;
+
+    Key(String tenant, String resource, String locale) {
+        this.tenant = tenant;
+        this.resource = resource;
+        this.locale = locale;
+    }
+}
+// %% [hint]
+// Normalise in the constructor with `toLowerCase(Locale.ROOT)`, then equality is straightforward.
+// %% [solution]
+import java.util.*;
+
+final class Key {
+    final String tenant, resource, locale;
+
+    Key(String tenant, String resource, String locale) {
+        this.tenant = Objects.requireNonNull(tenant);
+        this.resource = resource.toLowerCase(Locale.ROOT);
+        this.locale = locale.toLowerCase(Locale.ROOT);
+    }
+
+    @Override public boolean equals(Object o) {
+        return o instanceof Key k && tenant.equals(k.tenant) && resource.equals(k.resource) && locale.equals(k.locale);
+    }
+
+    @Override public int hashCode() { return Objects.hash(tenant, resource, locale); }
+}
+// %% [check]
+import java.util.*;
+
+class Check {
+    public static void main(String[] args) {
+        var map = new HashMap<Key, String>();
+        map.put(new Key("acme", "Home", "en-GB"), "page");
+        Expect.equal("page", map.get(new Key("acme", "home", "EN-gb")), "resource and locale ignore case");
+        Expect.equal(null, map.get(new Key("Acme", "home", "en-gb")), "tenants must not be merged");
+        Expect.equal(null, map.get(new Key("acme", "home", "fr")), "locale matters");
+        try {
+            new Key(null, "a", "b");
+            Expect.that(false, "reject a null tenant");
+        } catch (NullPointerException expected) { }
+    }
+}
+
+=== exceptions
+title: Exceptions and Resource Safety
+level: intermediate
+minutes: 35
+summary: Checked and unchecked exceptions, try-with-resources and error handling that helps the person on call.
+goal: Choose what to catch, wrap or let through
+goal: Never lose a cause or leak a resource
+kp: try-with-resources closes in reverse order, even when the body throws.
+kp: Catch only what you can act on; add context when you rethrow.
+kp: Log once, at the boundary that handles the error.
+qa: Checked or unchecked? || Checked forces callers to deal with a recoverable condition at compile time. Unchecked suits programming errors and failures handled centrally. Most modern frameworks prefer unchecked.
+qa: What happens to an exception thrown while closing? || In try-with-resources it is added as a suppressed exception to the original one, which is kept.
+ref: The try-with-resources statement | https://docs.oracle.com/javase/tutorial/essential/exceptions/tryResourceClose.html | docs.oracle.com
+flow: worker:call|fails > note:exception|with cause > service:boundary|handles once > client:response|clear error
+> Throw | setup | Fail where it happens
+The exception carries a message, a type and the stack.
+> Wrap | technique | Add context
+Translate low-level errors into your domain's, keeping the cause.
+> Handle | insight | One place
+A boundary logs it once and turns it into a response.
+--- md
+## The hierarchy
+
+`Throwable` splits into `Error` (the JVM is in trouble; do not catch) and `Exception`. `RuntimeException` and its subclasses are unchecked; other exceptions are checked and must be caught or declared.
+
+`finally` runs however the block exits. For anything `AutoCloseable`, use `try (var in = ...)`, which closes automatically and keeps the original exception.
+
+## Writing good ones
+
+State what was being attempted, with identifiers: `"charge failed for order 812"`. Preserve the cause. Define your own type when callers need to react differently to it.
+
+## Decisions and trade-offs
+
+- **Retryable or not?** Make it visible in the type, so retry logic does not guess from messages.
+- **Exceptions for control flow** are slow to create (the stack is captured) and obscure the logic. Use a return value for expected outcomes on hot paths.
+- **What to expose:** callers get a stable error code; internal details stay in logs.
+
+## How it fails
+
+- `catch (Exception e) {}` hides the failure until something else breaks far away.
+- Logging and rethrowing at every layer prints one failure five times.
+- Catching `InterruptedException` and ignoring it makes shutdown hang; restore the flag with `Thread.currentThread().interrupt()`.
+- Forgetting to close connections exhausts the pool, and the service stops under load while CPU looks idle.
+
+## In production
+
+Handle errors centrally (a filter or `@ControllerAdvice`) and return a consistent body with a correlation id. Alert on error rates, not single exceptions. Never put stack traces or SQL in responses. Treat timeouts as "outcome unknown", not "failed": the other side may have done the work.
+--- lab
+// %% [lab] 25 | Causes, suppression and cleanup
+// %%
+class Main {
+    static class Noisy implements AutoCloseable {
+        final String name;
+        Noisy(String name) { this.name = name; System.out.println("open " + name); }
+        @Override public void close() { System.out.println("close " + name); }
+    }
+
+    public static void main(String[] args) {
+        try (var a = new Noisy("a"); var b = new Noisy("b")) {
+            throw new IllegalStateException("work failed");
+        } catch (IllegalStateException e) {
+            System.out.println("caught: " + e.getMessage());
+        }
+    }
+}
+// %% [task] Copy records safely
+// `Copier.copy(source, sink)` reads until `source.next()` returns null and writes each record. Both
+// must be closed however it ends. Wrap a `RuntimeException` from reading or writing in
+// `CopyFailed` whose message names how many records were already written, keeping the cause.
+// %% [starter]
+interface Source extends AutoCloseable { String next(); @Override void close(); }
+interface Sink extends AutoCloseable { void write(String record); @Override void close(); }
+
+class CopyFailed extends RuntimeException {
+    CopyFailed(String message, Throwable cause) { super(message, cause); }
+}
+
+class Copier {
+    static int copy(Source source, Sink sink) {
+        int written = 0;
+        for (String r; (r = source.next()) != null; written++) sink.write(r);
+        source.close();
+        sink.close();
+        return written;
+    }
+}
+// %% [solution]
+interface Source extends AutoCloseable { String next(); @Override void close(); }
+interface Sink extends AutoCloseable { void write(String record); @Override void close(); }
+
+class CopyFailed extends RuntimeException {
+    CopyFailed(String message, Throwable cause) { super(message, cause); }
+}
+
+class Copier {
+    static int copy(Source source, Sink sink) {
+        int written = 0;
+        try (source; sink) {
+            for (String r; (r = source.next()) != null; written++) sink.write(r);
+        } catch (RuntimeException e) {
+            throw new CopyFailed("copy failed after " + written + " records", e);
+        }
+        return written;
+    }
+}
+// %% [check]
+import java.util.*;
+
+class Check {
+    static int closed;
+
+    static Source source(String... records) {
+        var it = Arrays.asList(records).iterator();
+        return new Source() {
+            public String next() { return it.hasNext() ? it.next() : null; }
+            public void close() { closed++; }
+        };
+    }
+
+    static Sink sink(int failAt) {
+        var out = new ArrayList<String>();
+        return new Sink() {
+            public void write(String r) {
+                if (out.size() == failAt) throw new IllegalStateException("disk full");
+                out.add(r);
+            }
+            public void close() { closed++; }
+        };
+    }
+
+    public static void main(String[] args) {
+        Expect.equal(2, Copier.copy(source("a", "b"), sink(99)), "records written");
+        Expect.equal(2, closed, "close both on success");
+        closed = 0;
+        try {
+            Copier.copy(source("a", "b", "c"), sink(2));
+            Expect.that(false, "the failure must be reported");
+        } catch (CopyFailed e) {
+            Expect.that(e.getMessage().contains("2"), "say how many were written: " + e.getMessage());
+            Expect.equal("disk full", e.getCause().getMessage(), "keep the cause");
+        }
+        Expect.equal(2, closed, "close both on failure");
+    }
+}
+
+=== packages-and-modules
+title: Packages, Modules and Dependencies
+level: intermediate
+minutes: 25
+summary: How code is organised, what the classpath is, and keeping third-party dependencies under control.
+goal: Organise code by feature with minimal public surface
+goal: Resolve a dependency conflict
+kp: Package-private is Java's cheapest encapsulation boundary.
+kp: Only one version of a class can win on the classpath.
+kp: Every dependency is code you run and must patch.
+qa: What causes NoSuchMethodError at run time? || Code compiled against one version of a library runs with another, usually because two dependencies ask for different versions and the build picked one.
+qa: What does the module system add? || Explicit exports and requirements, so internals are hidden even from reflection-free access and missing modules are detected at start-up.
+ref: Maven dependency mechanism | https://maven.apache.org/guides/introduction/introduction-to-dependency-mechanism.html | maven.apache.org
+flow: doc:your app|jar > service:library A|needs X 1.0 > service:library B|needs X 2.0 > note:classpath|one X wins
+> Packages | setup | Names and visibility
+Group by feature (`orders`, `billing`), and expose as little as possible.
+> Dependencies | technique | A graph, not a list
+Each library brings its own, often without you noticing.
+> Conflicts | tradeoff | One version wins
+The build tool chooses; the loser's callers may break at run time.
+--- md
+## Packages
+
+A package is a namespace and an access boundary. Organising by feature keeps related classes together and lets most of them stay package-private. Organising by layer (`controllers`, `services`, `repositories`) forces everything to be public.
+
+## Modules
+
+`module-info.java` declares what a module `requires` and `exports`. The JDK itself is modular, which is why `jlink` can build a small runtime with only the modules an application needs. Most applications still run on the classpath.
+
+## Dependencies
+
+Maven and Gradle resolve a graph of transitive dependencies. When two ask for different versions of a library, one is chosen (Maven: the nearest; Gradle: the newest). A bill of materials (BOM), such as Spring Boot's, pins a tested set.
+
+## Decisions and trade-offs
+
+- **Add a library or write it?** A library saves time but brings transitive code, licences and upgrades. For twenty lines of logic, write them.
+- **Monorepo or many repositories?** One repository makes cross-cutting changes atomic but needs tooling; many give team independence and version drift.
+- **Version ranges** make builds non-reproducible. Pin versions and upgrade deliberately, with a bot proposing the changes.
+
+## How it fails
+
+- `ClassNotFoundException` or `NoSuchMethodError` only on a rarely used path, in production.
+- A vulnerable transitive library nobody knew was there. The 2021 Log4j vulnerability was found in many applications only by scanning their full dependency trees.
+- Circular dependencies between your own packages, which make any change ripple.
+
+## In production
+
+Generate a software bill of materials in the build, scan it continuously, and be able to answer "where do we run version N of library L?" in minutes. Fail the build on duplicate classes. Keep your public API package small and everything else internal.
+--- lab
+// %% [lab] 25 | Resolving versions
+// %%
+class Main {
+    public static void main(String[] args) {
+        System.out.println("java.base exports " + String.class.getModule().getDescriptor().exports().size() + " packages");
+        System.out.println("String comes from " + String.class.getModule().getName());
+    }
+}
+// %% [task] Nearest wins
+// Write `Resolver.resolve(deps, roots)` that mimics Maven. `deps` maps `"lib:version"` to the list of
+// `"lib:version"` it needs. Walk breadth-first from `roots` in order; the first version seen of each
+// library wins and only the winner's own dependencies are followed. Return a map of library to version
+// in the order chosen.
+// %% [starter]
+import java.util.*;
+
+class Resolver {
+    static Map<String, String> resolve(Map<String, List<String>> deps, List<String> roots) {
+        var chosen = new LinkedHashMap<String, String>();
+        for (var r : roots) chosen.put(r.split(":")[0], r.split(":")[1]);
+        return chosen;
+    }
+}
+// %% [hint]
+// A queue, and `putIfAbsent`: only enqueue the dependencies when the library was new.
+// %% [solution]
+import java.util.*;
+
+class Resolver {
+    static Map<String, String> resolve(Map<String, List<String>> deps, List<String> roots) {
+        var chosen = new LinkedHashMap<String, String>();
+        var queue = new ArrayDeque<>(roots);
+        while (!queue.isEmpty()) {
+            var coordinate = queue.poll();
+            var parts = coordinate.split(":");
+            if (chosen.putIfAbsent(parts[0], parts[1]) == null) {
+                queue.addAll(deps.getOrDefault(coordinate, List.of()));
+            }
+        }
+        return chosen;
+    }
+}
+// %% [check]
+import java.util.*;
+
+class Check {
+    public static void main(String[] args) {
+        var deps = Map.of(
+            "web:1", List.of("json:2", "log:1"),
+            "db:3", List.of("log:2", "pool:5"),
+            "json:2", List.of("log:3"),
+            "log:2", List.of("native:9"));
+        var got = Resolver.resolve(deps, List.of("web:1", "db:3"));
+        Expect.equal("{web=1, db=3, json=2, log=1, pool=5}", got.toString(), "nearest wins, losers are not expanded");
+    }
+}

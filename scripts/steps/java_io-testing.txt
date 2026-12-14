@@ -1,0 +1,127 @@
+@java/io-testing/files-and-nio
+title: Files and Streaming I/O
+level: intermediate
+minutes: 35
+summary: Reading and writing without running out of memory, buffering, encodings and surviving a crash mid-write.
+goal: Process a large file in constant memory
+goal: Write a file atomically
+kp: Stream large data; do not load it all.
+kp: Buffer small reads and writes.
+kp: Write to a temporary file and rename to replace a file safely.
+qa: How do you update a config file so readers never see half of it? || Write a temporary file in the same directory, flush it, then atomically move it over the original.
+qa: Does close() guarantee data is on disk? || No. It reaches the operating system. FileChannel.force asks it to persist.
+ref: Files | https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/file/Files.html | docs.oracle.com
+e n0 doc 0.0 1.0 big file|10 GB
+e n1 worker 4.0 2.6 reader|line by line
+e n2 doc 8.0 1.0 temp file|write
+e n3 doc 12.0 2.6 target|atomic rename
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Stream | setup | A piece at a time
++ n0
+`Files.lines` and `BufferedReader` keep memory flat.
+> Buffer | technique | Fewer system calls
++ n1 n2
+f: l1
+Buffered writers batch small writes.
+> Replace | insight | All or nothing
++ n3
+f: l2
+Rename is atomic on the same file system.
+
+@java/io-testing/serialization-and-json
+title: Serialisation and JSON
+level: intermediate
+minutes: 35
+summary: Turning objects into bytes and back, evolving formats safely and why native serialisation is avoided.
+goal: Map records to JSON and back
+goal: Change a schema without breaking readers
+kp: Never deserialise untrusted data with Java native serialisation.
+kp: Readers should ignore unknown fields; new fields should be optional.
+kp: The wire format is an API, separate from your internal classes.
+qa: Why is Java serialisation dangerous? || Deserialising can instantiate arbitrary classes on the classpath and run their code, which has led to many remote code execution flaws.
+qa: JSON or a binary format? || JSON is readable and universal. Protobuf or Avro are smaller, faster and carry a schema with compatibility rules.
+ref: JEP 395: Records | https://openjdk.org/jeps/395 | openjdk.org
+e n0 doc 0.0 1.0 record|object
+e n1 worker 4.0 2.6 mapper|writes
+e n2 doc 8.0 1.0 JSON|wire
+e n3 worker 12.0 2.6 older reader|ignores extras
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Write | setup | Object to bytes
++ n0
+A mapper such as Jackson turns records into JSON.
+> Read | technique | Bytes to object
++ n1 n2
+f: l1
+Validate after parsing; the input is untrusted.
+> Evolve | insight | Old and new at once
++ n3
+f: l2
+During a rollout both versions run side by side.
+
+@java/io-testing/unit-testing
+title: Unit Testing with JUnit
+level: intermediate
+minutes: 35
+summary: Tests that describe behaviour, run fast and fail with a useful message.
+goal: Write parameterised tests
+goal: Control time and randomness in tests
+kp: Test behaviour through the public interface, not internals.
+kp: Inject clocks, ids and randomness.
+kp: A test should fail for one clear reason.
+qa: What makes a test flaky? || Dependence on time, ordering, shared state, the network or timing of threads.
+qa: What is the test pyramid? || Many fast unit tests, fewer integration tests, a few end-to-end tests, because cost and flakiness rise upward.
+ref: JUnit user guide | https://docs.junit.org/current/user-guide/ | junit.org
+e n0 worker 0.0 1.0 arrange|inputs
+e n1 worker 4.0 2.6 act|one call
+e n2 note 8.0 1.0 assert|outcome
+e n3 service 12.0 2.6 CI|every change
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Shape | setup | Arrange, act, assert
++ n0
+Each test sets up, does one thing and checks it.
+> Cases | technique | Same test, many inputs
++ n1 n2
+f: l1
+Parameterised tests cover the boundaries cheaply.
+> Determinism | insight | Control the world
++ n3
+f: l2
+Pass in a `Clock` instead of calling `now()`.
+
+@java/io-testing/test-design-and-mocks
+title: Fakes, Mocks and Integration Tests
+level: advanced
+minutes: 35
+summary: Replacing dependencies without testing your own mocks, and where integration tests earn their cost.
+goal: Choose between a fake, a stub and a mock
+goal: Test failure behaviour of dependencies
+kp: A fake is a working lightweight implementation; a mock verifies interactions.
+kp: Mock what you own; wrap third-party APIs behind your own interface.
+kp: Test the unhappy paths of every dependency.
+qa: When is verifying a call appropriate? || When the call is the effect, such as sending an email once. Not for queries whose result you can assert on.
+qa: Why test against a real database? || Constraints, isolation, query plans and SQL dialect differ in substitutes, and those are where bugs live.
+ref: Mockito | https://site.mockito.org | mockito.org
+e n0 worker 0.0 1.0 service|under test
+e n1 service 4.0 2.6 Gateway|your interface
+e n2 worker 8.0 1.0 fake|in memory
+e n3 db 12.0 2.6 real DB|integration test
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Seam | setup | Depend on an interface
++ n0
+That is where a test substitutes behaviour.
+> Fake | technique | Simple and real enough
++ n1 n2
+f: l1
+An in-memory implementation reads better than many stubs.
+> Failures | insight | Make it throw
++ n3
+f: l2
+Timeouts and errors are the cases production will find.

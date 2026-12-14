@@ -1,0 +1,163 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: client
+      x: 0.0
+      y: 1.0
+      label: find
+      sub: by id
+    n1:
+      kind: db
+      x: 4.0
+      y: 2.6
+      label: store
+      sub: maybe
+    n2:
+      kind: doc
+      x: 8.0
+      y: 1.0
+      label: Optional
+      sub: empty or value
+    n3:
+      kind: worker
+      x: 12.0
+      y: 2.6
+      label: caller
+      sub: must decide
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Optional, Null and API Design
+level: intermediate
+minutes: 30
+summary: Representing absence honestly and designing methods that are hard to misuse.
+key_points:
+- Optional is for return types, not fields or parameters.
+- Return empty collections, never null.
+- Make invalid states impossible to express.
+interview:
+- q: Why not call Optional.get() directly?
+  a: It throws when empty, which is the case Optional exists to make you handle. Use map, orElse or orElseThrow
+    with a reason.
+  level: advanced
+- q: What is a good API smell test?
+  a: Can a caller use it wrongly while the code still compiles? If so, change types or names until that is hard.
+  level: advanced
+further_reading:
+- title: Optional
+  url: https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Optional.html
+  source: docs.oracle.com
+goals:
+- text: Use Optional for return values that may be empty
+  step: 1
+- text: Validate at boundaries and fail fast
+  step: 2
+steps:
+- short: Absence
+  chapter: setup
+  title: Say it in the type
+  body:
+  - '`Optional<User>` tells the caller there may be none.'
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: find
+        sub: by id
+    links: {}
+    flows: []
+- short: Chain
+  chapter: technique
+  title: Work inside the box
+  body:
+  - '`map`, `filter` and `flatMap` skip cleanly when empty.'
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: find
+        sub: by id
+      n1:
+        kind: db
+        x: 4.0
+        y: 2.6
+        label: store
+        sub: maybe
+        state: new
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: Optional
+        sub: empty or value
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Boundaries
+  chapter: insight
+  title: Check once
+  body:
+  - Validate inputs where they enter, then trust them inside.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: find
+        sub: by id
+      n1:
+        kind: db
+        x: 4.0
+        y: 2.6
+        label: store
+        sub: maybe
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: Optional
+        sub: empty or value
+      n3:
+        kind: worker
+        x: 12.0
+        y: 2.6
+        label: caller
+        sub: must decide
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

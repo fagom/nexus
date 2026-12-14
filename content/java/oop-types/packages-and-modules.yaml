@@ -1,0 +1,164 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: doc
+      x: 0.0
+      y: 1.0
+      label: your app
+      sub: jar
+    n1:
+      kind: service
+      x: 4.0
+      y: 2.6
+      label: library A
+      sub: needs X 1.0
+    n2:
+      kind: service
+      x: 8.0
+      y: 1.0
+      label: library B
+      sub: needs X 2.0
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: classpath
+      sub: one X wins
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Packages, Modules and Dependencies
+level: intermediate
+minutes: 25
+summary: How code is organised, what the classpath is, and keeping third-party dependencies under control.
+key_points:
+- Package-private is Java's cheapest encapsulation boundary.
+- Only one version of a class can win on the classpath.
+- Every dependency is code you run and must patch.
+interview:
+- q: What causes NoSuchMethodError at run time?
+  a: Code compiled against one version of a library runs with another, usually because two dependencies ask for
+    different versions and the build picked one.
+  level: advanced
+- q: What does the module system add?
+  a: Explicit exports and requirements, so internals are hidden even from reflection-free access and missing modules
+    are detected at start-up.
+  level: advanced
+further_reading:
+- title: Maven dependency mechanism
+  url: https://maven.apache.org/guides/introduction/introduction-to-dependency-mechanism.html
+  source: maven.apache.org
+goals:
+- text: Organise code by feature with minimal public surface
+  step: 1
+- text: Resolve a dependency conflict
+  step: 2
+steps:
+- short: Packages
+  chapter: setup
+  title: Names and visibility
+  body:
+  - Group by feature (`orders`, `billing`), and expose as little as possible.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: your app
+        sub: jar
+    links: {}
+    flows: []
+- short: Dependencies
+  chapter: technique
+  title: A graph, not a list
+  body:
+  - Each library brings its own, often without you noticing.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: your app
+        sub: jar
+      n1:
+        kind: service
+        x: 4.0
+        y: 2.6
+        label: library A
+        sub: needs X 1.0
+        state: new
+      n2:
+        kind: service
+        x: 8.0
+        y: 1.0
+        label: library B
+        sub: needs X 2.0
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Conflicts
+  chapter: tradeoff
+  title: One version wins
+  body:
+  - The build tool chooses; the loser's callers may break at run time.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: your app
+        sub: jar
+      n1:
+        kind: service
+        x: 4.0
+        y: 2.6
+        label: library A
+        sub: needs X 1.0
+      n2:
+        kind: service
+        x: 8.0
+        y: 1.0
+        label: library B
+        sub: needs X 2.0
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: classpath
+        sub: one X wins
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

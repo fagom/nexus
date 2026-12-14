@@ -1,0 +1,165 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: client
+      x: 0.0
+      y: 1.0
+      label: tasks
+      sub: arrive
+    n1:
+      kind: queue
+      x: 4.0
+      y: 2.6
+      label: queue
+      sub: bounded
+    n2:
+      kind: worker
+      x: 8.0
+      y: 1.0
+      label: pool
+      sub: N threads
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: reject
+      sub: when full
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Executors and Thread Pools
+level: advanced
+minutes: 40
+summary: Reusing threads, bounding queues and choosing what happens when the system is full.
+key_points:
+- A pool has threads, a queue and a rejection policy; all three are decisions.
+- An unbounded queue turns overload into latency and memory growth.
+- submit hides exceptions in the Future until you ask.
+interview:
+- q: What happens with newFixedThreadPool under overload?
+  a: Tasks queue without limit, so latency grows and memory fills; nothing is rejected.
+  level: advanced
+- q: How do you apply backpressure with an executor?
+  a: A bounded queue and a policy such as CallerRunsPolicy, or reject and tell the caller to retry later.
+  level: advanced
+further_reading:
+- title: ThreadPoolExecutor
+  url: https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ThreadPoolExecutor.html
+  source: docs.oracle.com
+- title: Using load shedding to avoid overload
+  url: https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/
+  source: aws.amazon.com
+goals:
+- text: Size a pool and its queue
+  step: 1
+- text: Shut down without losing work
+  step: 2
+steps:
+- short: Submit
+  chapter: setup
+  title: Hand over work
+  body:
+  - The executor decides which thread runs it.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: tasks
+        sub: arrive
+    links: {}
+    flows: []
+- short: Queue
+  chapter: tradeoff
+  title: Waiting room
+  body:
+  - A short queue absorbs bursts; a long one hides overload.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: tasks
+        sub: arrive
+      n1:
+        kind: queue
+        x: 4.0
+        y: 2.6
+        label: queue
+        sub: bounded
+        state: new
+      n2:
+        kind: worker
+        x: 8.0
+        y: 1.0
+        label: pool
+        sub: N threads
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Full
+  chapter: insight
+  title: Say no early
+  body:
+  - Rejecting is better than answering after the caller gave up.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: tasks
+        sub: arrive
+      n1:
+        kind: queue
+        x: 4.0
+        y: 2.6
+        label: queue
+        sub: bounded
+      n2:
+        kind: worker
+        x: 8.0
+        y: 1.0
+        label: pool
+        sub: N threads
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: reject
+        sub: when full
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

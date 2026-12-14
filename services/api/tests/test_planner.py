@@ -2,7 +2,7 @@
 import datetime as dt
 from collections import defaultdict
 
-from nexus.planner import LESSON_REVIEW_DAYS, Settings, WEEKDAYS, fit_plan, generate, to_ics
+from nexus.planner import LESSON_REVIEW_DAYS, Settings, WEEKDAYS, _with_languages, fit_plan, generate, generate_open, to_ics
 
 MINUTES = {"mon": 90, "tue": 90, "wed": 90, "thu": 90, "fri": 60, "sat": 180, "sun": 180}
 
@@ -168,3 +168,50 @@ def test_fit_gives_up_labs_first(content, catalog):
     offered, kept = with_labs.trimmed["labs"]
     assert offered > 0 and kept < offered
     assert with_labs.trimmed["dropped"] == without.trimmed["dropped"], "labs must not cost a module"
+
+
+def _open(catalog, **kw):
+    s = Settings(start=dt.date(2027, 1, 4), weeks=1, minutes=kw.pop("minutes", MINUTES), **kw)
+    return s, generate_open(catalog, s)
+
+
+def test_open_plan_covers_every_chosen_lesson_once(catalog):
+    s, plan = _open(catalog, tracks=["system-design", "python", "coding"], labs=True)
+    wanted = [lid for mid, ls in catalog.modules.items() if mid.split("/")[0] in ("system-design", "python", "dsa")
+              for lid, _, _ in ls]
+    got = [i.ref_id for i in plan.items if i.kind == "lesson"]
+    assert sorted(got) == sorted(wanted) and not plan.overflow
+    assert not any(i.ref_id.startswith("ai-system-design") for i in plan.items)
+    assert all(s.minutes[WEEKDAYS[i.day.weekday()]] > 0 for i in plan.items)
+
+
+def test_open_plan_mixes_tracks_in_teaching_order(catalog):
+    _, plan = _open(catalog, tracks=["system-design", "python"], reviews=False)
+    early = {i.ref_id.split("/")[0] for i in plan.items[:20] if i.kind == "lesson"}
+    assert early == {"system-design", "python"}
+    py = [i.ref_id for i in plan.items if i.kind == "lesson" and i.ref_id.startswith("python/")]
+    assert py == [lid for mid, ls in catalog.modules.items() if mid.startswith("python/") for lid, _, _ in ls]
+
+
+def test_open_plan_pace_sets_the_finish_and_respects_days(catalog):
+    two = {d: 0 for d in WEEKDAYS} | {"sat": 120, "sun": 120}
+    six = {d: 120 for d in WEEKDAYS} | {"fri": 0}
+    _, slow = _open(catalog, minutes=two, tracks=["python"])
+    _, fast = _open(catalog, minutes=six, tracks=["python"])
+    assert slow.items[-1].day > fast.items[-1].day
+    assert {WEEKDAYS[i.day.weekday()] for i in slow.items} <= {"sat", "sun"}
+
+
+def test_open_plan_finishes_even_when_days_are_tiny(catalog):
+    tiny = {d: 0 for d in WEEKDAYS} | {"sat": 15}
+    _, plan = _open(catalog, minutes=tiny, tracks=["python"])
+    assert len([i for i in plan.items if i.kind == "lesson"]) == 41 and not plan.overflow
+
+
+def test_templated_plan_spreads_both_language_tracks(content, catalog):
+    tpl = content.plans["senior-staff-26w"].model_dump()
+    per_phase = _with_languages(tpl, catalog, Settings(start=dt.date(2027, 1, 4), weeks=26, minutes=_days(*WEEKDAYS, per=120), tracks=["system-design", "python", "java"]))
+    for track in ("python", "java"):
+        spread = [m for mods in per_phase for m in mods if m.startswith(f"{track}/")]
+        assert spread == [m for m in catalog.modules if m.startswith(f"{track}/")]
+    assert all(any(m.startswith("java/") for m in mods) for mods in per_phase)

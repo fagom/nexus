@@ -1,4 +1,4 @@
-import { Binary, Braces, BookMarked, Boxes, Bot, BrainCircuit, CalendarDays, Code2, FileCode2, History, LayoutDashboard, ListChecks, LogOut, MessagesSquare, Moon, Network, NotebookPen, PanelLeftClose, PanelLeftOpen, Route, Search, Settings2, Sun, FlaskConical } from "lucide-react";
+import { Binary, Braces, BookMarked, Boxes, Bot, BrainCircuit, CalendarDays, Code2, Coffee, FileCode2, History, LayoutDashboard, ListChecks, LogOut, MessagesSquare, Moon, Network, NotebookPen, PanelLeftClose, PanelLeftOpen, Route, Search, Settings2, Sun, FlaskConical } from "lucide-react";
 import { createContext, useContext, useEffect, useState, type ComponentType } from "react";
 import { NavLink } from "react-router-dom";
 
@@ -59,6 +59,7 @@ const LEARN: Item[] = [
   { to: "/learn/low-level-design", label: "Low-Level Design", icon: Boxes },
   { to: "/learn/dsa", label: "Data Structures & Algos", icon: Binary },
   { to: "/learn/python", label: "Python", icon: Braces },
+  { to: "/learn/java", label: "Java", icon: Coffee },
   { to: "/paths", label: "Learning paths", icon: Route },
 ];
 

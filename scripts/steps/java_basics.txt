@@ -1,0 +1,198 @@
+@java/basics/jvm-and-tooling
+title: The JVM, the JDK and Your First Program
+level: beginner
+minutes: 30
+summary: What happens between a .java file and a running process, and the tools a Java engineer uses every day.
+goal: Explain source, bytecode, class files and the JIT
+goal: Read a stack trace and find the line that failed
+kp: javac compiles source to bytecode; the JVM loads, verifies and runs it, compiling hot methods to machine code.
+kp: The same jar runs on any operating system with a JVM of the right version or newer.
+kp: Long-term-support releases (17, 21, 25) are what most companies run.
+qa: What is the difference between the JDK and the JVM? || The JVM runs bytecode. The JDK is the JVM plus the compiler, debugger, profilers and standard library used to build programs.
+qa: Why can a Java service be slow right after a deploy? || Code starts in the interpreter and is compiled as it gets hot, and caches and connection pools are empty. Warm up before taking full traffic.
+ref: JEP 444: Virtual Threads (how releases ship features) | https://openjdk.org/jeps/444 | openjdk.org
+ref: How Netflix Really Uses Java (talk report) | https://www.infoq.com/news/2023/10/java-at-netflix-bakker/ | infoq.com
+e n0 doc 0.0 1.0 Main.java|source
+e n1 server 3.0 2.6 javac|compiler
+e n2 doc 6.0 1.0 Main.class|bytecode
+e n3 server 9.0 2.6 JVM|load and verify
+e n4 worker 12.0 1.0 JIT|hot code to native
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+l l3 n3 n4
+> Source | setup | From text to a class file
++ n0
+`javac` checks types and turns each class into a `.class` file of bytecode. Type errors stop here, before anything runs.
+> Run | technique | The JVM takes over
++ n1
+f: l0
+`java` loads classes as they are first used, verifies them and starts interpreting.
+> Hot code | insight | Compiled while running
++ n2 n3
+f: l2
+Methods that run often are compiled to machine code using what the JVM has observed, so long-running services get faster as they warm up.
+> Trade-off | tradeoff | Start-up versus peak speed
++ n4
+f: l3
+That design favours long-lived processes. Short commands and scale-to-zero functions pay the start-up cost every time.
+
+@java/basics/types-and-operators
+title: Types, Variables and Operators
+level: beginner
+minutes: 30
+summary: Primitives and references, overflow, floating point and the conversions that silently lose data.
+goal: Choose the right numeric type for money, counts and ids
+goal: Predict overflow, rounding and integer division
+kp: Primitives hold values; reference variables hold a reference to an object, or null.
+kp: int arithmetic wraps silently on overflow. Math.addExact and friends throw instead.
+kp: Never use double for money.
+qa: Why is 0.1 + 0.2 not equal to 0.3? || double is binary floating point, so those decimals are approximations. Compare with a tolerance, or use BigDecimal or integer minor units.
+qa: What does Integer a = 127, b = 127; a == b print, and with 128? || true, then false: boxed values from -128 to 127 are cached. Compare boxed values with equals.
+ref: Primitive data types | https://docs.oracle.com/javase/tutorial/java/nutsandbolts/datatypes.html | docs.oracle.com
+e n0 note 0.0 1.0 primitive|int 42
+e n1 note 4.0 2.6 reference|String s
+e n2 doc 8.0 1.0 object|on the heap
+e n3 note 12.0 2.6 overflow|wraps silently
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Values | setup | Eight primitives
++ n0
+`byte`, `short`, `int`, `long`, `float`, `double`, `char` and `boolean` hold the value itself.
+> References | technique | Everything else
++ n1 n2
+f: l1
+A variable of a class type holds a reference. Copying it copies the reference, not the object.
+> Limits | insight | Numbers have edges
++ n3
+f: l2
+`Integer.MAX_VALUE + 1` is `Integer.MIN_VALUE`. No error, just a wrong answer.
+
+@java/basics/control-flow
+title: Control Flow and Switch
+level: beginner
+minutes: 25
+summary: Branches, loops and the modern switch expression that the compiler can check for you.
+goal: Use switch expressions and pattern matching
+goal: Replace nested conditions with guard clauses
+kp: A switch expression returns a value and does not fall through.
+kp: Over an enum or sealed type the compiler can check that every case is handled.
+kp: Return early for errors; keep the normal path unindented.
+qa: What does a switch expression over an enum give you over if/else? || Exhaustiveness: adding a constant makes the compiler point at every switch that must change, as long as there is no default.
+qa: Can you modify a list while looping over it with for-each? || No. It throws ConcurrentModificationException. Use removeIf or an iterator's remove.
+ref: Pattern matching for switch | https://openjdk.org/jeps/441 | openjdk.org
+e n0 client 0.0 1.0 input|status
+e n1 worker 4.0 2.6 switch|cases
+e n2 note 8.0 1.0 value|returned
+e n3 note 12.0 2.6 default|unknown
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Branch | setup | One value in, one out
++ n0
+`var label = switch (code) { case 200 -> "ok"; default -> "other"; };`
+> Exhaustive | insight | Let the compiler check
++ n1 n2
+f: l1
+Leave out `default` on enums and sealed types so a new case breaks the build instead of production.
+> Guards | technique | Return early
++ n3
+f: l2
+Handle invalid input first and leave the main logic flat.
+
+@java/basics/methods-and-strings
+title: Methods, Strings and Text
+level: beginner
+minutes: 30
+summary: How arguments are passed, why strings are immutable and how text goes wrong across encodings and locales.
+goal: Explain pass-by-value of references
+goal: Build strings efficiently and compare them correctly
+kp: Java passes everything by value; for objects the value is a reference.
+kp: String is immutable. Use StringBuilder for repeated appends.
+kp: Always name the charset and, for case conversion of identifiers, Locale.ROOT.
+qa: Can a method reassign the caller's variable? || No. It receives a copy of the reference. It can mutate the object, but assigning the parameter changes only the local copy.
+qa: Why are strings immutable? || Safe sharing between threads, stable hash codes for map keys, and protection for values such as paths and class names after they are checked.
+ref: String | https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html | docs.oracle.com
+e n0 note 0.0 1.0 caller|list
+e n1 worker 4.0 2.6 method|copy of ref
+e n2 doc 8.0 1.0 same object|mutated
+e n3 note 12.0 2.6 caller|sees change
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Call | setup | A copy of the reference
++ n0
+The method and the caller point at one object.
+> Mutate | technique | Visible outside
++ n1 n2
+f: l1
+Adding to the list changes what the caller sees. Reassigning the parameter does not.
+> Strings | insight | Every change is a new object
++ n3
+f: l2
+`s.toUpperCase()` returns a new string and leaves `s` alone.
+
+@java/basics/arrays
+title: Arrays and Memory
+level: beginner
+minutes: 30
+summary: Fixed-size contiguous storage, why it is fast, and what goes wrong with indexes and sharing.
+goal: Use arrays and the Arrays utility methods
+goal: Explain why locality makes arrays fast
+kp: An array has a fixed length and O(1) indexed access.
+kp: A primitive array stores values contiguously; an object array stores references.
+kp: Copy arrays before keeping or returning them when callers must not change your state.
+qa: Why can an int[] be far faster to sum than a List<Integer>? || The values sit next to each other, so the CPU cache is used well and there is no unboxing or pointer chasing.
+qa: What does array.clone() copy? || The array itself. For object arrays the new array refers to the same objects.
+ref: Arrays | https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Arrays.html | docs.oracle.com
+e n0 note 0.0 1.0 index|i
+e n1 db 4.0 2.6 int[]|side by side
+e n2 note 8.0 1.0 cache line|64 bytes
+e n3 note 12.0 2.6 bounds|exception
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Layout | setup | One block of memory
++ n0
+Element `i` is found by arithmetic, not by searching.
+> Locality | insight | Neighbours come free
++ n1 n2
+f: l1
+The CPU loads a cache line at a time, so sequential access is very cheap.
+> Bounds | technique | Checked at run time
++ n3
+f: l2
+An invalid index throws rather than reading other memory.
+
+@java/basics/classes-and-objects
+title: Classes, Objects and Encapsulation
+level: beginner
+minutes: 35
+summary: State and behaviour together, constructors that guarantee validity, and keeping internals private.
+goal: Design a class that cannot be put into an invalid state
+goal: Use static and instance members correctly
+kp: A constructor should leave the object valid or throw.
+kp: Keep fields private and final where possible.
+kp: static mutable state is global state: shared by every thread and every test.
+qa: What is encapsulation for? || Keeping the rules about an object's state in one place, so no other code can break them and the representation can change freely.
+qa: When is a static method the right choice? || For a pure function or factory that needs no instance state. Not for anything you will want to replace in a test.
+ref: Classes and objects | https://docs.oracle.com/javase/tutorial/java/javaOO/index.html | docs.oracle.com
+e n0 gateway 0.0 1.0 caller|deposit(50)
+e n1 worker 4.0 2.6 method|checks rules
+e n2 doc 8.0 1.0 state|private
+e n3 note 12.0 2.6 invalid|rejected
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Object | setup | State with its rules
++ n0
+Fields hold the state; methods are the only way to change it.
+> Construct | technique | Valid from birth
++ n1 n2
+f: l1
+Check arguments in the constructor and throw on bad ones.
+> Hide | insight | Small public surface
++ n3
+f: l2
+What you do not expose you can change later.

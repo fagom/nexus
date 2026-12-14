@@ -1,0 +1,162 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: note
+      x: 0.0
+      y: 1.0
+      label: index
+      sub: i
+    n1:
+      kind: db
+      x: 4.0
+      y: 2.6
+      label: int[]
+      sub: side by side
+    n2:
+      kind: note
+      x: 8.0
+      y: 1.0
+      label: cache line
+      sub: 64 bytes
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: bounds
+      sub: exception
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Arrays and Memory
+level: beginner
+minutes: 30
+summary: Fixed-size contiguous storage, why it is fast, and what goes wrong with indexes and sharing.
+key_points:
+- An array has a fixed length and O(1) indexed access.
+- A primitive array stores values contiguously; an object array stores references.
+- Copy arrays before keeping or returning them when callers must not change your state.
+interview:
+- q: Why can an int[] be far faster to sum than a List<Integer>?
+  a: The values sit next to each other, so the CPU cache is used well and there is no unboxing or pointer chasing.
+  level: advanced
+- q: What does array.clone() copy?
+  a: The array itself. For object arrays the new array refers to the same objects.
+  level: advanced
+further_reading:
+- title: Arrays
+  url: https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Arrays.html
+  source: docs.oracle.com
+goals:
+- text: Use arrays and the Arrays utility methods
+  step: 1
+- text: Explain why locality makes arrays fast
+  step: 2
+steps:
+- short: Layout
+  chapter: setup
+  title: One block of memory
+  body:
+  - Element `i` is found by arithmetic, not by searching.
+  scene:
+    entities:
+      n0:
+        kind: note
+        x: 0.0
+        y: 1.0
+        label: index
+        sub: i
+    links: {}
+    flows: []
+- short: Locality
+  chapter: insight
+  title: Neighbours come free
+  body:
+  - The CPU loads a cache line at a time, so sequential access is very cheap.
+  scene:
+    entities:
+      n0:
+        kind: note
+        x: 0.0
+        y: 1.0
+        label: index
+        sub: i
+      n1:
+        kind: db
+        x: 4.0
+        y: 2.6
+        label: int[]
+        sub: side by side
+        state: new
+      n2:
+        kind: note
+        x: 8.0
+        y: 1.0
+        label: cache line
+        sub: 64 bytes
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Bounds
+  chapter: technique
+  title: Checked at run time
+  body:
+  - An invalid index throws rather than reading other memory.
+  scene:
+    entities:
+      n0:
+        kind: note
+        x: 0.0
+        y: 1.0
+        label: index
+        sub: i
+      n1:
+        kind: db
+        x: 4.0
+        y: 2.6
+        label: int[]
+        sub: side by side
+      n2:
+        kind: note
+        x: 8.0
+        y: 1.0
+        label: cache line
+        sub: 64 bytes
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: bounds
+        sub: exception
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

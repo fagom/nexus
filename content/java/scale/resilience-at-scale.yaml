@@ -1,0 +1,165 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: client
+      x: 0.0
+      y: 1.0
+      label: clients
+      sub: count rejections
+    n1:
+      kind: gateway
+      x: 4.0
+      y: 2.6
+      label: throttle
+      sub: locally
+    n2:
+      kind: server
+      x: 8.0
+      y: 1.0
+      label: backend
+      sub: protected
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: criticality
+      sub: shed low first
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: 'Case Study: Surviving Overload at Amazon and Google'
+level: advanced
+minutes: 30
+summary: The habits large operators describe for keeping services up when demand exceeds capacity.
+key_points:
+- Overload feeds itself through timeouts and retries.
+- Clients can throttle themselves before the server has to reject.
+- Not all requests matter equally.
+interview:
+- q: Why throttle in the client?
+  a: Rejecting costs the server something; a client that sees mostly rejections can stop sending.
+  level: advanced
+- q: What is criticality?
+  a: A label on each request saying how bad its failure is, so the least important are dropped first.
+  level: advanced
+further_reading:
+- title: 'Google SRE book: Handling Overload'
+  url: https://sre.google/sre-book/handling-overload/
+  source: sre.google
+- title: Using load shedding to avoid overload
+  url: https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/
+  source: aws.amazon.com
+goals:
+- text: Explain client-side throttling
+  step: 1
+- text: Prioritise requests by criticality
+  step: 2
+steps:
+- short: Loop
+  chapter: setup
+  title: Overload amplifies
+  body:
+  - Slow responses cause retries, which cause more load.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: clients
+        sub: count rejections
+    links: {}
+    flows: []
+- short: Client side
+  chapter: technique
+  title: Back off collectively
+  body:
+  - Each client limits itself from what it observes.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: clients
+        sub: count rejections
+      n1:
+        kind: gateway
+        x: 4.0
+        y: 2.6
+        label: throttle
+        sub: locally
+        state: new
+      n2:
+        kind: server
+        x: 8.0
+        y: 1.0
+        label: backend
+        sub: protected
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Priority
+  chapter: insight
+  title: Drop the right things
+  body:
+  - Batch work before user requests.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: clients
+        sub: count rejections
+      n1:
+        kind: gateway
+        x: 4.0
+        y: 2.6
+        label: throttle
+        sub: locally
+      n2:
+        kind: server
+        x: 8.0
+        y: 1.0
+        label: backend
+        sub: protected
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: criticality
+        sub: shed low first
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

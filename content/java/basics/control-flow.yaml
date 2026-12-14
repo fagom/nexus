@@ -1,0 +1,163 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: client
+      x: 0.0
+      y: 1.0
+      label: input
+      sub: status
+    n1:
+      kind: worker
+      x: 4.0
+      y: 2.6
+      label: switch
+      sub: cases
+    n2:
+      kind: note
+      x: 8.0
+      y: 1.0
+      label: value
+      sub: returned
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: default
+      sub: unknown
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Control Flow and Switch
+level: beginner
+minutes: 25
+summary: Branches, loops and the modern switch expression that the compiler can check for you.
+key_points:
+- A switch expression returns a value and does not fall through.
+- Over an enum or sealed type the compiler can check that every case is handled.
+- Return early for errors; keep the normal path unindented.
+interview:
+- q: What does a switch expression over an enum give you over if/else?
+  a: 'Exhaustiveness: adding a constant makes the compiler point at every switch that must change, as long as there
+    is no default.'
+  level: advanced
+- q: Can you modify a list while looping over it with for-each?
+  a: No. It throws ConcurrentModificationException. Use removeIf or an iterator's remove.
+  level: advanced
+further_reading:
+- title: Pattern matching for switch
+  url: https://openjdk.org/jeps/441
+  source: openjdk.org
+goals:
+- text: Use switch expressions and pattern matching
+  step: 1
+- text: Replace nested conditions with guard clauses
+  step: 2
+steps:
+- short: Branch
+  chapter: setup
+  title: One value in, one out
+  body:
+  - '`var label = switch (code) { case 200 -> "ok"; default -> "other"; };`'
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: input
+        sub: status
+    links: {}
+    flows: []
+- short: Exhaustive
+  chapter: insight
+  title: Let the compiler check
+  body:
+  - Leave out `default` on enums and sealed types so a new case breaks the build instead of production.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: input
+        sub: status
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: switch
+        sub: cases
+        state: new
+      n2:
+        kind: note
+        x: 8.0
+        y: 1.0
+        label: value
+        sub: returned
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Guards
+  chapter: technique
+  title: Return early
+  body:
+  - Handle invalid input first and leave the main logic flat.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: input
+        sub: status
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: switch
+        sub: cases
+      n2:
+        kind: note
+        x: 8.0
+        y: 1.0
+        label: value
+        sub: returned
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: default
+        sub: unknown
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

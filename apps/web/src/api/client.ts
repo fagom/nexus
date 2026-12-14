@@ -101,7 +101,7 @@ export type Lesson = {
 
 export type Note = { id: string; body: string; lesson_id?: string | null; lesson_title?: string | null; created_at: string; updated_at: string };
 
-export type Language = { id: string; label: string; monaco: string; starter: string; file: string; timeout_s: number; judge: boolean };
+export type Language = { id: string; label: string; monaco: string; starter: string; file: string; timeout_s: number; judge: boolean; playground: boolean };
 export type RunResult = { stdout: string; stderr: string; exit_code: number | null; ms: number; timed_out: boolean; truncated: boolean; error: string | null };
 export type Snippet = { id: string; title: string; language: string; code: string; stdin: string; created_at: string; updated_at: string };
 
@@ -153,12 +153,12 @@ export type AnswerCheck = { verdict: "correct" | "partially_correct" | "incorrec
 
 export type PlanPhase = { title: string; weeks: number; focus: string; modules: string[]; problem_lists: string[]; problem_topics: string[]; difficulties: Difficulty[]; problems_per_week: number; mocks_per_week: number; interviews: string[] };
 export type PlanTemplate = { id: string; title: string; weeks: number; level: string; summary: string; body: { phases: PlanPhase[] } };
-export type PlanSettings = { start: string; weeks: number; minutes: Record<string, number>; tracks: string[]; skip_modules: string[]; skim_modules: string[]; reviews: boolean; fit?: boolean; labs?: boolean };
+export type PlanSettings = { start: string; weeks: number; minutes: Record<string, number>; tracks: string[]; skip_modules: string[]; skim_modules: string[]; reviews: boolean; fit?: boolean; labs?: boolean; problems_per_week?: number };
 export type PlanSummary = { items: number; budget_minutes: number; planned_minutes: number; overflow_items: number; overflow_minutes: number; fits: boolean; advice: string | null; trimmed?: Trim | null };
 export type Trim = { review_rounds: number; problems: [number, number]; mocks: [number, number]; skimmed: string[]; dropped: string[]; weeks_needed: number | null; labs?: [number, number] };
 export type PlanItem = { id: string; day: string; position: number; kind: "lesson" | "lab" | "problem" | "review" | "mock" | "milestone"; ref_id: string; title: string; minutes: number; phase: number; status: "todo" | "done" | "skipped"; meta: Record<string, unknown> };
 export type ActivePlan = {
-  id: string; title: string; template_id: string; template_title: string; start_date: string; end_date: string; settings: PlanSettings;
+  id: string; title: string; template_id: string | null; template_title: string | null; start_date: string; end_date: string | null; open: boolean; projected_end: string | null; settings: PlanSettings;
   stats: { total: number; done: number; overdue: number; minutes: number; done_minutes: number; due_minutes: number };
   burn: { week: string; planned: number; done: number }[];
   phase: { index: number; title: string; focus: string; week_from: number; week_to: number } | null; phases: PlanPhase[]; week: number;
@@ -328,10 +328,10 @@ export const usePlanItems = (start: string, end: string) =>
   useQuery({ queryKey: ["plan", "items", start, end], queryFn: () => request<PlanItem[]>(`/plan/items?start=${start}&end=${end}`) });
 export const useToday = () => useQuery({ queryKey: ["today"], queryFn: () => request<{ plan: { id: string; title: string } | null; today: PlanItem[]; overdue: PlanItem[]; ics_token: string | null }>("/today") });
 export const usePlanPreview = () =>
-  useMutation({ mutationFn: (b: { template_id: string; settings: PlanSettings }) => post<{ summary: PlanSummary; weeks: { week: string; minutes: number; lesson: number; lab: number; problem: number; review: number; mock: number }[]; end: string }>("/plan/preview", b) });
+  useMutation({ mutationFn: (b: { template_id: string | null; settings: PlanSettings }) => post<{ summary: PlanSummary; weeks: { week: string; minutes: number; lesson: number; lab: number; problem: number; review: number; mock: number }[]; end: string }>("/plan/preview", b) });
 export function useCreatePlan() {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: (b: { template_id: string; title?: string; settings: PlanSettings }) => post<{ id: string; summary: PlanSummary }>("/plan", b), onSuccess: () => { void qc.invalidateQueries({ queryKey: ["plan"] }); void qc.invalidateQueries({ queryKey: ["today"] }); } });
+  return useMutation({ mutationFn: (b: { template_id: string | null; title?: string; settings: PlanSettings }) => post<{ id: string; summary: PlanSummary }>("/plan", b), onSuccess: () => { void qc.invalidateQueries({ queryKey: ["plan"] }); void qc.invalidateQueries({ queryKey: ["today"] }); } });
 }
 export function usePatchItem() {
   const qc = useQueryClient();
@@ -388,7 +388,7 @@ export type LabItem =
 export type LabDetail = {
   id: string; title: string; minutes: number; lesson_id: string | null; module_id: string; items: LabItem[];
   live: { ready: boolean; provider: string; model: string; max_calls: number };
-  tracing: string | null;
+  tracing: string | null; language: "python" | "java";
 };
 export type LabResult = {
   stdout: string; stderr: string; exit_code: number | null; ms: number; timed_out: boolean; truncated: boolean; error: string | null;

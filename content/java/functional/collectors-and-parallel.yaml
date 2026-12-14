@@ -1,0 +1,163 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: db
+      x: 0.0
+      y: 1.0
+      label: elements
+      sub: source
+    n1:
+      kind: worker
+      x: 4.0
+      y: 2.6
+      label: split
+      sub: fork join
+    n2:
+      kind: worker
+      x: 8.0
+      y: 1.0
+      label: combine
+      sub: partial results
+    n3:
+      kind: doc
+      x: 12.0
+      y: 2.6
+      label: map
+      sub: grouped
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Collectors and Parallel Streams
+level: advanced
+minutes: 35
+summary: Grouping and partitioning results, and why parallel streams need care in a server.
+key_points:
+- groupingBy with a downstream collector aggregates in one pass.
+- toMap throws on duplicate keys unless you give a merge function.
+- Parallel streams share the common fork-join pool across the whole process.
+interview:
+- q: When do parallel streams help?
+  a: Large, CPU-bound work over easily split sources such as arrays, with independent elements. Not for I/O or small
+    inputs.
+  level: advanced
+- q: Why are they risky in a web service?
+  a: Every parallel stream shares one pool; a slow or blocking task in one request delays others.
+  level: advanced
+further_reading:
+- title: Collectors
+  url: https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/stream/Collectors.html
+  source: docs.oracle.com
+goals:
+- text: Compose collectors
+  step: 1
+- text: Decide when parallelism helps
+  step: 2
+steps:
+- short: Collect
+  chapter: setup
+  title: Fold into a container
+  body:
+  - A collector describes how to create, add and combine.
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: elements
+        sub: source
+    links: {}
+    flows: []
+- short: Downstream
+  chapter: technique
+  title: Aggregate per group
+  body:
+  - '`groupingBy(key, counting())` counts in one pass.'
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: elements
+        sub: source
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: split
+        sub: fork join
+        state: new
+      n2:
+        kind: worker
+        x: 8.0
+        y: 1.0
+        label: combine
+        sub: partial results
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Parallel
+  chapter: tradeoff
+  title: Shared pool
+  body:
+  - Splitting has a cost, and the threads are everyone's.
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: elements
+        sub: source
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: split
+        sub: fork join
+      n2:
+        kind: worker
+        x: 8.0
+        y: 1.0
+        label: combine
+        sub: partial results
+      n3:
+        kind: doc
+        x: 12.0
+        y: 2.6
+        label: map
+        sub: grouped
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

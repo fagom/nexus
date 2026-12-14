@@ -1,0 +1,192 @@
+@java/oop-types/inheritance-interfaces
+title: Interfaces, Inheritance and Composition
+level: beginner
+minutes: 35
+summary: Depending on contracts rather than classes, and why composition usually beats extending.
+goal: Design against interfaces so implementations can be swapped
+goal: Recognise when inheritance couples too tightly
+kp: An interface is a contract; a class can implement many but extend only one class.
+kp: Extending a class depends on its internals; composing one depends on its public behaviour.
+kp: Overridden methods are chosen by the object's run-time type.
+qa: Why prefer composition over inheritance? || A subclass depends on how the parent calls itself, which can change. A wrapper uses only the public contract and can be combined freely.
+qa: Abstract class or interface? || Interface for a capability many unrelated classes can have. Abstract class to share state and a fixed skeleton among closely related ones.
+ref: Interfaces and inheritance | https://docs.oracle.com/javase/tutorial/java/IandI/index.html | docs.oracle.com
+e n0 client 0.0 1.0 caller|uses Sender
+e n1 service 4.0 2.6 Sender|interface
+e n2 worker 8.0 1.0 EmailSender|implements
+e n3 worker 12.0 2.6 RetryingSender|wraps it
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Contract | setup | Code to the interface
++ n0
+The caller knows only what a `Sender` can do.
+> Implement | technique | Many implementations
++ n1 n2
+f: l1
+Email, SMS and a fake for tests all satisfy the same contract.
+> Compose | insight | Add behaviour by wrapping
++ n3
+f: l2
+A retrying sender holds another sender. No subclass per combination.
+
+@java/oop-types/records-and-enums
+title: Records and Enums
+level: beginner
+minutes: 25
+summary: Concise immutable data carriers and fixed sets of values that carry behaviour.
+goal: Model values with records and validate them
+goal: Use enums with fields and EnumMap
+kp: A record generates the constructor, accessors, equals, hashCode and toString.
+kp: A compact constructor validates and normalises.
+kp: Never persist an enum's ordinal; reordering constants corrupts data.
+qa: Is a record deeply immutable? || No. The fields cannot be reassigned, but a list inside can still change unless you copy it with List.copyOf.
+qa: Why use EnumMap? || It is an array indexed by ordinal: smaller and faster than HashMap and iterates in declaration order.
+ref: Records | https://openjdk.org/jeps/395 | openjdk.org
+e n0 doc 0.0 1.0 record|Money
+e n1 worker 4.0 2.6 constructor|validates
+e n2 doc 8.0 1.0 value|immutable
+e n3 note 12.0 2.6 enum|Currency
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Data | setup | Say what it holds
++ n0
+`record Money(long cents, Currency currency) {}` is a complete value type.
+> Validate | technique | Compact constructor
++ n1 n2
+f: l1
+Reject bad values once, at creation.
+> Sets | insight | Enums are classes
++ n3
+f: l2
+Constants can hold fields and implement behaviour.
+
+@java/oop-types/sealed-and-pattern-matching
+title: Sealed Types and Pattern Matching
+level: intermediate
+minutes: 30
+summary: Closed type hierarchies that the compiler can check, and switches that take objects apart.
+goal: Model alternatives with sealed interfaces
+goal: Use record patterns in switch
+kp: A sealed type lists exactly which types may implement it.
+kp: A switch over a sealed type needs no default and fails to compile when a case is missing.
+kp: Record patterns bind components directly.
+qa: What problem do sealed types solve? || "A value is one of these shapes" becomes something the compiler knows, so missing cases are build errors rather than run-time surprises.
+qa: Sealed interface or visitor pattern? || A sealed interface with a switch gives the same exhaustiveness with far less code.
+ref: Sealed classes | https://openjdk.org/jeps/409 | openjdk.org
+ref: Record patterns | https://openjdk.org/jeps/440 | openjdk.org
+e n0 service 0.0 1.0 Result|sealed
+e n1 doc 4.0 2.6 Success|value
+e n2 doc 8.0 1.0 Failure|reason
+e n3 worker 12.0 2.6 switch|handles all
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Close | setup | Name the alternatives
++ n0
+`sealed interface Result permits Success, Failure {}`.
+> Match | technique | Take it apart
++ n1 n2
+f: l1
+`case Success(var value) -> ...` tests the type and binds the field.
+> Safety | insight | No forgotten case
++ n3
+f: l2
+Add a third type and every switch stops compiling until handled.
+
+@java/oop-types/equals-hashcode-immutability
+title: equals, hashCode and Immutability
+level: intermediate
+minutes: 30
+summary: The contract every map and set relies on, and how to build values that are safe to share.
+goal: Implement the equals and hashCode contract
+goal: Make an object safely immutable
+kp: Equal objects must have equal hash codes.
+kp: Do not change fields used by hashCode while the object is in a set or map.
+kp: Immutable objects need no locks.
+qa: What happens if you override equals but not hashCode? || Equal objects land in different buckets, so a HashSet holds duplicates and map lookups miss.
+qa: What makes a class immutable? || Final fields, no mutators, no leaking of mutable internals, and no `this` escaping during construction.
+ref: Object contract | https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Object.html | docs.oracle.com
+e n0 doc 0.0 1.0 key|object
+e n1 worker 4.0 2.6 hashCode|bucket
+e n2 db 8.0 1.0 bucket|candidates
+e n3 worker 12.0 2.6 equals|match
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Hash | setup | Pick the bucket
++ n0
+The hash code narrows the search to a few candidates.
+> Compare | technique | Confirm with equals
++ n1 n2
+f: l1
+`equals` decides which candidate, if any, is the key.
+> Mutate | tradeoff | Lost in the map
++ n3
+f: l2
+Change a key's field and its bucket is wrong: the entry is still there but cannot be found.
+
+@java/oop-types/exceptions
+title: Exceptions and Resource Safety
+level: intermediate
+minutes: 35
+summary: Checked and unchecked exceptions, try-with-resources and error handling that helps the person on call.
+goal: Choose what to catch, wrap or let through
+goal: Never lose a cause or leak a resource
+kp: try-with-resources closes in reverse order, even when the body throws.
+kp: Catch only what you can act on; add context when you rethrow.
+kp: Log once, at the boundary that handles the error.
+qa: Checked or unchecked? || Checked forces callers to deal with a recoverable condition at compile time. Unchecked suits programming errors and failures handled centrally. Most modern frameworks prefer unchecked.
+qa: What happens to an exception thrown while closing? || In try-with-resources it is added as a suppressed exception to the original one, which is kept.
+ref: The try-with-resources statement | https://docs.oracle.com/javase/tutorial/essential/exceptions/tryResourceClose.html | docs.oracle.com
+e n0 worker 0.0 1.0 call|fails
+e n1 note 4.0 2.6 exception|with cause
+e n2 service 8.0 1.0 boundary|handles once
+e n3 client 12.0 2.6 response|clear error
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Throw | setup | Fail where it happens
++ n0
+The exception carries a message, a type and the stack.
+> Wrap | technique | Add context
++ n1 n2
+f: l1
+Translate low-level errors into your domain's, keeping the cause.
+> Handle | insight | One place
++ n3
+f: l2
+A boundary logs it once and turns it into a response.
+
+@java/oop-types/packages-and-modules
+title: Packages, Modules and Dependencies
+level: intermediate
+minutes: 25
+summary: How code is organised, what the classpath is, and keeping third-party dependencies under control.
+goal: Organise code by feature with minimal public surface
+goal: Resolve a dependency conflict
+kp: Package-private is Java's cheapest encapsulation boundary.
+kp: Only one version of a class can win on the classpath.
+kp: Every dependency is code you run and must patch.
+qa: What causes NoSuchMethodError at run time? || Code compiled against one version of a library runs with another, usually because two dependencies ask for different versions and the build picked one.
+qa: What does the module system add? || Explicit exports and requirements, so internals are hidden even from reflection-free access and missing modules are detected at start-up.
+ref: Maven dependency mechanism | https://maven.apache.org/guides/introduction/introduction-to-dependency-mechanism.html | maven.apache.org
+e n0 doc 0.0 1.0 your app|jar
+e n1 service 4.0 2.6 library A|needs X 1.0
+e n2 service 8.0 1.0 library B|needs X 2.0
+e n3 note 12.0 2.6 classpath|one X wins
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Packages | setup | Names and visibility
++ n0
+Group by feature (`orders`, `billing`), and expose as little as possible.
+> Dependencies | technique | A graph, not a list
++ n1 n2
+f: l1
+Each library brings its own, often without you noticing.
+> Conflicts | tradeoff | One version wins
++ n3
+f: l2
+The build tool chooses; the loser's callers may break at run time.

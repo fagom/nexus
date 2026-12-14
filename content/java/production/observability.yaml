@@ -1,0 +1,165 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: service
+      x: 0.0
+      y: 1.0
+      label: request
+      sub: trace id
+    n1:
+      kind: worker
+      x: 4.0
+      y: 2.6
+      label: service A
+      sub: log and time
+    n2:
+      kind: worker
+      x: 8.0
+      y: 1.0
+      label: service B
+      sub: same id
+    n3:
+      kind: db
+      x: 12.0
+      y: 2.6
+      label: telemetry
+      sub: query
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Metrics, Logs and Traces
+level: advanced
+minutes: 40
+summary: Instrumenting a service so that the next incident can be explained.
+key_points:
+- Watch latency, traffic, errors and saturation.
+- Percentiles, not averages.
+- Keep metric labels low-cardinality; put ids in logs and traces.
+interview:
+- q: What are the four golden signals?
+  a: Latency, traffic, errors and saturation.
+  level: advanced
+- q: Why not put user id in a metric label?
+  a: Each value creates a new time series; millions of users overwhelm the metrics system.
+  level: advanced
+further_reading:
+- title: 'Google SRE book: Monitoring Distributed Systems'
+  url: https://sre.google/sre-book/monitoring-distributed-systems/
+  source: sre.google
+- title: Instrumenting distributed systems for operational visibility
+  url: https://aws.amazon.com/builders-library/instrumenting-distributed-systems-for-operational-visibility/
+  source: aws.amazon.com
+goals:
+- text: Record request rate, errors and latency percentiles
+  step: 1
+- text: Correlate logs and traces
+  step: 2
+steps:
+- short: Measure
+  chapter: setup
+  title: Numbers over time
+  body:
+  - Counters, gauges and timers.
+  scene:
+    entities:
+      n0:
+        kind: service
+        x: 0.0
+        y: 1.0
+        label: request
+        sub: trace id
+    links: {}
+    flows: []
+- short: Correlate
+  chapter: technique
+  title: One id everywhere
+  body:
+  - A trace id links logs across services.
+  scene:
+    entities:
+      n0:
+        kind: service
+        x: 0.0
+        y: 1.0
+        label: request
+        sub: trace id
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: service A
+        sub: log and time
+        state: new
+      n2:
+        kind: worker
+        x: 8.0
+        y: 1.0
+        label: service B
+        sub: same id
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Act
+  chapter: insight
+  title: Alert on symptoms
+  body:
+  - Page on user pain, not on every cause.
+  scene:
+    entities:
+      n0:
+        kind: service
+        x: 0.0
+        y: 1.0
+        label: request
+        sub: trace id
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: service A
+        sub: log and time
+      n2:
+        kind: worker
+        x: 8.0
+        y: 1.0
+        label: service B
+        sub: same id
+      n3:
+        kind: db
+        x: 12.0
+        y: 2.6
+        label: telemetry
+        sub: query
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

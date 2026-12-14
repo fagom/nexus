@@ -1,4 +1,6 @@
 """Labs: parsing, program building, output parsing, the API (real sandbox) and the live-model bridge."""
+import asyncio
+
 import pytest
 from fastapi.testclient import TestClient
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
@@ -6,7 +8,7 @@ from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from nexus import labs, live
 from nexus.ai.llm import AIConfig, override
 from nexus.api.app import create_app
-from nexus.runner import MARK_PREFIX
+from nexus.runner import MARK_PREFIX, Runner
 from tests.test_account import test_engine  # noqa: F401  (a throwaway, seeded database)
 
 LAB = """# %% [lab] 5 | Tiny
@@ -98,3 +100,50 @@ async def test_live_run_talks_to_the_model_through_the_bridge():
     assert res.exit_code == 0, res.stderr
     assert labs.split_output(res.stdout).stdout.strip() == "from the bridge"
     assert bridge.usage()["calls"] == 1
+
+
+JAVA_LAB = """// %% [lab] 5 | Tiny Java
+// %% [task] Add one
+// Write `add`.
+// %% [starter]
+class Sum {
+    static int add(int x) { return x; }
+}
+// %% [solution]
+class Sum {
+    static int add(int x) { return x + 1; }
+}
+// %% [check]
+class Check {
+    public static void main(String[] args) { Expect.equal(11, Sum.add(10), "add one"); }
+}
+"""
+
+
+def test_java_labs_parse_and_keep_sources_apart():
+    lab = labs.parse(JAVA_LAB, "tiny", "java")
+    assert lab["language"] == "java" and lab["items"][0]["text"] == "Write `add`."
+    runtime, script = labs.request(lab, 0, {}, check=True)
+    assert runtime == "java-lab"
+    assert "src/lab/Solution.java" in script and "package lab; class Sum" in script and "lab.Grade" in script
+    assert "/opt/data" not in script and "/opt/security" not in script
+    assert "Press Check" in labs.request(lab, 0, {})[1]
+    assert "/opt/data/*" in labs.java_program("import org.springframework.jdbc.core.JdbcTemplate;\nclass Main {}")
+    with pytest.raises(labs.LabError):
+        labs.parse(JAVA_LAB.replace("class Check", "class Other"), "tiny", "java")
+
+
+@pytest.mark.docker
+def test_java_check_passes_fails_and_reports_compile_errors():
+    lab = labs.parse(JAVA_LAB, "tiny", "java")
+    runner = Runner()
+
+    def grade(code):
+        runtime, script = labs.request(lab, 0, code, check=True)
+        res = asyncio.run(runner.run(runtime, script))
+        return labs.split_output(res.stdout).result, res.stderr
+
+    assert grade({0: lab["items"][0]["solution"]})[0]["passed"]
+    assert grade({})[0] == {"passed": False, "message": "add one (expected 11, got 10)"}
+    result, stderr = grade({0: "class Sum {\n    static int add(int x) { return y; }\n}"})
+    assert result["message"] == "The code did not compile." and "Solution.java:2" in stderr

@@ -1,0 +1,166 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: client
+      x: 0.0
+      y: 1.0
+      label: request
+      sub: credentials
+    n1:
+      kind: gateway
+      x: 4.0
+      y: 2.6
+      label: filter chain
+      sub: authenticate
+    n2:
+      kind: lock
+      x: 8.0
+      y: 1.0
+      label: rules
+      sub: authorise
+    n3:
+      kind: service
+      x: 12.0
+      y: 2.6
+      label: handler
+      sub: owner check
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Spring Security
+level: advanced
+minutes: 45
+summary: Authentication, authorisation and the mistakes that expose other people's data.
+key_points:
+- Authentication says who; authorisation says what they may do.
+- Deny by default.
+- Object-level checks are the application's job.
+interview:
+- q: Session cookie or JWT?
+  a: Sessions are easy to revoke and need server state. Signed tokens avoid a lookup but stay valid until expiry,
+    so keep them short-lived.
+  level: advanced
+- q: How are passwords stored?
+  a: With a slow, salted password hash such as bcrypt, scrypt or Argon2. Never encrypted, never a fast hash.
+  level: advanced
+further_reading:
+- title: Spring Security reference
+  url: https://docs.spring.io/spring-security/reference/
+  source: docs.spring.io
+- title: OWASP API Security Top 10
+  url: https://owasp.org/API-Security/
+  source: owasp.org
+goals:
+- text: Configure which requests need which rights
+  step: 1
+- text: Check ownership, not only login
+  step: 2
+steps:
+- short: Authenticate
+  chapter: setup
+  title: Who is this
+  body:
+  - A filter checks credentials before your code.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: request
+        sub: credentials
+    links: {}
+    flows: []
+- short: Authorise
+  chapter: technique
+  title: What may they do
+  body:
+  - Rules by path and role, denying what is not listed.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: request
+        sub: credentials
+      n1:
+        kind: gateway
+        x: 4.0
+        y: 2.6
+        label: filter chain
+        sub: authenticate
+        state: new
+      n2:
+        kind: lock
+        x: 8.0
+        y: 1.0
+        label: rules
+        sub: authorise
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Ownership
+  chapter: insight
+  title: Whose data
+  body:
+  - Being logged in does not make order 812 yours.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: request
+        sub: credentials
+      n1:
+        kind: gateway
+        x: 4.0
+        y: 2.6
+        label: filter chain
+        sub: authenticate
+      n2:
+        kind: lock
+        x: 8.0
+        y: 1.0
+        label: rules
+        sub: authorise
+      n3:
+        kind: service
+        x: 12.0
+        y: 2.6
+        label: handler
+        sub: owner check
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

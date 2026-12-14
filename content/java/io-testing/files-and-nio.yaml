@@ -1,0 +1,162 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: doc
+      x: 0.0
+      y: 1.0
+      label: big file
+      sub: 10 GB
+    n1:
+      kind: worker
+      x: 4.0
+      y: 2.6
+      label: reader
+      sub: line by line
+    n2:
+      kind: doc
+      x: 8.0
+      y: 1.0
+      label: temp file
+      sub: write
+    n3:
+      kind: doc
+      x: 12.0
+      y: 2.6
+      label: target
+      sub: atomic rename
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Files and Streaming I/O
+level: intermediate
+minutes: 35
+summary: Reading and writing without running out of memory, buffering, encodings and surviving a crash mid-write.
+key_points:
+- Stream large data; do not load it all.
+- Buffer small reads and writes.
+- Write to a temporary file and rename to replace a file safely.
+interview:
+- q: How do you update a config file so readers never see half of it?
+  a: Write a temporary file in the same directory, flush it, then atomically move it over the original.
+  level: advanced
+- q: Does close() guarantee data is on disk?
+  a: No. It reaches the operating system. FileChannel.force asks it to persist.
+  level: advanced
+further_reading:
+- title: Files
+  url: https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/file/Files.html
+  source: docs.oracle.com
+goals:
+- text: Process a large file in constant memory
+  step: 1
+- text: Write a file atomically
+  step: 2
+steps:
+- short: Stream
+  chapter: setup
+  title: A piece at a time
+  body:
+  - '`Files.lines` and `BufferedReader` keep memory flat.'
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: big file
+        sub: 10 GB
+    links: {}
+    flows: []
+- short: Buffer
+  chapter: technique
+  title: Fewer system calls
+  body:
+  - Buffered writers batch small writes.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: big file
+        sub: 10 GB
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: reader
+        sub: line by line
+        state: new
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: temp file
+        sub: write
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Replace
+  chapter: insight
+  title: All or nothing
+  body:
+  - Rename is atomic on the same file system.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: big file
+        sub: 10 GB
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: reader
+        sub: line by line
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: temp file
+        sub: write
+      n3:
+        kind: doc
+        x: 12.0
+        y: 2.6
+        label: target
+        sub: atomic rename
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

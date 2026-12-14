@@ -1,0 +1,225 @@
+@java/spring/dependency-injection
+title: Spring and Dependency Injection
+level: intermediate
+minutes: 40
+summary: Who creates your objects, how Spring wires them and why constructor injection is the default.
+goal: Explain inversion of control
+goal: Wire beans and resolve ambiguity
+kp: A bean is an object the container creates and wires.
+kp: Prefer constructor injection; dependencies become explicit and final.
+kp: Singletons are shared by all requests, so keep them stateless.
+qa: What problem does dependency injection solve? || A class states what it needs and does not construct it, so implementations can change and tests can substitute them.
+qa: What happens with two beans of one type? || Injection fails at start-up unless one is @Primary or the injection point names it with @Qualifier.
+ref: Spring IoC container | https://docs.spring.io/spring-framework/reference/core/beans.html | docs.spring.io
+e n0 service 0.0 1.0 container|reads config
+e n1 worker 4.0 2.6 repository|created first
+e n2 worker 8.0 1.0 service|receives it
+e n3 gateway 12.0 2.6 controller|receives service
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Declare | setup | Mark what Spring manages
++ n0
+`@Component`, `@Service` and `@Bean` methods describe objects.
+> Wire | technique | Constructor arguments
++ n1 n2
+f: l1
+Spring builds the graph in dependency order.
+> Fail fast | insight | At start-up
++ n3
+f: l2
+A missing or ambiguous dependency stops the application before traffic.
+
+@java/spring/configuration
+title: Configuration and Profiles
+level: intermediate
+minutes: 30
+summary: One build, many environments, with settings that are typed, validated and kept out of the code.
+goal: Bind settings to typed records
+goal: Keep secrets out of the repository
+kp: Configuration varies by environment; the artifact does not.
+kp: Later sources override earlier ones: files, environment variables, command line.
+kp: Validate settings at start-up.
+qa: Where should a database password come from? || A secret manager or injected environment or file at run time, never the repository or the image.
+qa: @Value or @ConfigurationProperties? || Properties classes group related settings, are typed and can be validated. @Value is for one-off values.
+ref: Externalized configuration | https://docs.spring.io/spring-boot/reference/features/external-config.html | docs.spring.io
+e n0 doc 0.0 1.0 application.yaml|defaults
+e n1 server 4.0 2.6 environment|overrides
+e n2 doc 8.0 1.0 record|typed
+e n3 worker 12.0 2.6 beans|use it
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Sources | setup | Layered
++ n0
+Defaults in the jar, overrides from outside.
+> Bind | technique | A typed object
++ n1 n2
+f: l1
+Prefixes map to record components.
+> Check | insight | Refuse to start
++ n3
+f: l2
+A bad value should fail the deploy, not the first request.
+
+@java/spring/rest-apis
+title: REST APIs with Spring MVC
+level: intermediate
+minutes: 45
+summary: Controllers, status codes, pagination and contracts that clients can depend on.
+goal: Map requests to methods and return correct status codes
+goal: Design an API that can evolve
+kp: Status codes tell clients what to do next.
+kp: GET, PUT and DELETE should be safe to repeat; POST needs help to be.
+kp: Never expose internal entities as the API.
+qa: PUT or PATCH or POST? || PUT replaces a resource at a known URL and is idempotent; PATCH changes part; POST creates or acts and is not idempotent by itself.
+qa: 401 versus 403? || 401: not authenticated. 403: authenticated but not allowed.
+ref: Spring Web MVC | https://docs.spring.io/spring-framework/reference/web/webmvc.html | docs.spring.io
+e n0 client 0.0 1.0 request|GET /orders/7
+e n1 gateway 4.0 2.6 controller|parse
+e n2 service 8.0 1.0 service|logic
+e n3 client 12.0 2.6 response|200 or 404
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Route | setup | Method and path
++ n0
+Annotations map requests to handler methods.
+> Convert | technique | JSON in and out
++ n1 n2
+f: l1
+Records are read from and written to the body.
+> Answer | insight | The right code
++ n3
+f: l2
+201 with a location for created, 404 for absent, 409 for conflict.
+
+@java/spring/validation-and-errors
+title: Validation and Error Handling
+level: intermediate
+minutes: 35
+summary: Rejecting bad input at the edge and returning errors clients can act on without leaking internals.
+goal: Validate request bodies declaratively
+goal: Map exceptions to Problem Details in one place
+kp: Validate everything that crosses a trust boundary.
+kp: One handler turns exceptions into consistent responses.
+kp: Never return stack traces or SQL to clients.
+qa: Where should validation live? || Shape and format at the edge; business rules in the domain, which must not rely on the edge having checked them.
+qa: What is Problem Details? || A standard JSON error format (RFC 9457) with type, title, status and detail; Spring supports it as ProblemDetail.
+ref: Problem Details for HTTP APIs | https://www.rfc-editor.org/rfc/rfc9457 | rfc-editor.org
+e n0 client 0.0 1.0 input|untrusted
+e n1 gateway 4.0 2.6 validation|constraints
+e n2 service 8.0 1.0 advice|one place
+e n3 client 12.0 2.6 problem|400 with fields
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Declare | setup | Constraints on records
++ n0
+`@NotBlank`, `@Min`, `@Size` describe what is allowed.
+> Enforce | technique | @Valid
++ n1 n2
+f: l1
+The framework rejects before your method runs.
+> Explain | insight | Field by field
++ n3
+f: l2
+Tell the client what to fix, nothing about your internals.
+
+@java/spring/jdbc-and-transactions
+title: JDBC and Transactions
+level: advanced
+minutes: 45
+summary: Queries, connection pools, transaction boundaries and the isolation anomalies behind lost updates.
+goal: Put a transaction around a unit of work
+goal: Prevent lost updates
+kp: A transaction is all or nothing.
+kp: Always use parameters, never string concatenation.
+kp: @Transactional works through a proxy: self-calls bypass it.
+qa: Which exceptions roll back by default? || Unchecked exceptions and errors; checked exceptions do not unless configured.
+qa: How do you stop two requests overselling stock? || A conditional update (set stock = stock - 1 where stock > 0), a row lock, or a version column.
+ref: Using @Transactional | https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/annotations.html | docs.spring.io
+ref: HikariCP: About Pool Sizing | https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing | github.com
+e n0 service 0.0 1.0 method|begin
+e n1 db 4.0 2.6 debit|row lock
+e n2 db 8.0 1.0 credit|same tx
+e n3 note 12.0 2.6 commit|or roll back
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Boundary | setup | One unit of work
++ n0
+Everything inside commits together.
+> Proxy | tradeoff | Outside calls only
++ n1 n2
+f: l1
+A method calling its own annotated method gets no transaction.
+> Concurrency | insight | Check in the write
++ n3
+f: l2
+A condition in the `UPDATE` makes the check and the change atomic.
+
+@java/spring/jpa-and-hibernate
+title: JPA and Hibernate
+level: advanced
+minutes: 45
+summary: Entities, the persistence context, lazy loading and the N+1 problem.
+goal: Explain dirty checking and flush
+goal: Detect and fix N+1 queries
+kp: Entities in a transaction are tracked; changes are written without calling save.
+kp: Lazy associations load on access, which can cost one query each.
+kp: Fetch what you need per use case.
+qa: What is the N+1 problem? || One query for a list, then one more per element for an association. Fix with a join fetch, an entity graph or a projection.
+qa: What causes LazyInitializationException? || Touching an unloaded association after the persistence context has closed.
+ref: Spring Data JPA reference | https://docs.spring.io/spring-data/jpa/reference/ | docs.spring.io
+e n0 service 0.0 1.0 query|10 authors
+e n1 db 4.0 2.6 books|1 query each
+e n2 note 8.0 1.0 N+1|11 queries
+e n3 service 12.0 2.6 join fetch|1 query
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Map | setup | Classes to tables
++ n0
+Annotations describe entities and relations.
+> Track | technique | Changes are detected
++ n1 n2
+f: l1
+At flush time Hibernate writes what changed.
+> Load | tradeoff | Lazy costs queries
++ n3
+f: l2
+Convenient access can hide dozens of round trips.
+
+@java/spring/security
+title: Spring Security
+level: advanced
+minutes: 45
+summary: Authentication, authorisation and the mistakes that expose other people's data.
+goal: Configure which requests need which rights
+goal: Check ownership, not only login
+kp: Authentication says who; authorisation says what they may do.
+kp: Deny by default.
+kp: Object-level checks are the application's job.
+qa: Session cookie or JWT? || Sessions are easy to revoke and need server state. Signed tokens avoid a lookup but stay valid until expiry, so keep them short-lived.
+qa: How are passwords stored? || With a slow, salted password hash such as bcrypt, scrypt or Argon2. Never encrypted, never a fast hash.
+ref: Spring Security reference | https://docs.spring.io/spring-security/reference/ | docs.spring.io
+ref: OWASP API Security Top 10 | https://owasp.org/API-Security/ | owasp.org
+e n0 client 0.0 1.0 request|credentials
+e n1 gateway 4.0 2.6 filter chain|authenticate
+e n2 lock 8.0 1.0 rules|authorise
+e n3 service 12.0 2.6 handler|owner check
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Authenticate | setup | Who is this
++ n0
+A filter checks credentials before your code.
+> Authorise | technique | What may they do
++ n1 n2
+f: l1
+Rules by path and role, denying what is not listed.
+> Ownership | insight | Whose data
++ n3
+f: l2
+Being logged in does not make order 812 yours.

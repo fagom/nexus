@@ -1,0 +1,165 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: client
+      x: 0.0
+      y: 1.0
+      label: request
+      sub: one
+    n1:
+      kind: worker
+      x: 4.0
+      y: 2.6
+      label: profile
+      sub: async
+    n2:
+      kind: worker
+      x: 8.0
+      y: 1.0
+      label: orders
+      sub: async
+    n3:
+      kind: service
+      x: 12.0
+      y: 2.6
+      label: combine
+      sub: page
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: CompletableFuture and Async Composition
+level: advanced
+minutes: 35
+summary: Combining concurrent calls, timeouts and failures without blocking a thread per step.
+key_points:
+- thenApply transforms, thenCompose chains futures, thenCombine joins two.
+- Without an executor, async stages run on the common pool.
+- A timeout on a future does not stop the underlying work.
+interview:
+- q: thenApply or thenCompose?
+  a: thenCompose when the function itself returns a future, to avoid a future of a future.
+  level: advanced
+- q: What does cancel(true) do on a CompletableFuture?
+  a: Completes it with a cancellation; it does not interrupt the thread doing the work.
+  level: advanced
+further_reading:
+- title: CompletableFuture
+  url: https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/CompletableFuture.html
+  source: docs.oracle.com
+- title: 'JEP 453: Structured Concurrency (preview)'
+  url: https://openjdk.org/jeps/453
+  source: openjdk.org
+goals:
+- text: Fan out calls and join the results
+  step: 1
+- text: Apply timeouts and fallbacks
+  step: 2
+steps:
+- short: Fan out
+  chapter: setup
+  title: Start together
+  body:
+  - Independent calls run at the same time.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: request
+        sub: one
+    links: {}
+    flows: []
+- short: Combine
+  chapter: technique
+  title: Join results
+  body:
+  - Latency becomes the slowest call, not the sum.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: request
+        sub: one
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: profile
+        sub: async
+        state: new
+      n2:
+        kind: worker
+        x: 8.0
+        y: 1.0
+        label: orders
+        sub: async
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Partial
+  chapter: insight
+  title: Degrade, do not fail
+  body:
+  - A fallback keeps the page useful when one part is slow.
+  scene:
+    entities:
+      n0:
+        kind: client
+        x: 0.0
+        y: 1.0
+        label: request
+        sub: one
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: profile
+        sub: async
+      n2:
+        kind: worker
+        x: 8.0
+        y: 1.0
+        label: orders
+        sub: async
+      n3:
+        kind: service
+        x: 12.0
+        y: 2.6
+        label: combine
+        sub: page
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

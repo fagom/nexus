@@ -1,0 +1,164 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: doc
+      x: 0.0
+      y: 1.0
+      label: record
+      sub: object
+    n1:
+      kind: worker
+      x: 4.0
+      y: 2.6
+      label: mapper
+      sub: writes
+    n2:
+      kind: doc
+      x: 8.0
+      y: 1.0
+      label: JSON
+      sub: wire
+    n3:
+      kind: worker
+      x: 12.0
+      y: 2.6
+      label: older reader
+      sub: ignores extras
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Serialisation and JSON
+level: intermediate
+minutes: 35
+summary: Turning objects into bytes and back, evolving formats safely and why native serialisation is avoided.
+key_points:
+- Never deserialise untrusted data with Java native serialisation.
+- Readers should ignore unknown fields; new fields should be optional.
+- The wire format is an API, separate from your internal classes.
+interview:
+- q: Why is Java serialisation dangerous?
+  a: Deserialising can instantiate arbitrary classes on the classpath and run their code, which has led to many
+    remote code execution flaws.
+  level: advanced
+- q: JSON or a binary format?
+  a: JSON is readable and universal. Protobuf or Avro are smaller, faster and carry a schema with compatibility
+    rules.
+  level: advanced
+further_reading:
+- title: 'JEP 395: Records'
+  url: https://openjdk.org/jeps/395
+  source: openjdk.org
+goals:
+- text: Map records to JSON and back
+  step: 1
+- text: Change a schema without breaking readers
+  step: 2
+steps:
+- short: Write
+  chapter: setup
+  title: Object to bytes
+  body:
+  - A mapper such as Jackson turns records into JSON.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: record
+        sub: object
+    links: {}
+    flows: []
+- short: Read
+  chapter: technique
+  title: Bytes to object
+  body:
+  - Validate after parsing; the input is untrusted.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: record
+        sub: object
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: mapper
+        sub: writes
+        state: new
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: JSON
+        sub: wire
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Evolve
+  chapter: insight
+  title: Old and new at once
+  body:
+  - During a rollout both versions run side by side.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: record
+        sub: object
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: mapper
+        sub: writes
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: JSON
+        sub: wire
+      n3:
+        kind: worker
+        x: 12.0
+        y: 2.6
+        label: older reader
+        sub: ignores extras
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

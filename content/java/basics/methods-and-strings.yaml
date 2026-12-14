@@ -1,0 +1,164 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: note
+      x: 0.0
+      y: 1.0
+      label: caller
+      sub: list
+    n1:
+      kind: worker
+      x: 4.0
+      y: 2.6
+      label: method
+      sub: copy of ref
+    n2:
+      kind: doc
+      x: 8.0
+      y: 1.0
+      label: same object
+      sub: mutated
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: caller
+      sub: sees change
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Methods, Strings and Text
+level: beginner
+minutes: 30
+summary: How arguments are passed, why strings are immutable and how text goes wrong across encodings and locales.
+key_points:
+- Java passes everything by value; for objects the value is a reference.
+- String is immutable. Use StringBuilder for repeated appends.
+- Always name the charset and, for case conversion of identifiers, Locale.ROOT.
+interview:
+- q: Can a method reassign the caller's variable?
+  a: No. It receives a copy of the reference. It can mutate the object, but assigning the parameter changes only
+    the local copy.
+  level: advanced
+- q: Why are strings immutable?
+  a: Safe sharing between threads, stable hash codes for map keys, and protection for values such as paths and class
+    names after they are checked.
+  level: advanced
+further_reading:
+- title: String
+  url: https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html
+  source: docs.oracle.com
+goals:
+- text: Explain pass-by-value of references
+  step: 1
+- text: Build strings efficiently and compare them correctly
+  step: 2
+steps:
+- short: Call
+  chapter: setup
+  title: A copy of the reference
+  body:
+  - The method and the caller point at one object.
+  scene:
+    entities:
+      n0:
+        kind: note
+        x: 0.0
+        y: 1.0
+        label: caller
+        sub: list
+    links: {}
+    flows: []
+- short: Mutate
+  chapter: technique
+  title: Visible outside
+  body:
+  - Adding to the list changes what the caller sees. Reassigning the parameter does not.
+  scene:
+    entities:
+      n0:
+        kind: note
+        x: 0.0
+        y: 1.0
+        label: caller
+        sub: list
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: method
+        sub: copy of ref
+        state: new
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: same object
+        sub: mutated
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Strings
+  chapter: insight
+  title: Every change is a new object
+  body:
+  - '`s.toUpperCase()` returns a new string and leaves `s` alone.'
+  scene:
+    entities:
+      n0:
+        kind: note
+        x: 0.0
+        y: 1.0
+        label: caller
+        sub: list
+      n1:
+        kind: worker
+        x: 4.0
+        y: 2.6
+        label: method
+        sub: copy of ref
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: same object
+        sub: mutated
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: caller
+        sub: sees change
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

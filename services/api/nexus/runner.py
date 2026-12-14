@@ -51,10 +51,12 @@ class Language:
     cache_volume: str | None = None
     build: str | None = None        # directory under runner/ holding this language's Dockerfile
     judge: bool = True              # usable for coding problems
+    playground: bool = True         # offered in the playground
 
     def public(self) -> dict:
         return {"id": self.id, "label": self.label, "monaco": self.monaco, "starter": self.starter,
-                "file": self.file, "timeout_s": self.timeout_s, "judge": self.judge}
+                "file": self.file, "timeout_s": self.timeout_s, "judge": self.judge,
+                "playground": self.playground}
 
 
 @dataclass

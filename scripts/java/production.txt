@@ -1,0 +1,844 @@
+
+=== timeouts-and-retries
+title: Timeouts, Retries and Backoff
+level: advanced
+minutes: 45
+summary: Bounding every remote call and retrying without turning a small failure into an outage.
+goal: Set timeouts from latency data
+goal: Retry with backoff, jitter and a budget
+kp: Every remote call needs a connect and a request timeout.
+kp: Retry only what is safe to repeat, with growing, randomised delays.
+kp: Retries at several layers multiply.
+qa: Why jitter? || Clients that failed together would retry together. Randomness spreads them out.
+qa: Where should retries happen? || Usually at one layer only; three layers with three attempts each can produce 27 calls.
+ref: Timeouts, retries, and backoff with jitter | https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/ | aws.amazon.com
+ref: Google SRE book: Handling Overload | https://sre.google/sre-book/handling-overload/ | sre.google
+flow: client:caller|deadline > worker:retry|backoff > server:dependency|slow > note:budget|stop
+> Bound | setup | Never wait for ever
+A call without a timeout holds a thread as long as the other side likes.
+> Retry | technique | Wait, then wait longer
+Exponential backoff with a random factor.
+> Budget | insight | Limit the extra load
+Stop retrying when most calls are already failing.
+--- md
+## Timeouts
+
+Java's `HttpClient` takes a connect timeout on the client and a request timeout per request. Database drivers and pools have their own. A deadline for the whole operation should be passed down, so later calls get only the time that is left.
+
+## Retries
+
+Retry transient failures: connection errors, 429, many 5xx. Do not retry validation errors. Calls with side effects need idempotency first, because a timeout does not say whether the work happened.
+
+## Decisions and trade-offs
+
+- **Choosing a timeout:** too long ties up resources; too short turns slowness into failures and retries. Start from the dependency's high-percentile latency.
+- **Fail fast or wait** depends on whether the user is still there.
+
+## How it fails
+
+- A retry storm: a slow dependency receives several times its normal load exactly when it can least cope.
+- Timeouts longer than the caller's, so work continues after everyone has given up.
+- Default client timeouts that are infinite.
+
+## At large companies
+
+- Amazon's Builders' Library describes setting a timeout on every remote call, choosing it from a downstream latency percentile such as p99.9 for an accepted 0.1% false-timeout rate, and using backoff with jitter.
+- Google's SRE book describes limiting retries twice: up to three attempts per request, and a per-client budget that stops retrying once retries reach about 10% of requests.
+
+## In production
+
+Count retries as their own metric. A rising retry rate is an early warning, and the budget is what keeps it from becoming the outage.
+--- lab
+// %% [lab] 45 | Retry without a storm
+// %%
+import java.util.Random;
+
+class Main {
+    public static void main(String[] args) {
+        var random = new Random(1);
+        for (int attempt = 1; attempt <= 5; attempt++) {
+            long ceiling = Math.min(2000, 100L << (attempt - 1));
+            System.out.println("attempt " + attempt + ": wait " + random.nextLong(ceiling + 1) + " ms of up to " + ceiling);
+        }
+    }
+}
+// %% [task] Backoff and a retry budget
+// `Retrier(int maxAttempts, long baseMillis, long capMillis, Sleeper sleeper, LongUnaryOperator random)`.
+// `call(Supplier<T>)` retries on `Transient` only. Before retry *n* (1-based) it sleeps
+// `random.applyAsLong(min(cap, base * 2^(n-1)))`. A shared **budget** also applies: a retry is allowed
+// only while retries so far are below 10% of calls so far, plus a floor of 3 retries.
+// %% [starter]
+import java.util.function.*;
+
+class Transient extends RuntimeException {}
+interface Sleeper { void sleep(long millis); }
+
+class Retrier {
+    private final int maxAttempts;
+
+    Retrier(int maxAttempts, long baseMillis, long capMillis, Sleeper sleeper, LongUnaryOperator random) {
+        this.maxAttempts = maxAttempts;
+    }
+
+    <T> T call(Supplier<T> action) {
+        while (true) {
+            try {
+                return action.get();
+            } catch (Exception e) { }
+        }
+    }
+}
+// %% [hint]
+// Keep `calls` and `retries` counters. Allow a retry while `retries < 3 + calls / 10`.
+// %% [solution]
+import java.util.function.*;
+
+class Transient extends RuntimeException {}
+interface Sleeper { void sleep(long millis); }
+
+class Retrier {
+    private final int maxAttempts;
+    private final long base, cap;
+    private final Sleeper sleeper;
+    private final LongUnaryOperator random;
+    private long calls, retries;
+
+    Retrier(int maxAttempts, long baseMillis, long capMillis, Sleeper sleeper, LongUnaryOperator random) {
+        this.maxAttempts = maxAttempts;
+        this.base = baseMillis;
+        this.cap = capMillis;
+        this.sleeper = sleeper;
+        this.random = random;
+    }
+
+    <T> T call(Supplier<T> action) {
+        calls++;
+        for (int attempt = 1; ; attempt++) {
+            try {
+                return action.get();
+            } catch (Transient e) {
+                if (attempt >= maxAttempts || retries >= 3 + calls / 10) throw e;
+                retries++;
+                sleeper.sleep(random.applyAsLong(Math.min(cap, base << Math.min(attempt - 1, 30))));
+            }
+        }
+    }
+}
+// %% [check]
+import java.util.*;
+
+class Check {
+    public static void main(String[] args) {
+        var sleeps = new ArrayList<Long>();
+        var r = new Retrier(5, 100, 300, sleeps::add, ceiling -> ceiling);
+        var n = new int[1];
+        Expect.equal("ok", r.call(() -> { if (++n[0] < 4) throw new Transient(); return "ok"; }), "succeeds on the 4th try");
+        Expect.equal(List.of(100L, 200L, 300L), sleeps, "exponential, capped");
+        sleeps.clear();
+        try {
+            r.call(() -> { throw new Transient(); });
+            Expect.that(false, "must give up");
+        } catch (Transient expected) { }
+        Expect.equal(0, sleeps.size(), "the budget of 3 retries is already spent");
+        for (int i = 0; i < 100; i++) r.call(() -> 1);
+        n[0] = 0;
+        Expect.equal("ok", r.call(() -> { if (++n[0] < 3) throw new Transient(); return "ok"; }), "more traffic earns more budget");
+        var other = new int[1];
+        try {
+            r.call(() -> { other[0]++; throw new IllegalStateException("bad request"); });
+        } catch (IllegalStateException expected) { }
+        Expect.equal(1, other[0], "do not retry other errors");
+    }
+}
+
+=== resilience-patterns
+title: Circuit Breakers, Bulkheads and Load Shedding
+level: advanced
+minutes: 45
+summary: Keeping one failing part from taking the whole service with it.
+goal: Implement a circuit breaker
+goal: Choose what to shed under overload
+kp: A breaker stops calling a failing dependency and probes it later.
+kp: A bulkhead limits how much one dependency can consume.
+kp: Under overload, reject early and keep accepted requests fast.
+qa: What are the breaker states? || Closed (calls pass), open (fail immediately), half-open (a trial call decides).
+qa: Which requests do you shed first? || The least important and those whose callers have likely given up; keep health checks working.
+ref: Using load shedding to avoid overload | https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/ | aws.amazon.com
+ref: Google SRE book: Addressing Cascading Failures | https://sre.google/sre-book/addressing-cascading-failures/ | sre.google
+flow: client:traffic|surge > gateway:shed|excess > worker:breaker|open > server:dependency|recovers
+> Cascade | setup | One slow part
+Waiting requests pile up until everything is waiting.
+> Isolate | technique | Limit and trip
+Caps and breakers contain the damage.
+> Shed | insight | Goodput over throughput
+Serve fewer requests well.
+--- md
+## Patterns
+
+- **Circuit breaker:** after enough failures, fail immediately for a while, then allow a probe.
+- **Bulkhead:** a separate limit (semaphore or pool) per dependency.
+- **Load shedding:** reject work you cannot finish in time.
+- **Fallback:** a cached or reduced answer.
+
+Libraries such as Resilience4j implement these; knowing the state machine lets you configure them sensibly.
+
+## Decisions and trade-offs
+
+- A breaker that trips too readily causes its own outage. Base it on a failure rate over a window with a minimum number of calls.
+- Fallbacks are code that runs rarely and is often broken when needed. Test them, or do without.
+
+## How it fails
+
+- Cascading failure: instances crash under load, their share moves to the rest, which crash faster.
+- A health check that fails under load removes capacity exactly when it is needed.
+- An unbounded queue in front of a limit moves the problem rather than solving it.
+
+## At large companies
+
+Amazon's article on load shedding separates throughput from **goodput**, the requests answered successfully and in time, and recommends load testing well past the point of failure to see which way goodput goes. Google's SRE book treats load shedding, graceful degradation and retry limits as the defences against cascading failure.
+
+## In production
+
+Expose breaker state and shed counts. Practise: inject latency into a dependency in staging and confirm the service stays up and recovers without a restart.
+--- lab
+// %% [lab] 45 | A circuit breaker
+// %%
+import java.util.concurrent.Semaphore;
+
+class Main {
+    public static void main(String[] args) {
+        var bulkhead = new Semaphore(2);
+        for (int i = 1; i <= 4; i++) System.out.println("request " + i + (bulkhead.tryAcquire() ? " admitted" : " shed"));
+    }
+}
+// %% [task] Three states
+// `Breaker(int threshold, long openMillis, LongSupplier clock)`. `<T> T call(Supplier<T>)`: after
+// `threshold` consecutive failures it opens, and calls throw `Open` without running. Once `openMillis`
+// have passed, exactly one trial call runs: success closes the breaker, failure opens it again.
+// Success while closed resets the failure count.
+// %% [starter]
+import java.util.function.*;
+
+class Open extends RuntimeException {}
+
+class Breaker {
+    Breaker(int threshold, long openMillis, LongSupplier clock) {}
+
+    <T> T call(Supplier<T> action) { return action.get(); }
+}
+// %% [hint]
+// Track `failures`, `openedAt` and a `trial` flag.
+// %% [solution]
+import java.util.function.*;
+
+class Open extends RuntimeException {}
+
+class Breaker {
+    private final int threshold;
+    private final long openMillis;
+    private final LongSupplier clock;
+    private int failures;
+    private boolean open, trial;
+    private long openedAt;
+
+    Breaker(int threshold, long openMillis, LongSupplier clock) {
+        this.threshold = threshold;
+        this.openMillis = openMillis;
+        this.clock = clock;
+    }
+
+    <T> T call(Supplier<T> action) {
+        boolean probing = false;
+        synchronized (this) {
+            if (open) {
+                if (trial || clock.getAsLong() - openedAt < openMillis) throw new Open();
+                trial = probing = true;
+            }
+        }
+        try {
+            T result = action.get();
+            synchronized (this) {
+                failures = 0;
+                open = false;
+                if (probing) trial = false;
+            }
+            return result;
+        } catch (RuntimeException e) {
+            synchronized (this) {
+                if (probing || ++failures >= threshold) {
+                    open = true;
+                    openedAt = clock.getAsLong();
+                }
+                if (probing) trial = false;
+            }
+            throw e;
+        }
+    }
+}
+// %% [check]
+import java.util.function.Supplier;
+
+class Check {
+    static long now;
+    static int ran;
+
+    static String run(Breaker b, boolean fail) {
+        try {
+            return b.call(() -> {
+                ran++;
+                if (fail) throw new IllegalStateException();
+                return "ok";
+            });
+        } catch (Open e) {
+            return "open";
+        } catch (IllegalStateException e) {
+            return "failed";
+        }
+    }
+
+    public static void main(String[] args) {
+        var b = new Breaker(3, 1000, () -> now);
+        run(b, true); run(b, true); run(b, false); run(b, true); run(b, true);
+        Expect.equal("ok", run(b, false), "a success resets the count");
+        run(b, true); run(b, true); run(b, true);
+        ran = 0;
+        Expect.equal("open", run(b, false), "open after three in a row");
+        Expect.equal(0, ran, "an open breaker does not call the dependency");
+        now = 1000;
+        Expect.equal("failed", run(b, true), "one trial call");
+        Expect.equal("open", run(b, false), "a failed trial opens it again");
+        now = 2000;
+        String inner = b.call(() -> run(b, false));
+        Expect.equal("open", inner, "only one trial at a time");
+        Expect.equal("ok", run(b, false), "closed after a successful trial");
+    }
+}
+
+=== idempotency-and-outbox
+title: Idempotency and the Transactional Outbox
+level: advanced
+minutes: 50
+summary: Making repeated requests safe and publishing events that cannot be lost or invented.
+goal: Implement idempotency keys
+goal: Explain the dual-write problem
+kp: Store the key and the result in the same transaction as the effect.
+kp: You cannot atomically write a database and a broker by writing to each.
+kp: The outbox gives at-least-once delivery; consumers must deduplicate.
+qa: Same key, different body? || Reject it: it is a client bug, and returning the old result would hide it.
+qa: What is the dual-write problem? || Writing to the database and publishing separately: one can succeed and the other fail, leaving the systems disagreeing.
+ref: Making retries safe with idempotent APIs | https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/ | aws.amazon.com
+ref: Stripe: Designing robust and predictable APIs with idempotency | https://stripe.com/blog/idempotency | stripe.com
+ref: Debezium: Reliable data exchange with the outbox pattern | https://debezium.io/blog/2019/02/19/reliable-microservices-data-exchange-with-the-outbox-pattern/ | debezium.io
+flow: client:request|key abc > db:one transaction|order and event > worker:relay|reads outbox > queue:broker|at least once
+> Repeat | setup | Retries will happen
+The client cannot know whether the first attempt worked.
+> Remember | technique | Key to result
+The same key returns the same answer without doing the work again.
+> Publish | insight | Write the event with the data
+A relay sends it afterwards.
+--- md
+## Idempotency keys
+
+The client generates a unique key per intended operation and sends it with each attempt. The server records the key, a fingerprint of the request and the response. A unique constraint decides between two simultaneous attempts.
+
+## The outbox
+
+In one database transaction, write the business rows and a row describing the event. A relay (polling, or change data capture such as Debezium) publishes unsent rows and marks them sent. A crash between publishing and marking causes a repeat, never a loss.
+
+## Decisions and trade-offs
+
+- **How long to keep keys:** longer than any client retries, often a day or more.
+- **Polling or change data capture:** polling is simple and adds load and delay; capture is timely and needs more infrastructure.
+
+## How it fails
+
+- Recording the key and doing the work in separate transactions: a crash leaves one without the other.
+- Events published before the commit, describing things that were rolled back.
+- A consumer that is not idempotent, sending two e-mails.
+
+## At large companies
+
+Amazon's preferred approach is a unique client request identifier supplied by the caller, rather than guessing duplicates from the parameters, since two identical requests may both be intended. Stripe's API accepts an `Idempotency-Key` header on mutating requests so a network failure can be retried safely.
+
+## In production
+
+Alert on the age of the oldest unsent outbox row, and prune sent rows so the table does not grow for ever.
+--- lab
+// %% [lab] 50 | Exactly-once effects
+// %%
+import java.util.*;
+
+class Main {
+    public static void main(String[] args) {
+        var seen = new HashSet<String>();
+        for (var delivery : new String[] {"e1", "e2", "e1"}) System.out.println(delivery + (seen.add(delivery) ? " handled" : " duplicate, skipped"));
+    }
+}
+// %% [task] Keys and an outbox
+// `Orders.place(key, item)` returns an order id. The same key and item returns the same id and adds
+// nothing; the same key with a different item throws `IllegalArgumentException`. Each new order appends
+// `"order:<id>"` to the outbox. `relay(publish)` publishes pending events in order; if `publish` throws,
+// stop and keep that event and the ones after it for next time.
+// %% [starter]
+import java.util.*;
+import java.util.function.Consumer;
+
+class Orders {
+    private long next = 1;
+    final List<String> outbox = new ArrayList<>();
+
+    long place(String key, String item) {
+        long id = next++;
+        outbox.add("order:" + id);
+        return id;
+    }
+
+    void relay(Consumer<String> publish) {
+        outbox.forEach(publish);
+        outbox.clear();
+    }
+}
+// %% [solution]
+import java.util.*;
+import java.util.function.Consumer;
+
+class Orders {
+    private record Result(String item, long id) {}
+
+    private long next = 1;
+    private final Map<String, Result> keys = new HashMap<>();
+    final Deque<String> outbox = new ArrayDeque<>();
+
+    synchronized long place(String key, String item) {
+        var seen = keys.get(key);
+        if (seen != null) {
+            if (!seen.item().equals(item)) throw new IllegalArgumentException("key reused with a different request");
+            return seen.id();
+        }
+        long id = next++;
+        keys.put(key, new Result(item, id));
+        outbox.add("order:" + id);
+        return id;
+    }
+
+    synchronized void relay(Consumer<String> publish) {
+        while (!outbox.isEmpty()) {
+            try {
+                publish.accept(outbox.peek());
+            } catch (RuntimeException e) {
+                return;
+            }
+            outbox.poll();
+        }
+    }
+}
+// %% [check]
+import java.util.*;
+
+class Check {
+    public static void main(String[] args) {
+        var orders = new Orders();
+        long a = orders.place("k1", "book");
+        Expect.equal(a, orders.place("k1", "book"), "a retry returns the same order");
+        try {
+            orders.place("k1", "pen");
+            Expect.that(false, "reject a reused key");
+        } catch (IllegalArgumentException expected) { }
+        orders.place("k2", "pen");
+        orders.place("k3", "ink");
+        var sent = new ArrayList<String>();
+        orders.relay(e -> {
+            if (e.equals("order:2")) throw new IllegalStateException("broker down");
+            sent.add(e);
+        });
+        Expect.equal(List.of("order:1"), sent, "stop at the failure");
+        orders.relay(sent::add);
+        Expect.equal(List.of("order:1", "order:2", "order:3"), sent, "nothing lost, order kept, one event per order");
+    }
+}
+
+=== messaging
+title: Messaging and Consumers
+level: advanced
+minutes: 40
+summary: Partitions, consumer groups, offsets and handling messages that cannot be processed.
+goal: Explain ordering per partition
+goal: Commit offsets safely and handle poison messages
+kp: Order is guaranteed only within a partition.
+kp: Commit after processing gives at-least-once delivery.
+kp: A message that always fails needs a dead-letter path.
+qa: Commit before or after processing? || After: a crash repeats messages. Before: a crash loses them.
+qa: How do you keep one customer's events in order? || Use the customer id as the partition key.
+ref: Confluent: Exactly-once semantics in Apache Kafka | https://www.confluent.io/blog/exactly-once-semantics-are-possible-heres-how-apache-kafka-does-it/ | confluent.io
+flow: service:producer|key by customer > queue:partition|ordered log > worker:consumer|offset > db:dead letters|poison
+> Log | setup | Append and read by offset
+Consumers track their own position.
+> Scale | technique | One consumer per partition
+The partition count limits parallelism.
+> Failure | insight | Do not block for ever
+Retry a few times, then set the message aside.
+--- md
+## The model
+
+A topic is split into partitions, each an ordered log. A producer's key chooses the partition. In a consumer group each partition has one consumer, which commits offsets to record progress.
+
+The sandbox has no broker, so the lab simulates a partition as a list. The rules are the same.
+
+## Delivery
+
+At-least-once is the usual choice, with idempotent processing. Kafka's idempotent producer removes duplicates from producer retries, and its transactions can commit output messages and offsets together; effects outside Kafka still need their own deduplication.
+
+## Decisions and trade-offs
+
+- **Partition count:** more gives parallelism and costs resources; increasing it later changes which partition a key maps to.
+- **Queue or log?** A queue suits independent jobs; a log suits replay and many readers.
+
+## How it fails
+
+- A poison message is retried for ever and the partition stops.
+- A hot key overloads one partition while others idle.
+- Processing slower than the rebalance timeout causes repeated rebalances.
+
+## In production
+
+Alert on consumer lag in time, not only in messages. Give dead-letter queues an owner and a way to replay; an unread dead-letter queue is data loss with extra steps.
+--- lab
+// %% [lab] 40 | Simulate a consumer
+// %%
+import java.util.*;
+
+class Main {
+    public static void main(String[] args) {
+        for (var key : new String[] {"ada", "bo", "cy", "ada"}) System.out.println(key + " -> partition " + Math.floorMod(key.hashCode(), 3));
+    }
+}
+// %% [task] Process, commit, dead-letter
+// `Consumer.run(log, committed, handler, dead, maxAttempts)` processes `log` from offset `committed`.
+// Each message is tried up to `maxAttempts` times; if all fail, add it to `dead` and move on. If the
+// handler throws `Shutdown`, stop immediately. Return the new committed offset: the index of the first
+// message not finished.
+// %% [starter]
+import java.util.*;
+
+class Shutdown extends RuntimeException {}
+
+class Consumer {
+    static int run(List<String> log, int committed, java.util.function.Consumer<String> handler, List<String> dead, int maxAttempts) {
+        for (var message : log) handler.accept(message);
+        return log.size();
+    }
+}
+// %% [solution]
+import java.util.*;
+
+class Shutdown extends RuntimeException {}
+
+class Consumer {
+    static int run(List<String> log, int committed, java.util.function.Consumer<String> handler, List<String> dead, int maxAttempts) {
+        int offset = committed;
+        next:
+        while (offset < log.size()) {
+            for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+                try {
+                    handler.accept(log.get(offset));
+                    offset++;
+                    continue next;
+                } catch (Shutdown e) {
+                    return offset;
+                } catch (RuntimeException e) {
+                    // try again
+                }
+            }
+            dead.add(log.get(offset++));
+        }
+        return offset;
+    }
+}
+// %% [check]
+import java.util.*;
+
+class Check {
+    public static void main(String[] args) {
+        var log = List.of("a", "b", "poison", "flaky", "c", "d");
+        var done = new ArrayList<String>();
+        var dead = new ArrayList<String>();
+        var flaky = new int[1];
+        java.util.function.Consumer<String> handler = m -> {
+            if (m.equals("poison")) throw new IllegalArgumentException();
+            if (m.equals("flaky") && ++flaky[0] < 3) throw new IllegalStateException();
+            if (m.equals("c")) throw new Shutdown();
+            done.add(m);
+        };
+        int offset = Consumer.run(log, 1, handler, dead, 3);
+        Expect.equal(4, offset, "stop before the unfinished message");
+        Expect.equal(List.of("b", "flaky"), done, "resume from the committed offset");
+        Expect.equal(List.of("poison"), dead, "set the poison message aside");
+        Expect.equal(6, Consumer.run(log, offset, done::add, dead, 3), "and continue later");
+    }
+}
+
+=== caching
+title: Caching in Java Services
+level: advanced
+minutes: 40
+summary: Local and shared caches, expiry, stampedes and the service that cannot survive without its cache.
+goal: Prevent a cache stampede
+goal: Choose what to cache and for how long
+kp: A cache needs a bound and an expiry.
+kp: Concurrent misses for one key should load it once.
+kp: Plan for the cache being empty or unavailable.
+qa: What is a stampede? || Many requests miss the same expired key at once and all hit the database.
+qa: Local or shared cache? || Local is fastest and each instance differs; shared is consistent across instances and adds a network call and a dependency.
+ref: Caching challenges and strategies | https://aws.amazon.com/builders-library/caching-challenges-and-strategies/ | aws.amazon.com
+flow: client:requests|same key > cache:cache|miss > worker:single flight|load once > db:database|protected
+> Speed | setup | Keep the answer close
+Repeated reads skip the slow path.
+> Stampede | tradeoff | All miss together
+Expiry can send a crowd to the database.
+> Coalesce | insight | One loader, many waiters
+Others wait for the first load.
+--- md
+## Patterns
+
+Cache-aside: look in the cache, load on a miss, store. Write-through and write-behind update on writes. Caffeine is the usual in-process cache; Redis the usual shared one.
+
+## Decisions and trade-offs
+
+- **Expiry:** longer means fewer loads and staler data. Add jitter so many keys do not expire together.
+- **Negative caching** protects against repeated lookups of missing things, and delays seeing new ones.
+- **What to cache:** expensive, read often, tolerably stale.
+
+## How it fails
+
+- A stampede on a popular key.
+- Stale data after a write because invalidation was missed.
+- A key without the tenant in it serves one customer's data to another.
+- The database cannot handle the load when the cache is flushed.
+
+## At large companies
+
+Amazon's article on caching warns of a service becoming "addicted to its cache": what began as an optimisation becomes necessary to stay up, so a cold or failed cache causes an outage. It advises deciding in advance how the service behaves without it.
+
+## In production
+
+Track hit rate, load time and evictions. Test with an empty cache at full load before you need to find out.
+--- lab
+// %% [lab] 40 | One load for many callers
+// %%
+import java.util.concurrent.*;
+
+class Main {
+    public static void main(String[] args) {
+        var cache = new ConcurrentHashMap<String, String>();
+        for (int i = 0; i < 3; i++) cache.computeIfAbsent("k", k -> { System.out.println("loading " + k); return "v"; });
+    }
+}
+// %% [task] A loading cache with expiry
+// `Cache<V>(long ttlMillis, LongSupplier clock, Function<String, V> loader)` with `V get(String key)`.
+// Concurrent misses for one key call the loader once and all receive the result; different keys load
+// in parallel. Entries expire `ttlMillis` after loading. A failed load is not cached.
+// %% [starter]
+import java.util.*;
+import java.util.function.*;
+
+class Cache<V> {
+    private final Map<String, V> values = new HashMap<>();
+    private final Function<String, V> loader;
+
+    Cache(long ttlMillis, LongSupplier clock, Function<String, V> loader) { this.loader = loader; }
+
+    V get(String key) {
+        if (!values.containsKey(key)) values.put(key, loader.apply(key));
+        return values.get(key);
+    }
+}
+// %% [hint]
+// `ConcurrentHashMap<String, CompletableFuture<Entry>>`: the thread that wins `putIfAbsent` loads; others `join`.
+// %% [solution]
+import java.util.concurrent.*;
+import java.util.function.*;
+
+class Cache<V> {
+    private record Entry<V>(V value, long expires) {}
+
+    private final ConcurrentHashMap<String, CompletableFuture<Entry<V>>> slots = new ConcurrentHashMap<>();
+    private final long ttl;
+    private final LongSupplier clock;
+    private final Function<String, V> loader;
+
+    Cache(long ttlMillis, LongSupplier clock, Function<String, V> loader) {
+        this.ttl = ttlMillis;
+        this.clock = clock;
+        this.loader = loader;
+    }
+
+    V get(String key) {
+        while (true) {
+            var slot = slots.get(key);
+            if (slot == null) {
+                var mine = new CompletableFuture<Entry<V>>();
+                if (slots.putIfAbsent(key, mine) != null) continue;
+                try {
+                    V value = loader.apply(key);
+                    mine.complete(new Entry<>(value, clock.getAsLong() + ttl));
+                    return value;
+                } catch (RuntimeException e) {
+                    slots.remove(key, mine);
+                    mine.completeExceptionally(e);
+                    throw e;
+                }
+            }
+            var entry = slot.join();
+            if (clock.getAsLong() < entry.expires()) return entry.value();
+            slots.remove(key, slot);
+        }
+    }
+}
+// %% [check]
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.*;
+
+class Check {
+    public static void main(String[] args) throws Exception {
+        var loads = new AtomicInteger();
+        var now = new AtomicLong();
+        var both = new CountDownLatch(2);
+        var cache = new Cache<String>(100, now::get, key -> {
+            loads.incrementAndGet();
+            if (key.equals("bad")) throw new IllegalStateException();
+            both.countDown();
+            try {
+                if (!both.await(2, TimeUnit.SECONDS)) throw new AssertionError("different keys must load in parallel");
+            } catch (InterruptedException e) { }
+            return "v-" + key;
+        });
+        try (var pool = Executors.newFixedThreadPool(16)) {
+            var futures = new java.util.ArrayList<Future<String>>();
+            for (int i = 0; i < 16; i++) { var k = i % 2 == 0 ? "a" : "b"; futures.add(pool.submit(() -> cache.get(k))); }
+            for (var f : futures) Expect.that(f.get().startsWith("v-"), "everyone gets a value");
+        }
+        Expect.equal(2, loads.get(), "one load per key");
+        now.set(99);
+        cache.get("a");
+        Expect.equal(2, loads.get(), "still fresh");
+        now.set(100);
+        cache.get("a");
+        Expect.equal(3, loads.get(), "expired");
+        for (int i = 0; i < 2; i++) {
+            try { cache.get("bad"); } catch (IllegalStateException expected) { }
+        }
+        Expect.equal(5, loads.get(), "failures are not cached");
+    }
+}
+
+=== observability
+title: Metrics, Logs and Traces
+level: advanced
+minutes: 40
+summary: Instrumenting a service so that the next incident can be explained.
+goal: Record request rate, errors and latency percentiles
+goal: Correlate logs and traces
+kp: Watch latency, traffic, errors and saturation.
+kp: Percentiles, not averages.
+kp: Keep metric labels low-cardinality; put ids in logs and traces.
+qa: What are the four golden signals? || Latency, traffic, errors and saturation.
+qa: Why not put user id in a metric label? || Each value creates a new time series; millions of users overwhelm the metrics system.
+ref: Google SRE book: Monitoring Distributed Systems | https://sre.google/sre-book/monitoring-distributed-systems/ | sre.google
+ref: Instrumenting distributed systems for operational visibility | https://aws.amazon.com/builders-library/instrumenting-distributed-systems-for-operational-visibility/ | aws.amazon.com
+flow: service:request|trace id > worker:service A|log and time > worker:service B|same id > db:telemetry|query
+> Measure | setup | Numbers over time
+Counters, gauges and timers.
+> Correlate | technique | One id everywhere
+A trace id links logs across services.
+> Act | insight | Alert on symptoms
+Page on user pain, not on every cause.
+--- md
+## The three kinds
+
+**Metrics** are cheap aggregates for dashboards and alerts. **Logs** are detailed events. **Traces** show one request's path and timing across services. In Spring Boot, Micrometer records metrics and Actuator exposes them; OpenTelemetry is the common standard for traces.
+
+## Decisions and trade-offs
+
+- **Sampling:** keeping every trace is expensive; sample, but keep errors and slow requests.
+- **Structured logs** (JSON fields) can be queried; free text mostly cannot.
+
+## How it fails
+
+- An average latency looks fine while 1% of users wait ten seconds.
+- A high-cardinality label brings down monitoring during an incident.
+- Secrets or personal data in logs.
+- Alerts so frequent that they are ignored.
+
+## At large companies
+
+Google's SRE book recommends the four golden signals as the core of a service dashboard. Amazon's guidance has every service record a trace id and pass it to each service it calls, so measurements for one request can be pulled together.
+
+## In production
+
+Define a service level objective, alert on how fast its error budget burns, and link each alert to a runbook. After an incident, add the measurement you wished you had had.
+--- lab
+// %% [lab] 40 | Measure a service
+// %%
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+
+class Main {
+    public static void main(String[] args) {
+        var registry = new SimpleMeterRegistry();
+        registry.counter("orders", "status", "ok").increment();
+        registry.counter("orders", "status", "ok").increment();
+        System.out.println(registry.get("orders").tag("status", "ok").counter().count());
+    }
+}
+// %% [task] Instrument a call
+// `Instrumented.call(registry, route, action)` runs the action and records a timer
+// `http.server.requests` tagged `route` and `outcome` (`ok` or `error`), rethrowing failures.
+// The route tag must be the pattern: replace path segments that are all digits with `{id}`.
+// %% [starter]
+import io.micrometer.core.instrument.MeterRegistry;
+import java.util.function.Supplier;
+
+class Instrumented {
+    static <T> T call(MeterRegistry registry, String route, Supplier<T> action) {
+        return action.get();
+    }
+}
+// %% [hint]
+// `route.replaceAll("/\\d+(?=/|$)", "/{id}")`, and `registry.timer(name, "route", r, "outcome", o).record(duration)`.
+// %% [solution]
+import io.micrometer.core.instrument.MeterRegistry;
+import java.time.Duration;
+import java.util.function.Supplier;
+
+class Instrumented {
+    static <T> T call(MeterRegistry registry, String route, Supplier<T> action) {
+        var pattern = route.replaceAll("/\\d+(?=/|$)", "/{id}");
+        long start = System.nanoTime();
+        var outcome = "error";
+        try {
+            T result = action.get();
+            outcome = "ok";
+            return result;
+        } finally {
+            registry.timer("http.server.requests", "route", pattern, "outcome", outcome)
+                .record(Duration.ofNanos(System.nanoTime() - start));
+        }
+    }
+}
+// %% [check]
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+
+class Check {
+    public static void main(String[] args) {
+        var registry = new SimpleMeterRegistry();
+        Expect.equal("x", Instrumented.call(registry, "/users/7/orders/99", () -> "x"), "return the result");
+        Instrumented.call(registry, "/users/8/orders/1", () -> "y");
+        try {
+            Instrumented.call(registry, "/users/9/orders/2", () -> { throw new IllegalStateException(); });
+            Expect.that(false, "rethrow failures");
+        } catch (IllegalStateException expected) { }
+        var meters = registry.find("http.server.requests").timers();
+        Expect.equal(2, meters.size(), "one series per route pattern and outcome");
+        Expect.equal(2L, registry.get("http.server.requests").tags("route", "/users/{id}/orders/{id}", "outcome", "ok").timer().count(), "successes");
+        Expect.equal(1L, registry.get("http.server.requests").tags("outcome", "error").timer().count(), "errors");
+    }
+}

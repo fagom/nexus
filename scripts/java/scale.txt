@@ -1,0 +1,412 @@
+
+=== java-at-netflix
+title: Case Study: Java at Netflix
+level: advanced
+minutes: 30
+summary: How a large streaming company structures Java services and why it moves JVM versions.
+goal: Explain a federated gateway in front of Java services
+goal: Weigh a JVM upgrade as a performance project
+kp: Platform teams make the right way the easy way for thousands of applications.
+kp: A JDK upgrade can pay for itself in CPU.
+kp: New runtime features are adopted by measurement, not by default.
+qa: What problem does GraphQL federation solve? || Each team owns its part of one shared schema, so clients make one query and there is no hand-written aggregation layer per screen.
+qa: Why is a JVM upgrade hard at scale? || Thousands of applications and libraries must be compatible; the work is mostly dependencies, tooling and proof.
+ref: How Netflix Really Uses Java (talk report, 2023) | https://www.infoq.com/news/2023/10/java-at-netflix-bakker/ | infoq.com
+ref: Netflix: Generational ZGC | https://inside.java/2024/03/06/generational-zgc-netflix | inside.java
+flow: client:TV app|one query > gateway:GraphQL gateway|federated > service:Java services|gRPC > db:data|stores
+> Edge | setup | Many devices, one schema
+Clients ask for exactly the fields a screen needs.
+> Services | technique | Owned by teams
+Each serves its slice of the schema.
+> Platform | insight | Upgrade everyone
+Shared build tooling and frameworks make fleet-wide change possible.
+--- md
+## What was described
+
+In a 2023 QCon talk, Paul Bakker of Netflix's Java platform team described the company's use of Java. The points below are from InfoQ's report of that talk and Netflix's later note on garbage collection; details will have changed since.
+
+- An earlier design had a Groovy API server calling backend services, with RxJava and Hystrix for parallel calls and fault tolerance. It meant a script per endpoint, and reactive code proved hard.
+- It moved to **GraphQL federation**: a gateway combines schemas served by many services, which talk to each other over gRPC.
+- About 2,800 Java applications used about 1,500 libraries, on Azul's OpenJDK build, built with Gradle.
+- Moving from Java 8 to 17 gave about 20% better CPU use, mostly from G1 improvements.
+- Netflix later switched to Generational ZGC by default on JDK 21 and later.
+
+## Decisions and trade-offs
+
+Federation removes a central bottleneck team and adds a gateway whose query planning, limits and failures everyone depends on. A shared platform speeds up upgrades and limits how different teams can be.
+
+## How it fails
+
+A single client query can fan out to many services, so one slow subgraph slows the screen, and an unbounded query is a denial of service. Query cost limits and timeouts per field matter.
+
+## In production
+
+You do not need this architecture at small scale. The transferable ideas are: treat upgrades as regular work, measure before adopting a feature, and prefer simple blocking code with virtual threads over complex reactive code where it is enough. Netflix's own caution was that virtual threads are "not a free lunch".
+--- lab
+// %% [lab] 35 | Fan-out arithmetic
+// %%
+class Main {
+    public static void main(String[] args) {
+        for (int calls : new int[] {1, 10, 100}) {
+            System.out.printf("%d parallel calls, each slow 1%% of the time: %.0f%% of requests hit a slow one%n", calls, 100 * (1 - Math.pow(0.99, calls)));
+        }
+    }
+}
+// %% [task] A query budget
+// A query is a tree of fields: `Field(String name, int cost, int listSize, List<Field> children)`.
+// The cost of a field is its own cost plus `listSize` times the cost of its children (`listSize` 1 for
+// a single object). Write `Gateway.cost(field)` and `Gateway.admit(field, budget, maxDepth)`: true only
+// if the cost is within budget and the tree is no deeper than `maxDepth` (a leaf has depth 1).
+// Large values must not overflow into acceptance.
+// %% [starter]
+import java.util.*;
+
+record Field(String name, int cost, int listSize, List<Field> children) {}
+
+class Gateway {
+    static long cost(Field f) { return f.cost(); }
+    static boolean admit(Field f, long budget, int maxDepth) { return true; }
+}
+// %% [hint]
+// Saturate: if the multiplication or addition would overflow, return `Long.MAX_VALUE`.
+// %% [solution]
+import java.util.*;
+
+record Field(String name, int cost, int listSize, List<Field> children) {}
+
+class Gateway {
+    static long cost(Field f) {
+        long children = 0;
+        for (var c : f.children()) children = saturate(children, cost(c), false);
+        return saturate(f.cost(), saturate(f.listSize(), children, true), false);
+    }
+
+    private static long saturate(long a, long b, boolean multiply) {
+        try {
+            return multiply ? Math.multiplyExact(a, b) : Math.addExact(a, b);
+        } catch (ArithmeticException e) {
+            return Long.MAX_VALUE;
+        }
+    }
+
+    static int depth(Field f) { return 1 + f.children().stream().mapToInt(Gateway::depth).max().orElse(0); }
+
+    static boolean admit(Field f, long budget, int maxDepth) { return depth(f) <= maxDepth && cost(f) <= budget; }
+}
+// %% [check]
+import java.util.*;
+
+class Check {
+    public static void main(String[] args) {
+        var title = new Field("title", 1, 1, List.of());
+        var movies = new Field("movies", 2, 50, List.of(title, title));
+        var rows = new Field("rows", 2, 10, List.of(movies));
+        Expect.equal(102L, Gateway.cost(movies), "2 + 50 * 2");
+        Expect.equal(1022L, Gateway.cost(rows), "nested lists multiply");
+        Expect.that(Gateway.admit(rows, 1022, 3), "within budget and depth");
+        Expect.that(!Gateway.admit(rows, 1021, 3), "over budget");
+        Expect.that(!Gateway.admit(rows, 5000, 2), "too deep");
+        var huge = title;
+        for (int i = 0; i < 12; i++) huge = new Field("x", 1, 1_000_000, List.of(huge));
+        Expect.that(!Gateway.admit(huge, 1_000_000_000L, 20), "overflow must not let it through");
+    }
+}
+
+=== upgrading-at-scale
+title: Case Study: JDK Upgrades at LinkedIn and Salesforce
+level: advanced
+minutes: 30
+summary: What it takes to move thousands of applications, or one very large one, to a new Java version.
+goal: Plan a staged migration
+goal: Identify what breaks in an upgrade
+kp: Build tools and libraries are upgraded before the runtime.
+kp: Automate the mechanical changes and measure each service.
+kp: Run old and new side by side so you can go back.
+qa: What usually breaks? || Libraries that reach into JDK internals, bytecode tools, build plugins and removed APIs.
+qa: How do you de-risk the switch? || Early adopters with the most traffic, performance comparison, gradual rollout and a quick rollback.
+ref: LinkedIn's journey to Java 11 | https://engineering.linkedin.com/blog/2022/linkedin-s-journey-to-java-11 | linkedin.com
+ref: Behind Salesforce's JDK 11 to JDK 17 migration | https://engineering.salesforce.com/behind-salesforces-jdk-11-to-jdk-17-migration-lessons-for-modernizing-large-scale-java-applications/ | salesforce.com
+flow: worker:build tools|first > service:libraries|compatible > server:early services|measure > server:fleet|automate
+> Inventory | setup | Know what you run
+Applications, libraries, frameworks and their owners.
+> Pilot | technique | The demanding ones first
+Large heaps and high traffic reveal problems early.
+> Roll out | insight | Automate and verify
+Scripts make the changes; metrics approve them.
+--- md
+## LinkedIn: Java 8 to 11
+
+LinkedIn's 2022 write-up reports over 1,000 Java applications on more than 320,000 hosts, and over 2,000 repositories to change. Build tooling (Gradle 5 or later) came first. Early adopters were chosen for large heaps, host count and request rate, across stateless and stateful services. No application degraded; the best cases improved latency and throughput by up to 200%, mostly with newer collectors. Automation made the small team's job possible.
+
+## Salesforce: JDK 11 to 17
+
+Salesforce describes migrating a core platform of about 15 GB. JDK 17's stronger encapsulation broke access to internal APIs; libraries such as Byte Buddy and Mockito had to be updated, and thousands of tests were updated or rewritten. Parallel infrastructure let JDK 11 and 17 run side by side.
+
+## Decisions and trade-offs
+
+- **All at once or service by service?** Gradual limits damage and prolongs supporting two versions.
+- **Compile target:** raise the runtime first, then the language level, so rollback stays possible.
+
+## How it fails
+
+Reflection into internals that now throws; a removed module such as the Java EE APIs dropped in 11; different default collector or locale data changing behaviour; a performance test that used too little load.
+
+## In production
+
+Keep dependencies current all year so the upgrade itself is small. Track the fleet's versions on a dashboard and set a date for the old one to end.
+--- lab
+// %% [lab] 35 | Plan the order
+// %%
+class Main {
+    public static void main(String[] args) {
+        System.out.println("running on Java " + Runtime.version().feature());
+    }
+}
+// %% [task] Migration waves
+// `deps` maps each project to the projects it depends on. A project can migrate only after all its
+// dependencies. Write `Plan.waves(deps)` returning waves (each sorted by name) that can migrate
+// together, and throw `IllegalStateException` naming the stuck projects if there is a cycle.
+// %% [starter]
+import java.util.*;
+
+class Plan {
+    static List<List<String>> waves(Map<String, List<String>> deps) {
+        return List.of(new ArrayList<>(deps.keySet()));
+    }
+}
+// %% [hint]
+// Repeatedly take every project whose dependencies are all done.
+// %% [solution]
+import java.util.*;
+
+class Plan {
+    static List<List<String>> waves(Map<String, List<String>> deps) {
+        var waiting = new TreeSet<>(deps.keySet());
+        deps.values().forEach(waiting::addAll);
+        var done = new HashSet<String>();
+        var out = new ArrayList<List<String>>();
+        while (!waiting.isEmpty()) {
+            var wave = waiting.stream().filter(p -> done.containsAll(deps.getOrDefault(p, List.of()))).toList();
+            if (wave.isEmpty()) throw new IllegalStateException("cycle among " + waiting);
+            out.add(wave);
+            done.addAll(wave);
+            waiting.removeAll(wave);
+        }
+        return out;
+    }
+}
+// %% [check]
+import java.util.*;
+
+class Check {
+    public static void main(String[] args) {
+        var deps = Map.of("web", List.of("auth", "core"), "auth", List.of("core"), "batch", List.of("core"), "core", List.of("util"));
+        Expect.equal(List.of(List.of("util"), List.of("core"), List.of("auth", "batch"), List.of("web")), Plan.waves(deps), "libraries before services");
+        try {
+            Plan.waves(Map.of("a", List.of("b"), "b", List.of("a"), "c", List.of()));
+            Expect.that(false, "cycles must be reported");
+        } catch (IllegalStateException e) {
+            Expect.that(e.getMessage().contains("a") && e.getMessage().contains("b"), "name the stuck projects");
+        }
+    }
+}
+
+=== resilience-at-scale
+title: Case Study: Surviving Overload at Amazon and Google
+level: advanced
+minutes: 30
+summary: The habits large operators describe for keeping services up when demand exceeds capacity.
+goal: Explain client-side throttling
+goal: Prioritise requests by criticality
+kp: Overload feeds itself through timeouts and retries.
+kp: Clients can throttle themselves before the server has to reject.
+kp: Not all requests matter equally.
+qa: Why throttle in the client? || Rejecting costs the server something; a client that sees mostly rejections can stop sending.
+qa: What is criticality? || A label on each request saying how bad its failure is, so the least important are dropped first.
+ref: Google SRE book: Handling Overload | https://sre.google/sre-book/handling-overload/ | sre.google
+ref: Using load shedding to avoid overload | https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/ | aws.amazon.com
+flow: client:clients|count rejections > gateway:throttle|locally > server:backend|protected > note:criticality|shed low first
+> Loop | setup | Overload amplifies
+Slow responses cause retries, which cause more load.
+> Client side | technique | Back off collectively
+Each client limits itself from what it observes.
+> Priority | insight | Drop the right things
+Batch work before user requests.
+--- md
+## What they describe
+
+Google's SRE book describes **adaptive throttling**: each client keeps, over the last two minutes, how many requests it attempted and how many the backend accepted. When requests exceed a multiple K of accepts (they generally prefer 2), the client rejects some locally, with probability
+
+`max(0, (requests − K × accepts) / (requests + 1))`
+
+It also tags requests with one of four **criticality** levels, so that under pressure the least critical are shed first.
+
+Amazon's article stresses **goodput** and warns that deep call graphs with retries at each layer amplify load.
+
+## Decisions and trade-offs
+
+A lower K throttles sooner and protects the backend, at the price of rejecting requests that might have succeeded. Criticality needs agreement across teams and discipline, or everything becomes critical.
+
+## How it fails
+
+Without client-side limits, a recovering service is flattened by the backlog of retries. Autoscaling alone is too slow for a sudden spike.
+
+## In production
+
+Start with timeouts, bounded queues and one layer of retries. Add criticality to requests early; it is hard to retrofit.
+--- lab
+// %% [lab] 35 | Adaptive throttling
+// %%
+class Main {
+    public static void main(String[] args) {
+        int requests = 1000;
+        for (int accepts : new int[] {1000, 600, 500, 250, 50}) {
+            double p = Math.max(0, (requests - 2.0 * accepts) / (requests + 1));
+            System.out.printf("accepted %4d of %d: reject %.0f%% locally%n", accepts, requests, 100 * p);
+        }
+    }
+}
+// %% [task] Throttle and shed
+// `Throttle.rejectProbability(requests, accepts, k)` implements the formula above.
+// `Shedder.admit(List<Req> queue, int capacity)` returns the ids to serve: highest criticality first
+// (0 is most critical), ties in arrival order, dropping any whose `deadline` is at or before `now`.
+// %% [starter]
+import java.util.*;
+
+record Req(String id, int criticality, long deadline) {}
+
+class Throttle {
+    static double rejectProbability(long requests, long accepts, double k) { return 0; }
+}
+
+class Shedder {
+    static List<String> admit(List<Req> queue, int capacity, long now) {
+        return queue.stream().limit(capacity).map(Req::id).toList();
+    }
+}
+// %% [solution]
+import java.util.*;
+
+record Req(String id, int criticality, long deadline) {}
+
+class Throttle {
+    static double rejectProbability(long requests, long accepts, double k) {
+        return Math.max(0, (requests - k * accepts) / (requests + 1));
+    }
+}
+
+class Shedder {
+    static List<String> admit(List<Req> queue, int capacity, long now) {
+        return queue.stream()
+            .filter(r -> r.deadline() > now)
+            .sorted(Comparator.comparingInt(Req::criticality))
+            .limit(capacity)
+            .map(Req::id)
+            .toList();
+    }
+}
+// %% [check]
+import java.util.*;
+
+class Check {
+    public static void main(String[] args) {
+        Expect.equal(0.0, Throttle.rejectProbability(100, 100, 2), "healthy");
+        Expect.equal(0.0, Throttle.rejectProbability(100, 50, 2), "at the threshold");
+        Expect.that(Math.abs(Throttle.rejectProbability(100, 10, 2) - 80.0 / 101) < 1e-9, "the formula");
+        var queue = List.of(new Req("batch", 3, 100), new Req("late", 0, 5), new Req("user1", 1, 100), new Req("core", 0, 100), new Req("user2", 1, 100));
+        Expect.equal(List.of("core", "user1", "user2"), Shedder.admit(queue, 3, 10), "critical first, expired dropped, arrival order");
+    }
+}
+
+=== capacity-and-performance
+title: Capacity Planning for Java Services
+level: advanced
+minutes: 45
+summary: Little's law, pool sizes and turning a load test into an instance count you can defend.
+goal: Apply Little's law
+goal: Size instances, threads and connections
+kp: Concurrency = arrival rate × time in the system.
+kp: The smallest limit on the path sets capacity.
+kp: Keep headroom for failures and spikes.
+qa: A service takes 2,000 requests a second at 50 ms. How many are in flight? || 2000 × 0.05 = 100 on average.
+qa: Why can a bigger connection pool reduce throughput? || The database has limited cores and disks; more active connections add contention and switching.
+ref: HikariCP: About Pool Sizing | https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing | github.com
+ref: Google SRE book: Addressing Cascading Failures | https://sre.google/sre-book/addressing-cascading-failures/ | sre.google
+flow: client:2000 rps|demand > server:instances|N plus spare > db:pool|small > note:headroom|failure
+> Demand | setup | Peak, not average
+Plan from the busiest minute and expected growth.
+> Little | technique | In flight
+Rate times duration gives the concurrency you must hold.
+> Spare | insight | Lose a zone
+The rest must carry the load.
+--- md
+## The arithmetic
+
+**Little's law:** L = λ × W. It gives the threads, connections or memory needed for requests in flight.
+
+Measure one instance's sustainable rate at your latency objective. Instances = peak ÷ (rate × target utilisation), then add enough to lose a zone or a deployment batch.
+
+## Connections
+
+Each instance has its own pool, and the database sees the sum. HikariCP's guidance, borrowing the PostgreSQL formula, starts at about `cores × 2 + effective spindles` for the database server, far smaller than many expect, and says to test around it. It also gives the minimum pool that cannot deadlock when one thread needs several connections: `threads × (connections per thread − 1) + 1`.
+
+## Decisions and trade-offs
+
+Headroom costs money; too little turns a minor failure into an outage. Autoscaling helps with daily curves and not with a spike faster than start-up time.
+
+## How it fails
+
+Scaling the service until the database collapses. Load tests with a warm cache and uniform keys. Utilisation near 100%, where queueing delay climbs steeply.
+
+## In production
+
+Re-test capacity after significant changes. Record the assumptions next to the number, and alert when real traffic approaches the tested limit.
+--- lab
+// %% [lab] 40 | Size a service
+// %%
+class Main {
+    public static void main(String[] args) {
+        double rate = 2000, seconds = 0.05;
+        System.out.println("in flight: " + rate * seconds);
+    }
+}
+// %% [task] A capacity calculator
+// `Capacity.instances(peakRps, perInstanceRps, utilisation, zones)`: enough instances to serve the peak
+// at the target utilisation **even after losing one zone**, spread evenly (the answer is a multiple of
+// `zones`). `zones` must be at least 2. `Capacity.minimumPool(threads, perThread)` is the deadlock-free
+// minimum from the lesson.
+// %% [starter]
+class Capacity {
+    static int instances(double peakRps, double perInstanceRps, double utilisation, int zones) {
+        return (int) (peakRps / perInstanceRps);
+    }
+
+    static int minimumPool(int threads, int perThread) { return threads; }
+}
+// %% [hint]
+// Needed after a loss: `ceil(peak / (rps * utilisation))`. Per surviving zone: `ceil(needed / (zones - 1))`.
+// %% [solution]
+class Capacity {
+    static int instances(double peakRps, double perInstanceRps, double utilisation, int zones) {
+        if (zones < 2) throw new IllegalArgumentException("need at least two zones");
+        int needed = (int) Math.ceil(peakRps / (perInstanceRps * utilisation));
+        int perZone = (needed + zones - 2) / (zones - 1);
+        return perZone * zones;
+    }
+
+    static int minimumPool(int threads, int perThread) { return threads * (perThread - 1) + 1; }
+}
+// %% [check]
+class Check {
+    public static void main(String[] args) {
+        Expect.equal(15, Capacity.instances(2000, 400, 0.5, 3), "10 needed, 5 per zone, any 2 zones give 10");
+        Expect.equal(18, Capacity.instances(4400, 400, 1.0, 3), "11 needed, 6 per zone");
+        Expect.equal(2, Capacity.instances(10, 400, 0.5, 2), "always survive a zone");
+        try {
+            Capacity.instances(100, 10, 0.5, 1);
+            Expect.that(false, "one zone cannot survive losing one");
+        } catch (IllegalArgumentException expected) { }
+        Expect.equal(10, Capacity.minimumPool(3, 4), "3 * 3 + 1");
+        Expect.equal(1, Capacity.minimumPool(50, 1), "one connection per thread cannot deadlock");
+    }
+}

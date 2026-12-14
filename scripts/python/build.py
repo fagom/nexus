@@ -1,4 +1,4 @@
-"""Python-track lessons, authored as one file per module: storyboard, write-up and lab together.
+"""Python- and Java-track lessons, authored as one file per module: storyboard, write-up and lab together.
 
     === slug
     title: / level: / minutes: / summary:      goal: …   kp: …   qa: question || answer
@@ -6,10 +6,10 @@
     flow: kind:Label|caption > kind:Label > …      the lesson's diagram, revealed left to right
     > short | chapter | Title                      steps: following lines are paragraphs
     --- md                                         the written explanation
-    --- lab                                        the .lab.py file
+    --- lab                                        the .lab.py (or .lab.java) file
 
-Writes scripts/steps/python_<module>.txt, content/python/<module>/<slug>.md and .lab.py.
-Run this, then scripts/steps/build.py for the YAML.
+Sources are scripts/<track>/<module>.txt. Writes scripts/steps/<track>_<module>.txt and
+content/<track>/<module>/<slug>.md and .lab.<ext>. Run this, then scripts/steps/build.py for the YAML.
 """
 
 from pathlib import Path
@@ -18,7 +18,7 @@ HERE = Path(__file__).parent
 ROOT = HERE.parents[1]
 
 
-def lesson(module: str, block: str) -> tuple[str, str, str, str]:
+def lesson(track: str, module: str, block: str) -> tuple[str, str, str, str]:
     slug, _, rest = block.partition("\n")
     slug = slug.strip()
     story, _, rest = rest.partition("\n--- md\n")
@@ -37,7 +37,7 @@ def lesson(module: str, block: str) -> tuple[str, str, str, str]:
             steps[-1].append(line)
         elif line.strip():
             header.append(line)
-    out = [f"@python/{module}/{slug}", *header]
+    out = [f"@{track}/{module}/{slug}", *header]
     gap = 12 / max(1, len(nodes) - 1)
     for i, (nid, kind, label) in enumerate(nodes):
         out.append(f"e {nid} {kind} {round(i * gap, 1)} {1 + (i % 2) * 1.6} {label}")
@@ -59,18 +59,19 @@ def lesson(module: str, block: str) -> tuple[str, str, str, str]:
 
 
 def main() -> None:
-    for source in sorted(HERE.glob("*.txt")):
-        module = source.stem
-        folder = ROOT / "content" / "python" / module
-        folder.mkdir(parents=True, exist_ok=True)
-        stories = []
-        for block in source.read_text().split("\n=== ")[1:]:
-            slug, story, md, lab = lesson(module, block)
-            stories.append(story)
-            (folder / f"{slug}.md").write_text(md)
-            (folder / f"{slug}.lab.py").write_text(lab)
-        (ROOT / "scripts" / "steps" / f"python_{module}.txt").write_text("\n\n".join(stories) + "\n")
-        print(module, len(stories))
+    for track, ext in (("python", "py"), ("java", "java")):
+        for source in sorted((HERE.parent / track).glob("*.txt")):
+            module = source.stem
+            folder = ROOT / "content" / track / module
+            folder.mkdir(parents=True, exist_ok=True)
+            stories = []
+            for block in source.read_text().split("\n=== ")[1:]:
+                slug, story, md, lab = lesson(track, module, block)
+                stories.append(story)
+                (folder / f"{slug}.md").write_text(md)
+                (folder / f"{slug}.lab.{ext}").write_text(lab)
+            (ROOT / "scripts" / "steps" / f"{track}_{module}.txt").write_text("\n\n".join(stories) + "\n")
+            print(track, module, len(stories))
 
 
 if __name__ == "__main__":
