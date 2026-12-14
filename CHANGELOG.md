@@ -6,6 +6,14 @@ minor release may need manual upgrade steps; [UPGRADING.md](UPGRADING.md) lists 
 
 ## [Unreleased]
 
+### Added
+
+- `deploy/`: scripts for running Nexus on an Ubuntu server behind nginx with HTTPS.
+
+### Changed
+
+- Code sandboxes now have low CPU priority and are stopped first when memory runs out.
+
 ## [0.2.0] - 2026-12-14
 
 ### Added
