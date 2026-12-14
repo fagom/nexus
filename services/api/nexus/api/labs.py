@@ -84,6 +84,7 @@ def lab_detail(lab_id: str, request: Request):
     cfg = current(engine(request))
     return {"id": lab["id"], "title": lab["title"], "minutes": lab["minutes"], "lesson_id": lab["lesson_id"],
             "module_id": lab["module_id"], "language": lab["body"].get("language", "python"), "items": items,
+            "brief": lab["body"].get("brief"),
             "live": {"ready": live.ready(cfg), "provider": cfg.provider, "model": cfg.model,
                      "max_calls": live.MAX_CALLS},
             "tracing": tracing.public_url()}

@@ -604,7 +604,7 @@ def seed(engine: Engine, content: Content) -> dict[str, int]:
                 "module_id = excluded.module_id, lesson_id = excluded.lesson_id, title = excluded.title, "
                 "minutes = excluded.minutes, sort = excluded.sort, body = excluded.body"),
                 {"i": lab_id, "m": lab["module_id"], "l": lab["lesson_id"], "t": lab["title"],
-                 "mi": lab["minutes"], "o": n, "b": j({"items": lab["items"], "language": lab["language"]})})
+                 "mi": lab["minutes"], "o": n, "b": j({"items": lab["items"], "language": lab["language"], "brief": lab.get("brief")})})
         c.execute(text("delete from labs where not (id = any(:ids))"), {"ids": list(content.labs)})
         c.execute(text("delete from modules where not (id = any(:ids))"), {"ids": content.module_ids()})
         c.execute(text("delete from tracks where not (id = any(:ids))"), {"ids": [t.id for t in content.tracks]})

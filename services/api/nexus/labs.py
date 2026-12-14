@@ -113,6 +113,17 @@ def parse(text: str, where: str = "lab", language: str = "python") -> dict:
     return {"title": title.strip(), "minutes": int(minutes), "language": language, "items": items}
 
 
+def add_brief(lab: dict, text: str, where: str = "brief") -> None:
+    """`<slug>.brief.md`: what the lab is about, then a fuller statement per task under `## Task <n>`."""
+    intro, *sections = re.split(r"^## Task (\d+)[^\S\n]*$", text, flags=re.MULTILINE)
+    lab["brief"] = intro.strip()
+    tasks = [i for i in lab["items"] if i["type"] == "task"]
+    for number, statement in zip(sections[0::2], sections[1::2]):
+        if not 1 <= int(number) <= len(tasks):
+            raise LabError(f"{where}: task {number}, but the lab has {len(tasks)}")
+        tasks[int(number) - 1]["text"] = statement.strip()
+
+
 def load(root: Path, tracks) -> dict[str, dict]:
     """Every lab under content/, keyed by lesson id (or '<module id>/_project'), in teaching order."""
     out: dict[str, dict] = {}
@@ -134,6 +145,10 @@ def load(root: Path, tracks) -> dict[str, dict]:
                     if harder.exists():
                         source = f"{source.rstrip()}\n{harder.read_text(encoding='utf-8')}"
                     lab = parse(source, f"{mid}/{slug}.lab.{ext}", language)
+                    # Kept apart for the same reason.
+                    brief = p.with_name(f"{slug}.brief.md")
+                    if brief.exists():
+                        add_brief(lab, brief.read_text(encoding="utf-8"), f"{mid}/{slug}.brief.md")
                     lab["module_id"] = mid
                     lab["lesson_id"] = None if slug == "_project" else f"{mid}/{slug}"
                     out[f"{mid}/{slug}"] = lab

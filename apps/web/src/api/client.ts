@@ -394,7 +394,7 @@ export type LabItem =
   | { type: "code"; code: string }
   | { type: "task"; title: string; text: string; starter: string; hints: string[]; passed: boolean; saved: string | null };
 export type LabDetail = {
-  id: string; title: string; minutes: number; lesson_id: string | null; module_id: string; items: LabItem[];
+  id: string; title: string; minutes: number; lesson_id: string | null; module_id: string; items: LabItem[]; brief: string | null;
   live: { ready: boolean; provider: string; model: string; max_calls: number };
   tracing: string | null; language: "python" | "java";
 };
