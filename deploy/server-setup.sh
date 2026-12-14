@@ -26,6 +26,15 @@ fi
 for _ in $(seq 60); do sudo docker exec nexus-pg pg_isready -q -h 127.0.0.1 -U nexus -d nexus && break; sleep 1; done
 
 sudo install -m 644 $SRC/nexus.service /etc/systemd/system/nexus.service
+# The snap package of Docker cannot run the sandboxes, so give them their own daemon (needs apt's docker.io).
+if sudo docker info --format '{{.DockerRootDir}}' | grep -q '^/var/snap/'; then
+  [ -x /usr/bin/dockerd ] || { echo "Install docker.io first: the snap Docker cannot run the sandboxes."; exit 1; }
+  echo '{}' | sudo tee /etc/nexus/docker.json >/dev/null
+  sudo install -m 644 $SRC/nexus-docker.service /etc/systemd/system/nexus-docker.service
+  sudo install -D -m 644 $SRC/nexus-docker.conf /etc/systemd/system/nexus.service.d/sandbox-docker.conf
+  sudo systemctl daemon-reload
+  sudo systemctl enable -q --now nexus-docker
+fi
 sudo systemctl daemon-reload
 sudo systemctl enable nexus >/dev/null 2>&1
 

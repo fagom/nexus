@@ -1,0 +1,25 @@
+[Unit]
+Description=Docker for Nexus code sandboxes
+# A second Docker daemon, for servers whose main Docker is the snap package: the snap's AppArmor profile
+# stops any container that sets no-new-privileges.
+After=containerd.service
+Requires=containerd.service
+
+[Service]
+Type=notify
+# Do not remove unshare. A daemon in the host's network with --bridge=none deletes docker0, cutting every
+# container of the main Docker off from the host. In its own network namespace it cannot see or change the
+# server's network. (systemd's PrivateNetwork= also hides the daemon's mounts from containerd, breaking runs.)
+ExecStart=/usr/bin/unshare --net -- /usr/bin/dockerd --config-file=/etc/nexus/docker.json -H unix:///run/nexus-docker.sock --group=nexus \
+  --data-root=/var/lib/nexus-docker --exec-root=/run/nexus-docker --pidfile=/run/nexus-docker.pid \
+  --containerd=/run/containerd/containerd.sock --containerd-namespace=nexus-docker \
+  --containerd-plugins-namespace=nexus-docker-plugins \
+  --bridge=none --iptables=false --ip6tables=false --ip-forward=false --ip-masq=false --log-driver=local
+Delegate=yes
+KillMode=process
+Restart=always
+RestartSec=5
+CPUWeight=50
+
+[Install]
+WantedBy=multi-user.target

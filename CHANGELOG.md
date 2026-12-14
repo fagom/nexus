@@ -10,6 +10,12 @@ minor release may need manual upgrade steps; [UPGRADING.md](UPGRADING.md) lists 
 
 - `deploy/`: scripts for running Nexus on an Ubuntu server behind nginx with HTTPS.
 
+### Fixed
+
+- Grading with Claude now uses its structured output instead of a forced tool call, which current models
+  reject or ignore.
+- Code sandboxes work on servers where Docker is installed as a snap.
+
 ### Changed
 
 - Code sandboxes now have low CPU priority and are stopped first when memory runs out.

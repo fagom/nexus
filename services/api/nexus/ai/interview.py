@@ -23,7 +23,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 from pydantic import BaseModel, Field
 
-from nexus.ai.llm import AIConfig, chat_model, text_of
+from nexus.ai.llm import AIConfig, chat_model, structured_model, text_of
 
 MAX_PROBES = 6
 
@@ -117,7 +117,7 @@ def _transcript(messages: list[AnyMessage]) -> str:
 
 def build_graph(cfg: AIConfig, checkpointer=None):
     async def interviewer(state: State) -> dict:
-        model = chat_model(cfg, max_tokens=1200)
+        model = chat_model(cfg, max_tokens=4000)
         probes = state.get("probes", 0)
         msgs = [SystemMessage(interviewer_system(state["prompt"], probes)), *state.get("messages", [])]
         reply = await model.ainvoke(msgs)
@@ -126,7 +126,7 @@ def build_graph(cfg: AIConfig, checkpointer=None):
         return {"messages": [AIMessage(text)], "probes": asked}
 
     async def grade(state: State) -> dict:
-        model = chat_model(cfg, max_tokens=6000).with_structured_output(Grade)
+        model = structured_model(cfg, Grade, max_tokens=16000)
         transcript = _transcript(state.get("messages", []))
         result: Grade = await model.ainvoke([
             SystemMessage(grade_system(state["prompt"])),

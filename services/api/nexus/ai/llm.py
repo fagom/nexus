@@ -74,6 +74,16 @@ def chat_model(cfg: AIConfig, *, max_tokens: int = 4096) -> BaseChatModel:
                            max_retries=2)
 
 
+def structured_model(cfg: AIConfig, schema: type, *, max_tokens: int):
+    """A model that answers with an instance of `schema`."""
+    model = chat_model(cfg, max_tokens=max_tokens)
+    if _override is None and cfg.provider == "anthropic":
+        # Claude's own structured output. LangChain's default forces a tool call, which current Claude
+        # models either reject or can ignore while thinking.
+        return model.with_structured_output(schema, method="json_schema")
+    return model.with_structured_output(schema)
+
+
 @contextmanager
 def override(model: BaseChatModel):
     """Use `model` for every call inside the block (tests, offline demos)."""

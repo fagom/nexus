@@ -3,8 +3,9 @@
 For one person, on an Ubuntu server that already has Docker, nginx, certbot and uv. About 8 GB of memory
 is comfortable if the server does other work too.
 
-**Read this first.** Code labs run in Docker, so the `nexus` service user belongs to the `docker` group,
-which is equivalent to root. Do not put Nexus beside data you could not afford to expose unless you accept
+**Read this first.** Code labs run in Docker, so the `nexus` service user can control a Docker daemon,
+which is equivalent to root. If the server's Docker is the snap package, the sandboxes get their own
+daemon (`nexus-docker`, from apt's `docker.io`), because the snap one cannot run them. Do not put Nexus beside data you could not afford to expose unless you accept
 that risk. Allow only SSH and HTTPS in the server's firewall.
 
 ## First install
