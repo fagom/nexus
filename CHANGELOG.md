@@ -6,6 +6,8 @@ minor release may need manual upgrade steps; [UPGRADING.md](UPGRADING.md) lists 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-15
+
 ### Added
 
 - `deploy/`: scripts for running Nexus on an Ubuntu server behind nginx with HTTPS.
