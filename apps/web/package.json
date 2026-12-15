@@ -1,7 +1,7 @@
 {
   "name": "@nexus/web",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "scripts": {
     "dev": "node scripts/build-anim.mjs && node scripts/copy-board-fonts.mjs && vite",

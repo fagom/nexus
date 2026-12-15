@@ -6,6 +6,8 @@ minor release may need manual upgrade steps; [UPGRADING.md](UPGRADING.md) lists 
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-15
+
 ### Added
 
 - **Whiteboard:** an [Excalidraw](https://github.com/excalidraw/excalidraw) board beside any page, opened
