@@ -1,0 +1,20 @@
+anim("Streaming windows and late events", (a) => {
+  const clock = [0, 1, 2].map((i) => a.zone(340 + i * 300, 330, 280, 200, `12:0${i} – 12:0${i + 1}`, { color: "slate" }));
+  const counts = [0, 1, 2].map((i) => a.text(340 + i * 300, 470, "count 0", { size: 30, mono: true }));
+  const ev = (w, k, c = "req") => a.dot(260 + w * 300 + k * 55, 330, { color: c, r: 16 });
+  a.say("**Batch** waits for all the data, then computes. **Streaming** updates results as events arrive.");
+  a.show(clock); a.show(counts);
+  a.say("A stream never ends, so you count inside **windows**, here one minute each.");
+  [0, 1, 2].forEach((k) => { const e = ev(0, k); a.send([100, 130], e, { dur: 0.6 }); a.show(e, { dur: 0.1 }); a.set(counts[0], `count ${k + 1}`); });
+  [0, 1].forEach((k) => { const e = ev(1, k); a.send([100, 130], e, { dur: 0.6 }); a.show(e, { dur: 0.1 }); a.set(counts[1], `count ${k + 1}`); });
+  a.say("Events carry the time they **happened**, which is not when they **arrive**. A phone in a tunnel sends late.");
+  const late = a.dot(120, 150, { color: "ping", r: 18, label: "12:00:50" });
+  a.show(late);
+  a.say("A **watermark** says: we have probably seen everything up to 12:01. Then the first window is reported.");
+  a.paint(counts[0], "res");
+  a.say("The late event lands after that. You can **drop it**, or **correct** the earlier result.");
+  a.move(late, 425, 330, { dur: 1.2 });
+  a.set(counts[0], "count 4", { color: "ping" });
+  a.say("Waiting longer before closing a window means **more complete** but **later** answers. That is the trade-off.");
+  [0, 1, 2, 3].forEach((k) => { const e = ev(2, k); a.send([100, 130], e, { dur: 0.45 }); a.show(e, { dur: 0.1 }); a.set(counts[2], `count ${k + 1}`); });
+});

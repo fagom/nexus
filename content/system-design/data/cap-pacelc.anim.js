@@ -1,0 +1,27 @@
+anim("CAP and PACELC", (a) => {
+  const us = a.box(330, 260, { label: "region US", sub: "stock = 1", shape: "db", color: "blue", w: 230, h: 130 });
+  const eu = a.box(950, 260, { label: "region EU", sub: "stock = 1", shape: "db", color: "teal", w: 230, h: 130 });
+  const vus = { g: us.g, label: us.g.querySelectorAll("text")[1] }, veu = { g: eu.g, label: eu.g.querySelectorAll("text")[1] };
+  const net = a.link(us, eu, { arrow: false });
+  const buyer1 = a.box(330, 470, { label: "buyer", color: "slate", w: 140, h: 70 });
+  const buyer2 = a.box(950, 470, { label: "buyer", color: "slate", w: 140, h: 70 });
+  const cut = a.text(640, 200, "✂ network cut", { size: 34, color: "err", weight: 800 });
+  const mode = a.text(640, 110, "", { size: 30, weight: 800 });
+  a.say("The same data lives in two regions, and they keep each other up to date over the network.");
+  a.show([us, eu]); a.show(net); a.show([buyer1, buyer2]);
+  a.say("Now the link between them breaks: a **partition**. Each side must still decide what to do.");
+  a.show(cut); a.paint(net, "err");
+  a.say("**Choose consistency (CP)**: the side without a majority refuses writes. No wrong data, but users see errors.");
+  a.show(mode); a.set(mode, "CP: consistent", { color: "req" });
+  a.send(buyer1, us, { label: "buy" }); a.send(us, buyer1, { color: "res", label: "sold" }); a.set(vus, "stock = 0");
+  a.send(buyer2, eu, { label: "buy" }); a.send(eu, buyer2, { color: "err", label: "error, retry later" });
+  a.say("**Choose availability (AP)**: both sides keep selling. Everyone is served, and the last item is sold **twice**.");
+  a.set(mode, "AP: available", { color: "ping" }); a.set(vus, "stock = 1"); 
+  a.all(() => { a.send(buyer1, us, { label: "buy" }); a.send(buyer2, eu, { label: "buy" }); });
+  a.all(() => { a.send(us, buyer1, { color: "res", label: "sold" }); a.send(eu, buyer2, { color: "res", label: "sold" }); a.set(vus, "stock = 0", { color: "err" }); a.set(veu, "stock = 0", { color: "err" }); });
+  a.say("When the link heals, an AP system must **reconcile** the conflict, here with an apology and a refund.");
+  a.hide(cut); a.paint(net, "muted"); a.all(() => { a.send(us, eu, { color: "data" }); a.send(eu, us, { color: "data" }); });
+  a.say("**PACELC** adds: even with no partition, you trade **latency** against consistency on every write.");
+  a.set(mode, "else: latency or consistency?", { color: "data" });
+  a.send(us, eu, { color: "data", label: "wait 80 ms?", dur: 2 });
+});

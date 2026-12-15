@@ -1,0 +1,23 @@
+anim("Two pointers from both ends", (a) => {
+  const v = [1, 3, 4, 6, 8, 11];
+  const t = a.text(640, 100, "sorted array, find a pair with sum 10", { size: 32, weight: 700 });
+  const c = a.cells(340, 250, v, { w: 104, h: 84, gap: 16, size: 32 });
+  const X = (i) => 340 + i * 120;
+  const L = a.dot(X(0), 360, { color: "res", r: 15, label: "left", dy: 36 });
+  const R = a.dot(X(5), 360, { color: "ping", r: 15, label: "right", dy: 36 });
+  const sum = a.text(640, 490, "", { size: 38, mono: true, weight: 700 });
+  a.say("Trying all pairs is O(n²). Because the array is **sorted**, we can do much better.");
+  a.show(t); a.show(c);
+  a.say("Put one pointer at each end and look at the **sum** of the two values.");
+  a.show([L, R, sum]); a.set(sum, "1 + 11 = 12");
+  a.say("12 is too big. The only way to make it smaller is to move **right** inwards.");
+  a.dim(c[5]); a.move(R, X(4), 360); a.set(sum, "1 + 8 = 9");
+  a.say("9 is too small, so move **left** to a bigger value.");
+  a.dim(c[0]); a.move(L, X(1), 360); a.set(sum, "3 + 8 = 11");
+  a.say("Too big again, then too small. Each step **rules out one value** for good.");
+  a.dim(c[4]); a.move(R, X(3), 360); a.set(sum, "3 + 6 = 9"); a.wait(1);
+  a.dim(c[1]); a.move(L, X(2), 360); a.set(sum, "4 + 6 = 10", { color: "res" });
+  a.say("Found it. At most **n** moves, so O(n) time and no extra memory.");
+  a.paint([c[2], c[3]], "green");
+  a.say("It is safe to discard a value because sortedness proves **no partner** for it can exist.");
+});

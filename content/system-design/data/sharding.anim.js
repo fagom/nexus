@@ -1,0 +1,26 @@
+anim("Sharding", (a) => {
+  const router = a.box(640, 150, { label: "router", color: "orange", w: 170 });
+  const names = ["shard 1", "shard 2", "shard 3"];
+  const ranges = ["users A–H", "users I–P", "users Q–Z"];
+  const shards = names.map((n, i) => a.box(290 + i * 350, 380, { label: n, sub: ranges[i], shape: "db", color: "violet", w: 220, h: 110 }));
+  const links = shards.map((s) => a.link(router, s));
+  const counts = shards.map((s, i) => a.text(290 + i * 350, 480, "0 writes/s", { size: 24, mono: true, color: "muted", on: false }));
+  a.say("One database cannot take all the writes. **Sharding** splits the rows across several of them.");
+  a.show([router, ...shards]);
+  a.show(links);
+  a.say("A **shard key** decides where each row lives. Here: the first letter of the user name.");
+  [["ana", 0], ["raj", 2], ["kim", 1], ["bo", 0], ["zed", 2]].forEach(([name, s]) => a.send(router, shards[s], { label: name, dur: 0.8 }));
+  a.say("A query **with** the shard key touches one shard, so capacity grows with every shard you add.");
+  a.send(router, shards[1], { color: "res", label: "get kim" });
+  a.say("A query **without** it must ask every shard and merge the answers. That is slow and fragile.");
+  a.all(() => shards.forEach((s) => a.send(router, s, { color: "ping", label: "by email?" })));
+  a.say("A poor key creates a **hot shard**. If most new users start with A, shard 1 takes nearly all the load.");
+  a.show(counts);
+  a.all(() => { a.set(counts[0], "9,000 writes/s", { color: "err" }); a.set(counts[1], "600 writes/s"); a.set(counts[2], "400 writes/s"); });
+  a.paint(shards[0], "rose");
+  for (let i = 0; i < 4; i++) a.send(router, shards[0], { color: "err", dur: 0.4 });
+  a.say("**Hash the key** to spread load evenly. The price: range queries now hit every shard.");
+  a.all(() => { a.set(counts[0], "3,300 writes/s"); a.set(counts[1], "3,400 writes/s"); a.set(counts[2], "3,300 writes/s"); });
+  a.paint(shards[0], "violet");
+  a.all(() => shards.forEach((s) => a.send(router, s, { color: "res" })));
+});

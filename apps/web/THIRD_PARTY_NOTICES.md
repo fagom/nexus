@@ -12,3 +12,9 @@ analytics import in `input.tsx` replaced with a local constant.
 
 `public/fonts/` contains Inter (Rasmus Andersson) and Paper Mono, redistributed from Paperclip under
 the OFL. See `public/fonts/NOTICE.md` and `public/fonts/PaperMono-OFL.txt`.
+
+## HyperFrames (Apache 2.0)
+
+The lesson animations are played by [`@hyperframes/player`](https://github.com/heygen-com/hyperframes),
+and its runtime is copied into each built site under `anim/_/`. The animations themselves
+(`content/**/*.anim.js`) and the kit in `anim-kit/` are Nexus's own.

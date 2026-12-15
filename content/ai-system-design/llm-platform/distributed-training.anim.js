@@ -1,0 +1,20 @@
+anim("Training on many GPUs", (a) => {
+  const data = a.box(130, 280, { label: "data", shape: "db", color: "orange", w: 160, h: 120 });
+  const g = [0, 1, 2, 3].map((i) => a.box(560, 100 + i * 130, { label: `GPU ${i + 1}`, sub: "full copy", color: "violet", w: 220, h: 90 }));
+  const sum = a.box(1040, 280, { label: "all-reduce", sub: "average gradients", color: "green", w: 260, h: 110 });
+  const note = a.text(1040, 440, "", { size: 28, mono: true });
+  a.say("One GPU would take far too long. **Data parallelism**: every GPU holds a copy of the model.");
+  a.show([data, ...g, note]);
+  a.say("Each takes a **different slice** of the batch and computes its own gradients.");
+  a.show(g.map((x) => a.link(data, x))); a.all(() => g.forEach((x) => a.send(data, x))); a.pulse(g);
+  a.say("The gradients are **averaged across all GPUs**, so every copy makes the same update.");
+  a.show(sum); a.show(g.map((x) => a.link(x, sum)));
+  a.all(() => g.forEach((x) => a.send(x, sum, { color: "data" })));
+  a.all(() => g.forEach((x) => a.send(sum, x, { color: "res" })));
+  a.say("That exchange happens at every step, so the **network** between GPUs is critical.");
+  a.set(note, "gigabytes per step", { color: "ping" });
+  a.say("A model too big for one GPU is itself split: by **layers**, or each layer across GPUs.");
+  a.all(() => g.forEach((x, i) => a.set({ g: x.g, label: x.g.querySelectorAll("text")[1] }, `layers ${i * 8 + 1}–${i * 8 + 8}`)));
+  a.say("With thousands of GPUs, something fails every few hours. **Checkpoint** regularly and resume.");
+  a.paint(g[2], "rose"); a.set(note, "restore from checkpoint", { color: "err" }); a.paint(g[2], "violet"); a.set(note, "resumed", { color: "res" });
+});

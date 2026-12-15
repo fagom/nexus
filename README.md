@@ -18,7 +18,8 @@ AI labs, a study planner and AI mock interviews in one app that runs on your own
 
 | | |
 |---|---|
-| **321 lessons** | System design (84), AI system design (76), Java (53), data structures and algorithms (45), Python (41), low-level design (22). Each is a step-through diagram with a written explanation (trade-offs, failure modes, production concerns) and interview questions. |
+| **321 lessons** | System design (84), AI system design (76), Java (53), data structures and algorithms (45), Python (41), low-level design (22). Each is a step-through diagram, explained step by step, with a written explanation (trade-offs, failure modes, production concerns) and interview questions. |
+| **125 animations** | Short captioned animations with pause, scrub and speed controls, beside the diagrams where movement helps: consistent hashing, the KV cache, two pointers, garbage collection. |
 | **164 coding problems** | Solve in Python, Go or Java. Tests run in throwaway Docker containers with no network. |
 | **182 hands-on labs** | Runnable cells and 332 auto-checked tasks: Java up to Spring Boot, NumPy, pandas, scikit-learn, LangChain, LangGraph, Deep Agents, and a practical for every AI system design lesson. |
 | **Study planner** | Your dates and hours become a day-by-day calendar with spaced reviews, `.ics` export and rebalancing. Or make an open-ended plan: no end date, so many days a week, until you have covered what you chose. |

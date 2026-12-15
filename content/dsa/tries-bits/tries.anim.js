@@ -1,0 +1,20 @@
+anim("Tries", (a) => {
+  const mk = (x, y, s) => a.box(x, y, { label: s, shape: "circle", w: 70, color: "slate", size: 30 });
+  const root = mk(640, 90, "•"), c = mk(440, 200, "c"), d = mk(880, 200, "d");
+  const ca = mk(440, 320, "a"), cat = mk(330, 450, "t"), car = mk(550, 450, "r"), do_ = mk(880, 320, "o"), dog = mk(880, 450, "g");
+  const link = (p, q) => a.link(p, q, { arrow: false });
+  const note = a.text(1110, 90, "", { size: 30, mono: true, weight: 700 });
+  a.say("A **trie** stores words one letter per step, so words with the same start share a path.");
+  a.show(root); a.show(note);
+  a.say("Insert **cat**: follow or create one node per letter.");
+  a.set(note, "insert cat"); a.show([link(root, c), c]); a.show([link(c, ca), ca]); a.show([link(ca, cat), cat]); a.paint(cat, "green");
+  a.say("Insert **car**: “ca” already exists, so only **r** is new.");
+  a.set(note, "insert car"); a.pulse(c); a.pulse(ca); a.show([link(ca, car), car]); a.paint(car, "green");
+  a.say("A green node marks **the end of a word**. Without it, “ca” would look like a word too.");
+  a.set(note, "insert dog"); a.show([link(root, d), d]); a.show([link(d, do_), do_]); a.show([link(do_, dog), dog]); a.paint(dog, "green");
+  a.say("Look up the prefix **ca**: two steps, however many words are stored.");
+  a.set(note, "prefix ca"); a.paint([c, ca], "yellow"); a.pulse(ca);
+  a.say("Everything **below** that node completes it. That is autocomplete.");
+  a.pulse([cat, car]); a.set(note, "cat, car", { color: "res" });
+  a.say("Lookup costs the **length of the word**, not the number of words. The price is memory for the nodes.");
+});

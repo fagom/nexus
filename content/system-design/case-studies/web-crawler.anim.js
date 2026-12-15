@@ -1,0 +1,26 @@
+anim("Web crawler", (a) => {
+  const q = a.box(200, 160, { label: "URL frontier", sub: "queues per host", color: "orange", w: 240, h: 100 });
+  const fetch = a.box(640, 160, { label: "fetchers", color: "green", w: 190 });
+  const web = a.box(1080, 160, { label: "the web", color: "slate", w: 180 });
+  const parse = a.box(640, 440, { label: "parser", sub: "extract links", color: "blue", w: 200 });
+  const store = a.box(1080, 440, { label: "page store", shape: "db", color: "violet", w: 200, h: 110 });
+  const seen = a.box(200, 440, { label: "seen URLs", sub: "Bloom filter", color: "rose", w: 220 });
+  a.say("A crawler is a loop: take a URL, download the page, extract its links, and add the new ones.");
+  a.show([q, fetch, web]);
+  a.show([a.link(q, fetch), a.link(fetch, web)]);
+  a.send(q, fetch, { label: "a.com/1" }); a.send(fetch, web, { color: "ping", label: "GET" }); a.send(web, fetch, { color: "res", label: "HTML" });
+  a.show([parse, store]);
+  a.show([a.link(fetch, parse), a.link(parse, store)]);
+  a.send(fetch, parse, { color: "data" }); a.send(parse, store, { color: "data", label: "page" });
+  a.say("Most links have been seen already. A compact **seen set** stops the crawler from going in circles.");
+  a.show(seen);
+  a.show([a.link(parse, seen), a.link(seen, q)]);
+  a.send(parse, seen, { color: "ping", label: "3 links" });
+  a.send(seen, q, { color: "res", label: "1 new" });
+  a.say("**Politeness**: one queue per host and a pause between requests, or you will look like an attack.");
+  a.pulse(q);
+  a.send(q, fetch, { label: "a.com" }); a.wait(1); a.send(q, fetch, { label: "b.com" }); a.wait(1); a.send(q, fetch, { label: "a.com" });
+  a.say("Beware **traps**: calendars and generated links are endless. Cap depth and pages per site.");
+  a.paint(web, "rose");
+  for (let i = 0; i < 3; i++) a.send(web, q, { color: "err", label: `/day/${i + 1}`, dur: 0.6 });
+});

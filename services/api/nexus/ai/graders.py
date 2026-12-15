@@ -7,7 +7,7 @@ from typing import Literal
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 
-from nexus.ai.llm import AIConfig, chat_model
+from nexus.ai.llm import AIConfig, structured_model
 
 
 class AnswerCheck(BaseModel):
@@ -30,7 +30,7 @@ class CodeReview(BaseModel):
 
 
 async def check_answer(cfg: AIConfig, question: str, reference: str, answer: str, level: str) -> AnswerCheck:
-    model = chat_model(cfg, max_tokens=2000).with_structured_output(AnswerCheck)
+    model = structured_model(cfg, AnswerCheck, max_tokens=6000)
     return await model.ainvoke([
         SystemMessage(f"You grade interview answers for a {level}-level software engineer. Compare the learner's "
                       "answer with the reference answer for substance, not wording. Be encouraging but strict."),
@@ -39,7 +39,7 @@ async def check_answer(cfg: AIConfig, question: str, reference: str, answer: str
 
 
 async def review_code(cfg: AIConfig, problem: str, statement: str, language: str, code: str) -> CodeReview:
-    model = chat_model(cfg, max_tokens=2500).with_structured_output(CodeReview)
+    model = structured_model(cfg, CodeReview, max_tokens=6000)
     return await model.ainvoke([
         SystemMessage("You are a senior engineer reviewing an accepted coding-interview solution. Be concise and "
                       "concrete; reference line content, not line numbers."),

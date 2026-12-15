@@ -122,6 +122,21 @@ def test_onboarding_is_asked_once(app_client):
     assert app_client.put("/api/profile", json={"level": "L6", "days": ["someday"]}).status_code == 422
 
 
+def test_progress_counts_on_the_day_it_was_done(app_client):
+    setup(app_client)
+    body = {"settings": {"start": "2027-01-04", "minutes": {"sat": 120, "sun": 120}, "tracks": ["python"],
+                         "problems_per_week": 0}}
+    assert app_client.post("/api/plan", json=body).status_code == 200
+    items = app_client.get("/api/plan/items?start=2027-01-04&end=2027-01-18").json()
+    item = next(i for i in items if i["kind"] != "milestone")
+    assert app_client.patch(f"/api/plan/items/{item['id']}", json={"status": "done"}).status_code == 200
+    burn = app_client.get("/api/plan").json()["burn"]
+    done = {b["day"]: b["done"] for b in burn if b["done"]}
+    assert list(done.values()) == [item["minutes"]]
+    assert next(iter(done)) < "2027-01-01"  # finished ahead of schedule: today, not the scheduled day
+    assert sum(b["planned"] for b in burn) == app_client.get("/api/plan").json()["stats"]["minutes"]
+
+
 def test_the_plan_catalog_keeps_modules_in_teaching_order(test_engine, content):
     with test_engine.connect() as c:
         modules = [m for m in catalog(c).modules if m.startswith("python/")]

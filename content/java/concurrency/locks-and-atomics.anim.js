@@ -1,0 +1,21 @@
+anim("Lost updates, locks and atomics", (a) => {
+  const t1 = a.box(200, 180, { label: "thread A", color: "blue", w: 200 });
+  const t2 = a.box(1080, 180, { label: "thread B", color: "orange", w: 200 });
+  const mem = a.box(640, 180, { label: "count", sub: "5", color: "violet", w: 200, h: 110 });
+  const v = { g: mem.g, label: mem.g.querySelectorAll("text")[1] };
+  const r1 = a.text(200, 280, "", { size: 28, mono: true }), r2 = a.text(1080, 280, "", { size: 28, mono: true });
+  const out = a.text(640, 420, "", { size: 34, mono: true, weight: 700 });
+  a.say("`count++` looks like one step. It is three: **read**, add one, **write**.");
+  a.show([t1, t2, mem, r1, r2, out]);
+  a.say("Both threads read 5 before either writes.");
+  a.all(() => { a.send(mem, t1, { color: "data", label: "5" }); a.send(mem, t2, { color: "data", label: "5" }); });
+  a.all(() => { a.set(r1, "5 + 1 = 6"); a.set(r2, "5 + 1 = 6"); });
+  a.say("Both write 6. Two increments happened, and **one was lost**.");
+  a.send(t1, mem, { label: "6" }); a.set(v, "6"); a.send(t2, mem, { color: "ping", label: "6" }); a.set(out, "expected 7, got 6", { color: "err" });
+  a.say("A **lock** lets one thread do all three steps while the other waits.");
+  a.all(() => { a.set(v, "5"); a.set(r1, " "); a.set(r2, "waiting…", { color: "muted" }); a.set(out, "synchronized"); });
+  a.dim(t2); a.send(mem, t1, { color: "data" }); a.send(t1, mem, { label: "6" }); a.set(v, "6"); a.dim(t2, { to: 1 }); a.send(mem, t2, { color: "data" }); a.send(t2, mem, { color: "ping", label: "7" }); a.set(v, "7"); a.set(r2, " ");
+  a.say("An **atomic** uses compare-and-set: write 8 only if the value is still 7, otherwise retry.");
+  a.set(out, "compareAndSet(7, 8)"); a.send(t1, mem, { color: "res", label: "7→8" }); a.set(v, "8"); a.send(t2, mem, { color: "err", label: "7→8" }); a.set(r2, "failed, retry", { color: "err" }); a.send(t2, mem, { color: "res", label: "8→9" }); a.set(v, "9"); a.set(r2, "ok", { color: "res" });
+  a.say("Atomics are fast for one variable. When **several** must change together, use a lock.");
+});

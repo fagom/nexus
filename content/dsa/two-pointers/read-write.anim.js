@@ -1,0 +1,23 @@
+anim("Read and write pointers", (a) => {
+  const v = [1, 1, 2, 2, 2, 3];
+  const t = a.text(640, 100, "remove duplicates from a sorted array, in place", { size: 30, weight: 700 });
+  const c = a.cells(340, 250, v, { w: 104, h: 84, gap: 16, size: 32 });
+  const X = (i) => 340 + i * 120;
+  const W = a.dot(X(1), 160, { color: "res", r: 15, label: "write" });
+  const R = a.dot(X(1), 360, { color: "ping", r: 15, label: "read", dy: 36 });
+  const note = a.text(640, 500, "", { size: 30, mono: true });
+  a.say("Copying to a new list is easy. The challenge is to use **no extra space**.");
+  a.show(t); a.show(c);
+  a.say("**read** visits every element. **write** marks where the next unique value goes.");
+  a.show([W, R, note]);
+  a.say("A value equal to the one before it is a duplicate, so read simply **moves on**.");
+  a.set(note, "1 = 1, skip"); a.pulse(c[1]); a.move(R, X(2), 360);
+  a.say("2 is new: **copy it** to the write position, then advance write.");
+  a.set(note, "2 is new", { color: "res" }); a.send(c[2], c[1], { color: "res" }); a.set(c[1], "2"); a.move(W, X(2), 160); a.paint(c[1], "green");
+  a.say("The next two 2s are duplicates and are skipped.");
+  a.set(note, "skip, skip", { color: "muted" }); a.move(R, X(3), 360); a.move(R, X(4), 360);
+  a.say("3 is new, so it is written at position 2.");
+  a.move(R, X(5), 360); a.send(c[5], c[2], { color: "res" }); a.set(c[2], "3"); a.move(W, X(3), 160); a.paint([c[0], c[2]], "green");
+  a.say("The answer is the first **write** elements: 1, 2, 3. What is left after them does not matter.");
+  a.dim(c.slice(3)); a.set(note, "length = 3, one pass, O(1) space", { color: "res" });
+});

@@ -1,0 +1,23 @@
+anim("CompletableFuture", (a) => {
+  const X = (ms) => 260 + ms * 2.4;
+  const bar = (x0, x1, y, s, c) => a.box((X(x0) + X(x1)) / 2, y, { label: s, color: c, w: X(x1) - X(x0), h: 58 });
+  const h = a.text(130, 110, "one by one", { size: 28, color: "muted" });
+  const h2 = a.text(130, 300, "composed", { size: 28, color: "muted" });
+  const s = [bar(0, 100, 110, "user", "blue"), bar(100, 250, 185, "orders", "green"), bar(250, 370, 260, "offers", "orange")];
+  const p = [bar(0, 100, 300, "user", "blue"), bar(0, 150, 375, "orders", "green"), bar(0, 120, 450, "offers", "orange")];
+  const c = bar(150, 180, 375, "", "violet");
+  const t = a.text(1110, 190, "", { size: 34, mono: true, weight: 700 }), t2 = a.text(1110, 375, "", { size: 34, mono: true, weight: 700 });
+  a.say("A page needs a user, their orders and offers: three remote calls of 100, 150 and 120 ms.");
+  a.show([h, t]);
+  a.say("Called **one after another**, the times add up.");
+  s.forEach((x) => a.show(x, { dur: 0.5 })); a.set(t, "370 ms", { color: "err" });
+  a.say("`supplyAsync` starts each call on a pool and returns at once, so they run **together**.");
+  a.show(h2); a.show(p, { stagger: 0.05 }); a.show(t2);
+  a.say("`thenCombine` or `allOf` joins the results when **all** are ready.");
+  a.show(c); a.set(t2, "180 ms", { color: "res" });
+  a.say("The total is now the **slowest call** plus the combining, not the sum.");
+  a.pulse(p[1]);
+  a.say("Give it your own executor for blocking calls. The common pool is small and shared.");
+  a.say("Add `orTimeout` and `exceptionally`: an unhandled failure is silently stored in the future.");
+  a.paint(p[2], "rose"); a.set(t2, "fallback offers", { color: "ping" });
+});

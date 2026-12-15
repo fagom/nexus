@@ -1,0 +1,22 @@
+anim("Clocks and ordering", (a) => {
+  const n1 = a.box(330, 140, { label: "node A", sub: "clock 12:00:05", color: "blue", w: 250 });
+  const n2 = a.box(950, 140, { label: "node B", sub: "clock 12:00:02", color: "orange", w: 250 });
+  const c1 = { g: n1.g, label: n1.g.querySelectorAll("text")[1] }, c2 = { g: n2.g, label: n2.g.querySelectorAll("text")[1] };
+  const w1 = a.text(330, 300, "", { size: 30, mono: true }), w2 = a.text(950, 300, "", { size: 30, mono: true });
+  const verdict = a.text(640, 430, "", { size: 32, weight: 700 });
+  a.say("Two machines never have exactly the same time. Here B is **3 seconds behind**.");
+  a.show([n1, n2]); a.show([w1, w2, verdict]);
+  a.say("A user writes x = 1 on A. **Afterwards**, another writes x = 2 on B.");
+  a.set(w1, "x=1  @12:00:05");
+  a.send(n1, n2, { color: "data", label: "then…" });
+  a.set(w2, "x=2  @12:00:02");
+  a.say("“Latest timestamp wins” keeps x = 1, because it looks newer. The **real** latest write is silently lost.");
+  a.set(verdict, "keeps x = 1  ✗", { color: "err" });
+  a.say("A **logical clock** counts causality instead: every message carries a counter.");
+  a.all(() => { a.set(c1, "counter 1"); a.set(c2, "counter 0"); a.set(w1, "x=1  #1"); a.set(w2, " "); a.set(verdict, " "); });
+  a.send(n1, n2, { color: "data", label: "#1" });
+  a.say("B takes the larger of the two and adds one. Its write is **#2**, correctly after #1.");
+  a.set(c2, "counter 2"); a.set(w2, "x=2  #2"); a.set(verdict, "keeps x = 2  ✓", { color: "res" });
+  a.say("**Vector clocks** keep one counter per node, and can also tell when two writes happened **concurrently**.");
+  a.all(() => { a.set(w1, "[A:2, B:0]"); a.set(w2, "[A:1, B:2]"); a.set(verdict, "neither is first: conflict", { color: "ping" }); });
+});

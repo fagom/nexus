@@ -1,0 +1,22 @@
+anim("Check, then act", (a) => {
+  const u1 = a.box(200, 160, { label: "request 1", color: "blue", w: 210 });
+  const u2 = a.box(1080, 160, { label: "request 2", color: "orange", w: 210 });
+  const seat = a.box(640, 160, { label: "seats left", sub: "1", color: "violet", w: 220, h: 110 });
+  const v = { g: seat.g, label: seat.g.querySelectorAll("text")[1] };
+  const c1 = a.text(200, 280, "", { size: 26, mono: true }), c2 = a.text(1080, 280, "", { size: 26, mono: true });
+  const out = a.text(640, 430, "", { size: 32, mono: true, weight: 700 });
+  a.say("One seat left. The code checks `if seats > 0`, then books it. **Two requests** arrive together.");
+  a.show([u1, u2, seat, c1, c2, out]);
+  a.say("Both check, and both see 1.");
+  a.all(() => { a.send(u1, seat, { color: "ping", label: "> 0?" }); a.send(u2, seat, { color: "ping", label: "> 0?" }); });
+  a.all(() => { a.set(c1, "yes"); a.set(c2, "yes"); });
+  a.say("Both book. The answer each relied on was **out of date** by the time they acted.");
+  a.send(u1, seat, { label: "book" }); a.set(v, "0"); a.send(u2, seat, { color: "ping", label: "book" }); a.set(v, "-1"); a.paint(seat, "rose"); a.set(out, "one seat, sold twice", { color: "err" });
+  a.say("The gap between check and act is the **race window**. It may show only under load.");
+  a.pulse(seat);
+  a.say("Fix: make both **one indivisible step**, with a lock or a conditional update.");
+  a.all(() => { a.set(v, "1"); a.paint(seat, "violet"); a.set(c1, " "); a.set(c2, " "); a.set(out, "UPDATE … WHERE seats > 0"); });
+  a.say("The first succeeds. The second changes **no rows** and is told the seat has gone.");
+  a.send(u1, seat); a.set(v, "0"); a.set(c1, "1 row: booked", { color: "res" }); a.send(u2, seat, { color: "ping" }); a.set(c2, "0 rows: sold out", { color: "err" });
+  a.say("With several servers an in-process lock is **not enough**. Put the guard where the data is.");
+});

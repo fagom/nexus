@@ -1,0 +1,23 @@
+anim("Multi-region", (a) => {
+  const users = [a.box(200, 110, { label: "users in Asia", color: "slate", w: 230 }), a.box(1080, 110, { label: "users in Europe", color: "slate", w: 250 })];
+  const r1 = a.box(330, 370, { label: "Mumbai", sub: "primary", shape: "db", color: "violet", w: 230, h: 130 });
+  const r2 = a.box(950, 370, { label: "Frankfurt", sub: "replica", shape: "db", color: "teal", w: 230, h: 130 });
+  const role = { g: r2.g, label: r2.g.querySelectorAll("text")[1] };
+  const lat = a.text(640, 520, "", { size: 28, mono: true });
+  a.say("A second region survives a region outage and puts data **close to users**.");
+  a.show(users); a.show([r1, r2]); a.show(lat);
+  a.show([a.link(users[0], r1), a.link(users[1], r2), a.link(r1, r2)]);
+  a.say("**Active-passive**: one region takes writes. Europe reads locally but writes travel across the world.");
+  a.send(users[1], r2, { color: "res", label: "read" }); a.set(lat, "read 10 ms", { color: "res" });
+  a.send(users[1], r1, { color: "ping", label: "write", dur: 2 }); a.set(lat, "write 130 ms", { color: "ping" });
+  a.say("Replication is usually **asynchronous**, so the replica lags slightly behind.");
+  a.send(r1, r2, { color: "data", dur: 2 });
+  a.say("Mumbai fails. Frankfurt is **promoted**. The last moments of unreplicated writes can be lost: your **RPO**.");
+  a.all(() => { a.paint(r1, "rose"); a.dim(r1); });
+  a.set(role, "primary now", { color: "res" }); a.set(lat, " ");
+  a.send(users[0], r2, { label: "redirected", dur: 1.4 });
+  a.say("How long the switch takes is your **RTO**. A failover you never rehearse will probably not work.");
+  a.say("**Active-active** takes writes everywhere, so you must resolve **conflicts** or give each user a home region.");
+  a.all(() => { a.dim(r1, { to: 1 }); a.paint(r1, "violet"); a.set(role, "primary", { color: "res" }); });
+  a.all(() => { a.send(r1, r2, { color: "data" }); a.send(r2, r1, { color: "data" }); });
+});

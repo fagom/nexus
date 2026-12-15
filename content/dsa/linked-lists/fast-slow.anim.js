@@ -1,0 +1,23 @@
+anim("Fast and slow pointers", (a) => {
+  const P = [[150, 290], [330, 290], [520, 290], [720, 160], [920, 290], [720, 430]];
+  const n = P.map(([x, y], i) => a.box(x, y, { label: String(i + 1), color: "blue", shape: "circle", w: 84, size: 30 }));
+  const l = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 2]].map(([i, j]) => a.link(n[i], n[j], { width: 3 }));
+  const at = (i, d) => [P[i][0] + d, P[i][1] - 62];
+  const s = a.dot(...at(0, -24), { color: "res", r: 13, label: "slow", dx: -22, dy: -24 });
+  const f = a.dot(...at(0, 24), { color: "ping", r: 13, label: "fast", dx: 22, dy: -24 });
+  const note = a.text(1100, 140, "", { size: 26, mono: true });
+  const both = (i, j) => a.all(() => { a.move(s, ...at(i, -24)); a.move(f, ...at(j, 24)); });
+  a.say("Does this list end, or does it **loop**? Following it might never finish.");
+  a.show(n); a.show(l, { stagger: 0.15 });
+  a.say("Send two pointers: **slow** takes one step at a time, **fast** takes two.");
+  a.show([s, f, note]); a.set(note, "1 and 1");
+  a.say("If the list ends, fast reaches the end first. In a loop, it comes round **from behind**.");
+  both(1, 2); a.set(note, "2 and 3"); a.wait(0.5); both(2, 4); a.set(note, "3 and 5"); a.wait(0.5); both(3, 2); a.set(note, "4 and 3");
+  a.say("It gains one node per step, so it cannot jump over slow. They **meet** at 5: there is a cycle.");
+  both(4, 4); a.set(note, "meet at 5", { color: "res" }); a.paint(n[4], "green");
+  a.say("Where does the loop **start**? Put one pointer back at the head and move both one step.");
+  a.all(() => { a.move(s, ...at(0, -24)); a.set(note, "1 and 5"); });
+  a.wait(0.8); both(1, 5); a.set(note, "2 and 6"); a.wait(0.8); both(2, 2);
+  a.say("They meet at **3**, the start of the cycle. All of it used no extra memory.");
+  a.set(note, "cycle starts at 3", { color: "res" }); a.paint(n[4], "blue"); a.paint(n[2], "green");
+});

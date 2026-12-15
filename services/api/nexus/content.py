@@ -5,6 +5,7 @@ content/
   <track>/<module>/<lesson>.yaml           one lesson (steps, diagram, code …)
   <track>/<module>/<lesson>.md             its written deep-dive (markdown)
   <track>/<module>/<lesson>.depth.md       engineering depth, appended to the deep-dive
+  <track>/<module>/<lesson>.steps.md       the longer explanation beside each step, under `## <number>` headings
   problems/<slug>.yaml                     coding problems
   problem-lists.yaml                       curated lists
   paths/<id>.yaml                          learning paths per level
@@ -15,6 +16,7 @@ content/
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
@@ -454,6 +456,22 @@ def _with_depth(data: dict, md: Path) -> dict:
     return data
 
 
+def _with_steps(data: dict, md: Path) -> dict:
+    """Add each `## <step number>` section of `<lesson>.steps.md` to that step's text.
+    Like the depth file it is separate, so that regenerating the lesson from scripts/ keeps it."""
+    extra = md.with_suffix(".steps.md")
+    if not extra.exists():
+        return data
+    sections = re.split(r"^## +(\d+)[^\S\n]*$", extra.read_text(encoding="utf-8"), flags=re.MULTILINE)
+    steps = [dict(s) for s in data.get("steps") or []]
+    for number, text_ in zip(sections[1::2], sections[2::2]):
+        i = int(number) - 1
+        if not 0 <= i < len(steps):
+            raise ContentError(f"{extra}: section {number}, but the lesson has {len(steps)} steps")
+        steps[i]["body"] = [*steps[i].get("body", []), text_.strip()]
+    return {**data, "steps": steps}
+
+
 class Content:
     def __init__(self, root: Path, allow_missing: bool = False):
         self.root = root
@@ -472,10 +490,10 @@ class Content:
                     extra_md = {"explanation": md.read_text(encoding="utf-8").strip()} if md.exists() else {}
                     if p.exists():
                         # A lesson file layers over its outline entry (summary, videos, Q&A… stay shared).
-                        data = _with_depth({**(outline.get(slug) or {}), **_load(p), **extra_md}, md)
+                        data = _with_steps(_with_depth({**(outline.get(slug) or {}), **_load(p), **extra_md}, md), md)
                         self.lessons[f"{t.id}/{m.slug}/{slug}"] = _model(Lesson, data, p)
                     elif slug in outline:
-                        data = _with_depth({**outline[slug], **extra_md}, md)
+                        data = _with_steps(_with_depth({**outline[slug], **extra_md}, md), md)
                         self.lessons[f"{t.id}/{m.slug}/{slug}"] = _model(Lesson, data, f"{op}:{slug}")
                     elif allow_missing:
                         self.missing.append(f"{t.id}/{m.slug}/{slug}")
@@ -586,7 +604,7 @@ def seed(engine: Engine, content: Content) -> dict[str, int]:
                 "module_id = excluded.module_id, lesson_id = excluded.lesson_id, title = excluded.title, "
                 "minutes = excluded.minutes, sort = excluded.sort, body = excluded.body"),
                 {"i": lab_id, "m": lab["module_id"], "l": lab["lesson_id"], "t": lab["title"],
-                 "mi": lab["minutes"], "o": n, "b": j({"items": lab["items"], "language": lab["language"]})})
+                 "mi": lab["minutes"], "o": n, "b": j({"items": lab["items"], "language": lab["language"], "brief": lab.get("brief")})})
         c.execute(text("delete from labs where not (id = any(:ids))"), {"ids": list(content.labs)})
         c.execute(text("delete from modules where not (id = any(:ids))"), {"ids": content.module_ids()})
         c.execute(text("delete from tracks where not (id = any(:ids))"), {"ids": [t.id for t in content.tracks]})

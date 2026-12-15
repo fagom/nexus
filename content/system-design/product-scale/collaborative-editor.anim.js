@@ -1,0 +1,24 @@
+anim("Editing the same text together", (a) => {
+  const ann = a.box(300, 100, { label: "Ann", color: "blue", w: 170 });
+  const bob = a.box(980, 100, { label: "Bob", color: "teal", w: 170 });
+  const server = a.box(640, 100, { label: "server", sub: "orders edits", color: "orange", w: 210 });
+  const word = (x, y, s) => s.split("").map((c, i) => a.box(x + i * 70, y, { label: c, color: "card", w: 62, h: 70, size: 34 }));
+  const wa = word(230, 260, "CAT"), wb = word(910, 260, "CAT");
+  const oa = a.text(300, 350, "", { size: 26, mono: true }), ob = a.text(980, 350, "", { size: 26, mono: true });
+  const ra = a.text(300, 450, "", { size: 46, mono: true, weight: 800 }), rb = a.text(980, 450, "", { size: 46, mono: true, weight: 800 });
+  a.say("Two people edit the same word at the same moment. Both must end up with the **same text**.");
+  a.show([ann, bob, server]); a.show([...wa, ...wb]); a.show([oa, ob, ra, rb]);
+  a.say("Ann inserts **S** at position 3, the end. Bob inserts **H** at position 1, after the C.");
+  a.set(oa, "insert(3, S)"); a.set(ob, "insert(1, H)");
+  a.set(ra, "CATS"); a.set(rb, "CHAT");
+  a.say("Replaying them blindly goes wrong: on Bob's text, position 3 is no longer the end.");
+  a.send(oa, ob, { color: "data", label: "(3, S)", dur: 1.2 });
+  a.set(rb, "CHAST  ✗", { color: "err" });
+  a.say("**Operational transformation**: shift the position to account for the edit that happened first.");
+  a.set(rb, "CHAT"); a.send(oa, server, { color: "data", label: "(3, S)" }); a.send(ob, server, { color: "data", label: "(1, H)" });
+  a.send(server, ob, { color: "res", label: "(4, S)" }); a.send(server, oa, { color: "res", label: "(1, H)" });
+  a.all(() => { a.set(ra, "CHATS", { color: "res" }); a.set(rb, "CHATS", { color: "res" }); });
+  a.say("Both now read **CHATS**. A **CRDT** reaches the same result by giving every character a permanent ID.");
+  a.say("Each user sees their own typing **instantly**. The reconciliation happens behind it.");
+  a.pulse([ann, bob]);
+});

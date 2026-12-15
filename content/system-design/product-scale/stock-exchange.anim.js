@@ -1,0 +1,21 @@
+anim("Matching orders", (a) => {
+  const bh = a.text(330, 100, "BUY (bids)", { size: 30, color: "res", weight: 800 });
+  const sh = a.text(950, 100, "SELL (asks)", { size: 30, color: "err", weight: 800 });
+  const bids = [["100 × 99", 170], ["50 × 98", 250]].map(([s, y]) => a.box(330, y, { label: s, color: "green", w: 250, h: 66 }));
+  const asks = [["80 × 101", 170], ["200 × 102", 250]].map(([s, y]) => a.box(950, y, { label: s, color: "rose", w: 250, h: 66 }));
+  const trade = a.text(640, 440, "", { size: 34, mono: true, weight: 700 });
+  const log = a.text(640, 520, "", { size: 24, mono: true, color: "muted" });
+  a.say("An exchange keeps an **order book**: buyers sorted from highest price, sellers from lowest.");
+  a.show([bh, sh, ...bids, ...asks, trade, log]);
+  a.say("The best bid is 99, the best ask 101. They do not cross, so **nothing trades**.");
+  a.pulse([bids[0], asks[0]]);
+  a.say("A new order arrives: **buy 120 at 101**.");
+  const order = a.box(640, 340, { label: "BUY 120 @ 101", color: "blue", w: 290, h: 66 });
+  a.show(order); a.set(log, "log #7: buy 120 @ 101");
+  a.say("It matches the best ask first: 80 shares at 101, taking that order out of the book.");
+  a.send(order, asks[0]); a.set(trade, "trade 80 @ 101", { color: "res" }); a.hide(asks[0]);
+  a.say("**Price, then time**: 40 remain. The next ask is 102, too expensive, so the rest waits as a bid.");
+  a.set(order, "BUY 40 @ 101"); a.move(order, 330, 170); a.move(bids[0], 330, 250); a.move(bids[1], 330, 330);
+  a.say("One **single-threaded** matcher per symbol, fed from a sequenced log, makes the result fair and repeatable.");
+  a.set(log, "replay the log → same book");
+});

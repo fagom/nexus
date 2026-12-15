@@ -1,0 +1,20 @@
+anim("Choosing a garbage collector", (a) => {
+  const X = (i) => 290 + i * 80;
+  const names = ["Parallel", "G1", "ZGC"].map((s, i) => a.text(150, 150 + i * 140, s, { size: 34, weight: 800 }));
+  const row = (y, pattern) => pattern.split("").map((ch, i) => a.box(X(i), y, { label: " ", color: ch === "P" ? "rose" : ch === "g" ? "teal" : "green", w: 70, h: 62 }));
+  const p = row(150, "aaaaPPPPaaa"), g = row(290, "aaPaaaPaaPa"), z = row(430, "aaggggaaggg");
+  const key = a.text(640, 540, "green = app runs · red = app paused · teal = GC runs alongside", { size: 24, color: "muted" });
+  a.say("Collectors trade three things: **throughput**, pause time and memory overhead.");
+  a.show(names); a.show(key);
+  a.say("**Parallel** GC stops the application and uses all cores. Most total work done, but long pauses.");
+  a.show(p, { stagger: 0.12 });
+  a.say("**G1**, the default, splits the heap into regions and collects the emptiest first, in short pauses.");
+  a.show(g, { stagger: 0.12 });
+  a.say("It aims for a pause target, such as 200 ms, and suits most services.");
+  a.pulse(names[1]);
+  a.say("**ZGC** does nearly all work **while the app runs**. Pauses stay around a millisecond, even on huge heaps.");
+  a.show(z, { stagger: 0.12 });
+  a.say("The price is some extra CPU and memory. Good for latency-sensitive services.");
+  a.pulse(names[2]);
+  a.say("Start with the default, **measure** with GC logs, and change only when you can name the problem.");
+});

@@ -182,20 +182,37 @@ export function PlanNewPage() {
 
 // -------------------------------------------------------------- calendar ---
 
-function Burn({ burn }: { burn: { week: string; planned: number; done: number }[] }) {
+/** Cumulative minutes by day, from the start of the plan to a week ahead. */
+function Burn({ burn, start }: { burn: { day: string; planned: number; done: number }[]; start: string }) {
   if (!burn.length) return null;
-  const total = burn.reduce((a, b) => a + b.planned, 0) || 1;
-  let p = 0, d = 0;
   const today = isoDay(new Date());
-  const pts = burn.map((b) => { p += b.planned; if (b.week <= today) d += b.done; return { week: b.week, p: p / total, d: b.week <= today ? d / total : null }; });
+  const ahead = [isoDay(addDays(parseDay(today), 7)), isoDay(addDays(parseDay(start), 13))].sort()[1]!;
+  const byDay = new Map(burn.map((b) => [b.day, b]));
+  // Work finished before a plan that starts later counts on its first day.
+  const early = burn.filter((b) => b.day < start).reduce((a, b) => a + b.done, 0);
+  const planned = [0], done = [0];  // both lines start from nothing, so the first day already shows
+  let p = 0, d = early, soFar = 0;
+  for (let day = start; day <= ahead; day = isoDay(addDays(parseDay(day), 1))) {
+    p += byDay.get(day)?.planned ?? 0;
+    d += byDay.get(day)?.done ?? 0;
+    planned.push(p);
+    if (day <= today) { done.push(d); soFar = p; }
+  }
+  if (today < start && early) done.push(early);
+  const doneNow = done[done.length - 1]!;
   const W = 300, H = 90;
-  const x = (i: number) => (i / Math.max(1, pts.length - 1)) * W;
-  const line = (k: "p" | "d") => pts.map((q, i) => (q[k] == null ? null : `${x(i)},${H - (q[k] as number) * H}`)).filter(Boolean).join(" ");
+  const max = Math.max(p, doneNow) || 1;
+  const at = (v: number, i: number) => `${(i / Math.max(1, planned.length - 1)) * W},${H - (v / max) * (H - 4) - 2}`;
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="h-24 w-full" preserveAspectRatio="none" role="img" aria-label="Planned versus done">
-      <polyline points={line("p")} fill="none" stroke="currentColor" strokeOpacity={0.3} strokeWidth={2} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
-      <polyline points={line("d")} fill="none" stroke="var(--nexus-accent)" strokeWidth={2.5} vectorEffect="non-scaling-stroke" />
-    </svg>
+    <>
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-24 w-full" preserveAspectRatio="none" role="img" aria-label="Planned versus done">
+        <polyline points={planned.map(at).join(" ")} fill="none" stroke="currentColor" strokeOpacity={0.35} strokeWidth={2} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+        <polyline points={done.map(at).join(" ")} fill="none" stroke="var(--nexus-accent)" strokeWidth={2.5} vectorEffect="non-scaling-stroke" />
+        {/* a zero-length line with round caps stays a circle when the chart is stretched */}
+        <path d={`M${at(doneNow, done.length - 1)}h0`} stroke="var(--nexus-accent)" strokeWidth={7} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <p className="text-[11px] text-muted-foreground">{minutes(doneNow)} done · {minutes(soFar)} planned by today</p>
+    </>
   );
 }
 
@@ -269,7 +286,7 @@ export function CalendarPage() {
         </div>
         <div className="rounded-xl border border-border p-4">
           <div className="flex text-xs text-muted-foreground"><span>Progress vs plan</span><span className="ml-auto"><span className="text-nexus-accent">━</span> done <span className="ml-2 opacity-50">┅</span> planned</span></div>
-          <Burn burn={p.burn} />
+          <Burn burn={p.burn} start={p.start_date} />
           <button type="button" className="mt-1 text-[11px] text-muted-foreground hover:text-destructive" onClick={() => end.mutate()}>end this plan</button>
         </div>
       </div>

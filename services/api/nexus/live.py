@@ -16,7 +16,7 @@ from nexus.ai.llm import AIConfig, AIUnavailable, chat_model, text_of
 log = logging.getLogger("nexus.live")
 
 MAX_CALLS = 12
-MAX_OUTPUT_TOKENS = 1024
+MAX_OUTPUT_TOKENS = 4000
 MAX_PROMPT_CHARS = 60_000
 TIMEOUT_S = 180
 

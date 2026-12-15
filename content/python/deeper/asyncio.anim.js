@@ -1,0 +1,22 @@
+anim("asyncio", (a) => {
+  const X = (t) => 250 + t * 270;
+  const bar = (x0, x1, y, s, c) => a.box((X(x0) + X(x1)) / 2, y, { label: s, color: c, w: X(x1) - X(x0) - 6, h: 54 });
+  const h1 = a.text(120, 120, "await one by one", { size: 24, color: "muted" });
+  const h2 = a.text(120, 330, "gather", { size: 24, color: "muted" });
+  const s = [bar(0, 1, 120, "fetch A", "blue"), bar(1, 2, 180, "fetch B", "green"), bar(2, 3, 240, "fetch C", "orange")];
+  const p = [bar(0, 1, 330, "fetch A", "blue"), bar(0, 1, 390, "fetch B", "green"), bar(0, 1, 450, "fetch C", "orange")];
+  const t1 = a.text(1150, 180, "", { size: 34, mono: true, weight: 700 }), t2 = a.text(1150, 390, "", { size: 34, mono: true, weight: 700 });
+  a.say("`asyncio` runs many tasks on **one thread**, switching at every `await`.");
+  a.show([h1, t1]);
+  a.say("Awaiting one call after another is still **sequential**: three seconds.");
+  s.forEach((x) => a.show(x, { dur: 0.6 })); a.set(t1, "3 s", { color: "err" });
+  a.say("`asyncio.gather` starts all three. While one waits on the network, the others progress.");
+  a.show([h2, t2]); a.show(p, { stagger: 0.05 }); a.set(t2, "1 s", { color: "res" });
+  a.say("Calling an `async` function only creates a coroutine. It **does not run** until awaited or made a task.");
+  a.pulse(p);
+  a.say("A blocking call such as `time.sleep` **stalls the whole loop**, and every task with it.");
+  a.paint(p[0], "rose"); a.set(t2, "frozen", { color: "err" });
+  a.say("Use async libraries, or `asyncio.to_thread` for blocking work.");
+  a.paint(p[0], "blue"); a.set(t2, "1 s", { color: "res" });
+  a.say("It helps waiting, not computing. For CPU-heavy work use **processes**.");
+});

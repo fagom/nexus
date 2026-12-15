@@ -1,0 +1,21 @@
+anim("Fitting a model on a GPU", (a) => {
+  const gpu = a.zone(640, 270, 1000, 170, "GPU memory: 80 GB", { color: "slate" });
+  const seg = (x, w, s, c) => a.box(x + w / 2, 285, { label: s, color: c, w, h: 100 });
+  const weights = seg(160, 430, "weights 35 GB", "violet");
+  const kv = [0, 1, 2, 3].map((i) => seg(600 + i * 118, 110, `KV ${i + 1}`, "teal"));
+  const note = a.text(640, 440, "", { size: 30, mono: true });
+  const extra = a.box(1220, 285, { label: "KV 5", color: "rose", w: 100, h: 100 });
+  a.say("Serving cost starts with one question: **what fits in the GPU's memory?**");
+  a.show(gpu);
+  a.say("First the **weights**: parameters times bytes each. 70 billion at 4 bits is about 35 GB.");
+  a.show(weights); a.show(note); a.set(note, "70B × 0.5 bytes = 35 GB");
+  a.say("Then each request's **KV cache**, which grows with the length of its context.");
+  a.show(kv, { stagger: 0.4 }); a.set(note, "longer context = bigger cache");
+  a.say("When memory is full, the next request must **wait**, even if the GPU's compute is idle.");
+  a.show(extra); a.set(note, "no room: queued", { color: "err" });
+  a.say("Shorter contexts, smaller weights or paged caches let **more requests share** the same card.");
+  const small = [0, 1, 2, 3, 4, 5].map((i) => seg(600 + i * 78, 72, `KV ${i + 1}`, "teal"));
+  a.hide([...kv, extra]); a.show(small, { stagger: 0.15 });
+  a.say("The number that matters is **cost per million tokens**: GPU price per hour over tokens served per hour.");
+  a.set(note, "$/hour ÷ tokens/hour", { color: "res" });
+});

@@ -1,0 +1,27 @@
+anim("Unique IDs: Snowflake", (a) => {
+  const api = [0, 1, 2].map((i) => a.box(260 + i * 380, 150, { label: `server ${i + 1}`, color: "green", w: 190 }));
+  const counter = a.box(640, 380, { label: "counter", sub: "one database", shape: "db", color: "rose", w: 220, h: 120 });
+  a.say("Many servers create records at once. Every ID must be **unique**, ideally in time order.");
+  a.show(api);
+  a.say("One shared counter is simple, but every insert waits on it, and if it fails **nothing can be created**.");
+  a.show(counter);
+  const l = api.map((s) => a.link(s, counter));
+  a.show(l);
+  a.all(() => api.forEach((s, i) => a.send(s, counter, { label: "next?" })));
+  a.paint(counter, "err"); a.pulse(counter);
+  a.hide([counter, ...l]);
+  const time = a.box(420, 380, { label: "timestamp", sub: "41 bits · ms", color: "blue", w: 360 });
+  const node = a.box(755, 380, { label: "machine", sub: "10 bits", color: "orange", w: 250 });
+  const seq = a.box(1020, 380, { label: "sequence", sub: "12 bits", color: "violet", w: 220 });
+  a.say("A **Snowflake ID** packs three things into 64 bits, so each server can make IDs **on its own**.");
+  a.show([time, node, seq]);
+  a.say("The **timestamp** comes first, so sorting by ID sorts by creation time.");
+  a.pulse(time);
+  a.say("The **machine number** keeps two servers from ever producing the same ID in the same millisecond.");
+  a.pulse(node);
+  api.forEach((s, i) => a.send(node, s, { color: "ping", label: `machine ${i + 1}` }));
+  a.say("The **sequence** separates IDs made in one millisecond: **4,096 per millisecond** on each machine.");
+  a.pulse(seq);
+  a.say("The catch: if a server's **clock jumps backwards**, it could repeat IDs, so it must wait or refuse.");
+  a.paint(time, "rose"); a.pulse(time);
+});

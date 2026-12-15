@@ -1,0 +1,26 @@
+anim("Two-tower retrieval", (a) => {
+  const u = a.box(170, 130, { label: "user + context", color: "blue", w: 230 });
+  const ut = a.box(500, 130, { label: "user tower", color: "violet", w: 220, h: 100 });
+  const it = a.box(500, 420, { label: "item tower", color: "teal", w: 220, h: 100 });
+  const items = a.box(170, 420, { label: "10M items", shape: "db", color: "orange", w: 200, h: 120 });
+  const idx = a.box(900, 420, { label: "vector index", sub: "item vectors", shape: "db", color: "green", w: 230, h: 130 });
+  const top = a.box(1130, 130, { label: "top 500", color: "slate", w: 170 });
+  const note = a.text(900, 545, "", { size: 26, mono: true });
+  a.say("Scoring ten million items with a heavy model for every page view is **impossible** in time.");
+  a.show([u, items, note]);
+  a.say("So use two small networks: one turns the **user** into a vector, one turns an **item** into a vector.");
+  a.show([ut, it]); a.show([a.link(u, ut), a.link(items, it)]);
+  a.say("The score is simply how close the two vectors are. The towers **never mix** their inputs.");
+  a.set(note, "score = user · item");
+  a.say("That means item vectors can be computed **offline** and put in a nearest-neighbour index.");
+  a.show(idx); a.show(a.link(it, idx));
+  a.send(items, it, { color: "data" }); a.send(it, idx, { color: "data" }); a.send(items, it, { color: "data" }); a.send(it, idx, { color: "data" });
+  a.say("At request time only the user vector is computed, then the closest items are fetched in **milliseconds**.");
+  a.show(top); a.show(a.link(ut, top));
+  a.send(u, ut); a.send(ut, idx, { color: "ping", label: "query" }); a.send(idx, top, { color: "res" });
+  a.set(note, "about 10 ms", { color: "res" });
+  a.say("A slower, richer **ranking model** then orders those few hundred.");
+  a.pulse(top);
+  a.say("The catch: new items need a vector right away, or nobody is ever shown them.");
+  a.send(items, it, { color: "ping", label: "new item" }); a.send(it, idx, { color: "ping" });
+});

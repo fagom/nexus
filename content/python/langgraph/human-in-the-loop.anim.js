@@ -1,0 +1,21 @@
+anim("Human in the loop", (a) => {
+  const ag = a.box(190, 190, { label: "agent", color: "violet", w: 180 });
+  const gate = a.box(600, 190, { label: "approval", sub: "interrupt", color: "orange", w: 230, h: 110 });
+  const act = a.box(1060, 190, { label: "send refund", color: "teal", w: 230 });
+  const cp = a.box(600, 440, { label: "checkpoint", sub: "saved state", shape: "db", color: "slate", w: 250, h: 130 });
+  const me = a.box(1060, 440, { label: "person", color: "blue", w: 190 });
+  const note = a.text(240, 440, "", { size: 28, mono: true });
+  a.say("Some actions must not happen on a model's say-so: paying, deleting, sending.");
+  a.show([ag, act, note]);
+  a.say("Put an **interrupt** before that step. The graph pauses there.");
+  a.show(gate); a.show([a.link(ag, gate), a.link(gate, act)]); a.send(ag, gate, { label: "refund ₹900" }); a.paint(gate, "yellow");
+  a.say("The whole state is saved in a **checkpoint**, so nothing has to stay running.");
+  a.show(cp); a.show(a.link(gate, cp)); a.send(gate, cp, { color: "data" }); a.set(note, "paused", { color: "ping" }); a.dim(ag);
+  a.say("Hours later, a person sees the proposed action and can **approve, edit or reject** it.");
+  a.show(me); a.send(cp, me, { color: "ping", label: "₹900?" }); a.pulse(me);
+  a.say("They change the amount and approve. The graph **resumes** from the checkpoint with that answer.");
+  a.send(me, cp, { color: "res", label: "₹500 ok" }); a.send(cp, gate, { color: "res" }); a.paint(gate, "green"); a.dim(ag, { to: 1 });
+  a.send(gate, act, { color: "res", label: "₹500" }); a.set(note, "resumed", { color: "res" });
+  a.say("The node with the interrupt **runs again** from its start, so put side effects after it.");
+  a.pulse(gate);
+});

@@ -172,11 +172,14 @@ def active(request: Request):
                    coalesce(sum(minutes) filter (where status = 'done'), 0) as done_minutes,
                    coalesce(sum(minutes) filter (where day < :d and kind <> 'milestone'), 0) as due_minutes
             from plan_items where plan_id = :p""", p=p["id"], d=today)
+        # By day: what was scheduled then, and what was finished then (also work done ahead of schedule).
         burn = rows(c, """
-            select date_trunc('week', day)::date as week,
-                   sum(minutes) filter (where kind <> 'milestone') as planned,
-                   coalesce(sum(minutes) filter (where status = 'done'), 0) as done
-            from plan_items where plan_id = :p group by 1 order by 1""", p=p["id"])
+            select day, sum(planned) as planned, sum(done) as done from (
+              select day, minutes as planned, 0 as done from plan_items where plan_id = :p and kind <> 'milestone'
+              union all
+              select coalesce(done_at::date, day), 0, minutes from plan_items
+              where plan_id = :p and kind <> 'milestone' and status = 'done'
+            ) d group by day order by day""", p=p["id"])
         rows_end = row(c, "select max(day) as d from plan_items where plan_id = :p", p=p["id"])["d"]
     tmpl = p.pop("template") or {"phases": []}
     open_ended = p["template_id"] is None

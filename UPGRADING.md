@@ -42,6 +42,12 @@ docker exec -i supabase_db_nexus pg_restore -U postgres -d postgres --clean --if
 
 ## Version notes
 
+### 0.3.0
+
+- No database changes. Step 3 installs a new web dependency for the animations, so do not skip it.
+- The first restart takes a little longer: it builds the animations along with the web app.
+- Your study plan is kept, and the progress chart now counts what you have already finished.
+
 ### 0.2.0
 
 - Run `./nexus runtimes`: it builds a new Java sandbox image, which needs a network connection and a few

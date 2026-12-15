@@ -1,0 +1,23 @@
+anim("Sessions and tokens", (a) => {
+  const user = a.box(140, 290, { label: "browser", color: "blue", w: 170 });
+  const app = a.box(640, 290, { label: "app", color: "green", w: 180, h: 110 });
+  const store = a.box(1110, 160, { label: "session store", shape: "db", color: "violet", w: 210, h: 110 });
+  const users = a.box(1110, 430, { label: "users", sub: "password hashes", shape: "db", color: "orange", w: 230, h: 110 });
+  const hold = a.text(230, 390, "", { size: 24, mono: true, color: "ping" });
+  a.say("HTTP forgets you between requests. **Authentication** is proving who you are, then staying signed in.");
+  a.show([user, app, hold]); a.show(a.link(user, app));
+  a.say("The server never stores your password, only a slow, salted **hash** of it, and compares.");
+  a.show(users); a.show(a.link(app, users));
+  a.send(user, app, { label: "password" }); a.send(app, users, { color: "data" }); a.send(users, app, { color: "res", label: "match" });
+  a.say("**Session**: the server saves a record and gives the browser only a random ID in a cookie.");
+  a.show(store); a.show(a.link(app, store));
+  a.send(app, store, { color: "data", label: "sid → user" }); a.send(app, user, { color: "res", label: "cookie" }); a.set(hold, "cookie: sid=9f2…");
+  a.say("Every request carries the cookie; the server looks it up. **Logout** is instant: delete the record.");
+  a.send(user, app, { color: "ping", label: "sid" }); a.send(app, store, { color: "ping" }); a.send(store, app, { color: "res", label: "Ann" });
+  a.say("**Token** (JWT): the server signs the facts and gives them to you. No lookup is needed to check them.");
+  a.all(() => { a.dim(store); a.set(hold, "token: {Ann} + signature"); });
+  a.send(user, app, { color: "data", label: "token" }); a.pulse(app);
+  a.say("The catch: a stolen token works until it **expires**, so keep it short-lived and renew it.");
+  a.set(hold, "stolen? valid till expiry", { color: "err" });
+  a.say("Keep cookies **HttpOnly** and **Secure**, rate-limit logins, and add a second factor.");
+});

@@ -43,14 +43,16 @@ the author of what you submit: read it, run it and be able to explain it.
 
 ## Releases
 
-`main` is where work lands. A release happens only when the `release` branch is pushed.
+`main` is where work lands. A release happens only when the `release` branch
+changes.
 
 1. On `main`, set the new number in `VERSION`, `apps/web/package.json` and `services/api/pyproject.toml`
    (then run `uv lock` in `services/api`).
 2. In `CHANGELOG.md`, move what is under *Unreleased* into a `[x.y.z] - date` section. If upgrading needs
    anything extra, add a `### x.y.z` note to `UPGRADING.md`.
 3. Run `./nexus test --full`, then `python3 scripts/release/notes.py` to read the release notes.
-4. Publish: `git push origin main:release`.
+4. Publish: open a pull request from `main` into `release` titled `chore(release): x.y.z`, and merge it
+   with a merge commit (not squash or rebase, which would make the two branches drift apart).
 
 The workflow in `.github/workflows/release.yml` checks the code, tags `vx.y.z` and creates the GitHub
 release. It fails if that tag already exists.

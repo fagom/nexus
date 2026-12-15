@@ -1,0 +1,23 @@
+anim("Producer and consumer", (a) => {
+  const prod = a.box(150, 280, { label: "producer", color: "blue", w: 190 });
+  const cons = a.box(1130, 280, { label: "consumer", color: "green", w: 190 });
+  const slots = a.cells(430, 280, ["", "", "", "", ""], { w: 96, h: 96, gap: 10 });
+  const lab = a.text(642, 180, "bounded buffer, size 5", { size: 28, color: "muted" });
+  const p = a.text(150, 390, "", { size: 26, mono: true }), c = a.text(1100, 390, "", { size: 26, mono: true });
+  a.say("One thread makes work, another handles it, at **different speeds**. A bounded buffer sits between.");
+  a.show([prod, cons, lab, p, c, ...slots]);
+  a.say("The producer adds items. The consumer takes the oldest.");
+  const put = (i) => { a.send(prod, slots[i], { dur: 0.45 }); a.paint(slots[i], "blue", { dur: 0.2 }); };
+  const take = (i) => { a.paint(slots[i], "card", { dur: 0.2 }); a.send(slots[i], cons, { color: "res", dur: 0.45 }); };
+  put(0); put(1); take(0);
+  a.say("The producer is faster, so the buffer **fills**.");
+  put(2); put(3); put(4); put(0);
+  a.say("Full: the producer must **wait**, not spin and not drop work. This is backpressure.");
+  a.set(p, "waiting: full", { color: "err" }); a.paint(prod, "rose");
+  a.say("The consumer takes one and **signals** “not full”. The producer wakes.");
+  take(1); a.send(cons, prod, { color: "ping", label: "not full", dur: 1.3 }); a.set(p, "awake", { color: "res" }); a.paint(prod, "blue"); put(1);
+  a.say("When empty, the consumer waits for “**not empty**” in the same way.");
+  take(2); take(3); take(4); take(0); take(1); a.set(c, "waiting: empty", { color: "err" });
+  a.say("Check the condition in a **while** loop: a thread can wake and find it false again. Or use a `BlockingQueue`.");
+  a.set(c, "while (empty) wait()", { color: "ping" }); a.set(p, " ");
+});

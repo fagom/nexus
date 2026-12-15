@@ -1,0 +1,23 @@
+anim("Breadth-first and depth-first", (a) => {
+  const P = { A: [180, 290], B: [420, 150], C: [420, 430], D: [720, 150], E: [720, 430], F: [960, 290] };
+  const n = {};
+  Object.entries(P).forEach(([k, [x, y]]) => (n[k] = a.box(x, y, { label: k, shape: "circle", w: 80, color: "slate", size: 30 })));
+  const l = ["AB", "AC", "BD", "CE", "DF", "EF"].map(([i, j]) => a.link(n[i], n[j], { arrow: false, width: 3 }));
+  const name = a.text(1140, 110, "", { size: 34, weight: 800 });
+  const out = a.text(640, 540, "", { size: 36, mono: true, weight: 700 });
+  const all = Object.values(n);
+  const visit = (k, s) => { a.paint(n[k], "green", { dur: 0.3 }); a.pulse(n[k], { dur: 0.6 }); a.set(out, s); };
+  a.say("Two ways to explore a graph from **A**. Both mark nodes as visited so they never loop.");
+  a.show(all); a.show(l); a.show([name, out]);
+  a.say("**Breadth-first** uses a queue: all neighbours first, then their neighbours.");
+  a.set(name, "BFS"); visit("A", "A");
+  a.all(() => { a.send(n.A, n.B, { color: "data" }); a.send(n.A, n.C, { color: "data" }); }); visit("B", "A B"); visit("C", "A B C");
+  a.all(() => { a.send(n.B, n.D, { color: "data" }); a.send(n.C, n.E, { color: "data" }); }); visit("D", "A B C D"); visit("E", "A B C D E");
+  a.send(n.D, n.F, { color: "data" }); visit("F", "A B C D E F");
+  a.say("It spreads in rings, so the first time it reaches a node is by a **shortest path**.");
+  a.read(); a.paint(all, "slate"); a.set(out, " ");
+  a.say("**Depth-first** uses a stack or recursion: follow one path as far as it goes.");
+  a.set(name, "DFS"); visit("A", "A"); a.send(n.A, n.B, { color: "ping" }); visit("B", "A B"); a.send(n.B, n.D, { color: "ping" }); visit("D", "A B D"); a.send(n.D, n.F, { color: "ping" }); visit("F", "A B D F");
+  a.send(n.F, n.E, { color: "ping" }); visit("E", "A B D F E"); a.send(n.E, n.C, { color: "ping" }); visit("C", "A B D F E C");
+  a.say("It suits cycle detection, ordering and backtracking. Both cost **O(V + E)**.");
+});

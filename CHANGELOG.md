@@ -6,6 +6,33 @@ minor release may need manual upgrade steps; [UPGRADING.md](UPGRADING.md) lists 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-15
+
+### Added
+
+- `deploy/`: scripts for running Nexus on an Ubuntu server behind nginx with HTTPS.
+- **Animations:** 125 lessons have a short captioned animation, under **Watch** beside the step diagram,
+  with pause, scrub and speed controls. They follow the light or dark theme and have no sound.
+- **A longer explanation beside every diagram step**, in all 321 lessons.
+- Longer write-ups for the DSA and Java lessons, at 800 words or more.
+- **Every lab now says what it is about:** the situation, what you need to know and what you will do,
+  and each task states what to write, the rules and what the check expects.
+
+### Fixed
+
+- Grading with Claude now uses its structured output instead of a forced tool call, which current models
+  reject or ignore.
+- Code sandboxes work on servers where Docker is installed as a snap.
+- **Progress vs plan** on the study plan page now shows from the first day: it plots by day, not by week,
+  and counts work on the day you did it.
+- The Java `CompletableFuture` lab no longer rejects a correct solution on a busy machine.
+
+### Changed
+
+- Code sandboxes now have low CPU priority and are stopped first when memory runs out.
+- The web app has a new dependency, `@hyperframes/player` (Apache 2.0), so run `pnpm install` as in
+  [UPGRADING.md](UPGRADING.md).
+
 ## [0.2.0] - 2026-12-14
 
 ### Added

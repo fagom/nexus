@@ -1,0 +1,27 @@
+anim("Selling the last seats", (a) => {
+  const crowd = a.box(140, 250, { label: "crowd", sub: "200,000", color: "slate", w: 170 });
+  const queue = a.box(470, 250, { label: "waiting room", sub: "lets in 500/s", color: "orange", w: 230 });
+  const book = a.box(820, 250, { label: "booking", color: "green", w: 180 });
+  const seats = a.cells(1050, 130, ["A1", "A2", "A3"], { w: 110, h: 66, gap: 24, vertical: true });
+  const note = a.text(1105, 450, "", { size: 26, mono: true, color: "ping" });
+  a.say("Tickets go on sale and **200,000 people** arrive in one minute for a few thousand seats.");
+  a.show(crowd); a.show(seats);
+  a.say("A **waiting room** admits people at a rate the booking system can handle. Everyone else waits fairly.");
+  a.show([queue, book]);
+  a.show([a.link(crowd, queue), a.link(queue, book)]);
+  for (let i = 0; i < 4; i++) a.send(crowd, queue, { color: "req", dur: 0.4 });
+  a.send(queue, book, { label: "you" });
+  a.say("Picking a seat places a **hold** with a time limit, using an atomic check: free → held.");
+  a.send(book, seats[0], { label: "hold A1" });
+  a.paint(seats[0], "yellow"); a.show(note); a.set(note, "A1 held 5:00");
+  a.say("A second buyer wants the same seat. The check fails, so the seat is **never sold twice**.");
+  a.send(queue, book, { color: "data", label: "other" });
+  a.send(book, seats[0], { color: "data", label: "hold A1" });
+  a.send(seats[0], book, { color: "err", label: "taken" });
+  a.say("If payment completes in time, the hold becomes a **sale**.");
+  a.send(book, seats[0], { color: "res", label: "paid" });
+  a.paint(seats[0], "green"); a.set(note, "A1 sold", { color: "res" });
+  a.say("If the buyer walks away, the hold **expires** and the seat goes back on sale.");
+  a.send(book, seats[1], { label: "hold A2" }); a.paint(seats[1], "yellow"); a.set(note, "A2 held 0:10"); a.wait(1.5);
+  a.paint(seats[1], "card"); a.set(note, "A2 free again", { color: "muted" });
+});

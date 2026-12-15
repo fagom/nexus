@@ -48,6 +48,11 @@ function LabBody({ lab }: { lab: LabDetail }) {
           Runs that use LangChain or LangGraph are traced to <a href={lab.tracing} target="_blank" rel="noreferrer" className="underline">Langfuse</a>.
         </p>
       )}
+      {lab.brief && (
+        <section aria-label="About this lab" className="rounded-lg border border-border bg-muted/30 p-4">
+          <Markdown className="max-w-3xl text-[15px] leading-relaxed">{lab.brief}</Markdown>
+        </section>
+      )}
       {lab.items.map((item, i) => item.type === "md" ? (
         <Markdown key={i} className="max-w-3xl text-[15px] leading-relaxed">{item.text}</Markdown>
       ) : (

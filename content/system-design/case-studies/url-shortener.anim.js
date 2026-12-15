@@ -1,0 +1,28 @@
+anim("URL shortener", (a) => {
+  const user = a.box(130, 300, { label: "browser", color: "slate", w: 150 });
+  const api = a.box(490, 300, { label: "API", sub: "stateless", color: "green", w: 180 });
+  const cache = a.box(870, 160, { label: "cache", sub: "hot links", color: "rose", w: 200 });
+  const db = a.box(870, 440, { label: "key → URL", sub: "key-value store", shape: "db", color: "violet", w: 220, h: 120 });
+  const ids = a.box(490, 480, { label: "ID ranges", sub: "lease 1,000", color: "orange", w: 200 });
+  a.say("Two jobs: **create** a short link, and **redirect** it. Redirects are far more common, so reads drive the design.");
+  a.show([user, api, db]);
+  a.show([a.link(user, api), a.link(api, db)]);
+  a.say("Each server **leases a block of IDs**, so creating a link needs no coordination.");
+  a.show(ids); a.show(a.link(api, ids, { dashed: true }));
+  a.send(ids, api, { color: "ping", label: "5000–5999" });
+  a.say("The ID is written in **base62** (a–z, A–Z, 0–9). Seven characters give about **3.5 trillion** keys.");
+  a.send(user, api, { label: "long URL" });
+  a.send(api, db, { color: "data", label: "1Bz9 → URL" });
+  a.send(api, user, { color: "res", label: "nx.io/1Bz9" });
+  a.say("On a redirect, look in the **cache** first. A miss reads the store and fills the cache.");
+  a.show(cache); a.show(a.link(api, cache));
+  a.send(user, api, { label: "GET /1Bz9" });
+  a.send(api, cache, { color: "ping" }); a.send(cache, api, { color: "err", label: "miss" });
+  a.send(api, db, { color: "ping" }); a.send(db, api, { color: "res", label: "URL" });
+  a.send(api, cache, { color: "data", label: "fill" });
+  a.say("The next visitor is answered from memory in about a millisecond.");
+  a.send(user, api, { label: "GET /1Bz9" });
+  a.send(api, cache, { color: "ping" }); a.send(cache, api, { color: "res", label: "hit" });
+  a.send(api, user, { color: "res", label: "302" });
+  a.say("**302** keeps browsers coming back, so you can count clicks. **301** is cached by the browser and saves load.");
+});

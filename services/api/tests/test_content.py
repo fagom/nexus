@@ -1,4 +1,5 @@
 """Content integrity: everything parses strictly and every cross-reference resolves."""
+import re
 
 
 def test_every_lesson_has_content(content):
@@ -70,3 +71,22 @@ def test_at_scale_lessons_keep_their_depth(content):
             if len(text.split()) < 1750 or len(lesson.steps) < 7:
                 thin[lid] = (len(text.split()), len(lesson.steps))
     assert not thin, thin
+
+
+def test_every_step_is_explained(content):
+    """Each diagram step has its own longer explanation in `<lesson>.steps.md`."""
+    for lid, l in content.lessons.items():
+        extra = content.root / f"{lid}.steps.md"
+        assert extra.exists(), f"{lid} has no .steps.md"
+        sections = re.split(r"^## +(\d+)[^\S\n]*$", extra.read_text(encoding="utf-8"), flags=re.MULTILINE)
+        explained = {int(n) for n, t in zip(sections[1::2], sections[2::2]) if t.strip()}
+        assert explained == set(range(1, len(l.steps) + 1)), f"{lid}: steps without an explanation"
+        for i, s in enumerate(l.steps, 1):
+            words = sum(len(b.split()) for b in s.body)
+            assert words >= 25, f"{lid} step {i} has only {words} words"
+
+
+def test_dsa_and_java_write_ups_are_full(content):
+    short = {lid: len(l.explanation.split()) for lid, l in content.lessons.items()
+             if lid.startswith(("dsa/", "java/")) and len(l.explanation.split()) < 800}
+    assert not short, short

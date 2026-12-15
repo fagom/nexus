@@ -1,0 +1,28 @@
+anim("Monotonic stack: next greater", (a) => {
+  const v = [2, 1, 5, 3, 4];
+  const t = a.text(410, 90, "next greater value to the right", { size: 30, weight: 700 });
+  const c = a.cells(180, 190, v, { w: 100, h: 80, gap: 14, size: 32 });
+  const ans = a.cells(180, 300, ["?", "?", "?", "?", "?"], { w: 100, h: 66, gap: 14, size: 30 });
+  const stack = a.zone(1020, 300, 260, 430, "waiting for a bigger one", { color: "violet" });
+  const item = (val, k) => a.box(1020, 460 - k * 90, { label: String(val), color: "violet", w: 170, h: 74, size: 32 });
+  const ptr = a.dot(180, 410, { color: "ping", r: 13, label: "now", dy: 32 });
+  const note = a.text(410, 530, "", { size: 28, mono: true });
+  const go = (i) => a.move(ptr, 180 + i * 114, 410, { dur: 0.5 });
+  a.say("For each number, find the first **bigger** one to its right. Scanning each time is O(n²).");
+  a.show(t); a.show(c); a.show(ans);
+  a.say("Keep a stack of numbers **still waiting** for an answer.");
+  a.show([stack, ptr, note]);
+  const two = item(2, 0); a.show(two);
+  go(1); const one = item(1, 1); a.show(one);
+  a.say("5 arrives. It is bigger than 1 and then 2, so it **answers both**, and they are popped.");
+  go(2); a.paint(c[2], "green"); a.set(ans[1], "5", { color: "res" }); a.hide(one); a.set(ans[0], "5", { color: "res" }); a.hide(two);
+  const five = item(5, 0); a.show(five);
+  a.say("3 is smaller than 5, so it just waits on top. The stack stays **decreasing** from bottom to top.");
+  go(3); const three = item(3, 1); a.show(three);
+  a.say("4 beats 3 but not 5. So 3 is answered and 5 keeps waiting.");
+  go(4); a.set(ans[3], "4", { color: "res" }); a.hide(three); const four = item(4, 1); a.show(four);
+  a.say("Whatever is left never found a bigger number: **−1**.");
+  a.set(ans[2], "−1", { color: "err" }); a.set(ans[4], "−1", { color: "err" });
+  a.say("Each number is pushed once and popped at most once, so the whole thing is **O(n)**.");
+  a.set(note, "used for temperatures, spans, histograms");
+});

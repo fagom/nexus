@@ -1,0 +1,24 @@
+anim("Agent memory", (a) => {
+  const win = a.zone(330, 280, 420, 450, "context window", { color: "blue" });
+  const msgs = [0, 1, 2, 3, 4].map((i) => a.box(330, 130 + i * 78, { label: `turn ${i + 1}`, color: "blue", w: 340, h: 64 }));
+  const store = a.box(1000, 290, { label: "long-term memory", sub: "searchable store", shape: "db", color: "violet", w: 290, h: 150 });
+  a.say("The **context window** is the model's working memory. It sees only what is in it.");
+  a.show(win); msgs.slice(0, 3).forEach((m) => a.show(m, { dur: 0.3 }));
+  a.say("A long task fills it. Old turns cost money on every call and crowd out what matters.");
+  msgs.slice(3).forEach((m) => a.show(m, { dur: 0.3 })); a.paint(win, "rose");
+  a.say("**Compaction**: summarise older turns into a short note and keep the recent ones.");
+  const sum = a.box(330, 130, { label: "summary of 1–3", color: "teal", w: 340, h: 64 });
+  a.hide(msgs.slice(0, 3)); a.show(sum);
+  a.move(msgs[3], 330, 208); a.move(msgs[4], 330, 286); a.paint(win, "blue");
+  a.say("Facts worth keeping are **written out** to a store that survives the session.");
+  a.show(store);
+  a.send(sum, store, { color: "data", label: "likes Python" });
+  a.say("Days later, a new session **retrieves** only the memories relevant to the question.");
+  a.hide([sum, msgs[3], msgs[4]]);
+  const q = a.box(330, 130, { label: "new question", color: "blue", w: 340, h: 64 });
+  a.show(q); a.send(q, store, { color: "ping", label: "search" }); a.send(store, q, { color: "res", label: "likes Python" });
+  const mem = a.box(330, 208, { label: "memory: likes Python", color: "violet", w: 340, h: 64 });
+  a.show(mem);
+  a.say("Memory can be **wrong or out of date**. Record when and why it was saved, and let users delete it.");
+  a.pulse(store);
+});

@@ -1,0 +1,26 @@
+anim("Service discovery", (a) => {
+  const client = a.box(160, 300, { label: "orders", color: "blue", w: 180 });
+  const reg = a.box(640, 120, { label: "registry", sub: "who is alive", shape: "db", color: "violet", w: 230, h: 110 });
+  const inst = [0, 1, 2].map((i) => a.box(1070, 200 + i * 140, { label: `payments ${i + 1}`, sub: `10.0.0.${i + 4}`, color: "green", w: 210 }));
+  const list = a.text(400, 450, "known: 2 instances", { size: 26, mono: true, color: "muted" });
+  a.say("Instances come and go as you deploy and scale, so their **addresses keep changing**.");
+  a.show([client, inst[0], inst[1]]);
+  a.say("Each instance **registers** itself and keeps sending heartbeats.");
+  a.show(reg);
+  a.all(() => [0, 1].forEach((i) => a.send(inst[i], reg, { color: "res", label: "alive" })));
+  a.say("The caller asks the registry, **caches the answer**, and spreads requests across the list.");
+  a.send(client, reg, { color: "ping", label: "payments?" }); a.send(reg, client, { color: "res", label: "2 addresses" });
+  a.show(list);
+  const l = inst.map((x) => a.link(client, x));
+  a.show([l[0], l[1]]);
+  a.send(client, inst[0]); a.send(client, inst[1]); a.send(client, inst[0]);
+  a.say("A new instance appears, and callers learn of it without any config change.");
+  a.show(inst[2]); a.send(inst[2], reg, { color: "res", label: "alive" }); a.send(reg, client, { color: "res", label: "update" });
+  a.set(list, "known: 3 instances"); a.show(l[2]);
+  a.say("One crashes. Its heartbeats stop, and after a timeout the registry **removes it**.");
+  a.all(() => { a.dim(inst[1]); a.paint(inst[1], "rose"); });
+  a.send(client, inst[1], { color: "err", label: "fails" });
+  a.hide(l[1]); a.set(list, "known: 2 instances", { color: "ping" });
+  a.say("Until then some calls fail, so callers still need **timeouts and retries**.");
+  a.send(client, inst[2]); a.send(client, inst[0]);
+});

@@ -1,0 +1,25 @@
+anim("Reversing a linked list", (a) => {
+  const X = (i) => 290 + i * 230;
+  const n = [1, 2, 3, 4].map((v, i) => a.box(X(i), 260, { label: String(v), color: "blue", shape: "circle", w: 96, size: 34 }));
+  const fwd = [0, 1, 2].map((i) => a.link(n[i], n[i + 1], { width: 4 }));
+  const back = [1, 2, 3].map((i) => a.link(n[i], n[i - 1], { width: 4, color: "res" }));
+  const prev = a.dot(100, 390, { color: "res", label: "prev", dy: 32 });
+  const cur = a.dot(X(0), 390, { color: "ping", label: "cur", dy: 32 });
+  const next = a.dot(X(1), 130, { color: "data", label: "next" });
+  const note = a.text(640, 520, "", { size: 28, mono: true });
+  a.say("Each node knows only the **next** one. Reversing means turning every arrow around, in place.");
+  a.show(n); a.show(fwd);
+  a.say("Use three pointers: **prev** (starts empty), **cur**, and **next**.");
+  a.show([prev, cur, note]);
+  a.say("First **save next**. Turning cur's arrow would otherwise lose the rest of the list.");
+  a.show(next); a.set(note, "next = cur.next");
+  a.say("Now point cur **back** at prev, then slide prev and cur one step forward.");
+  a.hide(fwd[0]); a.set(note, "cur.next = prev"); a.all(() => { a.move(prev, X(0), 390); a.move(cur, X(1), 390); });
+  a.say("Repeat. Save next, flip the arrow, advance.");
+  a.move(next, X(2), 130); a.hide(fwd[1]); a.show(back[0]); a.all(() => { a.move(prev, X(1), 390); a.move(cur, X(2), 390); });
+  a.move(next, X(3), 130); a.hide(fwd[2]); a.show(back[1]); a.all(() => { a.move(prev, X(2), 390); a.move(cur, X(3), 390); });
+  a.hide(next); a.show(back[2]); a.all(() => { a.move(prev, X(3), 390); a.move(cur, 1200, 390); });
+  a.say("cur has run off the end, so **prev** is the new head: 4 → 3 → 2 → 1.");
+  a.paint(n[3], "green"); a.set(note, "return prev", { color: "res" });
+  a.say("One pass, **O(1)** extra memory. Forgetting to save next is the classic bug.");
+});

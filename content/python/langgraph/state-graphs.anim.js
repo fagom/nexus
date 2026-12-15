@@ -1,0 +1,25 @@
+anim("LangGraph state graphs", (a) => {
+  const plan = a.box(220, 190, { label: "plan", color: "slate", w: 180 });
+  const search = a.box(580, 190, { label: "search", color: "slate", w: 180 });
+  const check = a.box(940, 190, { label: "enough?", color: "slate", w: 180 });
+  const ans = a.box(940, 400, { label: "answer", color: "slate", w: 180 });
+  const st = a.box(350, 440, { label: "state", sub: "notes: []", color: "violet", w: 340, h: 110 });
+  const v = { g: st.g, label: st.g.querySelectorAll("text")[1] };
+  const e = [a.link(plan, search), a.link(search, check), a.link(check, ans)];
+  const back = a.link([920, 148], [600, 148], { color: "ping", dashed: true });
+  const on = (n) => { a.paint([plan, search, check, ans], "slate", { dur: 0.2 }); a.paint(n, "green", { dur: 0.2 }); a.pulse(n); };
+  a.say("A **state graph** describes an agent as nodes, which do work, and edges, which say what runs next.");
+  a.show([plan, search, check, ans]); a.show(e);
+  a.say("All nodes read and update a shared **state** object.");
+  a.show(st);
+  a.say("Each node returns only the **fields it changes**, and a reducer merges them in.");
+  on(plan); a.set(v, "todo: 2 queries"); on(search); a.set(v, "notes: [a]");
+  a.say("A **conditional edge** reads the state and picks the next node.");
+  on(check); a.set(v, "enough: no");
+  a.say("Not enough yet, so it goes **back** to search. Loops are what a plain chain cannot express.");
+  a.show(back); on(search); a.set(v, "notes: [a, b]"); on(check); a.set(v, "enough: yes");
+  a.say("Now it takes the other edge and answers.");
+  on(ans); a.set(v, "answer: ready");
+  a.say("Set a **recursion limit**, so a loop that never satisfies the check still ends.");
+  a.pulse(back);
+});

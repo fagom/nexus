@@ -105,6 +105,9 @@ class Runner:
             "--network", "none",
             "--memory", lang.memory, "--memory-swap", lang.memory,
             "--cpus", "1", "--pids-limit", "128",
+            # Code under practice gives way: on a shared server it gets less CPU than other work and is the
+            # first thing the kernel kills when memory runs out.
+            "--cpu-shares", "256", "--oom-score-adj", "1000",
             "--read-only",
             "--tmpfs", "/tmp:rw,exec,nosuid,size=256m",
             "--tmpfs", "/work:rw,exec,nosuid,size=64m,uid=65534,gid=65534",

@@ -1,0 +1,24 @@
+anim("Semaphores and barriers", (a) => {
+  const h = a.text(640, 80, "semaphore with 2 permits", { size: 32, weight: 800 });
+  const gate = a.box(640, 190, { label: "permits: 2", color: "violet", w: 240 });
+  const t = [0, 1, 2, 3].map((i) => a.box(200, 140 + i * 110, { label: `thread ${i + 1}`, color: "blue", w: 190, h: 76 }));
+  const db = a.zone(1040, 310, 280, 300, "database connections", { color: "teal" });
+  a.say("A **semaphore** hands out a fixed number of permits. Use it to limit how many do something at once.");
+  a.show([h, gate, db, ...t]);
+  a.say("`acquire()` takes a permit. Threads 1 and 2 get in.");
+  a.all(() => { a.move(t[0], 980, 270); a.move(t[1], 980, 370); }); a.set(gate, "permits: 0");
+  a.say("No permits left, so 3 and 4 **wait**.");
+  a.paint([t[2], t[3]], "rose");
+  a.say("Thread 1 finishes and calls `release()`. One waiter goes in. Release in a **finally** block.");
+  a.move(t[0], 200, 140); a.set(gate, "permits: 1"); a.move(t[2], 980, 270); a.paint(t[2], "blue"); a.set(gate, "permits: 0");
+  a.read(); a.hide([gate, db, t[1], t[2], t[3], t[0]]);
+  a.say("A **barrier** is different: threads wait until **all of them** have arrived.");
+  a.set(h, "barrier for 3 threads");
+  const line = a.zone(800, 300, 14, 360, "", { color: "rose" });
+  const r = [0, 1, 2].map((i) => a.box(200, 160 + i * 140, { label: `thread ${"ABC"[i]}`, color: "green", w: 190, h: 76 }));
+  a.show([line, ...r]);
+  a.say("The fast ones arrive early and stop. Nobody passes yet.");
+  a.move(r[0], 680, 160, { dur: 0.8 }); a.move(r[1], 680, 300, { dur: 1.6 }); a.paint([r[0], r[1]], "yellow"); a.move(r[2], 680, 440, { dur: 3 });
+  a.say("The last one arrives, and **all are released together** into the next phase.");
+  a.hide(line); a.all(() => r.forEach((x, i) => a.move(x, 1080, 160 + i * 140))); a.paint(r, "green");
+});

@@ -1,0 +1,23 @@
+anim("Visibility and happens-before", (a) => {
+  const t1 = a.box(230, 130, { label: "thread A", color: "blue", w: 220 });
+  const t2 = a.box(1050, 130, { label: "thread B", color: "orange", w: 220 });
+  const c1 = a.box(230, 290, { label: "cache A", sub: "done=false", color: "slate", w: 250 });
+  const c2 = a.box(1050, 290, { label: "cache B", sub: "done=false", color: "slate", w: 250 });
+  const m = a.box(640, 460, { label: "main memory", sub: "done=false", color: "violet", w: 300 });
+  const sub = (b) => ({ g: b.g, label: b.g.querySelectorAll("text")[1] });
+  const v1 = sub(c1), v2 = sub(c2), vm = sub(m);
+  const note = a.text(640, 130, "", { size: 28, mono: true });
+  a.say("Threads do not always see each other's writes. Each may work on a **cached or reordered** view.");
+  a.show([t1, t2, c1, c2, m, note]); a.show([a.link(c1, m, { arrow: false }), a.link(c2, m, { arrow: false })]);
+  a.say("B loops: `while (!done)`. A sets `done = true`.");
+  a.set(note, "A: done = true"); a.set(v1, "done=true"); a.paint(c1, "blue");
+  a.say("Nothing forces the write to travel. B may **loop forever** on its stale copy.");
+  a.set(note, "B still sees false", { color: "err" }); a.pulse(c2); a.paint(c2, "rose");
+  a.say("Declare the field **volatile**. A write is then published, and later reads must see it.");
+  a.set(note, "volatile boolean done", { color: "res" }); a.send(c1, m, { color: "res" }); a.set(vm, "done=true"); a.send(m, c2, { color: "res" }); a.set(v2, "done=true"); a.paint(c2, "green");
+  a.say("It also guarantees that **everything A wrote before** it is visible to B. This is happens-before.");
+  a.set(note, "data written, then done = true"); a.pulse([c1, c2]);
+  a.say("`synchronized`, locks, atomics and thread start and join give the same guarantee.");
+  a.say("volatile gives visibility, **not atomicity**: `count++` on a volatile still loses updates.");
+  a.set(note, "count++ is still unsafe", { color: "ping" });
+});

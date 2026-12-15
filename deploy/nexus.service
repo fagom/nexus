@@ -1,0 +1,32 @@
+[Unit]
+Description=Nexus interview preparation hub
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=nexus
+Group=nexus
+# Code labs run in Docker. Membership of this group is equivalent to root on the machine.
+SupplementaryGroups=docker
+WorkingDirectory=/opt/nexus/services/api
+EnvironmentFile=/etc/nexus/nexus.env
+Environment=HOME=/var/lib/nexus
+ExecStart=/opt/nexus/services/api/.venv/bin/uvicorn nexus.api.app:app \
+  --host 127.0.0.1 --port 8200 --workers 1 --proxy-headers --forwarded-allow-ips 127.0.0.1
+Restart=always
+RestartSec=5
+# Give way to the other services on the box.
+MemoryHigh=700M
+MemoryMax=1G
+CPUWeight=50
+Nice=5
+OOMScoreAdjust=500
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/nexus
+
+[Install]
+WantedBy=multi-user.target

@@ -160,7 +160,7 @@ export type PlanItem = { id: string; day: string; position: number; kind: "lesso
 export type ActivePlan = {
   id: string; title: string; template_id: string | null; template_title: string | null; start_date: string; end_date: string | null; open: boolean; projected_end: string | null; settings: PlanSettings;
   stats: { total: number; done: number; overdue: number; minutes: number; done_minutes: number; due_minutes: number };
-  burn: { week: string; planned: number; done: number }[];
+  burn: { day: string; planned: number; done: number }[];
   phase: { index: number; title: string; focus: string; week_from: number; week_to: number } | null; phases: PlanPhase[]; week: number;
 };
 
@@ -177,6 +177,14 @@ export type Summary = {
 // ------------------------------------------------------------------ learn ---
 
 export const useTracks = () => useQuery({ queryKey: ["tracks"], queryFn: () => request<Track[]>("/tracks"), staleTime: 60_000 });
+/** Ids of the lessons that have an animation, from the list the build writes. */
+export const useAnimations = () => useQuery({
+  queryKey: ["animations"], staleTime: Infinity,
+  queryFn: async () => {
+    const res = await fetch("/anim/index.json");
+    return res.ok && res.headers.get("content-type")?.includes("json") ? ((await res.json()) as string[]) : [];
+  },
+});
 export const useLesson = (id: string) => useQuery({ queryKey: ["lesson", id], queryFn: () => request<Lesson>(`/lessons/${id}`) });
 export const useSummary = () => useQuery({ queryKey: ["summary"], queryFn: () => request<Summary>("/summary") });
 
@@ -386,7 +394,7 @@ export type LabItem =
   | { type: "code"; code: string }
   | { type: "task"; title: string; text: string; starter: string; hints: string[]; passed: boolean; saved: string | null };
 export type LabDetail = {
-  id: string; title: string; minutes: number; lesson_id: string | null; module_id: string; items: LabItem[];
+  id: string; title: string; minutes: number; lesson_id: string | null; module_id: string; items: LabItem[]; brief: string | null;
   live: { ready: boolean; provider: string; model: string; max_calls: number };
   tracing: string | null; language: "python" | "java";
 };

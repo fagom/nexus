@@ -1,0 +1,20 @@
+anim("Non-blocking I/O", (a) => {
+  const loop = a.box(640, 270, { label: "one thread", sub: "event loop", color: "violet", w: 230, h: 120 });
+  const c = [0, 1, 2, 3].map((i) => a.box(140, 110 + i * 120, { label: `client ${i + 1}`, color: "blue", w: 180, h: 70 }));
+  const db = a.box(1120, 270, { label: "database", shape: "db", color: "teal", w: 200, h: 130 });
+  const note = a.text(640, 450, "", { size: 28, mono: true });
+  a.say("A thread per connection spends nearly all its time **waiting** on the network.");
+  a.show([...c, db, note]);
+  a.say("An **event loop** uses one thread and asks the OS which connections are ready.");
+  a.show(loop); a.show([...c.map((x) => a.link(x, loop)), a.link(loop, db)]);
+  a.say("It starts a database call for client 1 and **does not wait**.");
+  a.send(c[0], loop); a.send(loop, db, { color: "data", label: "q1" });
+  a.say("It moves straight on to clients 2 and 3.");
+  a.send(c[1], loop); a.send(loop, db, { color: "data", label: "q2" }); a.send(c[2], loop); a.send(loop, db, { color: "data", label: "q3" }); a.set(note, "3 calls in flight");
+  a.say("As each reply arrives, the loop runs the code that was **waiting for it**.");
+  a.send(db, loop, { color: "res", label: "r2" }); a.send(loop, c[1], { color: "res" }); a.send(db, loop, { color: "res", label: "r1" }); a.send(loop, c[0], { color: "res" }); a.set(note, "1 call in flight");
+  a.say("One thread can hold **thousands** of connections this way.");
+  a.pulse(loop);
+  a.say("The trap: one slow computation or blocking call **freezes everyone**. Move that work to other threads.");
+  a.paint(loop, "rose"); a.set(note, "blocked: nobody is served", { color: "err" }); a.dim(c);
+});
