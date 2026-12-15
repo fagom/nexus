@@ -56,7 +56,7 @@ export function PlaygroundPage() {
   const missing = runtimes.data && (!runtimes.data.docker || !runtimes.data.images[lang]);
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="@container flex h-full flex-col">
       <PageHeader title="Playground" actions={
         <div className="flex items-center gap-2">
           <input value={title} onChange={(e) => setTitle(e.target.value)} className="w-40 rounded-md border border-border bg-background px-2 py-1 text-sm" aria-label="Snippet title" />
@@ -79,7 +79,7 @@ export function PlaygroundPage() {
         <Button size="sm" onClick={go} disabled={run.isPending || code === null}>{run.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Play className="size-3.5" />} Run <span className="hidden font-mono text-[10px] opacity-70 md:inline">⌘↵</span></Button>
       </div>
       {missing && <div className="border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs">{runtimes.data?.docker ? <>The {lang} runtime isn't downloaded yet. Run <code className="font-mono">./nexus runtimes</code> once.</> : "Docker isn't running. Start Docker Desktop to run code."}</div>}
-      <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <div className="grid min-h-0 flex-1 @3xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <div className="min-h-[360px] border-r border-border">{code !== null && <CodeEditor value={code} onChange={setCode} language={langs.data?.find((l) => l.id === lang)?.monaco ?? lang} onRun={go} />}</div>
         <div className="flex min-h-0 flex-col">
           <div className="border-b border-border">

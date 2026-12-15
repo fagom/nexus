@@ -1,8 +1,9 @@
-"""Curriculum, lessons, progress, notes, bookmarks, paths and the dashboard summary."""
+"""Curriculum, lessons, progress, notes, the whiteboard, bookmarks, paths and the dashboard summary."""
 
 from __future__ import annotations
 
 import datetime as dt
+import json
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request
@@ -145,6 +146,39 @@ def delete_note(note_id: str, request: Request):
         c.execute(text("delete from notes where id = cast(:i as uuid) and user_id = cast(:u as uuid)"),
                   {"i": note_id, "u": uid(request)})
     return {"ok": True}
+
+
+# ------------------------------------------------------------------ board ---
+
+MAX_BOARD_BYTES = 1_500_000  # under the 2 MB request limit in deploy/nginx.conf
+
+
+class BoardBody(BaseModel):
+    scene: dict
+    version: int = Field(ge=0, description="The version this change was made from; 0 for a new board")
+
+
+@router.get("/board")
+def board(request: Request):
+    with engine(request).connect() as c:
+        r = row(c, "select scene, version from boards where user_id = cast(:u as uuid)", u=uid(request))
+    return r or {"scene": None, "version": 0}
+
+
+@router.put("/board")
+def save_board(body: BoardBody, request: Request):
+    scene = json.dumps(body.scene, separators=(",", ":"))
+    if len(scene.encode()) > MAX_BOARD_BYTES:
+        raise HTTPException(413, "The board is too large to save. Remove some drawings.")
+    sql = ("insert into boards (user_id, scene) values (cast(:u as uuid), cast(:s as jsonb)) "
+           "on conflict (user_id) do nothing returning version" if body.version == 0 else
+           "update boards set scene = cast(:s as jsonb), version = version + 1, updated_at = now() "
+           "where user_id = cast(:u as uuid) and version = :v returning version")
+    with engine(request).begin() as c:
+        saved = c.execute(text(sql), {"u": uid(request), "s": scene, "v": body.version}).scalar_one_or_none()
+    if saved is None:
+        raise HTTPException(409, "The board was changed somewhere else")
+    return {"version": saved}
 
 
 # ------------------------------------------------------------------ paths ---

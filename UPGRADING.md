@@ -42,6 +42,10 @@ docker exec -i supabase_db_nexus pg_restore -U postgres -d postgres --clean --if
 
 ## Version notes
 
+### 0.4.0
+
+- One database migration (the whiteboard) and a new web dependency. Do not skip steps 3 and 4.
+
 ### 0.3.0
 
 - No database changes. Step 3 installs a new web dependency for the animations, so do not skip it.

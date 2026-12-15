@@ -1,16 +1,17 @@
 {
   "name": "@nexus/web",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "scripts": {
-    "dev": "node scripts/build-anim.mjs && vite",
-    "build": "node scripts/build-anim.mjs && tsc -b && vite build",
+    "dev": "node scripts/build-anim.mjs && node scripts/copy-board-fonts.mjs && vite",
+    "build": "node scripts/build-anim.mjs && node scripts/copy-board-fonts.mjs && tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "test": "vitest run"
   },
   "dependencies": {
+    "@excalidraw/excalidraw": "0.18.1",
     "@hyperframes/player": "0.10.43",
     "@monaco-editor/react": "^4.7.0",
     "@tanstack/react-query": "^5.102.8",

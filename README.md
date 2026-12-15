@@ -23,6 +23,7 @@ AI labs, a study planner and AI mock interviews in one app that runs on your own
 | **164 coding problems** | Solve in Python, Go or Java. Tests run in throwaway Docker containers with no network. |
 | **182 hands-on labs** | Runnable cells and 332 auto-checked tasks: Java up to Spring Boot, NumPy, pandas, scikit-learn, LangChain, LangGraph, Deep Agents, and a practical for every AI system design lesson. |
 | **Study planner** | Your dates and hours become a day-by-day calendar with spaced reviews, `.ics` export and rebalancing. Or make an open-ended plan: no end date, so many days a week, until you have covered what you chose. |
+| **Whiteboard** | An Excalidraw board beside any lesson, lab or problem (Alt+W), saved to your account, for jotting down a design as you go. |
 | **Mock interviews** | An AI interviewer for system design and AI system design, graded against a rubric (needs an Anthropic or OpenAI API key). |
 | **Observability** | Optional self-hosted [Langfuse](https://langfuse.com) to see traces of your agents and of Nexus's own AI calls. |
 
@@ -30,6 +31,10 @@ AI labs, a study planner and AI mock interviews in one app that runs on your own
 
 ### Lessons you step through
 ![A system design lesson showing a request travelling from browser to server, step by step](docs/screenshots/lesson.png)
+
+### A whiteboard beside any page
+![A caching sketch on the whiteboard beside a system design lesson](docs/screenshots/whiteboard.png)
+![Working notes on the whiteboard beside a coding problem](docs/screenshots/whiteboard-problem.png)
 
 ### Coding problems with a judge
 ![The Two Sum problem with a Python editor and an accepted result](docs/screenshots/problem-editor.png)

@@ -70,7 +70,8 @@ function Stage({ lesson, step, setStep }: { lesson: LessonT; step: number; setSt
   const frame = useMemo(() => frameOf(steps.map((x) => x.scene)), [steps]);
   const Callout = s.callout ? CALLOUT[s.callout.kind] : null;
   return (
-    <div className={cn("grid gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(320px,1fr)]", full && "fixed inset-0 z-40 bg-background p-4 lg:grid-cols-[minmax(0,2.2fr)_minmax(320px,1fr)]")}>
+    <div className={full ? "contents" : "@container"}>
+    <div className={cn("grid gap-4", full ? "fixed inset-0 z-40 bg-background p-4 lg:grid-cols-[minmax(0,2.2fr)_minmax(320px,1fr)]" : "@3xl:grid-cols-[minmax(0,1.55fr)_minmax(320px,1fr)]")}>
       <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border" style={{ background: "var(--scene-bg)" }}>
         <div className="flex items-start gap-2 p-3">
           {animated && (
@@ -130,6 +131,7 @@ function Stage({ lesson, step, setStep }: { lesson: LessonT; step: number; setSt
           <span className="ml-auto hidden text-[11px] text-muted-foreground md:inline">← → to step</span>
         </div>
       </div>
+    </div>
     </div>
   );
 }
@@ -280,7 +282,7 @@ export function LessonPage() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (t.closest("textarea, input, .monaco-editor, [contenteditable]")) return;
+      if (t.closest("textarea, input, .monaco-editor, [contenteditable], .board, .excalidraw")) return;
       if (e.key === "ArrowRight") setStep(step + 1);
       if (e.key === "ArrowLeft") setStep(step - 1);
     };

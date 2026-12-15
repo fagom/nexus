@@ -11,6 +11,7 @@ logs/
 node_modules/
 dist/
 apps/web/public/anim/
+apps/web/public/excalidraw/
 .venv/
 __pycache__/
 *.pyc

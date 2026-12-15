@@ -3,6 +3,7 @@ import { Menu, Search, X } from "lucide-react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { useProblems, useTracks } from "@/api/client";
+import { BoardPanel } from "@/components/board/BoardPanel";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { NexusMark } from "@/components/brand/Logo";
@@ -61,6 +62,7 @@ export function Layout() {
   useEffect(() => setMenuOpen(false), [location.pathname]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest?.(".excalidraw")) return;  // keys typed on the whiteboard stay there
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPaletteOpen((o) => !o);
@@ -101,6 +103,7 @@ export function Layout() {
         <main id="main-content" className="min-h-0 min-w-0 flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom)] scrollbar-auto-hide">
           <Outlet />
         </main>
+        <BoardPanel />
       </div>
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
     </TooltipProvider>
