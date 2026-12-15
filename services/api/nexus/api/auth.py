@@ -299,7 +299,7 @@ def _users(request: Request) -> list[dict[str, Any]]:
 
 #: Tables holding a learner's history; setup moves the no-sign-in user's rows to the new administrator.
 USER_TABLES = ("progress", "notes", "snippets", "runs", "bookmarks", "submissions", "study_plans",
-               "interview_sessions", "user_profile", "lab_progress")
+               "interview_sessions", "user_profile", "lab_progress", "boards")
 
 
 class PasswordBody(BaseModel):

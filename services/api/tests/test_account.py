@@ -122,6 +122,28 @@ def test_onboarding_is_asked_once(app_client):
     assert app_client.put("/api/profile", json={"level": "L6", "days": ["someday"]}).status_code == 422
 
 
+def test_the_board_is_saved_per_account_and_never_overwritten_by_an_older_copy(app_client, test_engine):
+    with test_engine.begin() as c:
+        c.execute(text("delete from boards"))
+        c.execute(text("insert into boards (user_id, scene) values (cast(:l as uuid), cast(:s as jsonb))"),
+                  {"l": LOCAL_USER_ID, "s": '{"elements": []}'})  # drawn while sign-in was off
+    setup(app_client)
+    first = app_client.get("/api/board").json()
+    assert first == {"scene": {"elements": []}, "version": 1}  # setup moves the board to the new account
+
+    scene = {"elements": [{"id": "a", "type": "rectangle"}]}
+    assert app_client.put("/api/board", json={"scene": scene, "version": 1}).json() == {"version": 2}
+    assert app_client.put("/api/board", json={"scene": {"elements": []}, "version": 1}).status_code == 409
+    assert app_client.put("/api/board", json={"scene": {"elements": []}, "version": 0}).status_code == 409
+    assert app_client.get("/api/board").json() == {"scene": scene, "version": 2}
+    assert app_client.put("/api/board", json={"scene": {"x": "y" * 1_500_000}, "version": 2}).status_code == 413
+
+    assert app_client.post("/api/reset", json={"scopes": ["library"], "confirm": "RESET"}).status_code == 200
+    assert app_client.get("/api/board").json() == {"scene": None, "version": 0}
+    # a tab left open from before the reset must not bring the old drawing back
+    assert app_client.put("/api/board", json={"scene": scene, "version": 2}).status_code == 409
+
+
 def test_progress_counts_on_the_day_it_was_done(app_client):
     setup(app_client)
     body = {"settings": {"start": "2027-01-04", "minutes": {"sat": 120, "sun": 120}, "tracks": ["python"],

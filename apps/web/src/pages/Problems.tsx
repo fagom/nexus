@@ -241,15 +241,16 @@ export function ProblemPage() {
   const doSubmit = () => { runTests.reset(); submit.mutate({ language: lang, code }, { onSuccess: () => setOpenSub(null) }); };
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="@container flex h-full flex-col">
       <PageHeader title={p.title} actions={
         <div className="flex items-center gap-1">
           <Button size="icon-sm" variant="ghost" disabled={!p.prev} onClick={() => navigate(`/problems/${p.prev!.slug}`)} aria-label="Previous problem"><ChevronLeft className="size-4" /></Button>
           <Button size="icon-sm" variant="ghost" disabled={!p.next} onClick={() => navigate(`/problems/${p.next!.slug}`)} aria-label="Next problem"><ChevronRight className="size-4" /></Button>
         </div>
       } crumbs={<Link to="/problems" className="text-xs text-muted-foreground hover:text-foreground">Problems /</Link>} />
-      <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
-        <div className="min-h-0 overflow-y-auto border-r border-border">
+      {/* Stacked, the whole area scrolls; side by side, each column does. */}
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] overflow-y-auto @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] @3xl:overflow-hidden">
+        <div className="border-r border-border @3xl:min-h-0 @3xl:overflow-y-auto">
           <div className="sticky top-0 z-[1] flex gap-1 border-b border-border bg-background px-3 py-2">
             {(["statement", "submissions"] as const).map((t) => (
               <button key={t} type="button" onClick={() => setTab(t)} className={cn("rounded px-2 py-1 text-xs capitalize", tab === t ? "bg-muted font-medium" : "text-muted-foreground")}>

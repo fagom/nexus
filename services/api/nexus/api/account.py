@@ -79,7 +79,7 @@ def reset(c: Connection, user: str, scopes: set[str]) -> dict[str, int]:
         removed["runs"] = _delete(c, "runs", user)
         removed["lab_progress"] = _delete(c, "lab_progress", user)
     if "library" in scopes:
-        for table in ("notes", "snippets", "bookmarks"):
+        for table in ("notes", "snippets", "bookmarks", "boards"):
             removed[table] = _delete(c, table, user)
     if "plan" in scopes:
         removed["study_plans"] = _delete(c, "study_plans", user)

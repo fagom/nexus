@@ -143,10 +143,10 @@ export function InterviewSessionPage() {
   const score = s.score ?? grade.data?.score ?? null;
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="@container flex h-full flex-col">
       <PageHeader title={s.title} crumbs={<Link to="/interviews" className="text-xs text-muted-foreground hover:text-foreground">Mock interviews /</Link>}
         actions={<div className="flex items-center gap-3"><AIStatus />{active && <Button size="sm" disabled={grade.isPending || busy || msgs.length < 3} onClick={() => grade.mutate(answer)}>{grade.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCircle2 className="size-3.5" />} Finish & grade</Button>}</div>} />
-      <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+      <div className="grid min-h-0 flex-1 @3xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div className="flex min-h-0 flex-col border-r border-border">
           <div className="min-h-0 flex-1 overflow-y-auto p-4">
             <div className="mx-auto flex max-w-2xl flex-col gap-4">

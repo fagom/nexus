@@ -6,6 +6,19 @@ minor release may need manual upgrade steps; [UPGRADING.md](UPGRADING.md) lists 
 
 ## [Unreleased]
 
+### Added
+
+- **Whiteboard:** an [Excalidraw](https://github.com/excalidraw/excalidraw) board beside any page, opened
+  with the **Board** button or Alt+W. One canvas per account, saved as you draw, following the light or
+  dark theme. Pictures cannot be inserted, and the AI interviewer does not read it.
+
+### Changed
+
+- The problem, lesson, interview and playground pages lay out by the width left for them, so they stack
+  when the whiteboard narrows the page.
+- The web app has a new dependency, `@excalidraw/excalidraw` (MIT), and there is one database migration.
+  Upgrade as in [UPGRADING.md](UPGRADING.md).
+
 ## [0.3.0] - 2026-12-15
 
 ### Added

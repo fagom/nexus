@@ -14,7 +14,7 @@ const SCOPES: [string, string, string][] = [
   ["submissions", "Coding work", "Submissions, run history and code drafts"],
   ["interviews", "Mock interviews", "Transcripts and grades"],
   ["plan", "Study plan", "All plans and their calendar items"],
-  ["library", "Notes, snippets, bookmarks", "Things you saved yourself"],
+  ["library", "Notes, board, snippets, bookmarks", "Things you made or saved yourself"],
 ];
 
 function Password() {
