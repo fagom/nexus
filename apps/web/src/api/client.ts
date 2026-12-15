@@ -160,7 +160,7 @@ export type PlanItem = { id: string; day: string; position: number; kind: "lesso
 export type ActivePlan = {
   id: string; title: string; template_id: string | null; template_title: string | null; start_date: string; end_date: string | null; open: boolean; projected_end: string | null; settings: PlanSettings;
   stats: { total: number; done: number; overdue: number; minutes: number; done_minutes: number; due_minutes: number };
-  burn: { week: string; planned: number; done: number }[];
+  burn: { day: string; planned: number; done: number }[];
   phase: { index: number; title: string; focus: string; week_from: number; week_to: number } | null; phases: PlanPhase[]; week: number;
 };
 

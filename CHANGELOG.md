@@ -21,6 +21,8 @@ minor release may need manual upgrade steps; [UPGRADING.md](UPGRADING.md) lists 
 - Grading with Claude now uses its structured output instead of a forced tool call, which current models
   reject or ignore.
 - Code sandboxes work on servers where Docker is installed as a snap.
+- **Progress vs plan** on the study plan page now shows from the first day: it plots by day, not by week,
+  and counts work on the day you did it.
 - The Java `CompletableFuture` lab no longer rejects a correct solution on a busy machine.
 
 ### Changed
