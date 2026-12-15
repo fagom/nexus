@@ -32,6 +32,10 @@ AI labs, a study planner and AI mock interviews in one app that runs on your own
 ### Lessons you step through
 ![A system design lesson showing a request travelling from browser to server, step by step](docs/screenshots/lesson.png)
 
+### A whiteboard beside any page
+![A caching sketch on the whiteboard beside a system design lesson](docs/screenshots/whiteboard.png)
+![Working notes on the whiteboard beside a coding problem](docs/screenshots/whiteboard-problem.png)
+
 ### Coding problems with a judge
 ![The Two Sum problem with a Python editor and an accepted result](docs/screenshots/problem-editor.png)
 

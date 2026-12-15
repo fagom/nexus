@@ -61,7 +61,7 @@ export default function BoardCanvas({ owner, onState }: { owner: string; onState
       initialData={initial}
       excalidrawAPI={(a) => {
         api.current = a;
-        // Loaded late, the hand-drawn font leaves the first text measured too narrow and clipped.
+        // Fetch the hand-drawn font as the board opens, so it is ready for the first text.
         void document.fonts.load("20px Excalifont");
       }}
       UIOptions={{ tools: { image: false }, canvasActions: { saveToActiveFile: false } }}
