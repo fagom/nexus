@@ -71,8 +71,9 @@ function Stage({ lesson, step, setStep }: { lesson: LessonT; step: number; setSt
   const Callout = s.callout ? CALLOUT[s.callout.kind] : null;
   return (
     <div className={full ? "contents" : "@container"}>
-    <div className={cn("grid gap-4", full ? "fixed inset-0 z-40 bg-background p-4 lg:grid-cols-[minmax(0,2.2fr)_minmax(320px,1fr)]" : "@3xl:grid-cols-[minmax(0,1.55fr)_minmax(320px,1fr)]")}>
-      <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border" style={{ background: "var(--scene-bg)" }}>
+    <div className={cn("grid gap-4", full ? "fixed inset-0 z-40 bg-background p-4 lg:grid-rows-[minmax(0,1fr)] lg:grid-cols-[minmax(0,2.2fr)_minmax(320px,1fr)]" : "@3xl:grid-cols-[minmax(0,1.55fr)_minmax(320px,1fr)]")}>
+      {/* Beside the text, the diagram stays in view while a long explanation scrolls. */}
+      <div className={cn("flex min-w-0 flex-col overflow-hidden rounded-xl border border-border", !full && "@3xl:sticky @3xl:top-[4.25rem] @3xl:self-start")} style={{ background: "var(--scene-bg)" }}>
         <div className="flex items-start gap-2 p-3">
           {animated && (
             <div className="flex shrink-0 rounded-md border border-border bg-background/80 p-0.5 text-xs" role="group" aria-label="Diagram or animation">
@@ -105,7 +106,7 @@ function Stage({ lesson, step, setStep }: { lesson: LessonT; step: number; setSt
         </div>
       </div>
 
-      <div className="flex min-w-0 flex-col gap-3">
+      <div className={cn("flex min-w-0 flex-col gap-3", full && "min-h-0 overflow-y-auto")}>
         <div className="flex items-center gap-2">
           <ChapterTag c={s.chapter} />
           <span className="font-mono text-[11px] text-muted-foreground">step {step + 1} / {steps.length}</span>
