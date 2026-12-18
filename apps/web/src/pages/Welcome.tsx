@@ -15,7 +15,7 @@ const LEVELS: [string, string, string][] = [
   ["L5", "Senior", "Own a design end to end"], ["L6", "Staff", "Ambiguous, large-scope designs"],
   ["L7", "Senior Staff / Principal", "Org-level judgment and depth"],
 ];
-const TRACKS: [string, string][] = [["system-design", "System design"], ["ai-system-design", "AI system design"], ["low-level-design", "Low-level design"], ["coding", "Coding (DSA + problems)"], ["python", "Python"], ["java", "Java"], ["git", "Git"]];
+const TRACKS: [string, string][] = [["system-design", "System design"], ["ai-system-design", "AI system design"], ["low-level-design", "Low-level design"], ["coding", "Coding (DSA + problems)"], ["python", "Python"], ["java", "Java"], ["git", "Git"], ["claude", "Claude"]];
 const STEPS = ["Level", "Interview date", "Your week", "Focus", "Your plan"];
 
 const weeksUntil = (start: string, end: string) => Math.max(2, Math.min(104, Math.round((parseDay(end).getTime() - parseDay(start).getTime()) / 6048e5)));
@@ -33,7 +33,7 @@ export function WelcomePage() {
   const [level, setLevel] = useState("L6");
   const [target, setTarget] = useState(isoDay(addDays(new Date(), 26 * 7)));
   const [mins, setMins] = useState<Mins>(spread(5, 90));
-  const [trackSel, setTrackSel] = useState(TRACKS.map(([k]) => k).filter((k) => k !== "python" && k !== "java" && k !== "git"));
+  const [trackSel, setTrackSel] = useState(TRACKS.map(([k]) => k).filter((k) => k !== "python" && k !== "java" && k !== "git" && k !== "claude"));
   const [labs, setLabs] = useState(false);
   const [strong, setStrong] = useState<string[]>([]);
 

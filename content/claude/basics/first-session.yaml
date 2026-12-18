@@ -1,0 +1,158 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: you
+    n1:
+      kind: tool
+      x: 4.0
+      y: 2.6
+      label: Claude Code
+    n2:
+      kind: doc
+      x: 8.0
+      y: 1.0
+      label: tools
+    n3:
+      kind: db
+      x: 12.0
+      y: 2.6
+      label: project
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Your First Claude Code Session
+level: beginner
+minutes: 35
+summary: What Claude Code is, how its loop of reading, acting and checking works, and how sessions, slash commands
+  and print mode fit around it.
+key_points:
+- 'Claude Code is an agent: a model that calls tools (read, edit, run commands) in a loop until it has an answer.'
+- Every tool call and its result becomes part of the conversation, so a session has a context that fills up.
+- A failed tool call is information, not a crash. The error goes back to the model so that it can adapt.
+interview:
+- q: What does Claude Code do after you send a prompt?
+  a: It sends the conversation to the model. If the reply asks for tools it runs them, appends the results and calls
+    the model again, and repeats until a reply has no tool calls.
+  level: advanced
+- q: How do you continue yesterday's work?
+  a: claude --continue resumes the most recent conversation in the current directory, and claude --resume lets you
+    pick a session from a list.
+  level: advanced
+further_reading:
+- title: Claude Code overview
+  url: https://code.claude.com/docs/en/overview
+  source: code.claude.com
+- title: Common workflows
+  url: https://code.claude.com/docs/en/common-workflows
+  source: code.claude.com
+goals:
+- text: 'Describe the loop Claude Code runs: gather context, act with tools, verify'
+  step: 1
+- text: Explain how tool results, including errors, go back to the model
+  step: 2
+- text: Resume earlier work with --continue and --resume, and script it with -p
+  step: 2
+steps:
+- short: Loop
+  chapter: setup
+  title: A model in a loop with tools
+  body:
+  - The model asks for a tool, Claude Code runs it and returns the result, and the model decides what to do next.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+    links: {}
+    flows: []
+- short: Errors
+  chapter: technique
+  title: Failures go back as results
+  body:
+  - A tool that fails returns an error result so that the model can change course.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: Claude Code
+        state: new
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: tools
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Sessions
+  chapter: insight
+  title: Conversations you can resume
+  body:
+  - Each session keeps its history, so you can continue it later or script it with print mode.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: Claude Code
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: tools
+      n3:
+        kind: db
+        x: 12.0
+        y: 2.6
+        label: project
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

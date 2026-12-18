@@ -1,0 +1,159 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: you
+    n1:
+      kind: doc
+      x: 4.0
+      y: 2.6
+      label: rules
+    n2:
+      kind: tool
+      x: 8.0
+      y: 1.0
+      label: deny, ask, allow
+    n3:
+      kind: db
+      x: 12.0
+      y: 2.6
+      label: decision
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Permissions and Safety
+level: beginner
+minutes: 40
+summary: 'How Claude Code decides whether to ask, allow or refuse an action: permission modes, allow, ask and deny
+  rules, and the order they are checked in.'
+key_points:
+- Claude Code asks before edits, shell commands and network requests unless a mode or a rule says otherwise.
+- Rules are Tool or Tool(specifier). Deny rules are checked first, then ask, then allow, and the first match decides.
+- A broad deny beats a narrower allow, so the order of the three lists is the safety design.
+interview:
+- q: In what order are permission rules evaluated?
+  a: Deny first, then ask, then allow. The first rule that matches decides, and specificity does not change the
+    order.
+  level: advanced
+- q: What is the difference between Bash(ls *) and Bash(ls*)?
+  a: The first matches ls and ls with arguments, such as ls -la. The second also matches lsof, because there is
+    no space before the star.
+  level: advanced
+further_reading:
+- title: Permissions
+  url: https://code.claude.com/docs/en/permissions
+  source: code.claude.com
+- title: Settings
+  url: https://code.claude.com/docs/en/settings
+  source: code.claude.com
+goals:
+- text: Name the permission modes and what each does to prompts
+  step: 1
+- text: Write allow, ask and deny rules with the Tool(specifier) syntax
+  step: 2
+- text: Predict the decision for a call, knowing that deny is checked first
+  step: 2
+steps:
+- short: Modes
+  chapter: setup
+  title: How much to ask
+  body:
+  - default prompts for most actions, acceptEdits accepts edits, plan only explores, dontAsk denies what would prompt,
+    and bypassPermissions skips prompts.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+    links: {}
+    flows: []
+- short: Rules
+  chapter: technique
+  title: Tool and Tool(specifier)
+  body:
+  - Patterns such as Bash(npm run *) or Read(./.env) say which calls a rule covers.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: rules
+        state: new
+      n2:
+        kind: tool
+        x: 8.0
+        y: 1.0
+        label: deny, ask, allow
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Order
+  chapter: tradeoff
+  title: Deny, then ask, then allow
+  body:
+  - The first matching rule decides, so a broad deny cannot be overridden by an allow.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: rules
+      n2:
+        kind: tool
+        x: 8.0
+        y: 1.0
+        label: deny, ask, allow
+      n3:
+        kind: db
+        x: 12.0
+        y: 2.6
+        label: decision
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

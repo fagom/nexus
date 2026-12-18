@@ -1,0 +1,135 @@
+@claude/basics/first-session
+title: Your First Claude Code Session
+level: beginner
+minutes: 35
+summary: What Claude Code is, how its loop of reading, acting and checking works, and how sessions, slash commands and print mode fit around it.
+goal: Describe the loop Claude Code runs: gather context, act with tools, verify
+goal: Explain how tool results, including errors, go back to the model
+goal: Resume earlier work with --continue and --resume, and script it with -p
+kp: Claude Code is an agent: a model that calls tools (read, edit, run commands) in a loop until it has an answer.
+kp: Every tool call and its result becomes part of the conversation, so a session has a context that fills up.
+kp: A failed tool call is information, not a crash. The error goes back to the model so that it can adapt.
+qa: What does Claude Code do after you send a prompt? || It sends the conversation to the model. If the reply asks for tools it runs them, appends the results and calls the model again, and repeats until a reply has no tool calls.
+qa: How do you continue yesterday's work? || claude --continue resumes the most recent conversation in the current directory, and claude --resume lets you pick a session from a list.
+ref: Claude Code overview | https://code.claude.com/docs/en/overview | code.claude.com
+ref: Common workflows | https://code.claude.com/docs/en/common-workflows | code.claude.com
+e n0 user 0.0 1.0 you
+e n1 tool 4.0 2.6 Claude Code
+e n2 doc 8.0 1.0 tools
+e n3 db 12.0 2.6 project
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Loop | setup | A model in a loop with tools
++ n0
+The model asks for a tool, Claude Code runs it and returns the result, and the model decides what to do next.
+> Errors | technique | Failures go back as results
++ n1 n2
+f: l1
+A tool that fails returns an error result so that the model can change course.
+> Sessions | insight | Conversations you can resume
++ n3
+f: l2
+Each session keeps its history, so you can continue it later or script it with print mode.
+
+@claude/basics/prompting-and-plan-mode
+title: Prompting Well and Plan Mode
+level: beginner
+minutes: 35
+summary: Write requests that give Claude a goal, a scope and a way to check its work, point at files with @, and use plan mode to agree an approach before any edit.
+goal: Give a request a goal, a scope and a verification step
+goal: Point Claude at files with @ mentions
+goal: Use plan mode to explore and agree a plan before changes
+kp: A good request says what you want, where to look, and how to know it worked, such as a command to run.
+kp: Start broad, then narrow. Use the project's own words and name the files.
+kp: Plan mode lets Claude read and explore without changing anything, so you can review an approach first.
+qa: How do you point Claude at a file? || Type @ and a path. A suggestion menu appears and Tab completes the path, and the file's contents are included in the request.
+qa: How do you start in plan mode? || claude --permission-mode plan, and the status bar shows that plan mode is on.
+ref: Common workflows | https://code.claude.com/docs/en/common-workflows | code.claude.com
+ref: Permission modes | https://code.claude.com/docs/en/permission-modes | code.claude.com
+e n0 user 0.0 1.0 you
+e n1 doc 4.0 2.6 goal, scope, check
+e n2 tool 8.0 1.0 plan mode
+e n3 db 12.0 2.6 approved plan
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Anatomy | setup | Goal, scope, check
++ n0
+A request works best when it names the outcome, the files involved and how to verify the result.
+> Mentions | technique | Give it the right context
++ n1 n2
+f: l1
+Mentions with @ bring named files into the request so Claude does not have to guess.
+> Plan | insight | Agree before editing
++ n3
+f: l2
+In plan mode Claude explores and proposes, and you approve before it changes anything.
+
+@claude/basics/permissions-and-safety
+title: Permissions and Safety
+level: beginner
+minutes: 40
+summary: How Claude Code decides whether to ask, allow or refuse an action: permission modes, allow, ask and deny rules, and the order they are checked in.
+goal: Name the permission modes and what each does to prompts
+goal: Write allow, ask and deny rules with the Tool(specifier) syntax
+goal: Predict the decision for a call, knowing that deny is checked first
+kp: Claude Code asks before edits, shell commands and network requests unless a mode or a rule says otherwise.
+kp: Rules are Tool or Tool(specifier). Deny rules are checked first, then ask, then allow, and the first match decides.
+kp: A broad deny beats a narrower allow, so the order of the three lists is the safety design.
+qa: In what order are permission rules evaluated? || Deny first, then ask, then allow. The first rule that matches decides, and specificity does not change the order.
+qa: What is the difference between Bash(ls *) and Bash(ls*)? || The first matches ls and ls with arguments, such as ls -la. The second also matches lsof, because there is no space before the star.
+ref: Permissions | https://code.claude.com/docs/en/permissions | code.claude.com
+ref: Settings | https://code.claude.com/docs/en/settings | code.claude.com
+e n0 user 0.0 1.0 you
+e n1 doc 4.0 2.6 rules
+e n2 tool 8.0 1.0 deny, ask, allow
+e n3 db 12.0 2.6 decision
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Modes | setup | How much to ask
++ n0
+default prompts for most actions, acceptEdits accepts edits, plan only explores, dontAsk denies what would prompt, and bypassPermissions skips prompts.
+> Rules | technique | Tool and Tool(specifier)
++ n1 n2
+f: l1
+Patterns such as Bash(npm run *) or Read(./.env) say which calls a rule covers.
+> Order | tradeoff | Deny, then ask, then allow
++ n3
+f: l2
+The first matching rule decides, so a broad deny cannot be overridden by an allow.
+
+@claude/basics/claude-md-and-memory
+title: CLAUDE.md and Memory
+level: beginner
+minutes: 40
+summary: Give Claude lasting instructions with CLAUDE.md files at several levels, import other files, scope rules to paths, and know what auto memory remembers.
+goal: Say which CLAUDE.md files load and in what order
+goal: Use imports and .claude/rules to keep instructions small and scoped
+goal: Tell instructions you write from memory Claude keeps itself
+kp: CLAUDE.md is plain Markdown that is loaded into every session. It carries what Claude cannot learn from the code.
+kp: Files from several levels are concatenated, broadest first, so the one nearest your working directory is read last.
+kp: Keep it short and specific. Move bulk into imports and path-scoped rules.
+qa: Do CLAUDE.md files override each other? || No. All the files found are concatenated into the context, from the highest directory down to the working directory, with CLAUDE.local.md after CLAUDE.md in the same directory.
+qa: What is auto memory? || Notes Claude writes for itself across sessions, stored per repository outside the repo, as opposed to the instructions you write in CLAUDE.md.
+ref: How Claude remembers your project | https://code.claude.com/docs/en/memory | code.claude.com
+ref: Settings | https://code.claude.com/docs/en/settings | code.claude.com
+e n0 user 0.0 1.0 you
+e n1 doc 4.0 2.6 CLAUDE.md files
+e n2 tool 8.0 1.0 load order
+e n3 db 12.0 2.6 context
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Files | setup | Four places
++ n0
+Managed policy, your user file, the project file and a local file are all loaded, and subdirectory files load on demand.
+> Imports | technique | @path pulls in another file
++ n1 n2
+f: l1
+An import is replaced by the file's content, up to four hops deep, and is not parsed inside code.
+> Rules | insight | Scope instructions to paths
++ n3
+f: l2
+A file in .claude/rules with paths front matter applies only when you work on matching files.

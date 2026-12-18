@@ -148,7 +148,7 @@ def _track_of(module_id: str) -> str:
 
 
 # Tracks no template lists (languages and tools). When one is chosen, its modules are spread over the template's phases.
-LANGUAGE_TRACKS = ("python", "java", "git")
+LANGUAGE_TRACKS = ("python", "java", "git", "claude")
 
 
 def _with_languages(template: dict, cat: Catalog, s: Settings) -> list[list[str]]:

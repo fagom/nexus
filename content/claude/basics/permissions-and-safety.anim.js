@@ -1,0 +1,22 @@
+anim("Permissions and safety", (a) => {
+  const call = a.box(150, 220, { label: "tool call", sub: "Bash: git push origin main", color: "blue", w: 280, h: 100 });
+  const deny = a.box(560, 100, { label: "1. deny", sub: "Read(./.env)", color: "rose", w: 240, h: 80 });
+  const ask = a.box(560, 220, { label: "2. ask", sub: "Bash(git push *)", color: "orange", w: 240, h: 80 });
+  const allow = a.box(560, 340, { label: "3. allow", sub: "Bash(git *)", color: "green", w: 240, h: 80 });
+  const out = a.box(1000, 220, { label: "decision", color: "violet", w: 220, h: 90 });
+  const note = a.text(640, 520, "", { size: 26, mono: true, weight: 700 });
+  a.say("Before Claude Code runs a tool, it checks your rules. Reads are fine; edits, shell and network ask.");
+  a.show(call);
+  a.say("Rules are written `Tool` or `Tool(specifier)`. They sit in three lists.");
+  a.show([deny, ask, allow]);
+  a.say("They are checked **deny first**, then ask, then allow. The first match decides.");
+  a.show([a.link(call, deny, { arrow: true }), a.link(call, ask, { arrow: true }), a.link(call, allow, { arrow: true })]);
+  a.pulse(deny); a.pulse(ask);
+  a.say("`git push` matches the allow `Bash(git *)` and the ask rule. The ask wins, because it is checked first.");
+  a.show(out); a.show(a.link(ask, out, { arrow: true })); a.paint(out, "orange"); a.dim([allow]);
+  a.show(note); a.set(note, "ask beats allow · deny beats everything", { color: "res" });
+  a.say("A star after a space matches whole words: `ls *` matches `ls -la`, not `lsof`.");
+  a.set(note, "Bash(ls *) ≠ Bash(ls*)", { color: "ping" });
+  a.say("Modes set the baseline. Add a sandbox and version control, and review every diff.");
+  a.set(note, "mode + rules + sandbox + review", { color: "res" });
+});

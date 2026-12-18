@@ -476,3 +476,15 @@
       level: advanced
       summary: Branching strategies, hooks and signing, worktrees and submodules, and large repositories and leaked secrets.
       lessons: [branching-strategies, hooks-and-signing, worktrees-and-submodules, large-repos-and-leaked-secrets]
+
+- id: claude
+  title: Claude Code and the Claude API
+  summary: Use Claude Code well, extend and automate it, build on the Claude API, and evaluate what you build.
+  modules:
+    - slug: basics
+      num: "01"
+      title: Claude Code Basics
+      color: orange
+      level: beginner
+      summary: Sessions and the agent loop, prompting and plan mode, permissions, and CLAUDE.md and memory.
+      lessons: [first-session, prompting-and-plan-mode, permissions-and-safety, claude-md-and-memory]

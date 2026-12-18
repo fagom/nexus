@@ -1,0 +1,20 @@
+anim("Your first Claude Code session", (a) => {
+  const you = a.box(130, 200, { label: "you", sub: "prompt", color: "blue", w: 170, h: 80 });
+  const cc = a.box(450, 200, { label: "Claude Code", sub: "the loop", color: "orange", w: 240, h: 100 });
+  const model = a.box(450, 60, { label: "model", sub: "text or tool calls", color: "violet", w: 250, h: 80 });
+  const tools = a.box(830, 200, { label: "tools", sub: "Read · Edit · Bash", color: "teal", w: 250, h: 100 });
+  const proj = a.box(1100, 380, { label: "your project", color: "green", w: 220, h: 80 });
+  const note = a.text(560, 470, "", { size: 26, mono: true, weight: 700 });
+  a.say("Claude Code is not a chat window. It is a program that runs a model in a **loop** with tools.");
+  a.show([you, cc, model]); a.show(a.link(you, cc, { arrow: true }));
+  a.say("It sends the conversation and the tool list to the model, which replies with text or **tool calls**.");
+  a.send(cc, model, { color: "req", label: "conversation" }); a.send(model, cc, { color: "res", label: "tool call" });
+  a.say("Claude Code runs the tool, subject to permissions, on your project.");
+  a.show([tools, proj]); a.show([a.link(cc, tools, { arrow: true }), a.link(tools, proj, { arrow: true })]); a.pulse(tools);
+  a.say("The result goes back into the conversation, and the model decides the next step.");
+  a.send(tools, cc, { color: "res", label: "result" }); a.send(cc, model, { color: "req", label: "conversation + result" });
+  a.say("A failing tool returns an **error result**. The model reads it and tries something else.");
+  a.show(note); a.set(note, "is_error: true  →  adapt", { color: "err" });
+  a.say("The loop ends when a reply has no tool calls. Sessions can be resumed with `--continue`.");
+  a.set(note, "no tool calls  →  answer", { color: "res" }); a.send(model, you, { color: "res", label: "answer" });
+});
