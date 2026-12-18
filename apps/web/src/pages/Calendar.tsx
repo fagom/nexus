@@ -122,7 +122,7 @@ export function PlanNewPage() {
           <section>
             <SectionTitle>3 · What to cover</SectionTitle>
             <div className="mb-3 flex flex-wrap gap-2">
-              {([["system-design", "System design"], ["ai-system-design", "AI system design"], ["low-level-design", "Low-level design"], ["coding", "Coding (DSA + problems)"], ["python", "Python"], ["java", "Java"]] as const).map(([k, l]) => (
+              {([["system-design", "System design"], ["ai-system-design", "AI system design"], ["low-level-design", "Low-level design"], ["coding", "Coding (DSA + problems)"], ["python", "Python"], ["java", "Java"], ["git", "Git"]] as const).map(([k, l]) => (
                 <label key={k} className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={trackSel.includes(k)} onChange={() => toggleTrack(k)} /> {l}</label>
               ))}
             </div>
@@ -134,7 +134,7 @@ export function PlanNewPage() {
             <div className="flex max-h-80 flex-col overflow-y-auto rounded-lg border border-border p-1">
               {tracks.data?.filter((t) => trackSel.includes(t.id)).flatMap((t) => t.modules.map((m) => (
                 <div key={m.id} className="flex items-center gap-2 rounded px-2 py-1 hover:bg-muted/50">
-                  <span className="font-mono text-[10px] text-muted-foreground">{t.id === "system-design" ? "SD" : t.id === "low-level-design" ? "LLD" : t.id === "dsa" ? "DSA" : t.id === "python" ? "PY" : t.id === "java" ? "JV" : "AI"} {m.num}</span>
+                  <span className="font-mono text-[10px] text-muted-foreground">{t.id === "system-design" ? "SD" : t.id === "low-level-design" ? "LLD" : t.id === "dsa" ? "DSA" : t.id === "python" ? "PY" : t.id === "java" ? "JV" : t.id === "git" ? "GIT" : "AI"} {m.num}</span>
                   <span className="min-w-0 flex-1 truncate text-sm">{m.title}</span>
                   <div className="flex rounded-md border border-border p-0.5">
                     {(["study", "skim", "skip"] as const).map((v) => (
