@@ -1,0 +1,20 @@
+anim("Cherry-pick and stash", (a) => {
+  const main = [a.box(150, 150, { label: "A", color: "slate", w: 90, h: 58 }), a.box(290, 150, { label: "fix", color: "green", w: 110, h: 58 }), a.box(440, 150, { label: "feature", color: "slate", w: 130, h: 58, size: 22 })];
+  const rel = [a.box(150, 330, { label: "A", color: "slate", w: 90, h: 58 }), a.box(440, 330, { label: "fix'", color: "green", w: 110, h: 58 })];
+  const shelf = a.box(900, 150, { label: "stash shelf", sub: "stash@{0}: WIP", color: "orange", w: 270, h: 100 });
+  const wf = a.box(900, 330, { label: "working folder", sub: "edits + new file", color: "blue", w: 260, h: 100 });
+  const wrong = a.box(290, 520, { label: "main: B C", sub: "should be a branch", color: "rose", w: 230, h: 90 });
+  const note = a.text(780, 520, "", { size: 26, mono: true, weight: 700 });
+  a.say("You need **one** fix from `main` on the release branch, without the unfinished feature.");
+  a.show(main); a.show([a.link(main[1], main[0]), a.link(main[2], main[1])]); a.show(rel[0]);
+  a.say("`git cherry-pick -x` copies just that change as a **new commit**, and records where it came from.");
+  a.send(main[1], rel[1], { color: "res", label: "pick" }); a.show(rel[1]); a.show(a.link(rel[1], rel[0]));
+  a.say("`git stash` shelves your uncommitted work so you can switch tasks. `-u` includes new files.");
+  a.show([wf, shelf]); a.send(wf, shelf, { color: "data", label: "stash -u" }); a.set(wf, "clean");
+  a.say("`git stash pop` brings it back and removes it from the shelf.");
+  a.send(shelf, wf, { color: "res", label: "pop" }); a.set(wf, "edits + new file");
+  a.say("Committed on the wrong branch? Make a branch **first**, so the commits stay reachable.");
+  a.show(wrong); a.show(note); a.set(note, "git branch idli", { color: "res" });
+  a.say("Then move `main` back with `git reset --hard origin/main`, and switch to the new branch.");
+  a.paint(wrong, "green"); a.set(note, "reset main · switch idli", { color: "res" });
+});

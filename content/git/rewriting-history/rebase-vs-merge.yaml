@@ -1,0 +1,158 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: doc
+      x: 0.0
+      y: 1.0
+      label: feature branch
+    n1:
+      kind: tool
+      x: 4.0
+      y: 2.6
+      label: replay commits
+    n2:
+      kind: db
+      x: 8.0
+      y: 1.0
+      label: main tip
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: linear history
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Rebase or Merge
+level: intermediate
+minutes: 40
+summary: Rebase replays your commits on a new base for a straight line. Learn how it differs from merge, how to
+  resolve its conflicts, and the golden rule.
+key_points:
+- Rebase takes your commits, replays them one by one on top of another commit, and gives each a new hash.
+- Merge records that work happened in parallel; rebase pretends it happened in a line.
+- Never rebase commits that other people have already pulled.
+interview:
+- q: What does git rebase main do?
+  a: It finds the commits on your branch that are not in main, and replays them on top of main's tip as new commits,
+    then moves your branch to the result.
+  level: advanced
+- q: What is the golden rule of rebasing?
+  a: Do not rebase commits that exist outside your repository, because teammates built on the old ones and their
+    history will diverge from yours.
+  level: advanced
+further_reading:
+- title: Pro Git, Rebasing
+  url: https://git-scm.com/book/en/v2/Git-Branching-Rebasing
+  source: git-scm.com
+- title: git-rebase documentation
+  url: https://git-scm.com/docs/git-rebase
+  source: git-scm.com
+goals:
+- text: Rebase a branch onto an updated main
+  step: 1
+- text: Resolve a conflict in the middle of a rebase
+  step: 2
+- text: Move a branch with rebase --onto, and follow the golden rule
+  step: 2
+steps:
+- short: Replay
+  chapter: setup
+  title: Same changes, new base
+  body:
+  - Rebase lifts your commits off their old base and applies them again, one at a time, on a new one.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: feature branch
+    links: {}
+    flows: []
+- short: Conflicts
+  chapter: technique
+  title: Resolve once per commit
+  body:
+  - A conflict stops the rebase. Fix the file, `git add`, then `git rebase --continue`.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: feature branch
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: replay commits
+        state: new
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: main tip
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Rule
+  chapter: tradeoff
+  title: Private history only
+  body:
+  - Rebasing rewrites commits, so only do it to commits nobody else has.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: feature branch
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: replay commits
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: main tip
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: linear history
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

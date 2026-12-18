@@ -1,0 +1,159 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: doc
+      x: 0.0
+      y: 1.0
+      label: messy commits
+    n1:
+      kind: tool
+      x: 4.0
+      y: 2.6
+      label: interactive rebase
+    n2:
+      kind: db
+      x: 8.0
+      y: 1.0
+      label: clean history
+    n3:
+      kind: server
+      x: 12.0
+      y: 2.6
+      label: push
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Amend and Interactive Rebase
+level: intermediate
+minutes: 40
+summary: Fix the last commit with amend, then reorder, combine, reword and drop commits with interactive rebase
+  before you share them.
+key_points:
+- A commit cannot change. Amend and rebase make new commits and move the branch, so every rewritten commit gets
+  a new hash.
+- Rewrite only commits nobody else has. Once pushed to a shared branch, history is a promise.
+- The reflog keeps the old commits, so a rewrite can be undone for a while.
+interview:
+- q: Why does git commit --amend change the commit hash?
+  a: The hash covers the content, parent and message. Changing any of them makes a different commit, so amend creates
+    a new one and moves the branch.
+  level: advanced
+- q: What is the difference between squash and fixup in an interactive rebase?
+  a: Both fold a commit into the one above it. Squash lets you edit the combined message; fixup throws the folded
+    commit's message away.
+  level: advanced
+further_reading:
+- title: Pro Git, Rewriting History
+  url: https://git-scm.com/book/en/v2/Git-Tools-Rewriting-History
+  source: git-scm.com
+- title: git-rebase documentation
+  url: https://git-scm.com/docs/git-rebase
+  source: git-scm.com
+goals:
+- text: Amend the last commit without changing its meaning
+  step: 1
+- text: Squash, fixup, reword and drop commits with an interactive rebase
+  step: 2
+- text: Say when rewriting history is safe and when it is not
+  step: 2
+steps:
+- short: Amend
+  chapter: setup
+  title: Fix the last commit
+  body:
+  - '`git commit --amend` builds a replacement for the latest commit.'
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: messy commits
+    links: {}
+    flows: []
+- short: Rebase
+  chapter: technique
+  title: Edit a series
+  body:
+  - '`git rebase -i` lists your commits and lets you pick, reword, squash, fixup, reorder or drop each one.'
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: messy commits
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: interactive rebase
+        state: new
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: clean history
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Rule
+  chapter: tradeoff
+  title: Only before you share
+  body:
+  - A rewritten commit is a new commit. Rewrite private history freely and shared history never.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: messy commits
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: interactive rebase
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: clean history
+      n3:
+        kind: server
+        x: 12.0
+        y: 2.6
+        label: push
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

@@ -1,0 +1,156 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: db
+      x: 0.0
+      y: 1.0
+      label: other branch
+    n1:
+      kind: tool
+      x: 4.0
+      y: 2.6
+      label: cherry-pick
+    n2:
+      kind: db
+      x: 8.0
+      y: 1.0
+      label: your branch
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: stash shelf
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Cherry-pick and Stash
+level: intermediate
+minutes: 35
+summary: Copy a single commit to another branch, shelve unfinished work, and move a commit you made on the wrong
+  branch.
+key_points:
+- Cherry-pick applies the change from one commit as a new commit elsewhere, with a new hash.
+- Stash saves your uncommitted work on a shelf and gives you a clean folder; untracked files need -u.
+- To fix a commit on the wrong branch, branch from it first, then move the old branch back.
+interview:
+- q: What does cherry-pick do?
+  a: It takes the change made by one commit and applies it on top of your current branch as a new commit.
+  level: advanced
+- q: Does git stash save untracked files?
+  a: Not by default. Use git stash -u to include them.
+  level: advanced
+further_reading:
+- title: Pro Git, Stashing and Cleaning
+  url: https://git-scm.com/book/en/v2/Git-Tools-Stashing-and-Cleaning
+  source: git-scm.com
+- title: git-cherry-pick documentation
+  url: https://git-scm.com/docs/git-cherry-pick
+  source: git-scm.com
+goals:
+- text: Copy one commit to another branch with cherry-pick
+  step: 1
+- text: Shelve and restore work with stash, including untracked files
+  step: 2
+- text: Move a commit made on the wrong branch
+  step: 2
+steps:
+- short: Copy
+  chapter: setup
+  title: One commit, new home
+  body:
+  - Cherry-pick lifts the change from one commit and applies it as a new commit.
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: other branch
+    links: {}
+    flows: []
+- short: Shelve
+  chapter: technique
+  title: Stash your work in progress
+  body:
+  - Stash puts uncommitted edits on a shelf so that you can switch tasks.
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: other branch
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: cherry-pick
+        state: new
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: your branch
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Rescue
+  chapter: insight
+  title: Wrong branch
+  body:
+  - Put a new branch on the commit, then move the old branch back.
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: other branch
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: cherry-pick
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: your branch
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: stash shelf
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

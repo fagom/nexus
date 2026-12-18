@@ -1,0 +1,101 @@
+@git/rewriting-history/amend-and-interactive-rebase
+title: Amend and Interactive Rebase
+level: intermediate
+minutes: 40
+summary: Fix the last commit with amend, then reorder, combine, reword and drop commits with interactive rebase before you share them.
+goal: Amend the last commit without changing its meaning
+goal: Squash, fixup, reword and drop commits with an interactive rebase
+goal: Say when rewriting history is safe and when it is not
+kp: A commit cannot change. Amend and rebase make new commits and move the branch, so every rewritten commit gets a new hash.
+kp: Rewrite only commits nobody else has. Once pushed to a shared branch, history is a promise.
+kp: The reflog keeps the old commits, so a rewrite can be undone for a while.
+qa: Why does git commit --amend change the commit hash? || The hash covers the content, parent and message. Changing any of them makes a different commit, so amend creates a new one and moves the branch.
+qa: What is the difference between squash and fixup in an interactive rebase? || Both fold a commit into the one above it. Squash lets you edit the combined message; fixup throws the folded commit's message away.
+ref: Pro Git, Rewriting History | https://git-scm.com/book/en/v2/Git-Tools-Rewriting-History | git-scm.com
+ref: git-rebase documentation | https://git-scm.com/docs/git-rebase | git-scm.com
+e n0 doc 0.0 1.0 messy commits
+e n1 tool 4.0 2.6 interactive rebase
+e n2 db 8.0 1.0 clean history
+e n3 server 12.0 2.6 push
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Amend | setup | Fix the last commit
++ n0
+`git commit --amend` builds a replacement for the latest commit.
+> Rebase | technique | Edit a series
++ n1 n2
+f: l1
+`git rebase -i` lists your commits and lets you pick, reword, squash, fixup, reorder or drop each one.
+> Rule | tradeoff | Only before you share
++ n3
+f: l2
+A rewritten commit is a new commit. Rewrite private history freely and shared history never.
+
+@git/rewriting-history/rebase-vs-merge
+title: Rebase or Merge
+level: intermediate
+minutes: 40
+summary: Rebase replays your commits on a new base for a straight line. Learn how it differs from merge, how to resolve its conflicts, and the golden rule.
+goal: Rebase a branch onto an updated main
+goal: Resolve a conflict in the middle of a rebase
+goal: Move a branch with rebase --onto, and follow the golden rule
+kp: Rebase takes your commits, replays them one by one on top of another commit, and gives each a new hash.
+kp: Merge records that work happened in parallel; rebase pretends it happened in a line.
+kp: Never rebase commits that other people have already pulled.
+qa: What does git rebase main do? || It finds the commits on your branch that are not in main, and replays them on top of main's tip as new commits, then moves your branch to the result.
+qa: What is the golden rule of rebasing? || Do not rebase commits that exist outside your repository, because teammates built on the old ones and their history will diverge from yours.
+ref: Pro Git, Rebasing | https://git-scm.com/book/en/v2/Git-Branching-Rebasing | git-scm.com
+ref: git-rebase documentation | https://git-scm.com/docs/git-rebase | git-scm.com
+e n0 doc 0.0 1.0 feature branch
+e n1 tool 4.0 2.6 replay commits
+e n2 db 8.0 1.0 main tip
+e n3 note 12.0 2.6 linear history
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Replay | setup | Same changes, new base
++ n0
+Rebase lifts your commits off their old base and applies them again, one at a time, on a new one.
+> Conflicts | technique | Resolve once per commit
++ n1 n2
+f: l1
+A conflict stops the rebase. Fix the file, `git add`, then `git rebase --continue`.
+> Rule | tradeoff | Private history only
++ n3
+f: l2
+Rebasing rewrites commits, so only do it to commits nobody else has.
+
+@git/rewriting-history/cherry-pick-and-stash
+title: Cherry-pick and Stash
+level: intermediate
+minutes: 35
+summary: Copy a single commit to another branch, shelve unfinished work, and move a commit you made on the wrong branch.
+goal: Copy one commit to another branch with cherry-pick
+goal: Shelve and restore work with stash, including untracked files
+goal: Move a commit made on the wrong branch
+kp: Cherry-pick applies the change from one commit as a new commit elsewhere, with a new hash.
+kp: Stash saves your uncommitted work on a shelf and gives you a clean folder; untracked files need -u.
+kp: To fix a commit on the wrong branch, branch from it first, then move the old branch back.
+qa: What does cherry-pick do? || It takes the change made by one commit and applies it on top of your current branch as a new commit.
+qa: Does git stash save untracked files? || Not by default. Use git stash -u to include them.
+ref: Pro Git, Stashing and Cleaning | https://git-scm.com/book/en/v2/Git-Tools-Stashing-and-Cleaning | git-scm.com
+ref: git-cherry-pick documentation | https://git-scm.com/docs/git-cherry-pick | git-scm.com
+e n0 db 0.0 1.0 other branch
+e n1 tool 4.0 2.6 cherry-pick
+e n2 db 8.0 1.0 your branch
+e n3 note 12.0 2.6 stash shelf
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Copy | setup | One commit, new home
++ n0
+Cherry-pick lifts the change from one commit and applies it as a new commit.
+> Shelve | technique | Stash your work in progress
++ n1 n2
+f: l1
+Stash puts uncommitted edits on a shelf so that you can switch tasks.
+> Rescue | insight | Wrong branch
++ n3
+f: l2
+Put a new branch on the commit, then move the old branch back.

@@ -452,3 +452,11 @@
       level: beginner
       summary: Branches, merging and conflicts, remotes, and the pull request flow teams use every day.
       lessons: [branches, merging-and-conflicts, remotes, pull-request-flow]
+
+    - slug: rewriting-history
+      num: "03"
+      title: Rewriting History
+      color: orange
+      level: intermediate
+      summary: Amend, interactive rebase, rebase versus merge, cherry-pick and stash, and the rules for doing it safely.
+      lessons: [amend-and-interactive-rebase, rebase-vs-merge, cherry-pick-and-stash]

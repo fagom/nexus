@@ -1,0 +1,372 @@
+# Rewriting history.
+=== amend-and-interactive-rebase
+title: Amend and Interactive Rebase
+level: intermediate
+minutes: 40
+summary: Fix the last commit with amend, then reorder, combine, reword and drop commits with interactive rebase before you share them.
+goal: Amend the last commit without changing its meaning
+goal: Squash, fixup, reword and drop commits with an interactive rebase
+goal: Say when rewriting history is safe and when it is not
+kp: A commit cannot change. Amend and rebase make new commits and move the branch, so every rewritten commit gets a new hash.
+kp: Rewrite only commits nobody else has. Once pushed to a shared branch, history is a promise.
+kp: The reflog keeps the old commits, so a rewrite can be undone for a while.
+qa: Why does git commit --amend change the commit hash? || The hash covers the content, parent and message. Changing any of them makes a different commit, so amend creates a new one and moves the branch.
+qa: What is the difference between squash and fixup in an interactive rebase? || Both fold a commit into the one above it. Squash lets you edit the combined message; fixup throws the folded commit's message away.
+ref: Pro Git, Rewriting History | https://git-scm.com/book/en/v2/Git-Tools-Rewriting-History | git-scm.com
+ref: git-rebase documentation | https://git-scm.com/docs/git-rebase | git-scm.com
+flow: doc:messy commits > tool:interactive rebase > db:clean history > server:push
+> Amend | setup | Fix the last commit
+`git commit --amend` builds a replacement for the latest commit.
+> Rebase | technique | Edit a series
+`git rebase -i` lists your commits and lets you pick, reword, squash, fixup, reorder or drop each one.
+> Rule | tradeoff | Only before you share
+A rewritten commit is a new commit. Rewrite private history freely and shared history never.
+--- md
+## Amend
+
+`git commit --amend` replaces the last commit: stage the forgotten file and amend, or add `-m` for a new message, or `--no-edit` to keep the old one. It makes a new commit with a new hash and moves the branch to it.
+
+## Interactive rebase
+
+`git rebase -i <base>` opens a list of the commits after `<base>`, oldest first, each starting with `pick`. Change the word to `reword` (edit the message), `squash` (fold into the previous commit and edit the message), `fixup` (fold in, keep the previous message), `drop` (remove) or reorder the lines. Git replays the commits in the new order.
+
+## The rule
+
+Rewriting creates new commits. That is safe for commits only you have, and harmful for commits others have already based work on. If you must push rewritten commits to your own branch, use `--force-with-lease`.
+--- lab
+# %% [lab] 40 | Tidy before you share
+# %%
+import nexus_lab
+
+r = nexus_lab.repo()
+r.commit("add menu", {"menu.txt": "tea\n"})
+for message in ["wip", "fix typo", "add dosa", "wip 2"]:
+    r.commit(message)
+r.git("log --oneline")
+# %%
+# `rebase_interactive` replaces the editor: it gives you the todo lines and takes the lines you want back.
+def todo(lines):
+    print("\n".join(lines))
+    return lines
+r.rebase_interactive("HEAD~4", todo)
+r.git("log --oneline")
+# %%
+# Edit the todo: fold "fix typo" into "wip" with fixup, and keep the others.
+r.rebase_interactive("HEAD~4", lambda lines: [lines[0], "fixup " + lines[1].split(" ", 1)[1], *lines[2:]])
+r.git("log --oneline")
+# %% [task] Fix the last commit
+# Write `fix_last_commit(repo, path, text)`. Write `text` to the file `path`, and add it to the **last commit**
+# without creating a new commit and without changing its message.
+# %% [starter]
+def fix_last_commit(repo, path, text):
+    pass
+# %% [hint]
+# Stage the file, then `git commit --amend --no-edit`.
+# %% [solution]
+def fix_last_commit(repo, path, text):
+    repo.write(path, text)
+    repo.git("add", path)
+    repo.git("commit", "--amend", "--no-edit")
+# %% [check]
+import nexus_lab
+t = nexus_lab.repo()
+t.commit("start")
+t.commit("add the report", {"report.txt": "draft\n"})
+before = t.log()
+old = t.head()
+fix_last_commit(t, "chart.txt", "forgot me\n")
+assert t.log() == before, f"The history should look the same, got {t.log()}"
+assert t.head() != old, "Amend creates a new commit with a new hash"
+assert "chart.txt" in t.files(), "The forgotten file should be part of the last commit"
+assert t.git("show --stat --format=%s HEAD").splitlines()[0] == "add the report"
+# %% [task] Squash into one commit
+# Write `squash_last(repo, n, message)`. Combine the last `n` commits into **one** commit with `message`. All of
+# their changes must be kept, and the commits before them must not change.
+# %% [starter]
+def squash_last(repo, n, message):
+    pass
+# %% [hint]
+# `git reset --soft HEAD~n` keeps everything staged, then one `git commit -m` makes the single commit.
+# Or use `repo.rebase_interactive` and mark each later commit `squash` or `fixup`.
+# %% [solution]
+def squash_last(repo, n, message):
+    repo.git("reset", "--soft", f"HEAD~{n}")
+    repo.git("commit", "-m", message)
+# %% [check]
+import nexus_lab
+t = nexus_lab.repo()
+t.commit("base", {"base.txt": "1\n"})
+t.commit("wip 1", {"a.txt": "1\n"})
+t.commit("wip 2", {"a.txt": "2\n", "b.txt": "1\n"})
+t.commit("wip 3", {"c.txt": "1\n"})
+squash_last(t, 3, "Add the feature")
+assert t.log() == ["Add the feature", "base"], t.log()
+assert sorted(t.files()) == ["a.txt", "b.txt", "base.txt", "c.txt"], t.files()
+assert t.read("a.txt") == "2\n", "The later edit must win"
+# %% [task] Reorder, drop and reword
+# Write `tidy(repo)`. The last four commits are, oldest first: `wip`, `add dosa`, `debug print`, `add idli`.
+# Make the history read, oldest first: `add idli`, `add dosa`, with the `wip` and `debug print` commits removed.
+# The files of the commits you keep must remain.
+# %% [starter]
+def tidy(repo):
+    pass
+# %% [hint]
+# In the todo list, put the `add idli` line before `add dosa`, and change `pick` to `drop` for the other two.
+# Reordering commits that touch different files never conflicts.
+# %% [solution]
+def tidy(repo):
+    def edit(lines):
+        by = {line.split(" ", 2)[2]: line for line in lines}
+        return [by["add idli"], by["add dosa"], "drop " + by["wip"].split(" ", 1)[1], "drop " + by["debug print"].split(" ", 1)[1]]
+    repo.rebase_interactive("HEAD~4", edit)
+# %% [check]
+import nexus_lab
+t = nexus_lab.repo()
+t.commit("start", {"start.txt": "1\n"})
+t.commit("wip", {"wip.txt": "1\n"})
+t.commit("add dosa", {"dosa.txt": "1\n"})
+t.commit("debug print", {"debug.txt": "1\n"})
+t.commit("add idli", {"idli.txt": "1\n"})
+tidy(t)
+assert t.log() == ["add dosa", "add idli", "start"], t.log()
+assert sorted(t.files()) == ["dosa.txt", "idli.txt", "start.txt"], t.files()
+=== rebase-vs-merge
+title: Rebase or Merge
+level: intermediate
+minutes: 40
+summary: Rebase replays your commits on a new base for a straight line. Learn how it differs from merge, how to resolve its conflicts, and the golden rule.
+goal: Rebase a branch onto an updated main
+goal: Resolve a conflict in the middle of a rebase
+goal: Move a branch with rebase --onto, and follow the golden rule
+kp: Rebase takes your commits, replays them one by one on top of another commit, and gives each a new hash.
+kp: Merge records that work happened in parallel; rebase pretends it happened in a line.
+kp: Never rebase commits that other people have already pulled.
+qa: What does git rebase main do? || It finds the commits on your branch that are not in main, and replays them on top of main's tip as new commits, then moves your branch to the result.
+qa: What is the golden rule of rebasing? || Do not rebase commits that exist outside your repository, because teammates built on the old ones and their history will diverge from yours.
+ref: Pro Git, Rebasing | https://git-scm.com/book/en/v2/Git-Branching-Rebasing | git-scm.com
+ref: git-rebase documentation | https://git-scm.com/docs/git-rebase | git-scm.com
+flow: doc:feature branch > tool:replay commits > db:main tip > note:linear history
+> Replay | setup | Same changes, new base
+Rebase lifts your commits off their old base and applies them again, one at a time, on a new one.
+> Conflicts | technique | Resolve once per commit
+A conflict stops the rebase. Fix the file, `git add`, then `git rebase --continue`.
+> Rule | tradeoff | Private history only
+Rebasing rewrites commits, so only do it to commits nobody else has.
+--- md
+## What rebase does
+
+`git rebase main` (run on your branch) finds the commits that are on your branch but not on `main`, sets them aside, moves your branch to the tip of `main`, and applies each set-aside commit again. The result has the same changes on a new base, so history is a straight line and there is no merge commit. Every replayed commit is a new commit with a new hash.
+
+## Conflicts
+
+Each commit is applied in turn, so a conflict can appear at any of them. Resolve the file, `git add` it and run `git rebase --continue`. `git rebase --abort` returns to where you began. During a rebase, "ours" is the branch you are rebasing onto and "theirs" is your own commit being replayed, the opposite of a merge.
+
+## The golden rule
+
+Rebase rewrites commits, so do it only to commits that are yours alone. If you must push rebased commits to a branch you share, tell the others, and use `--force-with-lease`.
+--- lab
+# %% [lab] 40 | Replay your commits
+# %%
+import nexus_lab
+
+r = nexus_lab.repo()
+r.commit("base", {"base.txt": "1"})
+r.git("switch -c feature")
+r.commit("f1", {"f1.txt": "1"})
+r.commit("f2", {"f2.txt": "1"})
+r.git("switch main")
+r.commit("m1", {"m1.txt": "1"})
+print(r.graph())
+# %%
+r.git("switch feature")
+r.git("rebase main")
+print(r.graph())
+# %%
+# The commits have the same subjects but new hashes. The old ones are still in the reflog.
+r.git("reflog -6")
+# %% [task] Rebase onto main
+# Write `rebase_onto_main(repo)`. You are on `feature`, which branched from `main`, and `main` has moved on.
+# Replay the feature's commits on top of `main` so that the history is a straight line.
+# %% [starter]
+def rebase_onto_main(repo):
+    pass
+# %% [hint]
+# `git rebase main` run while on the feature branch.
+# %% [solution]
+def rebase_onto_main(repo):
+    repo.git("rebase", "main")
+# %% [check]
+import nexus_lab
+t = nexus_lab.repo()
+t.commit("base", {"base.txt": "1"})
+t.git("switch -c feature")
+t.commit("f1", {"f1.txt": "1"})
+t.commit("f2", {"f2.txt": "1"})
+t.git("switch main")
+t.commit("m1", {"m1.txt": "1"})
+t.git("switch feature")
+rebase_onto_main(t)
+assert t.log() == ["f2", "f1", "m1", "base"], t.log()
+assert t.git("rev-list --merges --count HEAD") == "0", "A rebase leaves no merge commit"
+assert t.git("merge-base main feature") == t.git("rev-parse main"), "The feature should now start at main's tip"
+# %% [task] Resolve a rebase conflict
+# Write `finish_rebase(repo)`. A `git rebase main` of the branch `spicy` has stopped on a conflict in
+# `menu.txt`. Make the final file keep **both** lines (`masala chai` and `filter coffee`), and finish the rebase.
+# %% [starter]
+def finish_rebase(repo):
+    pass
+# %% [hint]
+# Write the final text, `git add menu.txt`, then `git rebase --continue`.
+# %% [solution]
+def finish_rebase(repo):
+    repo.write("menu.txt", "tea\nmasala chai\nfilter coffee\n")
+    repo.git("add", "menu.txt")
+    repo.git("rebase", "--continue")
+# %% [check]
+import nexus_lab, os
+t = nexus_lab.repo()
+t.commit("start", {"menu.txt": "tea\ncoffee\n"})
+t.git("switch -c spicy")
+t.commit("spicy", {"menu.txt": "tea\nmasala chai\n"})
+t.git("switch main")
+t.commit("sweet", {"menu.txt": "tea\nfilter coffee\n"})
+t.git("switch spicy")
+t.git("rebase main", check=False)
+assert any(s.startswith("UU") for s in t.status()), "The setup should stop on a conflict"
+finish_rebase(t)
+assert t.git("branch --show-current") == "spicy", "The rebase should be finished and you back on spicy"
+assert t.log() == ["spicy", "sweet", "start"], t.log()
+text = t.read("menu.txt")
+assert "<<<<<<<" not in text and "masala chai" in text and "filter coffee" in text, text
+assert not os.path.exists(os.path.join(t.path, ".git", "rebase-merge")), "No rebase should be in progress"
+=== cherry-pick-and-stash
+title: Cherry-pick and Stash
+level: intermediate
+minutes: 35
+summary: Copy a single commit to another branch, shelve unfinished work, and move a commit you made on the wrong branch.
+goal: Copy one commit to another branch with cherry-pick
+goal: Shelve and restore work with stash, including untracked files
+goal: Move a commit made on the wrong branch
+kp: Cherry-pick applies the change from one commit as a new commit elsewhere, with a new hash.
+kp: Stash saves your uncommitted work on a shelf and gives you a clean folder; untracked files need -u.
+kp: To fix a commit on the wrong branch, branch from it first, then move the old branch back.
+qa: What does cherry-pick do? || It takes the change made by one commit and applies it on top of your current branch as a new commit.
+qa: Does git stash save untracked files? || Not by default. Use git stash -u to include them.
+ref: Pro Git, Stashing and Cleaning | https://git-scm.com/book/en/v2/Git-Tools-Stashing-and-Cleaning | git-scm.com
+ref: git-cherry-pick documentation | https://git-scm.com/docs/git-cherry-pick | git-scm.com
+flow: db:other branch > tool:cherry-pick > db:your branch > note:stash shelf
+> Copy | setup | One commit, new home
+Cherry-pick lifts the change from one commit and applies it as a new commit.
+> Shelve | technique | Stash your work in progress
+Stash puts uncommitted edits on a shelf so that you can switch tasks.
+> Rescue | insight | Wrong branch
+Put a new branch on the commit, then move the old branch back.
+--- md
+## Cherry-pick
+
+`git cherry-pick <commit>` computes the change that commit made and applies it to your current branch as a **new** commit (new hash, same message and author). `-x` adds a line recording the original hash. It is how fixes are backported to release branches.
+
+## Stash
+
+`git stash` saves modified tracked files and returns the folder to the last commit. `git stash -u` also saves untracked files. `git stash list` shows the shelf and `git stash pop` restores the newest entry and removes it. `git stash apply` restores without removing.
+
+## Wrong branch
+
+If you committed on `main` by mistake, create a branch at that commit (`git branch feature`), then move `main` back (`git reset --hard origin/main` or `HEAD~1`). Nothing is lost, because the branch keeps the commit.
+--- lab
+# %% [lab] 35 | Copy, shelve, rescue
+# %%
+import nexus_lab
+
+r = nexus_lab.repo()
+r.commit("start", {"a.txt": "1"})
+r.git("switch -c hotfix-src")
+r.commit("fix bug", {"fix.txt": "1"})
+r.commit("other work", {"other.txt": "1"})
+fix = r.git("rev-parse --short HEAD~1")
+r.git("switch main")
+r.git(f"cherry-pick {fix}")
+print(r.log("%h %s"))
+# %%
+r.write("a.txt", "2\n")
+r.write("draft.txt", "not tracked yet")
+r.git("stash -u")
+print(r.status(), r.git("stash list"))
+r.git("stash pop")
+r.status()
+# %% [task] Backport a fix
+# Write `backport(repo, rev)`. You are on a release branch. Copy the commit `rev`, which is on another
+# branch, onto the current branch as a **new commit**, and record the original hash in the message.
+# %% [starter]
+def backport(repo, rev):
+    pass
+# %% [hint]
+# `git cherry-pick -x <rev>` adds a line "(cherry picked from commit ...)" to the message.
+# %% [solution]
+def backport(repo, rev):
+    repo.git("cherry-pick", "-x", rev)
+# %% [check]
+import nexus_lab
+t = nexus_lab.repo()
+t.commit("release base", {"a.txt": "1"})
+t.git("switch -c release")
+t.git("switch main")
+t.commit("fix the bug", {"fix.txt": "1"})
+fix = t.git("rev-parse HEAD")
+t.commit("new feature", {"feature.txt": "1"})
+t.git("switch release")
+backport(t, fix)
+assert t.log()[0] == "fix the bug", t.log()
+assert "fix.txt" in t.files() and "feature.txt" not in t.files(), t.files()
+assert fix in t.git("log -1 --format=%B"), "-x should record the original hash in the message"
+assert t.head() != fix[:7], "The copy must be a new commit"
+# %% [task] Shelve everything
+# Write `shelve(repo)`. Your working folder has an edit to a tracked file **and** a new untracked file. Put both
+# on the stash so that the folder is completely clean.
+# %% [starter]
+def shelve(repo):
+    pass
+# %% [hint]
+# A plain `git stash` skips untracked files. Add `-u`.
+# %% [solution]
+def shelve(repo):
+    repo.git("stash", "-u")
+# %% [check]
+import nexus_lab
+t = nexus_lab.repo()
+t.commit("start", {"a.txt": "1\n"})
+t.write("a.txt", "2\n")
+t.write("new.txt", "n")
+shelve(t)
+assert t.status() == [], f"The folder should be clean, got {t.status()}"
+assert t.read("a.txt") == "1\n"
+assert len(t.git("stash list").splitlines()) == 1
+t.git("stash pop")
+assert t.read("a.txt") == "2\n" and t.read("new.txt") == "n", "Popping should bring both back"
+# %% [task] Move the commits
+# Write `move_to_branch(repo, name)`. The last commits on `main` have not been pushed and belong on a new branch.
+# Create the branch `name` holding them, put `main` back to `origin/main`, and leave `name` checked out.
+# %% [starter]
+def move_to_branch(repo, name):
+    pass
+# %% [hint]
+# `git branch <name>`, then `git reset --hard origin/main` while on main, then `git switch <name>`.
+# %% [solution]
+def move_to_branch(repo, name):
+    repo.git("branch", name)
+    repo.git("reset", "--hard", "origin/main")
+    repo.git("switch", name)
+# %% [check]
+import nexus_lab
+o = nexus_lab.repo(bare=True, name="origin.git")
+t = nexus_lab.repo()
+t.commit("start")
+t.git(f"remote add origin {o.path}")
+t.git("push -u origin main")
+t.commit("start the idli feature", {"idli.txt": "1"})
+t.commit("finish the idli feature", {"idli.txt": "2"})
+move_to_branch(t, "idli")
+assert t.git("branch --show-current") == "idli"
+assert t.log("%s", "idli") == ["finish the idli feature", "start the idli feature", "start"], t.log("%s", "idli")
+assert t.log("%s", "main") == ["start"], f"main should be back at origin/main, got {t.log('%s', 'main')}"
+assert t.status() == []

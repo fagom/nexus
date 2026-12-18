@@ -1,0 +1,22 @@
+anim("Rebase or merge", (a) => {
+  const base = a.box(150, 250, { label: "base", color: "slate", w: 110, h: 60, size: 22 });
+  const m1 = a.box(330, 140, { label: "m1", color: "blue", w: 110, h: 60, size: 22 });
+  const f1 = a.box(330, 360, { label: "f1", color: "orange", w: 110, h: 60, size: 22 });
+  const f2 = a.box(480, 360, { label: "f2", color: "orange", w: 110, h: 60, size: 22 });
+  const f1n = a.box(560, 140, { label: "f1'", color: "orange", w: 110, h: 60, size: 22 });
+  const f2n = a.box(710, 140, { label: "f2'", color: "orange", w: 110, h: 60, size: 22 });
+  const mrg = a.box(900, 250, { label: "merge", color: "violet", w: 140, h: 70, size: 22 });
+  const note = a.text(900, 460, "", { size: 26, mono: true, weight: 700 });
+  a.say("`main` moved on while you worked, so your branch sits on an old base.");
+  a.show([base, m1, f1, f2]); a.show([a.link(m1, base), a.link(f1, base), a.link(f2, f1)]);
+  a.say("A **merge** joins the two lines with a commit that has two parents. History keeps the truth.");
+  a.show(mrg); a.show([a.link(mrg, m1), a.link(mrg, f2)]); a.show(note); a.set(note, "merge: branching history", { color: "res" });
+  a.say("**Rebase** lifts your commits off and replays them one by one on top of `main`.");
+  a.hide(mrg); a.dim([f1, f2]); a.show([f1n, f2n]); a.show([a.link(f1n, m1), a.link(f2n, f1n)]);
+  a.say("They are new commits with new hashes, so history becomes one straight line.");
+  a.set(note, "rebase: straight line, new hashes", { color: "ping" }); a.pulse([f1n, f2n]);
+  a.say("A conflict stops the replay. Fix it, `git add`, `git rebase --continue`. In a rebase, **theirs is your own commit**.");
+  a.paint(f1n, "rose"); a.paint(f1n, "orange");
+  a.say("Golden rule: never rebase commits other people already have.");
+  a.set(note, "private history only", { color: "err" });
+});
