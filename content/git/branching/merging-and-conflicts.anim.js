@@ -1,0 +1,20 @@
+anim("Merging and conflicts", (a) => {
+  const base = a.box(150, 250, { label: "base", color: "slate", w: 120, h: 66 });
+  const ours = a.box(450, 150, { label: "main", sub: "filter coffee", color: "blue", w: 200, h: 90 });
+  const theirs = a.box(450, 350, { label: "spicy", sub: "masala chai", color: "orange", w: 200, h: 90 });
+  const merge = a.box(850, 250, { label: "merge", color: "violet", w: 170, h: 90 });
+  const file = a.box(1090, 250, { label: "menu.txt", sub: "<<<<<<<  =======  >>>>>>>", color: "rose", w: 280, h: 110, size: 22 });
+  const fix = a.text(850, 470, "", { size: 26, mono: true, weight: 700 });
+  a.say("A merge finds the **common ancestor** and combines what each branch changed since.");
+  a.show(base); a.show([ours, theirs]); a.show([a.link(ours, base), a.link(theirs, base)]);
+  a.say("Different files or different lines combine automatically into a **merge commit** with two parents.");
+  a.show(merge); a.show([a.link(ours, merge), a.link(theirs, merge)]); a.send(ours, merge, { color: "res" }); a.send(theirs, merge, { color: "res" });
+  a.say("If both edited the **same lines**, Git cannot choose. It stops and marks both versions in the file.");
+  a.paint(merge, "rose"); a.show(file); a.show(a.link(merge, file)); a.pulse(file);
+  a.say("You decide the final text, remove the markers, and `git add` the file.");
+  a.show(fix); a.set(fix, "tea · masala chai · filter coffee", { color: "res" }); a.paint(file, "green");
+  a.say("Then `git commit` finishes the merge. Build and test the result before you push.");
+  a.paint(merge, "green"); a.pulse(merge);
+  a.say("Lost? `git merge --abort` puts everything back as it was.");
+  a.pulse(base);
+});

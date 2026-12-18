@@ -1,0 +1,24 @@
+anim("Branches", (a) => {
+  const c = [a.box(160, 280, { label: "c1", color: "slate", w: 100, h: 62 }), a.box(310, 280, { label: "c2", color: "slate", w: 100, h: 62 }), a.box(460, 280, { label: "c3", color: "slate", w: 100, h: 62 })];
+  const links = [a.link(c[1], c[0]), a.link(c[2], c[1])];
+  const main = a.box(460, 180, { label: "main", color: "green", w: 120, h: 50, size: 22 });
+  const head = a.box(460, 105, { label: "HEAD", color: "orange", w: 120, h: 50, size: 22 });
+  const f1 = a.box(610, 400, { label: "c4", color: "blue", w: 100, h: 62 });
+  const f2 = a.box(760, 400, { label: "c5", color: "blue", w: 100, h: 62 });
+  const feat = a.box(760, 500, { label: "idli-special", color: "violet", w: 190, h: 50, size: 22 });
+  const m4 = a.box(610, 280, { label: "c6", color: "slate", w: 100, h: 62 });
+  a.say("A **branch** is a name that points at one commit. Making one copies nothing.");
+  a.show(c); a.show(links); a.show(main);
+  a.say("`HEAD` says where you are. It points at the current branch.");
+  a.show(head); a.show(a.link(head, main, { dashed: true }));
+  a.say("`git switch -c idli-special` adds a second label at the same commit.");
+  a.show(feat); a.move(feat, 460, 500); a.show(a.link(feat, c[2], { dashed: true }));
+  a.say("Committing moves **only the branch you are on**. The new commits hang off `c3`.");
+  a.move(feat, 760, 500); a.show([f1, f2]); a.show([a.link(f1, c[2]), a.link(f2, f1)]);
+  a.say("Meanwhile `main` can move too, so the two lines diverge and share everything up to `c3`.");
+  a.show(m4); a.show(a.link(m4, c[2])); a.move(main, 610, 180); a.move(head, 610, 105);
+  a.say("Switching branches rewrites your files to match the branch you moved to.");
+  a.pulse([main, feat]);
+  a.say("Branches are cheap: use one per piece of work, and delete it once merged.");
+  a.paint(feat, "slate");
+});

@@ -1,0 +1,133 @@
+@git/branching/branches
+title: Branches
+level: beginner
+minutes: 35
+summary: A branch is a movable label on a commit. Create, switch, list and delete branches, and understand HEAD and the detached state.
+goal: Explain what a branch is and what HEAD means
+goal: Create, switch between and delete branches
+goal: Recover work made in a detached HEAD
+kp: A branch is a 41-byte file holding one commit hash; creating one costs almost nothing.
+kp: HEAD says where you are. Committing moves the branch HEAD points to.
+kp: Work done in a detached HEAD belongs to no branch, so name it before you leave.
+qa: What is a Git branch? || A movable pointer to a commit. When you commit on a branch, the pointer moves to the new commit.
+qa: What is a detached HEAD? || HEAD pointing straight at a commit instead of a branch. New commits are not on any branch, so switch to a new branch to keep them.
+ref: Pro Git, Branches in a Nutshell | https://git-scm.com/book/en/v2/Git-Branching-Branches-in-a-Nutshell | git-scm.com
+ref: git-switch documentation | https://git-scm.com/docs/git-switch | git-scm.com
+e n0 db 0.0 1.0 main
+e n1 doc 4.0 2.6 feature branch
+e n2 note 8.0 1.0 HEAD
+e n3 db 12.0 2.6 merged back
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Pointer | setup | A branch is a label
++ n0
+A branch is a name pointing at a commit. Making one copies nothing.
+> Switch | technique | HEAD and the working folder
++ n1 n2
+f: l1
+`git switch` moves HEAD to another branch and updates your files to match.
+> Lifecycle | insight | Short lived, named, deleted
++ n3
+f: l2
+Branches are cheap, so use one per piece of work, and delete it once merged.
+
+@git/branching/merging-and-conflicts
+title: Merging and Conflicts
+level: beginner
+minutes: 40
+summary: Fast-forward and three-way merges, reading conflict markers, resolving a conflict, and when to stop and abort.
+goal: Predict whether a merge will fast-forward or create a merge commit
+goal: Resolve a conflict step by step
+goal: Abort a merge that went wrong
+kp: A fast-forward merge only moves a label. A three-way merge creates a commit with two parents.
+kp: A conflict means Git cannot choose between two edits of the same lines, so you do.
+kp: A merge in progress can always be abandoned with git merge --abort.
+qa: When does a merge create a merge commit? || When both branches have new commits. If the target has nothing new, Git simply moves the label (fast-forward), unless you ask for --no-ff.
+qa: How do you resolve a merge conflict? || Open the file, decide what the final text should be, remove the markers, git add the file, then git commit (or git merge --continue).
+ref: Pro Git, Basic Merging and Conflicts | https://git-scm.com/book/en/v2/Git-Branching-Basic-Branching-and-Merging | git-scm.com
+ref: git-merge documentation | https://git-scm.com/docs/git-merge | git-scm.com
+e n0 doc 0.0 1.0 feature branch
+e n1 tool 4.0 2.6 merge
+e n2 db 8.0 1.0 main
+e n3 user 12.0 2.6 you decide
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Combine | setup | Bring two lines of work together
++ n0
+A merge finds the commit where the branches split and combines the changes made since.
+> Conflict | technique | Two edits to the same lines
++ n1 n2
+f: l1
+Git marks both versions in the file. You edit the file to the final text and commit.
+> Control | insight | Small branches, early merges, abort when lost
++ n3
+f: l2
+Short branches conflict less, and `git merge --abort` returns you to before the merge.
+
+@git/branching/remotes
+title: Remotes: Clone, Fetch, Pull and Push
+level: beginner
+minutes: 40
+summary: A remote is another copy of the repository. Clone it, see what is new with fetch, update with pull, and share with push.
+goal: Explain origin, remote-tracking branches and upstreams
+goal: Tell fetch from pull, and know what push does
+goal: Read ahead and behind counts and fix a diverged branch
+kp: A remote is a full copy of the repository somewhere else; Git talks to it only when you ask.
+kp: origin/main is your last known copy of the remote's main. fetch updates it; nothing in your files changes.
+kp: pull is fetch plus a merge (or rebase); push sends your commits and is refused if it would lose someone else's.
+qa: What is the difference between git fetch and git pull? || Fetch downloads new commits and updates origin/<branch>, leaving your branch alone. Pull then merges or rebases them into your branch.
+qa: Why was my push rejected? || The remote has commits you do not have. Fetch, integrate them (merge or rebase), then push again.
+ref: Pro Git, Working with Remotes | https://git-scm.com/book/en/v2/Git-Basics-Working-with-Remotes | git-scm.com
+ref: git-fetch documentation | https://git-scm.com/docs/git-fetch | git-scm.com
+e n0 db 0.0 1.0 your repository
+e n1 server 6.0 2.6 origin
+e n2 user 12.0 1.0 teammate
+l l0 n0 n1
+l l1 n1 n2
+> Remote | setup | Another copy, with a nickname
++ n0
+`origin` is the usual name for the remote you cloned from.
+> Sync | technique | fetch, pull and push
++ n1
+f: l0
+Fetch looks, pull integrates, push shares. Each step is explicit.
+> Diverged | insight | Ahead and behind
++ n2
+f: l1
+When both sides have new commits, integrate before you push.
+
+@git/branching/pull-request-flow
+title: The Pull Request Flow
+level: beginner
+minutes: 35
+summary: Branch, push, open a pull request, review, update and merge: the everyday team workflow and the three ways to merge.
+goal: Run the branch, push, review, merge cycle
+goal: Keep a branch up to date with main
+goal: Choose between merge commit, squash and rebase merge
+kp: A pull request is a request to merge a pushed branch, plus a place to review and run checks.
+kp: Keep branches small and short lived, and bring main into them often.
+kp: Merge commit, squash and rebase merge each leave a different history; choose once per team.
+qa: What is a pull request? || A hosting platform feature, not a Git one: a proposal to merge one branch into another, with discussion, review and automated checks.
+qa: What does squash merge do? || Combines all of a branch's commits into one new commit on the target branch, with no merge commit and no link to the branch's commits.
+ref: GitHub Docs, About pull requests | https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/about-pull-requests | docs.github.com
+ref: Pro Git, Distributed Workflows | https://git-scm.com/book/en/v2/Distributed-Git-Distributed-Workflows | git-scm.com
+e n0 doc 0.0 1.0 feature branch
+e n1 server 4.0 2.6 pushed to origin
+e n2 user 8.0 1.0 review
+e n3 db 12.0 2.6 main
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Branch | setup | One branch per change
++ n0
+Start from an up to date main, make a branch, commit, and push it.
+> Review | technique | The pull request
++ n1 n2
+f: l1
+Open a pull request, let checks run, answer comments with more commits on the same branch.
+> Merge | insight | Three ways to land it
++ n3
+f: l2
+Merge commit, squash or rebase: they differ in how history looks afterwards.

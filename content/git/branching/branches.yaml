@@ -1,0 +1,157 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: db
+      x: 0.0
+      y: 1.0
+      label: main
+    n1:
+      kind: doc
+      x: 4.0
+      y: 2.6
+      label: feature branch
+    n2:
+      kind: note
+      x: 8.0
+      y: 1.0
+      label: HEAD
+    n3:
+      kind: db
+      x: 12.0
+      y: 2.6
+      label: merged back
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Branches
+level: beginner
+minutes: 35
+summary: A branch is a movable label on a commit. Create, switch, list and delete branches, and understand HEAD
+  and the detached state.
+key_points:
+- A branch is a 41-byte file holding one commit hash; creating one costs almost nothing.
+- HEAD says where you are. Committing moves the branch HEAD points to.
+- Work done in a detached HEAD belongs to no branch, so name it before you leave.
+interview:
+- q: What is a Git branch?
+  a: A movable pointer to a commit. When you commit on a branch, the pointer moves to the new commit.
+  level: advanced
+- q: What is a detached HEAD?
+  a: HEAD pointing straight at a commit instead of a branch. New commits are not on any branch, so switch to a new
+    branch to keep them.
+  level: advanced
+further_reading:
+- title: Pro Git, Branches in a Nutshell
+  url: https://git-scm.com/book/en/v2/Git-Branching-Branches-in-a-Nutshell
+  source: git-scm.com
+- title: git-switch documentation
+  url: https://git-scm.com/docs/git-switch
+  source: git-scm.com
+goals:
+- text: Explain what a branch is and what HEAD means
+  step: 1
+- text: Create, switch between and delete branches
+  step: 2
+- text: Recover work made in a detached HEAD
+  step: 2
+steps:
+- short: Pointer
+  chapter: setup
+  title: A branch is a label
+  body:
+  - A branch is a name pointing at a commit. Making one copies nothing.
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: main
+    links: {}
+    flows: []
+- short: Switch
+  chapter: technique
+  title: HEAD and the working folder
+  body:
+  - '`git switch` moves HEAD to another branch and updates your files to match.'
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: main
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: feature branch
+        state: new
+      n2:
+        kind: note
+        x: 8.0
+        y: 1.0
+        label: HEAD
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Lifecycle
+  chapter: insight
+  title: Short lived, named, deleted
+  body:
+  - Branches are cheap, so use one per piece of work, and delete it once merged.
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: main
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: feature branch
+      n2:
+        kind: note
+        x: 8.0
+        y: 1.0
+        label: HEAD
+      n3:
+        kind: db
+        x: 12.0
+        y: 2.6
+        label: merged back
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

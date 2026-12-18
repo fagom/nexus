@@ -1,0 +1,416 @@
+# Git branching.
+=== branches
+title: Branches
+level: beginner
+minutes: 35
+summary: A branch is a movable label on a commit. Create, switch, list and delete branches, and understand HEAD and the detached state.
+goal: Explain what a branch is and what HEAD means
+goal: Create, switch between and delete branches
+goal: Recover work made in a detached HEAD
+kp: A branch is a 41-byte file holding one commit hash; creating one costs almost nothing.
+kp: HEAD says where you are. Committing moves the branch HEAD points to.
+kp: Work done in a detached HEAD belongs to no branch, so name it before you leave.
+qa: What is a Git branch? || A movable pointer to a commit. When you commit on a branch, the pointer moves to the new commit.
+qa: What is a detached HEAD? || HEAD pointing straight at a commit instead of a branch. New commits are not on any branch, so switch to a new branch to keep them.
+ref: Pro Git, Branches in a Nutshell | https://git-scm.com/book/en/v2/Git-Branching-Branches-in-a-Nutshell | git-scm.com
+ref: git-switch documentation | https://git-scm.com/docs/git-switch | git-scm.com
+flow: db:main > doc:feature branch > note:HEAD > db:merged back
+> Pointer | setup | A branch is a label
+A branch is a name pointing at a commit. Making one copies nothing.
+> Switch | technique | HEAD and the working folder
+`git switch` moves HEAD to another branch and updates your files to match.
+> Lifecycle | insight | Short lived, named, deleted
+Branches are cheap, so use one per piece of work, and delete it once merged.
+--- md
+## What a branch is
+
+A branch is a name that points at one commit. `main` is just the branch Git creates first. When you commit while on a branch, Git creates the commit and moves that branch's pointer forward to it.
+
+## HEAD
+
+`HEAD` records where you are: usually the name of the current branch. `git switch <name>` points HEAD at another branch and rewrites your working folder to match that branch's snapshot. `git switch -c <name>` creates the branch first.
+
+## Detached HEAD
+
+Checking out a commit directly (`git switch --detach <hash>`) leaves HEAD pointing at a commit, with no branch. It is fine for looking around. If you commit there, give the work a branch with `git switch -c <name>` before moving away.
+--- lab
+# %% [lab] 30 | Branches are labels
+# %%
+import nexus_lab
+
+r = nexus_lab.repo()
+r.commit("add menu", {"menu.txt": "tea\n"})
+r.commit("add prices", {"prices.txt": "tea 20\n"})
+r.git("switch -c idli-special")
+r.commit("add idli", {"menu.txt": "tea\nidli\n"})
+r.graph()
+# %%
+r.git("switch main")
+r.commit("fix price", {"prices.txt": "tea 22\n"})
+print(r.graph())
+print(r.git("branch -vv"))
+# %%
+# The files change when you switch: idli is not on main.
+r.git("switch idli-special")
+print(r.read("menu.txt"))
+r.git("switch main")
+r.read("menu.txt")
+# %% [task] Start a feature
+# Write `start_feature(repo, name, message)`. Create a new branch called `name`, switch to it, and make one
+# commit with `message` on it. `main` must stay exactly where it was.
+# %% [starter]
+def start_feature(repo, name, message):
+    pass
+# %% [hint]
+# `git switch -c <name>` creates a branch and switches to it. `repo.commit(message)` makes a commit.
+# %% [solution]
+def start_feature(repo, name, message):
+    repo.git("switch", "-c", name)
+    repo.commit(message)
+# %% [check]
+import nexus_lab
+t = nexus_lab.repo()
+t.commit("one")
+t.commit("two")
+start_feature(t, "idli-special", "add idli")
+assert t.git("branch --show-current") == "idli-special", "You should be on the new branch"
+assert t.log()[:3] == ["add idli", "two", "one"], t.log()
+assert t.log("%s", "main") == ["two", "one"], "main must not have moved"
+# %% [task] Tidy up merged branches
+# Write `delete_merged(repo)`. You are on `main`. Delete every local branch whose commits are **already in
+# `main`**, except `main` itself. Branches with work that is not in `main` must be kept.
+# %% [starter]
+def delete_merged(repo):
+    pass
+# %% [hint]
+# `git branch --merged main` lists the branches fully merged into main. Use `git branch -d` to delete safely.
+# %% [solution]
+def delete_merged(repo):
+    for name in repo.git("branch", "--merged", "main", "--format=%(refname:short)").splitlines():
+        if name != "main":
+            repo.git("branch", "-d", name)
+# %% [check]
+import nexus_lab
+t = nexus_lab.repo()
+t.commit("one")
+t.git("branch done-1")
+t.commit("two")
+t.git("branch done-2")
+t.git("switch -c wip")
+t.commit("unfinished")
+t.git("switch main")
+delete_merged(t)
+assert sorted(t.branches()) == ["main", "wip"], f"Branches left: {t.branches()}"
+=== merging-and-conflicts
+title: Merging and Conflicts
+level: beginner
+minutes: 40
+summary: Fast-forward and three-way merges, reading conflict markers, resolving a conflict, and when to stop and abort.
+goal: Predict whether a merge will fast-forward or create a merge commit
+goal: Resolve a conflict step by step
+goal: Abort a merge that went wrong
+kp: A fast-forward merge only moves a label. A three-way merge creates a commit with two parents.
+kp: A conflict means Git cannot choose between two edits of the same lines, so you do.
+kp: A merge in progress can always be abandoned with git merge --abort.
+qa: When does a merge create a merge commit? || When both branches have new commits. If the target has nothing new, Git simply moves the label (fast-forward), unless you ask for --no-ff.
+qa: How do you resolve a merge conflict? || Open the file, decide what the final text should be, remove the markers, git add the file, then git commit (or git merge --continue).
+ref: Pro Git, Basic Merging and Conflicts | https://git-scm.com/book/en/v2/Git-Branching-Basic-Branching-and-Merging | git-scm.com
+ref: git-merge documentation | https://git-scm.com/docs/git-merge | git-scm.com
+flow: doc:feature branch > tool:merge > db:main > user:you decide
+> Combine | setup | Bring two lines of work together
+A merge finds the commit where the branches split and combines the changes made since.
+> Conflict | technique | Two edits to the same lines
+Git marks both versions in the file. You edit the file to the final text and commit.
+> Control | insight | Small branches, early merges, abort when lost
+Short branches conflict less, and `git merge --abort` returns you to before the merge.
+--- md
+## Two kinds of merge
+
+If `main` has no commits that the feature branch lacks, merging only **moves the label** forward: a **fast-forward**. If both have new commits, Git builds a **merge commit** with two parents, using the commit where they split (the **merge base**) to work out what each side changed.
+
+## Conflicts
+
+When both sides changed the same lines differently, Git stops and writes both versions into the file between `<<<<<<<`, `=======` and `>>>>>>>`. Edit the file to the text you want, remove the markers, `git add` it, then `git commit`.
+
+## Staying in control
+
+`git merge --abort` puts everything back as it was before the merge. Short-lived branches and frequent merges of `main` into your branch keep conflicts small.
+--- lab
+# %% [lab] 35 | Merge and resolve
+# %%
+import nexus_lab
+
+r = nexus_lab.repo()
+r.commit("start", {"menu.txt": "tea\ncoffee\n"})
+r.git("switch -c spicy")
+r.commit("add masala chai", {"menu.txt": "tea\nmasala chai\n"})
+r.git("switch main")
+r.commit("improve coffee", {"menu.txt": "tea\nfilter coffee\n"})
+r.git("merge spicy", check=False)
+# %%
+print(r.status())
+r.read("menu.txt")
+# %%
+r.git("merge --abort")
+print(r.status(), r.read("menu.txt"))
+# %% [task] Always make a merge commit
+# Write `merge_feature(repo, branch)`. You are on `main`, which has nothing new, so a plain merge would only
+# move the label. Merge `branch` anyway so that a **merge commit** records the merge, with the message
+# `Merge <branch>`.
+# %% [starter]
+def merge_feature(repo, branch):
+    pass
+# %% [hint]
+# `--no-ff` forces a merge commit. `-m` sets its message.
+# %% [solution]
+def merge_feature(repo, branch):
+    repo.git("merge", "--no-ff", "-m", f"Merge {branch}", branch)
+# %% [check]
+import nexus_lab
+t = nexus_lab.repo()
+t.commit("start")
+t.git("switch -c idli")
+t.commit("add idli")
+t.git("switch main")
+merge_feature(t, "idli")
+assert t.log()[0] == "Merge idli", f"Message was {t.log()[0]!r}"
+assert len(t.git("rev-list --parents -n1 HEAD").split()) == 3, "A merge commit has two parents"
+# %% [task] Resolve a conflict
+# Write `resolve_conflict(repo)`. A merge of `spicy` into `main` has stopped on a conflict in `menu.txt`.
+# Make the final file keep **both** new lines (`masala chai` and `filter coffee`), remove the markers, and
+# finish the merge so that it is committed.
+# %% [starter]
+def resolve_conflict(repo):
+    pass
+# %% [hint]
+# Write the final text to `menu.txt`, `git add menu.txt`, then `git commit --no-edit` to finish the merge.
+# %% [solution]
+def resolve_conflict(repo):
+    repo.write("menu.txt", "tea\nmasala chai\nfilter coffee\n")
+    repo.git("add", "menu.txt")
+    repo.git("commit", "--no-edit")
+# %% [check]
+import nexus_lab
+t = nexus_lab.repo()
+t.commit("start", {"menu.txt": "tea\ncoffee\n"})
+t.git("switch -c spicy")
+t.commit("spicy", {"menu.txt": "tea\nmasala chai\n"})
+t.git("switch main")
+t.commit("sweet", {"menu.txt": "tea\nfilter coffee\n"})
+t.git("merge spicy", check=False)
+assert any(s.startswith("UU") for s in t.status()), "The setup should leave a conflict"
+resolve_conflict(t)
+text = t.read("menu.txt")
+assert "<<<<<<<" not in text and ">>>>>>>" not in text and "=======" not in text, "Remove the conflict markers"
+assert "masala chai" in text and "filter coffee" in text, f"Keep both lines, got {text!r}"
+assert t.status() == [], f"The merge should be finished, status is {t.status()}"
+assert len(t.git("rev-list --parents -n1 HEAD").split()) == 3, "The merge should be committed"
+=== remotes
+title: Remotes: Clone, Fetch, Pull and Push
+level: beginner
+minutes: 40
+summary: A remote is another copy of the repository. Clone it, see what is new with fetch, update with pull, and share with push.
+goal: Explain origin, remote-tracking branches and upstreams
+goal: Tell fetch from pull, and know what push does
+goal: Read ahead and behind counts and fix a diverged branch
+kp: A remote is a full copy of the repository somewhere else; Git talks to it only when you ask.
+kp: origin/main is your last known copy of the remote's main. fetch updates it; nothing in your files changes.
+kp: pull is fetch plus a merge (or rebase); push sends your commits and is refused if it would lose someone else's.
+qa: What is the difference between git fetch and git pull? || Fetch downloads new commits and updates origin/<branch>, leaving your branch alone. Pull then merges or rebases them into your branch.
+qa: Why was my push rejected? || The remote has commits you do not have. Fetch, integrate them (merge or rebase), then push again.
+ref: Pro Git, Working with Remotes | https://git-scm.com/book/en/v2/Git-Basics-Working-with-Remotes | git-scm.com
+ref: git-fetch documentation | https://git-scm.com/docs/git-fetch | git-scm.com
+flow: db:your repository > server:origin > user:teammate
+> Remote | setup | Another copy, with a nickname
+`origin` is the usual name for the remote you cloned from.
+> Sync | technique | fetch, pull and push
+Fetch looks, pull integrates, push shares. Each step is explicit.
+> Diverged | insight | Ahead and behind
+When both sides have new commits, integrate before you push.
+--- md
+## Remotes
+
+A **remote** is a named URL of another copy of the repository. `git clone <url>` copies it and names it `origin`. Everything works offline; Git touches the network only for `clone`, `fetch`, `pull` and `push`.
+
+## Tracking branches
+
+`origin/main` is a **remote-tracking branch**: Git's memory of where `main` was on the remote the last time you looked. `git fetch` updates it. Your own `main` can be **ahead** (commits not pushed), **behind** (commits you have not pulled) or both.
+
+## Integrating
+
+`git pull` is `git fetch` followed by merging (or rebasing, with `--rebase`) `origin/main` into your branch. `git pull --ff-only` refuses to create a merge commit, which is a safe default.
+--- lab
+# %% [lab] 35 | Share with a remote
+# %%
+import nexus_lab
+
+origin = nexus_lab.repo(bare=True, name="origin.git")
+r = nexus_lab.repo()
+r.commit("add menu")
+r.git(f"remote add origin {origin.path}")
+r.git("push -u origin main")
+r.git("branch -vv")
+# %%
+bob = origin.clone("bob")
+bob.commit("bob adds vada")
+bob.git("push origin main")
+r.git("fetch")
+print(r.git("status -sb"))
+r.git("log --oneline origin/main")
+# %%
+r.commit("my own work")
+print(r.git("status -sb"))
+r.git("push origin main", check=False)
+# %% [task] Publish a branch
+# Write `publish(repo, url)`. Add a remote called `origin` that points at `url`, push the current branch to it,
+# and set it up so that this branch **tracks** `origin/<branch>`.
+# %% [starter]
+def publish(repo, url):
+    pass
+# %% [hint]
+# `git remote add origin <url>`, then `git push -u origin <branch>`. The `-u` sets the upstream.
+# %% [solution]
+def publish(repo, url):
+    repo.git("remote", "add", "origin", url)
+    repo.git("push", "-u", "origin", "main")
+# %% [check]
+import nexus_lab
+o = nexus_lab.repo(bare=True, name="origin.git")
+t = nexus_lab.repo()
+t.commit("one")
+t.commit("two")
+publish(t, o.path)
+assert o.log("%s", "main") == ["two", "one"], f"The remote has {o.log('%s', 'main')}"
+assert t.git("rev-parse --abbrev-ref @{u}") == "origin/main", "The branch should track origin/main"
+# %% [task] Catch up without a merge commit
+# Write `catch_up(repo)`. A teammate has pushed new commits to `origin/main`, and you have no new commits of
+# your own. Bring your `main` up to date, **without** creating a merge commit.
+# %% [starter]
+def catch_up(repo):
+    pass
+# %% [hint]
+# `git pull --ff-only` fetches and moves your branch forward, and refuses if it would need a merge commit.
+# %% [solution]
+def catch_up(repo):
+    repo.git("pull", "--ff-only")
+# %% [check]
+import nexus_lab
+o = nexus_lab.repo(bare=True, name="origin.git")
+t = nexus_lab.repo()
+t.commit("one")
+t.git(f"remote add origin {o.path}")
+t.git("push -u origin main")
+bob = o.clone("bob")
+bob.commit("bob one")
+bob.commit("bob two")
+bob.git("push origin main")
+catch_up(t)
+assert t.log() == ["bob two", "bob one", "one"], t.log()
+assert len(t.git("rev-list --parents -n1 HEAD").split()) == 2, "There must be no merge commit"
+=== pull-request-flow
+title: The Pull Request Flow
+level: beginner
+minutes: 35
+summary: Branch, push, open a pull request, review, update and merge: the everyday team workflow and the three ways to merge.
+goal: Run the branch, push, review, merge cycle
+goal: Keep a branch up to date with main
+goal: Choose between merge commit, squash and rebase merge
+kp: A pull request is a request to merge a pushed branch, plus a place to review and run checks.
+kp: Keep branches small and short lived, and bring main into them often.
+kp: Merge commit, squash and rebase merge each leave a different history; choose once per team.
+qa: What is a pull request? || A hosting platform feature, not a Git one: a proposal to merge one branch into another, with discussion, review and automated checks.
+qa: What does squash merge do? || Combines all of a branch's commits into one new commit on the target branch, with no merge commit and no link to the branch's commits.
+ref: GitHub Docs, About pull requests | https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/about-pull-requests | docs.github.com
+ref: Pro Git, Distributed Workflows | https://git-scm.com/book/en/v2/Distributed-Git-Distributed-Workflows | git-scm.com
+flow: doc:feature branch > server:pushed to origin > user:review > db:main
+> Branch | setup | One branch per change
+Start from an up to date main, make a branch, commit, and push it.
+> Review | technique | The pull request
+Open a pull request, let checks run, answer comments with more commits on the same branch.
+> Merge | insight | Three ways to land it
+Merge commit, squash or rebase: they differ in how history looks afterwards.
+--- md
+## The cycle
+
+Update `main`, branch from it, commit, `git push -u origin <branch>`, open a pull request. Reviewers comment, you push more commits to the same branch, checks run, and when it is approved the branch is merged and deleted.
+
+## Keeping up
+
+If `main` moves on while you work, bring it in: `git fetch` then `git merge origin/main` (or rebase). Small branches that merge within a day or two rarely conflict.
+
+## Landing it
+
+A **merge commit** preserves every commit and the branch shape. **Squash** turns the branch into one commit on `main`: tidy, but it loses the individual commits. **Rebase and merge** replays the commits onto `main` linearly.
+--- lab
+# %% [lab] 35 | Branch, push, update, merge
+# %%
+import nexus_lab
+
+origin = nexus_lab.repo(bare=True, name="origin.git")
+r = nexus_lab.repo()
+r.commit("add menu")
+r.git(f"remote add origin {origin.path}")
+r.git("push -u origin main")
+r.git("switch -c add-idli")
+r.commit("add idli")
+r.git("push -u origin add-idli")
+origin.git("branch")
+# %%
+# Meanwhile main moves on, because a teammate merged something.
+bob = origin.clone("bob")
+bob.commit("bob fixes prices")
+bob.git("push origin main")
+r.git("fetch")
+print(r.git("log --oneline --graph --all"))
+# %% [task] Open a feature branch
+# Write `open_branch(repo, name, message)`. Create the branch `name` from the current commit, make one commit
+# with `message`, and push it to `origin`, tracking it. This is what you do before opening a pull request.
+# %% [starter]
+def open_branch(repo, name, message):
+    pass
+# %% [hint]
+# `git switch -c`, `repo.commit(message)`, then `git push -u origin <name>`.
+# %% [solution]
+def open_branch(repo, name, message):
+    repo.git("switch", "-c", name)
+    repo.commit(message)
+    repo.git("push", "-u", "origin", name)
+# %% [check]
+import nexus_lab
+o = nexus_lab.repo(bare=True, name="origin.git")
+t = nexus_lab.repo()
+t.commit("one")
+t.git(f"remote add origin {o.path}")
+t.git("push -u origin main")
+open_branch(t, "add-idli", "add idli")
+assert o.log("%s", "add-idli") == ["add idli", "one"], f"origin has {o.log('%s', 'add-idli')}"
+assert o.log("%s", "main") == ["one"], "main on origin must not change"
+assert t.git("rev-parse --abbrev-ref @{u}") == "origin/add-idli"
+# %% [task] Bring main into your branch
+# Write `update_branch(repo)`. You are on a feature branch, and `origin/main` has new commits. Fetch them and
+# **merge** `origin/main` into your branch, so the branch contains the new work.
+# %% [starter]
+def update_branch(repo):
+    pass
+# %% [hint]
+# `git fetch origin`, then `git merge origin/main`. A merge editor is not needed: the helper sets one that accepts the message.
+# %% [solution]
+def update_branch(repo):
+    repo.git("fetch", "origin")
+    repo.git("merge", "origin/main")
+# %% [check]
+import nexus_lab
+o = nexus_lab.repo(bare=True, name="origin.git")
+t = nexus_lab.repo()
+t.commit("one")
+t.git(f"remote add origin {o.path}")
+t.git("push -u origin main")
+t.git("switch -c feature")
+t.commit("feature work", {"feature.txt": "f"})
+bob = o.clone("bob")
+bob.commit("main moved on", {"bob.txt": "b"})
+bob.git("push origin main")
+update_branch(t)
+assert "main moved on" in t.log(), t.log()
+assert "feature work" in t.log()
+assert len(t.git("rev-list --parents -n1 HEAD").split()) == 3, "The branch should have a merge commit"

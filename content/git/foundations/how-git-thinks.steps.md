@@ -78,6 +78,8 @@ Untracked files:
 	todo.txt
 ```
 
+(Your terminal will also print grey hint lines such as `(use "git add <file>..." to update what will be committed)`. They are left out here to keep the structure clear, but they are worth reading.)
+
 Read it as three sections:
 
 - **Changes to be committed** is the staging area. `menu.txt` is staged, so it would go into the next commit.

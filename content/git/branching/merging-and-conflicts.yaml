@@ -1,0 +1,158 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: doc
+      x: 0.0
+      y: 1.0
+      label: feature branch
+    n1:
+      kind: tool
+      x: 4.0
+      y: 2.6
+      label: merge
+    n2:
+      kind: db
+      x: 8.0
+      y: 1.0
+      label: main
+    n3:
+      kind: user
+      x: 12.0
+      y: 2.6
+      label: you decide
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Merging and Conflicts
+level: beginner
+minutes: 40
+summary: Fast-forward and three-way merges, reading conflict markers, resolving a conflict, and when to stop and
+  abort.
+key_points:
+- A fast-forward merge only moves a label. A three-way merge creates a commit with two parents.
+- A conflict means Git cannot choose between two edits of the same lines, so you do.
+- A merge in progress can always be abandoned with git merge --abort.
+interview:
+- q: When does a merge create a merge commit?
+  a: When both branches have new commits. If the target has nothing new, Git simply moves the label (fast-forward),
+    unless you ask for --no-ff.
+  level: advanced
+- q: How do you resolve a merge conflict?
+  a: Open the file, decide what the final text should be, remove the markers, git add the file, then git commit
+    (or git merge --continue).
+  level: advanced
+further_reading:
+- title: Pro Git, Basic Merging and Conflicts
+  url: https://git-scm.com/book/en/v2/Git-Branching-Basic-Branching-and-Merging
+  source: git-scm.com
+- title: git-merge documentation
+  url: https://git-scm.com/docs/git-merge
+  source: git-scm.com
+goals:
+- text: Predict whether a merge will fast-forward or create a merge commit
+  step: 1
+- text: Resolve a conflict step by step
+  step: 2
+- text: Abort a merge that went wrong
+  step: 2
+steps:
+- short: Combine
+  chapter: setup
+  title: Bring two lines of work together
+  body:
+  - A merge finds the commit where the branches split and combines the changes made since.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: feature branch
+    links: {}
+    flows: []
+- short: Conflict
+  chapter: technique
+  title: Two edits to the same lines
+  body:
+  - Git marks both versions in the file. You edit the file to the final text and commit.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: feature branch
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: merge
+        state: new
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: main
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Control
+  chapter: insight
+  title: Small branches, early merges, abort when lost
+  body:
+  - Short branches conflict less, and `git merge --abort` returns you to before the merge.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: feature branch
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: merge
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: main
+      n3:
+        kind: user
+        x: 12.0
+        y: 2.6
+        label: you decide
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

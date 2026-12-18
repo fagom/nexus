@@ -444,3 +444,11 @@
       level: beginner
       summary: How Git thinks, the daily loop, undoing mistakes safely, and ignoring files.
       lessons: [how-git-thinks, first-commits, undoing-changes, gitignore-and-config]
+
+    - slug: branching
+      num: "02"
+      title: Branching and Collaboration
+      color: blue
+      level: beginner
+      summary: Branches, merging and conflicts, remotes, and the pull request flow teams use every day.
+      lessons: [branches, merging-and-conflicts, remotes, pull-request-flow]

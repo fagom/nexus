@@ -1,0 +1,132 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: db
+      x: 0.0
+      y: 1.0
+      label: your repository
+    n1:
+      kind: server
+      x: 6.0
+      y: 2.6
+      label: origin
+    n2:
+      kind: user
+      x: 12.0
+      y: 1.0
+      label: teammate
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+  flows: []
+title: 'Remotes: Clone, Fetch, Pull and Push'
+level: beginner
+minutes: 40
+summary: A remote is another copy of the repository. Clone it, see what is new with fetch, update with pull, and
+  share with push.
+key_points:
+- A remote is a full copy of the repository somewhere else; Git talks to it only when you ask.
+- origin/main is your last known copy of the remote's main. fetch updates it; nothing in your files changes.
+- pull is fetch plus a merge (or rebase); push sends your commits and is refused if it would lose someone else's.
+interview:
+- q: What is the difference between git fetch and git pull?
+  a: Fetch downloads new commits and updates origin/<branch>, leaving your branch alone. Pull then merges or rebases
+    them into your branch.
+  level: advanced
+- q: Why was my push rejected?
+  a: The remote has commits you do not have. Fetch, integrate them (merge or rebase), then push again.
+  level: advanced
+further_reading:
+- title: Pro Git, Working with Remotes
+  url: https://git-scm.com/book/en/v2/Git-Basics-Working-with-Remotes
+  source: git-scm.com
+- title: git-fetch documentation
+  url: https://git-scm.com/docs/git-fetch
+  source: git-scm.com
+goals:
+- text: Explain origin, remote-tracking branches and upstreams
+  step: 1
+- text: Tell fetch from pull, and know what push does
+  step: 2
+- text: Read ahead and behind counts and fix a diverged branch
+  step: 2
+steps:
+- short: Remote
+  chapter: setup
+  title: Another copy, with a nickname
+  body:
+  - '`origin` is the usual name for the remote you cloned from.'
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: your repository
+    links: {}
+    flows: []
+- short: Sync
+  chapter: technique
+  title: fetch, pull and push
+  body:
+  - Fetch looks, pull integrates, push shares. Each step is explicit.
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: your repository
+      n1:
+        kind: server
+        x: 6.0
+        y: 2.6
+        label: origin
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+    flows:
+    - route:
+      - l0
+      kind: req
+- short: Diverged
+  chapter: insight
+  title: Ahead and behind
+  body:
+  - When both sides have new commits, integrate before you push.
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: your repository
+      n1:
+        kind: server
+        x: 6.0
+        y: 2.6
+        label: origin
+      n2:
+        kind: user
+        x: 12.0
+        y: 1.0
+        label: teammate
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req

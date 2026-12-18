@@ -1,0 +1,158 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: doc
+      x: 0.0
+      y: 1.0
+      label: feature branch
+    n1:
+      kind: server
+      x: 4.0
+      y: 2.6
+      label: pushed to origin
+    n2:
+      kind: user
+      x: 8.0
+      y: 1.0
+      label: review
+    n3:
+      kind: db
+      x: 12.0
+      y: 2.6
+      label: main
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: The Pull Request Flow
+level: beginner
+minutes: 35
+summary: 'Branch, push, open a pull request, review, update and merge: the everyday team workflow and the three
+  ways to merge.'
+key_points:
+- A pull request is a request to merge a pushed branch, plus a place to review and run checks.
+- Keep branches small and short lived, and bring main into them often.
+- Merge commit, squash and rebase merge each leave a different history; choose once per team.
+interview:
+- q: What is a pull request?
+  a: 'A hosting platform feature, not a Git one: a proposal to merge one branch into another, with discussion, review
+    and automated checks.'
+  level: advanced
+- q: What does squash merge do?
+  a: Combines all of a branch's commits into one new commit on the target branch, with no merge commit and no link
+    to the branch's commits.
+  level: advanced
+further_reading:
+- title: GitHub Docs, About pull requests
+  url: https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/about-pull-requests
+  source: docs.github.com
+- title: Pro Git, Distributed Workflows
+  url: https://git-scm.com/book/en/v2/Distributed-Git-Distributed-Workflows
+  source: git-scm.com
+goals:
+- text: Run the branch, push, review, merge cycle
+  step: 1
+- text: Keep a branch up to date with main
+  step: 2
+- text: Choose between merge commit, squash and rebase merge
+  step: 2
+steps:
+- short: Branch
+  chapter: setup
+  title: One branch per change
+  body:
+  - Start from an up to date main, make a branch, commit, and push it.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: feature branch
+    links: {}
+    flows: []
+- short: Review
+  chapter: technique
+  title: The pull request
+  body:
+  - Open a pull request, let checks run, answer comments with more commits on the same branch.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: feature branch
+      n1:
+        kind: server
+        x: 4.0
+        y: 2.6
+        label: pushed to origin
+        state: new
+      n2:
+        kind: user
+        x: 8.0
+        y: 1.0
+        label: review
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Merge
+  chapter: insight
+  title: Three ways to land it
+  body:
+  - 'Merge commit, squash or rebase: they differ in how history looks afterwards.'
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: feature branch
+      n1:
+        kind: server
+        x: 4.0
+        y: 2.6
+        label: pushed to origin
+      n2:
+        kind: user
+        x: 8.0
+        y: 1.0
+        label: review
+      n3:
+        kind: db
+        x: 12.0
+        y: 2.6
+        label: main
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req
