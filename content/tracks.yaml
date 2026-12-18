@@ -460,3 +460,11 @@
       level: intermediate
       summary: Amend, interactive rebase, rebase versus merge, cherry-pick and stash, and the rules for doing it safely.
       lessons: [amend-and-interactive-rebase, rebase-vs-merge, cherry-pick-and-stash]
+
+    - slug: under-the-hood
+      num: "04"
+      title: Under the Hood
+      color: violet
+      level: intermediate
+      summary: Objects and references, the reflog and recovery, and finding the commit that broke something.
+      lessons: [objects-and-refs, reflog-and-recovery, bisect-and-blame]

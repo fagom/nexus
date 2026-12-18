@@ -1,0 +1,315 @@
+# Git under the hood.
+=== objects-and-refs
+title: Objects and References
+level: intermediate
+minutes: 40
+summary: Git is a content-addressed store of four object types plus small named pointers. Read blobs, trees, commits and tags, and build a commit by hand.
+goal: Name the four object types and what each stores
+goal: Compute an object's hash and read objects with cat-file
+goal: Explain branches, tags and HEAD as references
+kp: Git stores four kinds of object: blob (file content), tree (folder), commit and tag. Each is named by the hash of its content.
+kp: A branch, a tag and HEAD are references: tiny files that name an object.
+kp: Because objects never change, identical content is stored once, and history is a graph of hashes.
+qa: What is in a Git commit object? || A pointer to one tree (the snapshot), zero or more parent commits, author and committer with times, and the message.
+qa: What is the difference between a lightweight and an annotated tag? || A lightweight tag is just a reference to a commit. An annotated tag is its own object with a tagger, date and message, and can be signed.
+ref: Pro Git, Git Internals: Git Objects | https://git-scm.com/book/en/v2/Git-Internals-Git-Objects | git-scm.com
+ref: Pro Git, Git Internals: Git References | https://git-scm.com/book/en/v2/Git-Internals-Git-References | git-scm.com
+flow: doc:blob > doc:tree > db:commit > note:reference
+> Objects | setup | Four kinds, each named by its hash
+A blob is file content, a tree is a folder, a commit points at a tree and its parents.
+> Hashing | technique | The name is computed from the content
+The same bytes always give the same hash, so identical content is stored once.
+> References | insight | Names for hashes
+Branches, tags and HEAD are small files that point at an object.
+--- md
+## The object store
+
+`.git/objects` holds every object under its hash. A **blob** is the bytes of one file, with no name. A **tree** lists names, modes and the hashes of blobs and subtrees. A **commit** names one tree, its parents, the author and committer and a message. An **annotated tag** names another object and adds a tagger and message.
+
+## Hashing
+
+The hash of a blob is SHA-1 of `blob <size>` then a zero byte then the content. Trees and commits are hashed the same way with their own headers. Same content, same hash, anywhere.
+
+## References
+
+`refs/heads/<name>` is a branch, `refs/tags/<name>` a tag, `refs/remotes/<remote>/<name>` a remote-tracking branch. `HEAD` normally holds the name of the current branch. Each is just a file containing a hash or a name.
+--- lab
+# %% [lab] 40 | Look inside
+# %%
+import nexus_lab
+
+r = nexus_lab.repo()
+r.commit("add menu", {"menu.txt": "tea\n"})
+r.commit("add dosa", {"menu.txt": "tea\ndosa\n"})
+print(r.git("cat-file -t HEAD"), r.git("cat-file -t HEAD^{tree}"), r.git("cat-file -t HEAD:menu.txt"))
+r.git("cat-file -p HEAD")
+# %%
+r.git("cat-file -p HEAD^{tree}")
+# %%
+print(open(r.path + "/.git/HEAD").read())
+print(open(r.path + "/.git/refs/heads/main").read())
+r.git("tag v1")
+r.git("tag -a v2 -m 'release two'")
+print(r.git("cat-file -t v1"), r.git("cat-file -t v2"))
+# %% [task] Hash a file yourself
+# Write `blob_hash(text)`: return the 40-character hash that Git gives to a file containing `text`, without running
+# Git. The hash is SHA-1 over the header `blob <number of bytes>`, a zero byte, then the bytes of the text.
+# %% [starter]
+def blob_hash(text):
+    return ""
+# %% [hint]
+# Encode the text as UTF-8 bytes first. `hashlib.sha1(header + body).hexdigest()` gives the hash.
+# %% [solution]
+import hashlib
+
+def blob_hash(text):
+    body = text.encode()
+    return hashlib.sha1(b"blob %d\0" % len(body) + body).hexdigest()
+# %% [check]
+import nexus_lab
+t = nexus_lab.repo()
+for text in ["tea\n", "", "dosa and idli\n", "café\n"]:
+    expected = t.git("hash-object --stdin", input=text)
+    assert blob_hash(text) == expected, f"For {text!r} Git says {expected} but you returned {blob_hash(text)}"
+# %% [task] Read a commit
+# Write `describe_commit(repo, rev)`. Return a dictionary with the keys `tree` (the commit's tree hash),
+# `parents` (a list of parent hashes, empty for the first commit) and `message` (the message text, stripped).
+# Use `git cat-file -p`.
+# %% [starter]
+def describe_commit(repo, rev):
+    return {}
+# %% [hint]
+# The raw commit lists `tree <hash>`, then one `parent <hash>` line per parent, then author, committer,
+# a blank line and the message.
+# %% [solution]
+def describe_commit(repo, rev):
+    raw = repo.git("cat-file", "-p", rev)
+    header, _, message = raw.partition("\n\n")
+    tree, parents = "", []
+    for line in header.splitlines():
+        key, _, value = line.partition(" ")
+        if key == "tree":
+            tree = value
+        elif key == "parent":
+            parents.append(value)
+    return {"tree": tree, "parents": parents, "message": message.strip()}
+# %% [check]
+import nexus_lab
+t = nexus_lab.repo()
+t.commit("first")
+first = t.git("rev-parse HEAD")
+t.commit("second")
+t.git("switch -c side")
+t.commit("side work", {"s.txt": "1"})
+t.git("switch main")
+t.git("merge --no-ff -m 'Merge side' side")
+got = describe_commit(t, first)
+assert got == {"tree": t.git(f"rev-parse {first}^{{tree}}"), "parents": [], "message": "first"}, got
+got = describe_commit(t, "HEAD")
+assert got["message"] == "Merge side" and len(got["parents"]) == 2, got
+assert got["parents"] == t.git("rev-list --parents -n1 HEAD").split()[1:], got["parents"]
+=== reflog-and-recovery
+title: The Reflog and Recovery
+level: intermediate
+minutes: 35
+summary: The reflog records everywhere HEAD and each branch has been. Use it to undo a reset, rescue a deleted branch and find a lost commit.
+goal: Read the reflog and use its HEAD@{n} names
+goal: Undo a hard reset and recover a deleted branch
+goal: Know how long lost work stays recoverable
+kp: The reflog is a local diary of where HEAD and each branch pointed, so almost nothing committed is truly lost.
+kp: HEAD@{1} means where HEAD was one move ago; main@{yesterday} where main was yesterday.
+kp: The reflog is local and expires, so it is a safety net and not a backup.
+qa: I ran git reset --hard and lost commits. Can I get them back? || Yes if they were committed. Find the old position in git reflog and reset or branch back to it. Uncommitted edits are not recoverable.
+qa: Does the reflog travel with a clone? || No. It is local to each repository, so a fresh clone has no reflog of your earlier work.
+ref: git-reflog documentation | https://git-scm.com/docs/git-reflog | git-scm.com
+ref: Pro Git, Maintenance and Data Recovery | https://git-scm.com/book/en/v2/Git-Internals-Maintenance-and-Data-Recovery | git-scm.com
+flow: db:commits > note:reflog > tool:reset or branch > db:recovered
+> Diary | setup | Every move of HEAD is written down
+`git reflog` lists where HEAD has been, newest first, with the command that moved it.
+> Recover | technique | Go back to a position
+`git reset --hard HEAD@{1}` or `git branch rescued <hash>` brings a state back.
+> Limits | tradeoff | Local and temporary
+Entries expire, and uncommitted work was never recorded at all.
+--- md
+## What it records
+
+Each time HEAD or a branch moves (commit, checkout, merge, rebase, reset, amend) Git appends a line to the reflog. `git reflog` shows HEAD's, newest first, as `<hash> HEAD@{n}: <what happened>`. Each branch has its own as well: `git reflog show main`.
+
+## Recovering
+
+To undo a bad reset, find the entry before it and run `git reset --hard HEAD@{n}`. To rescue a deleted branch, find the last commit it pointed at and `git branch <name> <hash>`. `git fsck --lost-found` lists unreachable commits when the reflog is not enough.
+
+## Limits
+
+Entries expire (90 days if reachable, 30 if not, by default) and the reflog is local. Uncommitted edits are not in it.
+--- lab
+# %% [lab] 35 | The undo that remembers
+# %%
+import nexus_lab
+
+r = nexus_lab.repo()
+for message in ["one", "two", "three"]:
+    r.commit(message)
+r.git("switch -c feature")
+r.commit("feature work")
+r.git("switch main")
+r.git("branch -D feature")
+r.git("reflog")
+# %%
+r.git("reset --hard HEAD~2")
+print(r.log())
+r.git("reflog -3")
+# %% [task] Undo a hard reset
+# Write `undo_reset(repo)`. A `git reset --hard HEAD~2` has just thrown away two commits. Put the branch back where
+# it was before the reset, with the files restored.
+# %% [starter]
+def undo_reset(repo):
+    pass
+# %% [hint]
+# `HEAD@{1}` is where HEAD was before its latest move. `git reset --hard HEAD@{1}` goes back there.
+# %% [solution]
+def undo_reset(repo):
+    repo.git("reset", "--hard", "HEAD@{1}")
+# %% [check]
+import nexus_lab
+t = nexus_lab.repo()
+for m in ["one", "two", "three"]:
+    t.commit(m, {f"{m}.txt": m})
+t.git("reset --hard HEAD~2")
+assert t.log() == ["one"]
+undo_reset(t)
+assert t.log() == ["three", "two", "one"], t.log()
+assert sorted(t.files()) == ["one.txt", "three.txt", "two.txt"], t.files()
+assert t.status() == []
+# %% [task] Rescue a deleted branch
+# Write `rescue_branch(repo, name)`. The branch `name` was deleted with `git branch -D`, and you are on `main`.
+# Recreate it at the last commit it pointed to.
+# %% [starter]
+def rescue_branch(repo, name):
+    pass
+# %% [hint]
+# `git reflog` has an entry "checkout: moving from <name> to ..." and the entry just before it shows the tip.
+# Parse `git log -g --format=%H%x09%gs`, or search the reflog for the commit message.
+# %% [solution]
+def rescue_branch(repo, name):
+    lines = [l.split("\t", 1) for l in repo.git("log", "-g", "--format=%H%x09%gs").splitlines()]
+    for i, (_, subject) in enumerate(lines):
+        if subject.startswith(f"checkout: moving from {name} to"):
+            repo.git("branch", name, lines[i + 1][0])
+            return
+    raise ValueError(f"no trace of {name}")
+# %% [check]
+import nexus_lab
+t = nexus_lab.repo()
+t.commit("one")
+t.git("switch -c feature")
+t.commit("feature 1", {"f1.txt": "1"})
+t.commit("feature 2", {"f2.txt": "1"})
+tip = t.git("rev-parse HEAD")
+t.git("switch main")
+t.commit("main two")
+t.git("branch -D feature")
+assert "feature" not in t.branches()
+rescue_branch(t, "feature")
+assert t.git("rev-parse feature") == tip, "The branch should point at the commit it had"
+assert t.log("%s", "feature") == ["feature 2", "feature 1", "one"]
+=== bisect-and-blame
+title: Bisect and Blame
+level: intermediate
+minutes: 35
+summary: Find the commit that broke something with a binary search over history, and find who last changed a line and why.
+goal: Run git bisect by hand and automatically
+goal: Use blame, log -S and log -L to trace a line
+goal: Read the answer as context, not as an accusation
+kp: Bisect binary-searches history: with 100 commits it needs about 7 tests to find the first bad one.
+kp: git bisect run automates the search with a command that exits 0 for good and non-zero for bad.
+kp: blame says which commit last touched a line; log -S and log -L follow how it got there.
+qa: How does git bisect work? || You mark one bad and one good commit. Git checks out the middle, you test it and mark it good or bad, and it halves the range until one commit is left.
+qa: What does git blame show? || For each line, the commit, author and date of the last change. To find where it came from, follow the history of the line with log -L or log -S.
+ref: git-bisect documentation | https://git-scm.com/docs/git-bisect | git-scm.com
+ref: git-blame documentation | https://git-scm.com/docs/git-blame | git-scm.com
+flow: db:good commit > tool:bisect > db:bad commit > user:first bad commit
+> Search | setup | Halve the range
+Mark a good and a bad commit, then test the middle one each time.
+> Automate | technique | bisect run
+A script that exits 0 or non-zero lets Git do the whole search.
+> Trace | insight | Blame, then follow
+`git blame` finds the last change; `git log -S` finds when text appeared.
+--- md
+## Bisect
+
+`git bisect start`, `git bisect bad` (the current commit, broken), `git bisect good <old commit>` (known working). Git checks out the middle commit. Test, then `git bisect good` or `git bisect bad`; repeat. After about log2(N) steps it names the first bad commit. `git bisect reset` returns you to where you began.
+
+## Automating it
+
+`git bisect run <command>` runs the command at each step: exit code 0 means good, 1 to 127 (except 125) bad, 125 means skip this commit. Each commit should build and be testable, which small, working commits make true.
+
+## Tracing a line
+
+`git blame <file>` annotates each line with its last commit. `git log -S"text"` lists commits that changed the number of occurrences of `text`. `git log -L 10,20:file` shows the history of those lines.
+--- lab
+# %% [lab] 35 | Find the commit that broke it
+# %%
+import nexus_lab
+
+r = nexus_lab.repo()
+for i in range(1, 9):
+    r.commit(f"change {i}", {"calc.py": f"def f(): return {i if i < 6 else -i}\n"})
+print(r.read("calc.py"))
+# %%
+r.git("bisect start")
+r.git("bisect bad HEAD")
+r.git("bisect good HEAD~7")
+print(r.git("bisect log"))
+r.git("bisect reset")
+# %% [task] Find the first bad commit
+# Write `first_bad(repo, good, test)`. `good` is a commit where things worked, HEAD is broken, and `test` is a shell
+# command that exits 0 when the code is fine and non-zero when it is broken. Return the **hash** of the first bad
+# commit, and leave the repository back on the branch you started on.
+# %% [starter]
+def first_bad(repo, good, test):
+    return ""
+# %% [hint]
+# `git bisect start HEAD <good>` then `git bisect run sh -c "<test>"`. The result is in `refs/bisect/bad`; read it with
+# `git rev-parse refs/bisect/bad` before `git bisect reset`.
+# %% [solution]
+def first_bad(repo, good, test):
+    repo.git("bisect", "start", "HEAD", good)
+    repo.git("bisect", "run", "sh", "-c", test)
+    bad = repo.git("rev-parse", "refs/bisect/bad")
+    repo.git("bisect", "reset")
+    return bad
+# %% [check]
+import nexus_lab
+t = nexus_lab.repo()
+for i in range(1, 10):
+    t.commit(f"change {i}", {"calc.py": f"def f(): return {i if i < 7 else -i}\n", f"n{i}.txt": "x"})
+good = t.git("rev-parse HEAD~8")
+expected = t.git("rev-parse HEAD~2")
+got = first_bad(t, good, 'python -c "import calc,sys; sys.exit(0 if calc.f() >= 0 else 1)"')
+assert got == expected, f"Expected {expected} (change 7), got {got}"
+assert t.git("branch --show-current") == "main", "Leave the repository on main"
+# %% [task] Who wrote this line
+# Write `author_of(repo, path, line)`. Return the name of the author of the commit that last changed line number
+# `line` (counting from 1) of `path`.
+# %% [starter]
+def author_of(repo, path, line):
+    return ""
+# %% [hint]
+# `git blame --porcelain -L <line>,<line> <path>` prints a line starting with `author ` followed by the name.
+# %% [solution]
+def author_of(repo, path, line):
+    out = repo.git("blame", "--porcelain", "-L", f"{line},{line}", path)
+    for l in out.splitlines():
+        if l.startswith("author "):
+            return l[len("author "):]
+# %% [check]
+import nexus_lab
+t = nexus_lab.repo()
+t.commit("start", {"menu.txt": "tea\ncoffee\nidli\n"})
+t.write("menu.txt", "tea\nfilter coffee\nidli\n")
+t.git("add -A")
+t.git("commit -m 'better coffee'", env={"GIT_AUTHOR_NAME": "Bob Iyer", "GIT_AUTHOR_EMAIL": "bob@example.com"})
+assert author_of(t, "menu.txt", 1) == "Asha Rao"
+assert author_of(t, "menu.txt", 2) == "Bob Iyer"
+assert author_of(t, "menu.txt", 3) == "Asha Rao"

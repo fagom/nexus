@@ -1,0 +1,158 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: db
+      x: 0.0
+      y: 1.0
+      label: good commit
+    n1:
+      kind: tool
+      x: 4.0
+      y: 2.6
+      label: bisect
+    n2:
+      kind: db
+      x: 8.0
+      y: 1.0
+      label: bad commit
+    n3:
+      kind: user
+      x: 12.0
+      y: 2.6
+      label: first bad commit
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Bisect and Blame
+level: intermediate
+minutes: 35
+summary: Find the commit that broke something with a binary search over history, and find who last changed a line
+  and why.
+key_points:
+- 'Bisect binary-searches history: with 100 commits it needs about 7 tests to find the first bad one.'
+- git bisect run automates the search with a command that exits 0 for good and non-zero for bad.
+- blame says which commit last touched a line; log -S and log -L follow how it got there.
+interview:
+- q: How does git bisect work?
+  a: You mark one bad and one good commit. Git checks out the middle, you test it and mark it good or bad, and it
+    halves the range until one commit is left.
+  level: advanced
+- q: What does git blame show?
+  a: For each line, the commit, author and date of the last change. To find where it came from, follow the history
+    of the line with log -L or log -S.
+  level: advanced
+further_reading:
+- title: git-bisect documentation
+  url: https://git-scm.com/docs/git-bisect
+  source: git-scm.com
+- title: git-blame documentation
+  url: https://git-scm.com/docs/git-blame
+  source: git-scm.com
+goals:
+- text: Run git bisect by hand and automatically
+  step: 1
+- text: Use blame, log -S and log -L to trace a line
+  step: 2
+- text: Read the answer as context, not as an accusation
+  step: 2
+steps:
+- short: Search
+  chapter: setup
+  title: Halve the range
+  body:
+  - Mark a good and a bad commit, then test the middle one each time.
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: good commit
+    links: {}
+    flows: []
+- short: Automate
+  chapter: technique
+  title: bisect run
+  body:
+  - A script that exits 0 or non-zero lets Git do the whole search.
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: good commit
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: bisect
+        state: new
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: bad commit
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Trace
+  chapter: insight
+  title: Blame, then follow
+  body:
+  - '`git blame` finds the last change; `git log -S` finds when text appeared.'
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: good commit
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: bisect
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: bad commit
+      n3:
+        kind: user
+        x: 12.0
+        y: 2.6
+        label: first bad commit
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

@@ -1,0 +1,101 @@
+@git/under-the-hood/objects-and-refs
+title: Objects and References
+level: intermediate
+minutes: 40
+summary: Git is a content-addressed store of four object types plus small named pointers. Read blobs, trees, commits and tags, and build a commit by hand.
+goal: Name the four object types and what each stores
+goal: Compute an object's hash and read objects with cat-file
+goal: Explain branches, tags and HEAD as references
+kp: Git stores four kinds of object: blob (file content), tree (folder), commit and tag. Each is named by the hash of its content.
+kp: A branch, a tag and HEAD are references: tiny files that name an object.
+kp: Because objects never change, identical content is stored once, and history is a graph of hashes.
+qa: What is in a Git commit object? || A pointer to one tree (the snapshot), zero or more parent commits, author and committer with times, and the message.
+qa: What is the difference between a lightweight and an annotated tag? || A lightweight tag is just a reference to a commit. An annotated tag is its own object with a tagger, date and message, and can be signed.
+ref: Pro Git, Git Internals: Git Objects | https://git-scm.com/book/en/v2/Git-Internals-Git-Objects | git-scm.com
+ref: Pro Git, Git Internals: Git References | https://git-scm.com/book/en/v2/Git-Internals-Git-References | git-scm.com
+e n0 doc 0.0 1.0 blob
+e n1 doc 4.0 2.6 tree
+e n2 db 8.0 1.0 commit
+e n3 note 12.0 2.6 reference
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Objects | setup | Four kinds, each named by its hash
++ n0
+A blob is file content, a tree is a folder, a commit points at a tree and its parents.
+> Hashing | technique | The name is computed from the content
++ n1 n2
+f: l1
+The same bytes always give the same hash, so identical content is stored once.
+> References | insight | Names for hashes
++ n3
+f: l2
+Branches, tags and HEAD are small files that point at an object.
+
+@git/under-the-hood/reflog-and-recovery
+title: The Reflog and Recovery
+level: intermediate
+minutes: 35
+summary: The reflog records everywhere HEAD and each branch has been. Use it to undo a reset, rescue a deleted branch and find a lost commit.
+goal: Read the reflog and use its HEAD@{n} names
+goal: Undo a hard reset and recover a deleted branch
+goal: Know how long lost work stays recoverable
+kp: The reflog is a local diary of where HEAD and each branch pointed, so almost nothing committed is truly lost.
+kp: HEAD@{1} means where HEAD was one move ago; main@{yesterday} where main was yesterday.
+kp: The reflog is local and expires, so it is a safety net and not a backup.
+qa: I ran git reset --hard and lost commits. Can I get them back? || Yes if they were committed. Find the old position in git reflog and reset or branch back to it. Uncommitted edits are not recoverable.
+qa: Does the reflog travel with a clone? || No. It is local to each repository, so a fresh clone has no reflog of your earlier work.
+ref: git-reflog documentation | https://git-scm.com/docs/git-reflog | git-scm.com
+ref: Pro Git, Maintenance and Data Recovery | https://git-scm.com/book/en/v2/Git-Internals-Maintenance-and-Data-Recovery | git-scm.com
+e n0 db 0.0 1.0 commits
+e n1 note 4.0 2.6 reflog
+e n2 tool 8.0 1.0 reset or branch
+e n3 db 12.0 2.6 recovered
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Diary | setup | Every move of HEAD is written down
++ n0
+`git reflog` lists where HEAD has been, newest first, with the command that moved it.
+> Recover | technique | Go back to a position
++ n1 n2
+f: l1
+`git reset --hard HEAD@{1}` or `git branch rescued <hash>` brings a state back.
+> Limits | tradeoff | Local and temporary
++ n3
+f: l2
+Entries expire, and uncommitted work was never recorded at all.
+
+@git/under-the-hood/bisect-and-blame
+title: Bisect and Blame
+level: intermediate
+minutes: 35
+summary: Find the commit that broke something with a binary search over history, and find who last changed a line and why.
+goal: Run git bisect by hand and automatically
+goal: Use blame, log -S and log -L to trace a line
+goal: Read the answer as context, not as an accusation
+kp: Bisect binary-searches history: with 100 commits it needs about 7 tests to find the first bad one.
+kp: git bisect run automates the search with a command that exits 0 for good and non-zero for bad.
+kp: blame says which commit last touched a line; log -S and log -L follow how it got there.
+qa: How does git bisect work? || You mark one bad and one good commit. Git checks out the middle, you test it and mark it good or bad, and it halves the range until one commit is left.
+qa: What does git blame show? || For each line, the commit, author and date of the last change. To find where it came from, follow the history of the line with log -L or log -S.
+ref: git-bisect documentation | https://git-scm.com/docs/git-bisect | git-scm.com
+ref: git-blame documentation | https://git-scm.com/docs/git-blame | git-scm.com
+e n0 db 0.0 1.0 good commit
+e n1 tool 4.0 2.6 bisect
+e n2 db 8.0 1.0 bad commit
+e n3 user 12.0 2.6 first bad commit
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Search | setup | Halve the range
++ n0
+Mark a good and a bad commit, then test the middle one each time.
+> Automate | technique | bisect run
++ n1 n2
+f: l1
+A script that exits 0 or non-zero lets Git do the whole search.
+> Trace | insight | Blame, then follow
++ n3
+f: l2
+`git blame` finds the last change; `git log -S` finds when text appeared.

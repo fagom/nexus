@@ -1,0 +1,157 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: db
+      x: 0.0
+      y: 1.0
+      label: commits
+    n1:
+      kind: note
+      x: 4.0
+      y: 2.6
+      label: reflog
+    n2:
+      kind: tool
+      x: 8.0
+      y: 1.0
+      label: reset or branch
+    n3:
+      kind: db
+      x: 12.0
+      y: 2.6
+      label: recovered
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: The Reflog and Recovery
+level: intermediate
+minutes: 35
+summary: The reflog records everywhere HEAD and each branch has been. Use it to undo a reset, rescue a deleted branch
+  and find a lost commit.
+key_points:
+- The reflog is a local diary of where HEAD and each branch pointed, so almost nothing committed is truly lost.
+- HEAD@{1} means where HEAD was one move ago; main@{yesterday} where main was yesterday.
+- The reflog is local and expires, so it is a safety net and not a backup.
+interview:
+- q: I ran git reset --hard and lost commits. Can I get them back?
+  a: Yes if they were committed. Find the old position in git reflog and reset or branch back to it. Uncommitted
+    edits are not recoverable.
+  level: advanced
+- q: Does the reflog travel with a clone?
+  a: No. It is local to each repository, so a fresh clone has no reflog of your earlier work.
+  level: advanced
+further_reading:
+- title: git-reflog documentation
+  url: https://git-scm.com/docs/git-reflog
+  source: git-scm.com
+- title: Pro Git, Maintenance and Data Recovery
+  url: https://git-scm.com/book/en/v2/Git-Internals-Maintenance-and-Data-Recovery
+  source: git-scm.com
+goals:
+- text: Read the reflog and use its HEAD@{n} names
+  step: 1
+- text: Undo a hard reset and recover a deleted branch
+  step: 2
+- text: Know how long lost work stays recoverable
+  step: 2
+steps:
+- short: Diary
+  chapter: setup
+  title: Every move of HEAD is written down
+  body:
+  - '`git reflog` lists where HEAD has been, newest first, with the command that moved it.'
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: commits
+    links: {}
+    flows: []
+- short: Recover
+  chapter: technique
+  title: Go back to a position
+  body:
+  - '`git reset --hard HEAD@{1}` or `git branch rescued <hash>` brings a state back.'
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: commits
+      n1:
+        kind: note
+        x: 4.0
+        y: 2.6
+        label: reflog
+        state: new
+      n2:
+        kind: tool
+        x: 8.0
+        y: 1.0
+        label: reset or branch
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Limits
+  chapter: tradeoff
+  title: Local and temporary
+  body:
+  - Entries expire, and uncommitted work was never recorded at all.
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: commits
+      n1:
+        kind: note
+        x: 4.0
+        y: 2.6
+        label: reflog
+      n2:
+        kind: tool
+        x: 8.0
+        y: 1.0
+        label: reset or branch
+      n3:
+        kind: db
+        x: 12.0
+        y: 2.6
+        label: recovered
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

@@ -1,0 +1,159 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: doc
+      x: 0.0
+      y: 1.0
+      label: blob
+    n1:
+      kind: doc
+      x: 4.0
+      y: 2.6
+      label: tree
+    n2:
+      kind: db
+      x: 8.0
+      y: 1.0
+      label: commit
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: reference
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Objects and References
+level: intermediate
+minutes: 40
+summary: Git is a content-addressed store of four object types plus small named pointers. Read blobs, trees, commits
+  and tags, and build a commit by hand.
+key_points:
+- 'Git stores four kinds of object: blob (file content), tree (folder), commit and tag. Each is named by the hash
+  of its content.'
+- 'A branch, a tag and HEAD are references: tiny files that name an object.'
+- Because objects never change, identical content is stored once, and history is a graph of hashes.
+interview:
+- q: What is in a Git commit object?
+  a: A pointer to one tree (the snapshot), zero or more parent commits, author and committer with times, and the
+    message.
+  level: advanced
+- q: What is the difference between a lightweight and an annotated tag?
+  a: A lightweight tag is just a reference to a commit. An annotated tag is its own object with a tagger, date and
+    message, and can be signed.
+  level: advanced
+further_reading:
+- title: 'Pro Git, Git Internals: Git Objects'
+  url: https://git-scm.com/book/en/v2/Git-Internals-Git-Objects
+  source: git-scm.com
+- title: 'Pro Git, Git Internals: Git References'
+  url: https://git-scm.com/book/en/v2/Git-Internals-Git-References
+  source: git-scm.com
+goals:
+- text: Name the four object types and what each stores
+  step: 1
+- text: Compute an object's hash and read objects with cat-file
+  step: 2
+- text: Explain branches, tags and HEAD as references
+  step: 2
+steps:
+- short: Objects
+  chapter: setup
+  title: Four kinds, each named by its hash
+  body:
+  - A blob is file content, a tree is a folder, a commit points at a tree and its parents.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: blob
+    links: {}
+    flows: []
+- short: Hashing
+  chapter: technique
+  title: The name is computed from the content
+  body:
+  - The same bytes always give the same hash, so identical content is stored once.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: blob
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: tree
+        state: new
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: commit
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: References
+  chapter: insight
+  title: Names for hashes
+  body:
+  - Branches, tags and HEAD are small files that point at an object.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: blob
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: tree
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: commit
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: reference
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

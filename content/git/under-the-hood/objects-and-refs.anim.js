@@ -1,0 +1,21 @@
+anim("Objects and references", (a) => {
+  const cm = a.box(190, 180, { label: "commit", sub: "tree + parent + message", color: "violet", w: 270, h: 100 });
+  const tr = a.box(560, 180, { label: "tree", sub: "menu.txt → blob", color: "teal", w: 240, h: 100 });
+  const bl = a.box(900, 180, { label: "blob", sub: "tea\\n", color: "blue", w: 200, h: 100 });
+  const par = a.box(190, 380, { label: "parent commit", color: "slate", w: 240, h: 80 });
+  const br = a.box(560, 380, { label: "refs/heads/main", sub: "a file with a hash", color: "orange", w: 270, h: 90 });
+  const head = a.box(900, 380, { label: "HEAD", sub: "ref: refs/heads/main", color: "green", w: 260, h: 90 });
+  const hash = a.text(640, 540, "", { size: 26, mono: true, weight: 700 });
+  a.say("Git stores four kinds of **object**. A **blob** is the bytes of one file, with no name.");
+  a.show(bl);
+  a.say("A **tree** is a folder: names pointing at blobs and other trees.");
+  a.show(tr); a.show(a.link(tr, bl));
+  a.say("A **commit** names one tree, its parents, an author and a message.");
+  a.show([cm, par]); a.show([a.link(cm, tr), a.link(cm, par)]);
+  a.say("Each object is named by the **hash of its content**. Same bytes, same name, stored once.");
+  a.show(hash); a.set(hash, "SHA-1('blob 4' + NUL + 'tea\\n')", { color: "res" }); a.pulse([bl, tr, cm]);
+  a.say("A **branch** is a tiny file holding one commit hash. Committing just rewrites it.");
+  a.show(br); a.show(a.link(br, cm, { dashed: true }));
+  a.say("`HEAD` holds the name of the current branch, which says which file to move.");
+  a.show(head); a.show(a.link(head, br, { dashed: true })); a.pulse(head);
+});
