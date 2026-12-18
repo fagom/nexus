@@ -59,8 +59,8 @@ def lesson(track: str, module: str, block: str) -> tuple[str, str, str, str]:
 
 
 def main() -> None:
-    for track, ext in (("python", "py"), ("java", "java")):
-        for source in sorted((HERE.parent / track).glob("*.txt")):
+    for track, ext in (("python", "py"), ("java", "java"), ("git", "py"), ("claude", "py"), ("plugins", "py")):
+        for source in sorted((HERE.parent / track).glob("*.txt")) if (HERE.parent / track).exists() else []:
             module = source.stem
             folder = ROOT / "content" / track / module
             folder.mkdir(parents=True, exist_ok=True)

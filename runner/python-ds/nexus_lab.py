@@ -8,6 +8,7 @@ Labs use:
     nexus_lab.model(script)     a chat model: scripted here, or your real one in "live" mode
     nexus_lab.embeddings()      small deterministic embeddings (no model download, no network)
     nexus_lab.tracing()         OpenTelemetry tracing of LangChain/LangGraph, with the spans readable
+    nexus_lab.repo()            a throwaway git repository with a fixed identity and a clock that ticks
 """
 
 from __future__ import annotations
@@ -191,6 +192,147 @@ def model(script):
     """The chat model for this run. `script` drives the simulated one; live mode ignores it."""
     scripted, bridge = _build_models()
     return bridge() if _mode == "live" else scripted(script=script)
+
+
+# -------------------------------------------------------------------- git ---
+
+class GitError(RuntimeError):
+    """A git command failed; the message is what git printed."""
+
+
+class Repo:
+    """A throwaway git repository for labs. Real git, no network, deterministic: one identity, no user or
+    system config, and a clock that moves one minute per command, so the same steps give the same hashes."""
+
+    EPOCH = 1_700_000_000
+
+    def __init__(self, path: str, bare: bool = False):
+        self.path = path
+        self.bare = bare
+        self._tick = 0
+
+    def _env(self, extra: dict | None = None) -> dict:
+        import os
+
+        self._tick += 1
+        when = f"{self.EPOCH + 60 * self._tick} +0000"
+        env = {
+            "PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": "/tmp", "LC_ALL": "C",
+            "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null", "GIT_TERMINAL_PROMPT": "0",
+            "GIT_PAGER": "cat", "GIT_EDITOR": "true", "GIT_ADVICE": "0",
+            "GIT_AUTHOR_NAME": "Asha Rao", "GIT_AUTHOR_EMAIL": "asha@example.com", "GIT_AUTHOR_DATE": when,
+            "GIT_COMMITTER_NAME": "Asha Rao", "GIT_COMMITTER_EMAIL": "asha@example.com", "GIT_COMMITTER_DATE": when,
+        }
+        env.update(extra or {})
+        return env
+
+    def git(self, *args: str, check: bool = True, env: dict | None = None, input: str | None = None, strip: bool = True) -> str:
+        """Run `git ...` in the repository and return what it printed. One string is split like a shell would:
+        `r.git("commit -m 'add menu'")`. A failing command raises GitError unless check=False."""
+        import shlex
+        import subprocess
+
+        argv = shlex.split(args[0]) if len(args) == 1 else list(args)
+        done = subprocess.run(["git", *argv], cwd=self.path, env=self._env(env), input=input,
+                              capture_output=True, text=True)
+        if check and done.returncode:
+            raise GitError((done.stderr or done.stdout).strip() or f"git {' '.join(argv)} failed")
+        out = done.stdout if done.returncode == 0 else done.stdout + done.stderr
+        return out.strip() if strip else out.rstrip("\n")
+
+    def write(self, name: str, text: str = "") -> str:
+        import os
+
+        full = os.path.join(self.path, name)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "w", encoding="utf-8") as f:
+            f.write(text)
+        return full
+
+    def read(self, name: str) -> str:
+        import os
+
+        with open(os.path.join(self.path, name), encoding="utf-8") as f:
+            return f.read()
+
+    def commit(self, message: str, files: dict | None = None) -> str:
+        """Write `files` ({name: text}), stage everything and commit. With no files, add a line to notes.txt
+        so that the commit has something to record. Returns the short hash."""
+        if files is None:
+            try:
+                old = self.read("notes.txt")
+            except FileNotFoundError:
+                old = ""
+            files = {"notes.txt": old + message + "\n"}
+        for name, text in files.items():
+            self.write(name, text)
+        self.git("add", "-A")
+        self.git("commit", "-m", message)
+        return self.git("rev-parse", "--short", "HEAD")
+
+    def log(self, fmt: str = "%s", *refs: str) -> list[str]:
+        """Commit lines, newest first, e.g. r.log("%h %s")."""
+        out = self.git("log", f"--format={fmt}", *refs, check=False)
+        return out.splitlines() if out and not out.startswith("fatal") else []
+
+    def graph(self) -> str:
+        return self.git("log", "--graph", "--oneline", "--decorate", "--all", check=False)
+
+    def status(self) -> list[str]:
+        """Short status lines, e.g. ' M a.txt' or '?? new.txt'."""
+        return self.git("status", "--porcelain", check=False, strip=False).splitlines()
+
+    def branches(self) -> list[str]:
+        return [b.strip().lstrip("* ") for b in self.git("branch", "--format=%(refname:short)").splitlines()]
+
+    def head(self) -> str:
+        return self.git("rev-parse", "--short", "HEAD")
+
+    def files(self) -> list[str]:
+        """Tracked files in the current commit's index."""
+        return self.git("ls-files").splitlines()
+
+    def clone(self, name: str = "clone") -> "Repo":
+        """A copy of this repository, with this one as its `origin`."""
+        import os
+
+        target = os.path.join(os.path.dirname(self.path), name)
+        Repo(os.path.dirname(self.path)).git("clone", "--quiet", self.path, target)
+        return Repo(target)
+
+    def rebase_interactive(self, base: str, todo, message: str | None = None) -> str:
+        """`git rebase -i base` without an editor. `todo` receives the default list ('pick <hash> <subject>')
+        and returns the edited list; `message` is used for a `reword` or `squash`."""
+        import os
+
+        lines = [f"pick {h} {s}" for h, s in (l.split(" ", 1) for l in self.git("log", "--reverse", "--format=%h %s", f"{base}..HEAD").splitlines())]
+        edited = todo(list(lines))
+        script = os.path.join(os.path.dirname(self.path), f".todo-{self._tick}")
+        with open(script, "w", encoding="utf-8") as f:
+            f.write("\n".join(edited) + "\n")
+        env = {"GIT_SEQUENCE_EDITOR": f"cp {script}"}
+        if message is not None:
+            msg = script + ".msg"
+            with open(msg, "w", encoding="utf-8") as f:
+                f.write(message + "\n")
+            env["GIT_EDITOR"] = f"cp {msg}"
+        return self.git("rebase", "-i", base, env=env)
+
+    def __repr__(self) -> str:
+        return f"<Repo {self.path}>"
+
+
+def repo(bare: bool = False, name: str = "repo") -> Repo:
+    """A new, empty repository on branch `main` (or a bare one, to act as a remote)."""
+    import os
+    import tempfile
+
+    root = tempfile.mkdtemp(prefix="nexus-git-")
+    path = os.path.join(root, name)
+    os.makedirs(path)
+    r = Repo(path, bare)
+    r.git("init", "--quiet", "-b", "main", *(["--bare"] if bare else []))
+    return r
 
 
 # ---------------------------------------------------------------- tracing ---
