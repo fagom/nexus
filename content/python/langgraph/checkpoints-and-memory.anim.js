@@ -1,0 +1,20 @@
+anim("Checkpoints and memory", (a) => {
+  const turn = a.box(130, 250, { label: "turn", sub: "thread_id: a", color: "blue", w: 190, h: 100 });
+  const g = a.box(450, 250, { label: "graph", color: "violet", w: 190 });
+  const cp = a.box(800, 130, { label: "checkpointer", sub: "after every step", shape: "db", color: "orange", w: 240, h: 120 });
+  const ta = a.box(800, 300, { label: "thread a: 4 messages", color: "teal", w: 290, h: 70 });
+  const tb = a.box(800, 390, { label: "thread b: 2 messages", color: "slate", w: 290, h: 70 });
+  const store = a.box(1100, 220, { label: "store", sub: "facts across threads", color: "green", w: 220, h: 100 });
+  a.say("A model call remembers nothing. LangGraph adds memory with a **thread id** and a checkpointer.");
+  a.show([turn, g]); a.show(a.link(turn, g));
+  a.say("After **every step**, the whole state is saved under the thread id.");
+  a.show(cp); a.show(a.link(g, cp)); a.send(g, cp, { color: "data", label: "state" }); a.pulse(cp);
+  a.say("The next call on the same thread loads it. You send only the **new message**.");
+  a.show(ta); a.send(cp, ta, { color: "res" });
+  a.say("Another thread id is a separate file. They never mix.");
+  a.show(tb);
+  a.say("`get_state` reads it, and a crash resumes from the last good step.");
+  a.pulse([ta, cp]);
+  a.say("Facts that outlive a conversation go in a **store**, not in the thread.");
+  a.show(store); a.show(a.link(g, store, { dashed: true }));
+});

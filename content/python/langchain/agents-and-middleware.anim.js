@@ -1,0 +1,22 @@
+anim("Agents and middleware", (a) => {
+  const req = a.box(120, 250, { label: "request", color: "blue", w: 150 });
+  const mdl = a.box(430, 160, { label: "model", color: "orange", w: 170 });
+  const tools = a.box(430, 360, { label: "tools", color: "teal", w: 170 });
+  const mw = a.zone(430, 260, 330, 360, "middleware", { color: "slate" });
+  const lim = a.box(850, 150, { label: "call limit", sub: "stops loops", color: "rose", w: 240, h: 80 });
+  const hit = a.box(850, 270, { label: "approval", sub: "pause for a person", color: "violet", w: 240, h: 80 });
+  const red = a.box(850, 390, { label: "redact PII", color: "green", w: 240, h: 80 });
+  a.say("An **agent** is a loop: the model asks for tools, you run them, and it repeats until it answers.");
+  a.show([req, mdl, tools]); a.show([a.link(req, mdl), a.link(mdl, tools), a.link([330, 330], [330, 195], { color: "ping", dashed: true })]);
+  a.send(req, mdl); a.send(mdl, tools, { color: "ping" }); a.send(tools, mdl, { color: "res" });
+  a.say("**Middleware** hooks run around each model call and each tool call.");
+  a.show(mw); a.pulse(mw);
+  a.say("A **call limit** ends a loop that never stops.");
+  a.show(lim); a.show(a.link(mw, lim, { dashed: true }));
+  a.say("**Approval** pauses before a risky tool, and a person approves or rejects.");
+  a.show(hit); a.pulse(hit);
+  a.say("Redaction removes personal data before the model sees it.");
+  a.show(red);
+  a.say("A prompt only asks. Middleware **enforces**, because the model cannot argue past code.");
+  a.pulse([lim, hit, red]);
+});

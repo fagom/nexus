@@ -1,0 +1,23 @@
+anim("Routing and loops", (a) => {
+  const cls = a.box(200, 200, { label: "classify", color: "violet", w: 190 });
+  const ans = a.box(560, 130, { label: "answer", color: "green", w: 170 });
+  const sto = a.box(560, 270, { label: "store", color: "orange", w: 170 });
+  const draft = a.box(200, 440, { label: "draft", color: "blue", w: 170 });
+  const chk = a.box(560, 440, { label: "check", color: "teal", w: 170 });
+  const fan = a.box(930, 160, { label: "Send × 3", sub: "one task per item", color: "violet", w: 220, h: 100 });
+  const w = [a.box(1150, 100, { label: "w1", color: "slate", w: 90, h: 50 }), a.box(1150, 170, { label: "w2", color: "slate", w: 90, h: 50 }), a.box(1150, 240, { label: "w3", color: "slate", w: 90, h: 50 })];
+  const merge = a.box(1150, 420, { label: "reducer merges", color: "green", w: 200 });
+  a.say("A **conditional edge** calls a small function that names the next node.");
+  a.show([cls, ans, sto]); a.show([a.link(cls, ans), a.link(cls, sto)]); a.send(cls, ans, { color: "res" }); a.paint(ans, "green");
+  a.say("Do the model call in a node, write a label, and let the router only read it.");
+  a.pulse(cls);
+  a.say("A **cycle** is an edge back. Draft, check, revise until good enough.");
+  a.show([draft, chk]); a.show([a.link(draft, chk), a.link([560, 520], [200, 520], { color: "ping", dashed: true })]);
+  a.send(draft, chk); a.send(chk, draft, { color: "ping" });
+  a.say("Every loop needs a hard stop: an attempt counter, or the recursion limit.");
+  a.paint(chk, "rose"); a.pulse(chk);
+  a.say("**Send** creates a task per item at run time. Map-reduce.");
+  a.show([fan, ...w]); a.show(w.map((x) => a.link(fan, x))); a.show(merge); a.show(w.map((x) => a.link(x, merge)));
+  a.send(fan, w[0]); a.send(fan, w[1]); a.send(fan, w[2]); a.pulse(merge);
+  a.say("A reducer on the shared key combines the results.");
+});
