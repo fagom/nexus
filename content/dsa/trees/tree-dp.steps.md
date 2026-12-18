@@ -581,7 +581,7 @@ def summarise(node):
     leaf = 1 if not node.left and not node.right else 0
     return 1 + max(lh, rh), 1 + ls + rs, leaf + ll + rl
 
-summarise(tree)    # (4, 9 - 1 = 8?)
+summarise(tree)    # (4, 8, 4)
 ```
 
 Count our tree: the values `[5, 4, 8, 11, None, 13, 4, 7, 2]` have **eight real nodes** (the `None` is a gap, not a node). So the call returns `(4, 8, 4)`: height 4, size 8, with 4 leaves (7, 2, 13 and the second 4). Returning a tuple is a clean way of answering many questions in one pass.

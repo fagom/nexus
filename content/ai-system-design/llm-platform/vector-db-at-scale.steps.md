@@ -889,7 +889,7 @@ This is the expensive part, and an interviewer will want numbers:
 ```
 1,000,000,000 photos
 ÷ ~800 images per second per GPU for this model
-= 350 GPU-hours … per 1 billion at 800/s ≈ 347 hours
+= 1,250,000 seconds of GPU time ≈ 347 GPU-hours
 
 on 32 GPUs        ≈  11 hours of pure inference
 reading 1B images

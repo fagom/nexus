@@ -127,17 +127,11 @@ Why? A faster eater takes no more hours on any pile. For each pile, `ceil(p / s)
 
 ```
 speed     1    2    3    4    5    6    7    8    9   10   11
-hours    27   14   10    8    8    6    5    5    5    5    4
+hours    27   15   10    8    8    6    5    5    5    5    4
 fits 8?   F    F    F    T    T    T    T    T    T    T    T
 ```
 
-Let me verify a few of those, to be sure:
-
-```
-speed 2:  ceil(3/2)=2, ceil(6/2)=3, ceil(7/2)=4, ceil(11/2)=6   → 2+3+4+6 = 15
-```
-
-So the hours at speed 2 are 15, not 14. Let's recompute the whole row carefully:
+Here is the arithmetic behind the main columns (speeds 9 and 10 repeat the 5 of speed 8), with `ceil(p / s)` for each pile:
 
 ```
 speed  1:  3 + 6 + 7 + 11                  = 27
