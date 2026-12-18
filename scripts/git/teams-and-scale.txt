@@ -1,0 +1,398 @@
+# Git for teams and scale.
+=== branching-strategies
+title: Branching Strategies
+level: advanced
+minutes: 40
+summary: Compare trunk-based development, GitHub flow and Git flow, choose a merge method on purpose, and cut releases with branches and tags.
+goal: Describe trunk-based development, GitHub flow and Git flow and when each fits
+goal: Choose between merge commit, squash and rebase-and-merge for landing work
+goal: Cut a release branch and tag it, and keep history linear when the team wants it
+kp: A strategy is a set of agreements about where work lands and how releases are cut. Git permits all of them.
+kp: Short-lived branches merged often keep integration cheap. Long-lived branches turn into big risky merges.
+kp: The merge method decides what history looks like afterwards, so choose it once, for the team.
+qa: What is trunk-based development? || Everyone integrates into one main branch in small, frequent changes, with short-lived branches or none, and unfinished work hidden behind feature flags.
+qa: When does Git flow make sense? || When you ship versioned releases that must be maintained in parallel, such as installed software, where release and hotfix branches are real needs.
+ref: Trunk Based Development | https://trunkbaseddevelopment.com | trunkbaseddevelopment.com
+ref: GitHub flow | https://docs.github.com/en/get-started/using-github/github-flow | docs.github.com
+flow: user:developer > doc:short branch > tool:pull request > db:main > note:release tag
+> Models | setup | Three common shapes
+Trunk-based, GitHub flow and Git flow differ in how long branches live and how releases are cut.
+> Landing | technique | Merge, squash or rebase
+Each way of landing a branch leaves different history behind.
+> Releases | insight | Branch and tag
+A release branch holds fixes for a shipped version, and an annotated tag names the version.
+--- md
+## Three shapes
+
+**Trunk-based development:** one main branch, tiny changes merged daily, unfinished work hidden behind flags. **GitHub flow:** short feature branches, a pull request for each, merge to `main`, deploy from `main`. **Git flow:** long-lived `develop`, plus `feature/*`, `release/*` and `hotfix/*` branches, for software with versioned releases.
+
+## Landing a branch
+
+A **merge commit** keeps the branch's commits and records the join. A **squash** merge turns the branch into one commit. **Rebase and merge** replays the commits on top of main for a straight line. Pick one per repository.
+
+## Releases
+
+`git switch -c release/1.0`, then `git tag -a v1.0 -m "Release 1.0"`. Bugs found later are fixed on `main` and cherry-picked to the release branch.
+--- lab
+# %% [lab] 40 | Land and release
+# %%
+import nexus_lab
+
+r = nexus_lab.repo()
+r.commit("base", {"base.txt": "1"})
+r.git("switch -c feature")
+r.commit("f1", {"f1.txt": "1"})
+r.commit("f2", {"f2.txt": "1"})
+r.git("switch main")
+r.git("merge --squash feature")
+r.git("commit -m 'Add the feature'")
+print(r.graph())
+# %% [task] Cut a release
+# Write `cut_release(repo, version)`. From `main`, create the branch `release/<version>` and an **annotated** tag
+# `v<version>` with the message `Release <version>` on it. Leave `main` checked out.
+# %% [starter]
+def cut_release(repo, version):
+    pass
+# %% [hint]
+# `git switch -c release/<version>`, `git tag -a v<version> -m "Release <version>"`, then `git switch main`.
+# %% [solution]
+def cut_release(repo, version):
+    repo.git("switch", "-c", f"release/{version}")
+    repo.git("tag", "-a", f"v{version}", "-m", f"Release {version}")
+    repo.git("switch", "main")
+# %% [check]
+import nexus_lab
+t = nexus_lab.repo()
+t.commit("base", {"base.txt": "1"})
+tip = t.git("rev-parse HEAD")
+cut_release(t, "1.0")
+assert "release/1.0" in t.branches(), t.branches()
+assert t.git("cat-file -t v1.0") == "tag", "The tag should be annotated"
+assert t.git("rev-parse v1.0^{commit}") == tip
+assert t.git("tag -l --format=%(contents:subject) v1.0") == "Release 1.0"
+assert t.git("branch --show-current") == "main"
+# %% [task] Squash a feature into main
+# Write `squash_merge(repo, branch, message)`. From `main`, bring the work of `branch` in as **one** new commit with
+# `message`. There must be no merge commit, and the branch itself must be left alone.
+# %% [starter]
+def squash_merge(repo, branch, message):
+    pass
+# %% [hint]
+# `git merge --squash <branch>` stages the combined change without committing; then `git commit -m <message>`.
+# %% [solution]
+def squash_merge(repo, branch, message):
+    repo.git("merge", "--squash", branch)
+    repo.git("commit", "-m", message)
+# %% [check]
+import nexus_lab
+t = nexus_lab.repo()
+t.commit("base", {"base.txt": "1"})
+t.git("switch -c feature")
+t.commit("wip", {"a.txt": "1"})
+t.commit("more", {"b.txt": "1"})
+t.git("switch main")
+squash_merge(t, "feature", "Add the feature")
+assert t.log() == ["Add the feature", "base"], t.log()
+assert t.git("rev-list --merges --count HEAD") == "0"
+assert sorted(t.files()) == ["a.txt", "b.txt", "base.txt"], t.files()
+assert t.log("%s", "feature") == ["more", "wip", "base"], "The branch must not change"
+
+=== hooks-and-signing
+title: Hooks and Signing
+level: advanced
+minutes: 40
+summary: Run scripts at points in the Git workflow to stop mistakes early, share them with the team, and sign commits so authorship can be verified.
+goal: Write a pre-commit and a commit-msg hook and know when each runs
+goal: Share hooks with the team through core.hooksPath
+goal: Configure SSH signing and explain what a signature proves
+kp: A hook is an executable file Git runs at a fixed point. A non-zero exit from most hooks stops the action.
+kp: Local hooks are advice, because --no-verify skips them. Anything that must hold is enforced on the server or in CI.
+kp: A signature proves which key made a commit. It does not prove the person is who they claim without a trusted key list.
+qa: Can a developer skip a pre-commit hook? || Yes, with git commit --no-verify, and hooks do not travel with a clone. So rules that matter need a server-side or CI check as well.
+qa: How do you share hooks with a team? || Keep them in a tracked folder and run git config core.hooksPath <folder>, usually from a setup script or a hook manager.
+ref: Pro Git, Customizing Git: Git Hooks | https://git-scm.com/book/en/v2/Customizing-Git-Git-Hooks | git-scm.com
+ref: git-hooks documentation | https://git-scm.com/docs/githooks | git-scm.com
+flow: user:developer > tool:pre-commit hook > tool:commit-msg hook > db:commit > note:signature
+> Hooks | setup | Scripts at fixed points
+pre-commit runs before a commit is made, and commit-msg checks the message.
+> Sharing | technique | core.hooksPath
+Point Git at a tracked folder so everyone runs the same hooks.
+> Signing | insight | A key vouches for a commit
+A signed commit carries a signature that can be verified against a known key.
+--- md
+## Hooks
+
+A hook is an executable file in `.git/hooks/` named for its moment: `pre-commit`, `commit-msg`, `pre-push`, `post-merge` and others. `pre-commit` receives nothing and a non-zero exit cancels the commit. `commit-msg` receives the path of the message file. `--no-verify` skips `pre-commit` and `commit-msg`.
+
+## Sharing
+
+`.git/hooks` is not versioned. Put hooks in a folder such as `hooks/`, commit it, and run `git config core.hooksPath hooks`. The checks that must never be skipped belong on the server.
+
+## Signing
+
+`git config gpg.format ssh`, `user.signingkey <public key>`, `commit.gpgsign true`. `git log --show-signature` verifies against `gpg.ssh.allowedSignersFile`. GitHub shows a "Verified" badge when it knows the key.
+--- lab
+# %% [lab] 40 | Guard the door
+# %%
+import nexus_lab, os
+
+r = nexus_lab.repo()
+r.commit("start")
+hook = os.path.join(r.path, ".git", "hooks", "pre-commit")
+with open(hook, "w") as f:
+    f.write("#!/bin/sh\necho 'pre-commit: checking'\nexit 1\n")
+os.chmod(hook, 0o755)
+r.write("a.txt", "1")
+r.git("add a.txt")
+print(r.git("commit -m 'try'", check=False))
+print(r.git("commit --no-verify -m 'skip the hook'"))
+# %% [task] Install a hook
+# Write `install_hook(repo, name, script)`. Save `script` as the executable hook `name` in the repository's hooks folder,
+# so that Git runs it.
+# %% [starter]
+def install_hook(repo, name, script):
+    pass
+# %% [hint]
+# The file is `<repo>/.git/hooks/<name>`. It needs the executable bit: `os.chmod(path, 0o755)`.
+# %% [solution]
+def install_hook(repo, name, script):
+    import os
+    path = repo.write(f".git/hooks/{name}", script)
+    os.chmod(path, 0o755)
+# %% [check]
+import nexus_lab
+t = nexus_lab.repo()
+t.commit("start")
+install_hook(t, "pre-commit", "#!/bin/sh\necho blocked\nexit 1\n")
+t.write("a.txt", "1")
+t.git("add a.txt")
+try:
+    t.git("commit -m 'blocked?'")
+    raise AssertionError("The hook should have stopped the commit")
+except nexus_lab.GitError as e:
+    assert "blocked" in str(e), e
+install_hook(t, "pre-commit", "#!/bin/sh\nexit 0\n")
+t.git("commit -m 'allowed'")
+assert t.log()[0] == "allowed"
+# %% [task] Set up SSH signing
+# Write `configure_signing(repo, key, allowed)`. Configure the repository to sign every commit with the SSH public key
+# in the file `key`, and to verify signatures against the allowed-signers file `allowed`.
+# %% [starter]
+def configure_signing(repo, key, allowed):
+    pass
+# %% [hint]
+# Four settings: `gpg.format` is `ssh`, `user.signingkey` is the key path, `gpg.ssh.allowedSignersFile` is the file,
+# and `commit.gpgsign` is `true`.
+# %% [solution]
+def configure_signing(repo, key, allowed):
+    repo.git("config", "gpg.format", "ssh")
+    repo.git("config", "user.signingkey", key)
+    repo.git("config", "gpg.ssh.allowedSignersFile", allowed)
+    repo.git("config", "commit.gpgsign", "true")
+# %% [check]
+import nexus_lab
+t = nexus_lab.repo()
+configure_signing(t, "/keys/id_ed25519.pub", "/keys/allowed_signers")
+get = lambda k: t.git("config", "--get", k)
+assert get("gpg.format") == "ssh"
+assert get("user.signingkey") == "/keys/id_ed25519.pub"
+assert get("gpg.ssh.allowedSignersFile") == "/keys/allowed_signers"
+assert get("commit.gpgsign") == "true"
+
+=== worktrees-and-submodules
+title: Worktrees and Submodules
+level: advanced
+minutes: 40
+summary: Check out several branches at once with worktrees, and embed one repository inside another with submodules without losing track of versions.
+goal: Use git worktree to work on two branches without stashing
+goal: Add, update and commit a submodule
+goal: Explain that a submodule is a pinned commit, not a folder of files
+kp: A worktree is another working folder attached to the same repository, with its own branch checked out.
+kp: A submodule is a pointer to an exact commit of another repository, recorded in the parent commit.
+kp: Updating a submodule changes the pointer, which is a change in the parent that must be committed.
+qa: Why use a worktree instead of stash? || You keep both tasks running in separate folders, so a long build or test run on one is not disturbed when you switch to the other.
+qa: What does the parent repository store for a submodule? || A gitlink entry: the path and one commit hash of the submodule, plus the URL in .gitmodules. Not the files.
+ref: git-worktree documentation | https://git-scm.com/docs/git-worktree | git-scm.com
+ref: Pro Git, Submodules | https://git-scm.com/book/en/v2/Git-Tools-Submodules | git-scm.com
+flow: db:repository > tool:worktree > doc:second folder > note:submodule pointer
+> Worktrees | setup | Two folders, one repository
+Each worktree has its own branch checked out, and they share one object store.
+> Submodules | technique | A pinned commit of another repo
+The parent stores a gitlink to an exact commit, and the URL lives in .gitmodules.
+> Updating | tradeoff | A pointer move is a commit
+Pulling newer submodule code changes the parent, so commit it.
+--- md
+## Worktrees
+
+`git worktree add ../hotfix hotfix` creates a folder `../hotfix` with branch `hotfix` checked out. `git worktree list` shows them, and `git worktree remove ../hotfix` deletes the folder. One branch can be checked out in only one worktree at a time.
+
+## Submodules
+
+`git submodule add <url> vendor/lib` clones the repository into `vendor/lib`, writes `.gitmodules`, and stages a **gitlink** (mode `160000`) pointing at the exact commit. Clone with `--recurse-submodules` or run `git submodule update --init` afterwards.
+
+## Updating
+
+`git submodule update --remote` moves the submodule to the newest commit of its branch. The parent then shows `M vendor/lib`; `git add vendor/lib` and commit to record the new pointer.
+--- lab
+# %% [lab] 40 | Two folders, two repositories
+# %%
+import nexus_lab
+
+w = nexus_lab.repo()
+w.commit("start")
+w.git("branch hotfix")
+print(w.git("worktree add ../hotfix-tree hotfix"))
+print(w.git("worktree list"))
+print(w.git("switch hotfix", check=False))
+# %% [task] Add a worktree
+# Write `add_worktree(repo, branch, name)`. Create a **new** branch `branch` in a **new worktree** folder called `name`
+# next to the repository's folder, and return the folder's path.
+# %% [starter]
+def add_worktree(repo, branch, name):
+    pass
+# %% [hint]
+# `git worktree add -b <branch> <path>`. The folder next to the repository is `os.path.join(os.path.dirname(repo.path), name)`.
+# %% [solution]
+def add_worktree(repo, branch, name):
+    import os
+    path = os.path.join(os.path.dirname(repo.path), name)
+    repo.git("worktree", "add", "-b", branch, path)
+    return path
+# %% [check]
+import nexus_lab, os
+t = nexus_lab.repo()
+t.commit("start", {"a.txt": "1"})
+path = add_worktree(t, "hotfix", "hotfix-tree")
+assert os.path.isdir(path) and os.path.exists(os.path.join(path, "a.txt")), "The folder should hold a checkout"
+other = nexus_lab.Repo(path)
+assert other.git("branch --show-current") == "hotfix"
+assert t.git("branch --show-current") == "main", "The main folder stays on main"
+other.commit("fix", {"fix.txt": "1"})
+assert t.log("%s", "hotfix")[0] == "fix", "Both folders share one repository"
+assert len(t.git("worktree list").splitlines()) == 2
+# %% [task] Add a submodule
+# Write `add_submodule(repo, url, path)`. Add the repository at `url` as a submodule at `path`, and commit it with
+# the message `Add submodule <path>`. (The sandbox forbids local-path clones unless you allow the `file` protocol: pass
+# `-c protocol.file.allow=always` before `submodule`.)
+# %% [starter]
+def add_submodule(repo, url, path):
+    pass
+# %% [hint]
+# `git -c protocol.file.allow=always submodule add <url> <path>`, then `git commit -m ...`.
+# %% [solution]
+def add_submodule(repo, url, path):
+    repo.git("-c", "protocol.file.allow=always", "submodule", "add", url, path)
+    repo.git("commit", "-m", f"Add submodule {path}")
+# %% [check]
+import nexus_lab
+lib = nexus_lab.repo(name="lib")
+lib.commit("lib one", {"lib.txt": "1"})
+t = nexus_lab.repo(name="app")
+t.commit("app one", {"app.txt": "1"})
+add_submodule(t, lib.path, "vendor/lib")
+assert t.log()[0] == "Add submodule vendor/lib", t.log()
+assert t.git("ls-tree HEAD vendor/lib").startswith("160000 commit " + lib.git("rev-parse HEAD")), "The parent should record the exact commit"
+assert "vendor/lib" in t.read(".gitmodules")
+assert t.read("vendor/lib/lib.txt") == "1"
+
+=== large-repos-and-leaked-secrets
+title: Large Repositories and Leaked Secrets
+level: advanced
+minutes: 40
+summary: Work in a huge repository with shallow and sparse checkouts, and handle a committed secret: revoke it first, then rewrite history properly.
+goal: Make a shallow clone and a sparse checkout
+goal: Remove a file from all of history and clean up the leftovers
+goal: Explain why a leaked secret must be revoked, not just deleted
+kp: A shallow clone fetches only recent history, and a sparse checkout shows only some folders.
+kp: A secret that reached a shared remote must be treated as public. Revoke and rotate it before anything else.
+kp: Rewriting history leaves backup refs, reflog entries and other clones that still hold the secret.
+qa: A teammate committed an API key and pushed. What is the first step? || Revoke or rotate the key at the provider. Rewriting history comes after, because the key may already have been copied.
+qa: What is the difference between a shallow clone and a sparse checkout? || Shallow limits how much history is downloaded. Sparse limits which files of the latest commit appear in the working folder.
+ref: git-filter-repo | https://github.com/newren/git-filter-repo | github.com
+ref: GitHub, Removing sensitive data from a repository | https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository | docs.github.com
+flow: db:big repository > tool:shallow and sparse > doc:small checkout > note:secret removal
+> Size | setup | Download less
+Shallow clones skip old history, and sparse checkout skips folders you do not need.
+> Secrets | technique | Revoke first, then rewrite
+A pushed secret is public. After rotating it, remove it from every commit and clean the leftovers.
+> Leftovers | tradeoff | Rewriting is never complete
+Backup refs, reflogs, forks and clones may still hold the old objects.
+--- md
+## Large repositories
+
+`git clone --depth 1 <url>` fetches one commit of history. `git clone --filter=blob:none <url>` is a **partial clone**: the files are fetched on demand. `git sparse-checkout set <folder>` limits the working folder to that folder. `git maintenance start` keeps the repository tuned.
+
+## A leaked secret
+
+1. Revoke or rotate the secret. 2. Remove it from history with `git filter-repo --path <file> --invert-paths` (or `filter-branch`). 3. Delete backup refs, expire reflogs, `gc --prune=now`. 4. Force-push and tell everyone to re-clone. 5. Add the file to `.gitignore` and add secret scanning.
+
+## Why it is never fully gone
+
+Anyone who cloned, any fork, any cached pull request ref and any CI log may still hold it. That is why step 1 is rotation.
+--- lab
+# %% [lab] 40 | Smaller checkouts, cleaner history
+# %%
+import nexus_lab
+
+big = nexus_lab.repo(name="big")
+for i in range(1, 5):
+    big.commit(f"c{i}", {f"d{i % 2}/f{i}.txt": "x"})
+print(big.log())
+# %% [task] Shallow clone
+# Write `shallow_clone(origin, name, depth)`. Clone the repository `origin` (a `Repo`) into a sibling folder called
+# `name` with only the newest `depth` commits of history, and return the new folder's path. Use a `file://` URL,
+# because Git ignores `--depth` for plain local paths.
+# %% [starter]
+def shallow_clone(origin, name, depth):
+    pass
+# %% [hint]
+# `git clone --depth <n> file://<path> <target>`, with the target next to the origin folder.
+# %% [solution]
+def shallow_clone(origin, name, depth):
+    import os
+    target = os.path.join(os.path.dirname(origin.path), name)
+    origin.git("clone", "--quiet", "--depth", str(depth), f"file://{origin.path}", target)
+    return target
+# %% [check]
+import nexus_lab
+o = nexus_lab.repo(name="big")
+for i in range(1, 6):
+    o.commit(f"c{i}", {"a.txt": str(i)})
+path = shallow_clone(o, "shallow", 2)
+c = nexus_lab.Repo(path)
+assert c.git("rev-list --count HEAD") == "2", c.git("rev-list --count HEAD")
+assert c.git("rev-parse --is-shallow-repository") == "true"
+assert c.log() == ["c5", "c4"]
+# %% [task] Scrub a file from history
+# Write `scrub_file(repo, path)`. A file holding a secret was committed in the past. Remove `path` from **every**
+# commit on every branch, keeping the other commits and their messages. Then remove what the rewrite leaves behind,
+# so that the old commits cannot be found any more: the `refs/original` backup, the reflogs and the unreferenced objects.
+# %% [starter]
+def scrub_file(repo, path):
+    pass
+# %% [hint]
+# `git filter-branch -f --index-filter "git rm --cached --ignore-unmatch -q <path>" -- --all` (set
+# `FILTER_BRANCH_SQUELCH_WARNING=1`). Then delete each ref under `refs/original`, run `git reflog expire --expire=now --all`
+# and `git gc --prune=now`.
+# %% [solution]
+def scrub_file(repo, path):
+    repo.git("filter-branch", "-f", "--index-filter",
+             f"git rm --cached --ignore-unmatch -q {path}", "--", "--all",
+             env={"FILTER_BRANCH_SQUELCH_WARNING": "1"})
+    for ref in repo.git("for-each-ref", "--format=%(refname)", "refs/original").splitlines():
+        repo.git("update-ref", "-d", ref)
+    repo.git("reflog", "expire", "--expire=now", "--all")
+    repo.git("gc", "--prune=now", "--quiet")
+# %% [check]
+import nexus_lab
+t = nexus_lab.repo()
+t.commit("start", {"a.txt": "1"})
+t.commit("add config", {"config.txt": "password=hunter2\n"})
+t.commit("more", {"b.txt": "1"})
+old = t.git("rev-parse HEAD~1")
+scrub_file(t, "config.txt")
+assert t.log() == ["more", "add config", "start"], t.log()
+assert "config.txt" not in t.files()
+assert "hunter2" not in t.git("log --all -p"), "The secret is still in some commit"
+assert t.git("for-each-ref refs/original") == "", "Delete the backup refs"
+assert t.git("cat-file -t " + old, check=False) != "commit", "The old commit should be gone"

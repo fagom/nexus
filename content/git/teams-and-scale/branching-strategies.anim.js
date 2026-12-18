@@ -1,0 +1,20 @@
+anim("Branching strategies", (a) => {
+  const main = [a.box(130, 150, { label: "A", color: "slate", w: 90, h: 56 }), a.box(290, 150, { label: "B", color: "slate", w: 90, h: 56 }), a.box(450, 150, { label: "M", color: "violet", w: 90, h: 56 }), a.box(610, 150, { label: "S", color: "green", w: 90, h: 56 })];
+  const f1 = a.box(290, 300, { label: "f1", color: "orange", w: 90, h: 56 });
+  const f2 = a.box(450, 300, { label: "f2", color: "orange", w: 90, h: 56 });
+  const rel = a.box(900, 150, { label: "release/1.0", sub: "fixes only", color: "blue", w: 260, h: 90 });
+  const tag = a.box(900, 300, { label: "v1.0", sub: "annotated tag", color: "yellow", w: 230, h: 90 });
+  const note = a.text(640, 470, "", { size: 26, mono: true, weight: 700 });
+  a.say("A branching strategy is the set of rules for where work lands and how releases are cut.");
+  a.show(main.slice(0, 2)); a.show(a.link(main[1], main[0]));
+  a.say("Keep branches **short**. A branch that lives a day conflicts with a day of change, not a month.");
+  a.show([f1, f2]); a.show([a.link(f1, main[1]), a.link(f2, f1)]);
+  a.say("Landing it: a **merge commit** keeps both lines, with two parents.");
+  a.show(main[2]); a.show([a.link(main[2], main[1]), a.link(main[2], f2)]); a.show(note); a.set(note, "merge: keeps every commit", { color: "res" });
+  a.say("A **squash** turns the whole branch into one commit. Rebase and merge replays each commit in a straight line.");
+  a.show(main[3]); a.show(a.link(main[3], main[2])); a.set(note, "squash: one commit  ·  rebase: straight line", { color: "ping" });
+  a.say("To ship, branch for the release and name it with an annotated tag.");
+  a.show([rel, tag]); a.show(a.link(rel, main[3], { dashed: true })); a.show(a.link(tag, rel));
+  a.say("Fix forward: fix on `main` first, then cherry-pick `-x` to the release branch.");
+  a.pulse(rel); a.set(note, "fix on main, then backport", { color: "res" });
+});

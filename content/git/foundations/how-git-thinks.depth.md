@@ -24,6 +24,18 @@ If one teammate's editor saves files with Windows line endings (CRLF) and anothe
 
 It is not free. Because Git stores whole files, a large binary that changes often (a design file, a compiled library, a video) is stored each time in full, and delta compression helps little on already-compressed formats. Every clone downloads the entire history, so one big file committed and later deleted stays in the repository forever and slows every clone. The usual answers are **Git LFS** (store a pointer in the repository and the large file elsewhere), keeping binaries out of Git, and **partial clones** for big histories. These come up again in the scale lesson.
 
+## Decisions and trade-offs
+
+Snapshots make most operations cheap and history trustworthy, at the price of storing whole files rather than edits: Git leans on compression and packfile deltas to recover the space. Distribution gives you offline work and no single point of failure, but also means every clone holds all history, which is a problem for huge repositories and for secrets. Choosing Git over a centralised tool is mostly a choice to accept more concepts (index, branches, remotes) in exchange for speed and safety of experimentation.
+
+## How it fails
+
+The commonest failures are conceptual: treating a branch as a folder, expecting `git add` to save work, or believing a commit can be edited. Unstaged edits are the only thing Git cannot bring back, so people who skip committing lose work to a stray checkout or reset. Another failure is trusting a hash alone: it proves content, not authorship, so a commit claiming to be from someone is only text unless it is signed.
+
+## In production
+
+Teams standardise a few things: the default branch name, who may push to it, commit message conventions, and a `.gitignore` for build output and secrets. They keep repositories small, store large binaries elsewhere, back up the hosting platform's data, and treat the remote as the shared source of truth while local clones stay disposable.
+
 ## Interview angles
 
 - "Is a commit a diff or a snapshot?" Snapshot. Diffs are computed. Mentioning that storage uses delta compression in packfiles, as a separate concern, shows you understand both layers.

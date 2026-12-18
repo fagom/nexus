@@ -1,0 +1,185 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: developer
+    n1:
+      kind: doc
+      x: 3.0
+      y: 2.6
+      label: short branch
+    n2:
+      kind: tool
+      x: 6.0
+      y: 1.0
+      label: pull request
+    n3:
+      kind: db
+      x: 9.0
+      y: 2.6
+      label: main
+    n4:
+      kind: note
+      x: 12.0
+      y: 1.0
+      label: release tag
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+    l3:
+      from: n3
+      to: n4
+  flows: []
+title: Branching Strategies
+level: advanced
+minutes: 40
+summary: Compare trunk-based development, GitHub flow and Git flow, choose a merge method on purpose, and cut releases
+  with branches and tags.
+key_points:
+- A strategy is a set of agreements about where work lands and how releases are cut. Git permits all of them.
+- Short-lived branches merged often keep integration cheap. Long-lived branches turn into big risky merges.
+- The merge method decides what history looks like afterwards, so choose it once, for the team.
+interview:
+- q: What is trunk-based development?
+  a: Everyone integrates into one main branch in small, frequent changes, with short-lived branches or none, and
+    unfinished work hidden behind feature flags.
+  level: advanced
+- q: When does Git flow make sense?
+  a: When you ship versioned releases that must be maintained in parallel, such as installed software, where release
+    and hotfix branches are real needs.
+  level: advanced
+further_reading:
+- title: Trunk Based Development
+  url: https://trunkbaseddevelopment.com
+  source: trunkbaseddevelopment.com
+- title: GitHub flow
+  url: https://docs.github.com/en/get-started/using-github/github-flow
+  source: docs.github.com
+goals:
+- text: Describe trunk-based development, GitHub flow and Git flow and when each fits
+  step: 1
+- text: Choose between merge commit, squash and rebase-and-merge for landing work
+  step: 2
+- text: Cut a release branch and tag it, and keep history linear when the team wants it
+  step: 2
+steps:
+- short: Models
+  chapter: setup
+  title: Three common shapes
+  body:
+  - Trunk-based, GitHub flow and Git flow differ in how long branches live and how releases are cut.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: developer
+      n1:
+        kind: doc
+        x: 3.0
+        y: 2.6
+        label: short branch
+    links:
+      l0:
+        from: n0
+        to: n1
+    flows:
+    - route:
+      - l0
+      kind: req
+- short: Landing
+  chapter: technique
+  title: Merge, squash or rebase
+  body:
+  - Each way of landing a branch leaves different history behind.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: developer
+      n1:
+        kind: doc
+        x: 3.0
+        y: 2.6
+        label: short branch
+      n2:
+        kind: tool
+        x: 6.0
+        y: 1.0
+        label: pull request
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Releases
+  chapter: insight
+  title: Branch and tag
+  body:
+  - A release branch holds fixes for a shipped version, and an annotated tag names the version.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: developer
+      n1:
+        kind: doc
+        x: 3.0
+        y: 2.6
+        label: short branch
+      n2:
+        kind: tool
+        x: 6.0
+        y: 1.0
+        label: pull request
+      n3:
+        kind: db
+        x: 9.0
+        y: 2.6
+        label: main
+        state: new
+      n4:
+        kind: note
+        x: 12.0
+        y: 1.0
+        label: release tag
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+      l3:
+        from: n3
+        to: n4
+    flows:
+    - route:
+      - l3
+      kind: req

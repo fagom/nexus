@@ -468,3 +468,11 @@
       level: intermediate
       summary: Objects and references, the reflog and recovery, and finding the commit that broke something.
       lessons: [objects-and-refs, reflog-and-recovery, bisect-and-blame]
+
+    - slug: teams-and-scale
+      num: "05"
+      title: Teams and Scale
+      color: teal
+      level: advanced
+      summary: Branching strategies, hooks and signing, worktrees and submodules, and large repositories and leaked secrets.
+      lessons: [branching-strategies, hooks-and-signing, worktrees-and-submodules, large-repos-and-leaked-secrets]

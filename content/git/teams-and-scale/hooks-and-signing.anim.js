@@ -1,0 +1,20 @@
+anim("Hooks and signing", (a) => {
+  const dev = a.box(130, 220, { label: "git commit", color: "blue", w: 200, h: 70 });
+  const pre = a.box(400, 220, { label: "pre-commit", sub: "lint · scan", color: "orange", w: 210, h: 90 });
+  const msg = a.box(670, 220, { label: "commit-msg", sub: "feat: / fix:", color: "violet", w: 210, h: 90 });
+  const cm = a.box(940, 220, { label: "commit", sub: "signed", color: "green", w: 200, h: 90 });
+  const ci = a.box(540, 420, { label: "CI check", sub: "cannot be skipped", color: "teal", w: 260, h: 90 });
+  const note = a.text(640, 540, "", { size: 26, mono: true, weight: 700 });
+  a.say("A **hook** is an executable file that Git runs at a fixed point. Non-zero exit stops the action.");
+  a.show([dev, pre]); a.show(a.link(dev, pre, { arrow: true }));
+  a.say("`pre-commit` checks the staged files. `commit-msg` checks the message.");
+  a.show([msg, cm]); a.show([a.link(pre, msg, { arrow: true }), a.link(msg, cm, { arrow: true })]); a.pulse([pre, msg]);
+  a.say("But `.git/hooks` is not versioned, and `--no-verify` skips them.");
+  a.show(note); a.set(note, "local hooks are advice", { color: "err" }); a.paint(pre, "slate");
+  a.say("Share them in a tracked folder with `git config core.hooksPath hooks`.");
+  a.paint(pre, "orange"); a.set(note, "core.hooksPath hooks", { color: "res" });
+  a.say("Put the rules that must hold in CI or on the server, where they cannot be skipped.");
+  a.show(ci); a.show(a.link(cm, ci, { dashed: true })); a.pulse(ci);
+  a.say("A **signature** proves which key made the commit. Trust comes from who vouches for the key.");
+  a.pulse(cm); a.set(note, "gpg.format ssh · commit.gpgsign true", { color: "ping" });
+});

@@ -26,6 +26,18 @@ Teams that care about history tend to be teams that debug quickly. Three habits 
 
 `git status` compares the working folder with the index by checking file metadata first and reading content only when the metadata changed. On enormous repositories this can still be slow, so Git has options such as a file-system monitor (`core.fsmonitor`) and the untracked cache (`core.untrackedCache`). If `git status` takes seconds in a large project, that is the place to look, not at your habits.
 
+## Decisions and trade-offs
+
+Small, focused commits are easier to review, revert and bisect, but too many tiny commits of unfinished work create noise; the usual compromise is to commit freely while working and tidy before sharing. The staging area costs an extra step, and in return lets you split one messy working folder into several clean commits. Messages that say why, not just what, take thirty seconds now and save hours later.
+
+## How it fails
+
+Typical mistakes are committing generated files or secrets, a wrong author identity on work commits, a vague message such as 'fix', and staging everything with `git add .` without reading the diff. A commit hook that fails, or a merge conflict marker accidentally committed, can leave a broken state in history; reading `git status` and `git diff --staged` before committing prevents most of these.
+
+## In production
+
+In practice commit messages follow a convention (Conventional Commits or an issue key prefix) so that changelogs, release tooling and reviewers can read history. Teams run a pre-commit check for formatting and secrets, require a clean, reviewed pull request, and set the author identity per repository where personal and work accounts mix.
+
 ## Interview angles
 
 - "Walk me through what happens when you run `git commit`." Staging area becomes trees, a commit object is created with the tree and parent, the branch pointer moves, working folder untouched.

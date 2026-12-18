@@ -1,0 +1,187 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: developer
+    n1:
+      kind: tool
+      x: 3.0
+      y: 2.6
+      label: pre-commit hook
+    n2:
+      kind: tool
+      x: 6.0
+      y: 1.0
+      label: commit-msg hook
+    n3:
+      kind: db
+      x: 9.0
+      y: 2.6
+      label: commit
+    n4:
+      kind: note
+      x: 12.0
+      y: 1.0
+      label: signature
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+    l3:
+      from: n3
+      to: n4
+  flows: []
+title: Hooks and Signing
+level: advanced
+minutes: 40
+summary: Run scripts at points in the Git workflow to stop mistakes early, share them with the team, and sign commits
+  so authorship can be verified.
+key_points:
+- A hook is an executable file Git runs at a fixed point. A non-zero exit from most hooks stops the action.
+- Local hooks are advice, because --no-verify skips them. Anything that must hold is enforced on the server or in
+  CI.
+- A signature proves which key made a commit. It does not prove the person is who they claim without a trusted key
+  list.
+interview:
+- q: Can a developer skip a pre-commit hook?
+  a: Yes, with git commit --no-verify, and hooks do not travel with a clone. So rules that matter need a server-side
+    or CI check as well.
+  level: advanced
+- q: How do you share hooks with a team?
+  a: Keep them in a tracked folder and run git config core.hooksPath <folder>, usually from a setup script or a
+    hook manager.
+  level: advanced
+further_reading:
+- title: 'Pro Git, Customizing Git: Git Hooks'
+  url: https://git-scm.com/book/en/v2/Customizing-Git-Git-Hooks
+  source: git-scm.com
+- title: git-hooks documentation
+  url: https://git-scm.com/docs/githooks
+  source: git-scm.com
+goals:
+- text: Write a pre-commit and a commit-msg hook and know when each runs
+  step: 1
+- text: Share hooks with the team through core.hooksPath
+  step: 2
+- text: Configure SSH signing and explain what a signature proves
+  step: 2
+steps:
+- short: Hooks
+  chapter: setup
+  title: Scripts at fixed points
+  body:
+  - pre-commit runs before a commit is made, and commit-msg checks the message.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: developer
+      n1:
+        kind: tool
+        x: 3.0
+        y: 2.6
+        label: pre-commit hook
+    links:
+      l0:
+        from: n0
+        to: n1
+    flows:
+    - route:
+      - l0
+      kind: req
+- short: Sharing
+  chapter: technique
+  title: core.hooksPath
+  body:
+  - Point Git at a tracked folder so everyone runs the same hooks.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: developer
+      n1:
+        kind: tool
+        x: 3.0
+        y: 2.6
+        label: pre-commit hook
+      n2:
+        kind: tool
+        x: 6.0
+        y: 1.0
+        label: commit-msg hook
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Signing
+  chapter: insight
+  title: A key vouches for a commit
+  body:
+  - A signed commit carries a signature that can be verified against a known key.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: developer
+      n1:
+        kind: tool
+        x: 3.0
+        y: 2.6
+        label: pre-commit hook
+      n2:
+        kind: tool
+        x: 6.0
+        y: 1.0
+        label: commit-msg hook
+      n3:
+        kind: db
+        x: 9.0
+        y: 2.6
+        label: commit
+        state: new
+      n4:
+        kind: note
+        x: 12.0
+        y: 1.0
+        label: signature
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+      l3:
+        from: n3
+        to: n4
+    flows:
+    - route:
+      - l3
+      kind: req

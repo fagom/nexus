@@ -22,6 +22,18 @@ Large changes can be split into a chain of dependent branches, each based on the
 
 Healthy teams measure review latency, the time from opening to first response, because slow reviews cause stale branches and conflicts. Common practices are: small changes, a rota or auto-assignment, a rule that review is the first task of the day, a written style guide so that reviews do not argue about taste, and automation (formatters and linters) that removes mechanical comments. Reviewers should look for design, correctness, tests, security and clarity, and leave formatting to tools.
 
+## Decisions and trade-offs
+
+Pull requests add a review gate and a record of discussion, but also latency. Small pull requests get faster, better reviews; large ones get rubber-stamped. Choosing who must approve, what checks must pass and how to merge is a balance between safety and speed.
+
+## How it fails
+
+Reviews fail when changes are too big, the description is empty, CI is flaky so people ignore it, or reviewers cannot run the change. Pull requests that sit for days go stale and conflict. Approving without reading is the quiet failure that makes the process theatre.
+
+## In production
+
+Production teams require checks and at least one approval, use CODEOWNERS to route reviews, add templates for descriptions, merge through a queue, delete the branch on merge, and track review latency as a team health measure.
+
 ## Interview angles
 
 - "What is a pull request?" A platform feature for proposing a merge of one branch into another, with review, discussion and checks. Not part of Git itself.

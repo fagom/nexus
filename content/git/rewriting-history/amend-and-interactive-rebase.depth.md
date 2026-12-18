@@ -26,6 +26,18 @@ For rewriting thousands of commits (removing a directory, changing author emails
 
 Unreferenced objects are removed by `git gc` after `gc.pruneExpire` (two weeks by default), and reflog entries expire after 90 days for reachable commits and 30 for unreachable ones. Hosting platforms run their own maintenance, so a commit you force-pushed away may vanish from the server sooner than from your laptop. If you need a durable record of the old tip, tag it or keep a backup branch.
 
+## Decisions and trade-offs
+
+Rewriting gives a clear, bisectable history at the cost of new hashes and the risk of disturbing anyone who built on the old commits. Squashing everything makes review easy but loses useful intermediate steps. The real choice is between a messy but honest record and a curated one, and the usual answer is: curate private work, never rewrite shared work.
+
+## How it fails
+
+Failures are rewriting a pushed branch others use, using plain `--force` and overwriting teammates' pushes, reordering dependent commits into conflicts, and dropping a commit by mistake. A rebase that finishes but produces code that no longer builds is subtler, because each commit was written against a different base.
+
+## In production
+
+Teams allow rewriting only on personal feature branches, require `--force-with-lease`, run tests after a rebase, and often squash on merge so individual commit hygiene matters less. Protected branches refuse force pushes entirely.
+
 ## Interview angles
 
 - "What is the difference between `squash` and `fixup`?" Both fold a commit into the previous one; squash combines the messages for you to edit, fixup drops the folded commit's message.

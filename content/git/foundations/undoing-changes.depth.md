@@ -22,6 +22,18 @@ Unreachable objects are not deleted immediately. `git gc` prunes objects older t
 
 A few settings and habits reduce risk. `git clean` refuses to run unless `clean.requireForce` is on (the default) or you pass `-f`, which is the reason to always use `-n` first. `git push --force-with-lease` instead of `--force` refuses to overwrite remote commits you have not seen. Many people add aliases such as `git undo = reset --soft HEAD~1`. Git also stores the previous values of `HEAD` in `ORIG_HEAD` before dangerous operations such as reset and merge, so `git reset --hard ORIG_HEAD` often undoes the last operation.
 
+## Decisions and trade-offs
+
+Every undo tool trades safety against tidiness. `revert` is safe on shared history because it adds a commit, but leaves the mistake visible. `reset` gives a clean history but rewrites it, so it belongs only to commits nobody else has. `restore` and `checkout` discard working changes for good, so the question to ask first is whether the work was ever committed.
+
+## How it fails
+
+The dangerous failure is `git reset --hard` or `git checkout .` on uncommitted edits, which cannot be recovered by Git. Resetting a branch that others have pulled makes their history diverge. Reverting a merge commit without choosing a mainline parent fails or reverts the wrong side, and a later re-merge of the same branch can silently skip the reverted changes.
+
+## In production
+
+Teams treat shared branches as append-only and undo mistakes with revert, keeping reset for local clean-up. Protected branches block force pushes, and engineers get in the habit of committing or stashing before risky commands, and checking `git reflog` before assuming something is lost.
+
 ## Interview angles
 
 - "How do you undo a commit that is already pushed?" `git revert`, because it adds a commit and rewrites nothing, so teammates are unaffected.

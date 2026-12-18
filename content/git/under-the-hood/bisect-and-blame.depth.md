@@ -22,6 +22,18 @@ A project-wide reformat makes everyone the "author" of lines they never wrote. L
 
 `-S<string>` is implemented by comparing the occurrence count of the string in each commit with its parent's, so it detects additions and removals but not moves within a file that leave the count unchanged. `-G<regex>` instead reports commits whose diff has an added or removed line matching the pattern, so it also finds modifications that keep the count the same, at some cost in speed. `--pickaxe-regex` makes `-S` treat the text as a regex, and `--pickaxe-all` shows the whole changeset of any matching commit. `git log -L` uses the same machinery as blame to track a range of lines through changes, including across renames, and can follow a function by its name where Git has a language-aware pattern for it (configurable via `.gitattributes` with `diff=` drivers).
 
+## Decisions and trade-offs
+
+Bisect is fast but demands a reliable, automatable test and small, buildable commits; blame is quick but shows only the last change and can point at a reformat. Pickaxe and `log -L` answer deeper questions at the cost of slower searches. The tooling is only as good as the history it reads.
+
+## How it fails
+
+Bisect goes wrong with flaky tests, commits that do not build (use skip), swapped good and bad, or a script that lives inside the repository and changes as it moves. Blame misleads after mass reformatting or file moves, and people misuse it to assign fault instead of find context.
+
+## In production
+
+Teams keep a fast reproduction script for regressions, list formatting commits in a blame-ignore file, write commit messages that explain why, and run `git bisect run` in CI-like scripts to find the offending change automatically.
+
 ## Interview angles
 
 - "How does git bisect work, and how many steps?" It binary-searches history between a good and a bad commit: about log2(N) tests for N commits.

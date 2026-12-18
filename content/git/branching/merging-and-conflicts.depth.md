@@ -26,6 +26,18 @@ Merging preserves history exactly as it happened, including the fact that work h
 
 Git detects only textual overlap. Two branches can merge without a single conflict marker and still break the program: one renames a function and another adds a call to the old name. Continuous integration that runs on the **merged result** (many platforms test the merge of the branch with `main`, not just the branch) is the defence, together with merging `main` into long-running branches regularly.
 
+## Decisions and trade-offs
+
+A merge commit tells the truth about parallel work but makes history branchy; fast-forward keeps it linear when possible. Resolving conflicts early, with small branches, is far cheaper than late. Tools that propose resolutions save time but can hide a wrong choice, so the result still needs reading and testing.
+
+## How it fails
+
+A textually clean merge can still be semantically broken, because two people changed related code in different places. Committing conflict markers, resolving by always taking one side, and merging without running tests are the usual causes of a broken main. An aborted merge in a dirty working folder can also make recovery confusing.
+
+## In production
+
+Teams run the full test suite on the merge result, not only on each branch, often through a merge queue. They keep pull requests small, merge main into long branches regularly, and agree who resolves a conflict: usually the author of the later change.
+
 ## Interview angles
 
 - "When does a merge create a merge commit?" When both branches have new commits; a fast-forward only moves the label, unless `--no-ff` is given.

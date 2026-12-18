@@ -30,6 +30,18 @@ A clone normally downloads the whole history. For large repositories you can ask
 
 A clone downloads code, hooks are **not** copied (they live in `.git/hooks`, which is local), but a repository can still contain scripts that you will run, configuration that a tool will read and submodules that point elsewhere. Treat unknown repositories like unknown downloads. Credentials should live in a credential helper or SSH agent, never in the remote URL (a token inside a URL is stored in plain text in `.git/config` and appears in logs). Signed commits and signed tags let you verify authorship; the teams module covers them.
 
+## Decisions and trade-offs
+
+Fetch is safe and informative; pull combines fetch with an integration step that can surprise you. Rebase on pull gives a tidy history while merge preserves what happened. Several remotes (origin and upstream for forks) give flexibility at the price of more things to keep in sync.
+
+## How it fails
+
+Pushes are rejected when the remote moved, and the wrong reflex is a force push that destroys teammates' commits. A branch tracking the wrong upstream, credentials that expire, and pushing to the wrong remote are everyday failures. Remote-tracking branches are also stale until you fetch.
+
+## In production
+
+Teams protect shared branches against force pushes, use `--force-with-lease` for their own branches, authenticate with SSH keys or credential helpers, and fetch on a schedule or on opening a branch. Forked workflows add an `upstream` remote and keep the fork's main updated.
+
 ## Interview angles
 
 - "What is the difference between `git fetch` and `git pull`?" Fetch only updates remote-tracking branches; pull then integrates them into your branch by merge or rebase.

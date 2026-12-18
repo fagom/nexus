@@ -22,6 +22,18 @@ A reference is a file under `.git/refs/` or a line in `.git/packed-refs`. Git al
 
 SHA-1 collisions have been demonstrated in practice, so Git hardened its SHA-1 implementation to detect and reject the known collision-generating block patterns, and added an experimental SHA-256 object format selectable at `git init --object-format=sha256`. A repository chooses its format at creation, and the two cannot be mixed freely, so interoperability depends on tooling support. Independently, **signing** protects authorship rather than integrity: `git commit -S` and `git tag -s` attach a GPG, SSH or X.509 signature that proves a particular key signed the content. The hash alone proves only that the content is what it claims to be, not who produced it.
 
+## Decisions and trade-offs
+
+Content addressing gives deduplication, integrity and cheap snapshots, but makes history immutable: any change means new objects. Loose objects are simple, packfiles are compact and slower to write. SHA-1 is established while SHA-256 is safer but has limited tooling support.
+
+## How it fails
+
+Corruption shows as missing or mismatched objects, usually from interrupted writes, bad storage or manual edits inside `.git`; `git fsck` finds it. Hand-editing refs can strand commits. Very large objects and many loose files slow things down until `gc` packs them.
+
+## In production
+
+Servers keep repositories packed, with bitmaps and a commit-graph, run regular maintenance, and back up the whole object store. Engineers rarely touch objects directly, but plumbing commands appear in scripts, hooks and tooling that need exact, stable answers.
+
 ## Interview angles
 
 - "What are Git's four object types?" Blob (file content), tree (directory), commit (snapshot plus metadata and parents), tag (annotated pointer).

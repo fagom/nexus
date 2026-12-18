@@ -22,6 +22,18 @@ Rebasing replays commits, so its cost grows with the number of commits and the s
 
 Before a rebase starts, Git records the original tip in `ORIG_HEAD`, and in the branch's reflog. This is why `git reset --hard ORIG_HEAD` immediately after a rebase restores the old state, and why you can recover from a rebase that went wrong days later, within the reflog expiry. A backup branch (`git branch backup`) before a risky rebase is cheaper than any investigation afterwards.
 
+## Decisions and trade-offs
+
+Rebase yields a linear history and per-commit conflict resolution; merge yields one conflict resolution and an accurate record. Rebase is a good way to keep a private branch current, and a bad way to integrate a shared one. Consistency across the team matters more than which side you pick.
+
+## How it fails
+
+The classic disaster is rebasing commits teammates already have, which creates duplicate histories. Conflicts repeated at each commit waste time, 'ours' and 'theirs' are reversed from a merge and cause wrong resolutions, and a rebase that silently drops an already-applied commit can surprise you.
+
+## In production
+
+Many teams rebase locally, then land with squash or fast-forward. They set `pull.rebase` or `pull.ff only` to avoid accidental merge commits, run CI on the rebased result, and document the rule so new people do not rewrite shared branches.
+
 ## Interview angles
 
 - "Merge or rebase?" Merge preserves what happened and is safe on shared branches; rebase gives a linear history by rewriting commits and is for private branches. Many teams rebase locally and merge or squash on landing.

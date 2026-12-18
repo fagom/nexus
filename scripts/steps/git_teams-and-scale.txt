@@ -1,0 +1,141 @@
+@git/teams-and-scale/branching-strategies
+title: Branching Strategies
+level: advanced
+minutes: 40
+summary: Compare trunk-based development, GitHub flow and Git flow, choose a merge method on purpose, and cut releases with branches and tags.
+goal: Describe trunk-based development, GitHub flow and Git flow and when each fits
+goal: Choose between merge commit, squash and rebase-and-merge for landing work
+goal: Cut a release branch and tag it, and keep history linear when the team wants it
+kp: A strategy is a set of agreements about where work lands and how releases are cut. Git permits all of them.
+kp: Short-lived branches merged often keep integration cheap. Long-lived branches turn into big risky merges.
+kp: The merge method decides what history looks like afterwards, so choose it once, for the team.
+qa: What is trunk-based development? || Everyone integrates into one main branch in small, frequent changes, with short-lived branches or none, and unfinished work hidden behind feature flags.
+qa: When does Git flow make sense? || When you ship versioned releases that must be maintained in parallel, such as installed software, where release and hotfix branches are real needs.
+ref: Trunk Based Development | https://trunkbaseddevelopment.com | trunkbaseddevelopment.com
+ref: GitHub flow | https://docs.github.com/en/get-started/using-github/github-flow | docs.github.com
+e n0 user 0.0 1.0 developer
+e n1 doc 3.0 2.6 short branch
+e n2 tool 6.0 1.0 pull request
+e n3 db 9.0 2.6 main
+e n4 note 12.0 1.0 release tag
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+l l3 n3 n4
+> Models | setup | Three common shapes
++ n0 n1
+f: l0
+Trunk-based, GitHub flow and Git flow differ in how long branches live and how releases are cut.
+> Landing | technique | Merge, squash or rebase
++ n2
+f: l1
+Each way of landing a branch leaves different history behind.
+> Releases | insight | Branch and tag
++ n3 n4
+f: l3
+A release branch holds fixes for a shipped version, and an annotated tag names the version.
+
+@git/teams-and-scale/hooks-and-signing
+title: Hooks and Signing
+level: advanced
+minutes: 40
+summary: Run scripts at points in the Git workflow to stop mistakes early, share them with the team, and sign commits so authorship can be verified.
+goal: Write a pre-commit and a commit-msg hook and know when each runs
+goal: Share hooks with the team through core.hooksPath
+goal: Configure SSH signing and explain what a signature proves
+kp: A hook is an executable file Git runs at a fixed point. A non-zero exit from most hooks stops the action.
+kp: Local hooks are advice, because --no-verify skips them. Anything that must hold is enforced on the server or in CI.
+kp: A signature proves which key made a commit. It does not prove the person is who they claim without a trusted key list.
+qa: Can a developer skip a pre-commit hook? || Yes, with git commit --no-verify, and hooks do not travel with a clone. So rules that matter need a server-side or CI check as well.
+qa: How do you share hooks with a team? || Keep them in a tracked folder and run git config core.hooksPath <folder>, usually from a setup script or a hook manager.
+ref: Pro Git, Customizing Git: Git Hooks | https://git-scm.com/book/en/v2/Customizing-Git-Git-Hooks | git-scm.com
+ref: git-hooks documentation | https://git-scm.com/docs/githooks | git-scm.com
+e n0 user 0.0 1.0 developer
+e n1 tool 3.0 2.6 pre-commit hook
+e n2 tool 6.0 1.0 commit-msg hook
+e n3 db 9.0 2.6 commit
+e n4 note 12.0 1.0 signature
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+l l3 n3 n4
+> Hooks | setup | Scripts at fixed points
++ n0 n1
+f: l0
+pre-commit runs before a commit is made, and commit-msg checks the message.
+> Sharing | technique | core.hooksPath
++ n2
+f: l1
+Point Git at a tracked folder so everyone runs the same hooks.
+> Signing | insight | A key vouches for a commit
++ n3 n4
+f: l3
+A signed commit carries a signature that can be verified against a known key.
+
+@git/teams-and-scale/worktrees-and-submodules
+title: Worktrees and Submodules
+level: advanced
+minutes: 40
+summary: Check out several branches at once with worktrees, and embed one repository inside another with submodules without losing track of versions.
+goal: Use git worktree to work on two branches without stashing
+goal: Add, update and commit a submodule
+goal: Explain that a submodule is a pinned commit, not a folder of files
+kp: A worktree is another working folder attached to the same repository, with its own branch checked out.
+kp: A submodule is a pointer to an exact commit of another repository, recorded in the parent commit.
+kp: Updating a submodule changes the pointer, which is a change in the parent that must be committed.
+qa: Why use a worktree instead of stash? || You keep both tasks running in separate folders, so a long build or test run on one is not disturbed when you switch to the other.
+qa: What does the parent repository store for a submodule? || A gitlink entry: the path and one commit hash of the submodule, plus the URL in .gitmodules. Not the files.
+ref: git-worktree documentation | https://git-scm.com/docs/git-worktree | git-scm.com
+ref: Pro Git, Submodules | https://git-scm.com/book/en/v2/Git-Tools-Submodules | git-scm.com
+e n0 db 0.0 1.0 repository
+e n1 tool 4.0 2.6 worktree
+e n2 doc 8.0 1.0 second folder
+e n3 note 12.0 2.6 submodule pointer
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Worktrees | setup | Two folders, one repository
++ n0
+Each worktree has its own branch checked out, and they share one object store.
+> Submodules | technique | A pinned commit of another repo
++ n1 n2
+f: l1
+The parent stores a gitlink to an exact commit, and the URL lives in .gitmodules.
+> Updating | tradeoff | A pointer move is a commit
++ n3
+f: l2
+Pulling newer submodule code changes the parent, so commit it.
+
+@git/teams-and-scale/large-repos-and-leaked-secrets
+title: Large Repositories and Leaked Secrets
+level: advanced
+minutes: 40
+summary: Work in a huge repository with shallow and sparse checkouts, and handle a committed secret: revoke it first, then rewrite history properly.
+goal: Make a shallow clone and a sparse checkout
+goal: Remove a file from all of history and clean up the leftovers
+goal: Explain why a leaked secret must be revoked, not just deleted
+kp: A shallow clone fetches only recent history, and a sparse checkout shows only some folders.
+kp: A secret that reached a shared remote must be treated as public. Revoke and rotate it before anything else.
+kp: Rewriting history leaves backup refs, reflog entries and other clones that still hold the secret.
+qa: A teammate committed an API key and pushed. What is the first step? || Revoke or rotate the key at the provider. Rewriting history comes after, because the key may already have been copied.
+qa: What is the difference between a shallow clone and a sparse checkout? || Shallow limits how much history is downloaded. Sparse limits which files of the latest commit appear in the working folder.
+ref: git-filter-repo | https://github.com/newren/git-filter-repo | github.com
+ref: GitHub, Removing sensitive data from a repository | https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository | docs.github.com
+e n0 db 0.0 1.0 big repository
+e n1 tool 4.0 2.6 shallow and sparse
+e n2 doc 8.0 1.0 small checkout
+e n3 note 12.0 2.6 secret removal
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Size | setup | Download less
++ n0
+Shallow clones skip old history, and sparse checkout skips folders you do not need.
+> Secrets | technique | Revoke first, then rewrite
++ n1 n2
+f: l1
+A pushed secret is public. After rotating it, remove it from every commit and clean the leftovers.
+> Leftovers | tradeoff | Rewriting is never complete
++ n3
+f: l2
+Backup refs, reflogs, forks and clones may still hold the old objects.

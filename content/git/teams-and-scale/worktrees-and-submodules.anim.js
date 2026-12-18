@@ -1,0 +1,20 @@
+anim("Worktrees and submodules", (a) => {
+  const repo = a.box(640, 130, { label: "one repository", sub: "shared history and objects", color: "violet", w: 330, h: 100 });
+  const w1 = a.box(300, 300, { label: "~/cafe", sub: "branch: feature", color: "blue", w: 250, h: 90 });
+  const w2 = a.box(980, 300, { label: "~/cafe-hotfix", sub: "branch: hotfix", color: "orange", w: 270, h: 90 });
+  const par = a.box(300, 500, { label: "parent repo", sub: "gitlink → commit 079322d", color: "teal", w: 290, h: 90 });
+  const lib = a.box(700, 500, { label: "library repo", sub: "commits: one, two", color: "green", w: 270, h: 90 });
+  const note = a.text(990, 500, "", { size: 24, mono: true, weight: 700 });
+  a.say("A stash disturbs everything. A **worktree** is a second folder on the same repository.");
+  a.show(repo); a.show(w1); a.show(a.link(w1, repo));
+  a.say("`git worktree add` gives the hotfix its own folder and branch. Your long test run keeps going.");
+  a.show(w2); a.show(a.link(w2, repo)); a.pulse(w2);
+  a.say("One branch can be checked out in only one worktree at a time.");
+  a.show(note); a.set(note, "one branch · one folder", { color: "res" });
+  a.say("A **submodule** is different: a pointer to an exact commit of another repository.");
+  a.show([par, lib]); a.show(a.link(par, lib, { arrow: true }));
+  a.say("The parent does not follow the library. It stays pinned until you choose to move.");
+  a.pulse(par); a.set(note, "pinned = reproducible", { color: "ping" });
+  a.say("`submodule update --remote` moves the pointer, and then you **commit** the change in the parent.");
+  a.paint(par, "orange"); a.set(note, "M vendor/lib → commit it", { color: "err" }); a.paint(par, "teal");
+});

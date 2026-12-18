@@ -22,6 +22,18 @@ How a team uses branches is a policy choice. **Trunk-based development** keeps o
 
 Hundreds of branches are no problem for Git itself, but they are a problem for people: stale branches hide the live ones. Many teams auto-delete merged branches and run a periodic cleanup. Very large numbers of refs (tens of thousands) slow down operations like `git fetch` and `git branch`, which is why big monorepos enforce branch hygiene and sometimes use ref storage optimisations such as the reftable format that newer Git versions support.
 
+## Decisions and trade-offs
+
+Branches are nearly free, which tempts people to keep many long-lived ones; the cost shows up later as large, risky merges. Short-lived branches integrate cheaply but need discipline about splitting work. Naming conventions look trivial and pay off in tooling, search and cleanup.
+
+## How it fails
+
+Failures include committing on the wrong branch, switching with uncommitted changes that conflict, working in a detached HEAD and losing the commits, and deleting an unmerged branch with `-D`. Stale branches pile up and confuse everyone about what is current.
+
+## In production
+
+Teams delete branches after merge (often automatically), protect `main`, enforce a naming pattern, and show the current branch in the shell prompt. CI runs on every branch, and a regular clean-up removes remote branches that are merged or abandoned.
+
 ## Interview angles
 
 - "What is a branch in Git?" A movable pointer to a commit; making one is O(1) and copies nothing. Contrast with tools that copy directories.

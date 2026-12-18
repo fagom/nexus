@@ -22,6 +22,18 @@ Git itself never stores passwords. It asks a **credential helper** to supply the
 
 An ignore rule is a convenience, not a security control. It does not stop `git add -f`, and it does not protect a file that is already tracked. For real protection combine layered defences: a secret scanner in a pre-commit hook, the same scanner in the continuous integration pipeline, push protection on the hosting platform, and short-lived credentials that make a leak less damaging. When a leak happens, the order is always: revoke, rotate, then clean history.
 
+## Decisions and trade-offs
+
+Ignore rules keep generated files and secrets out, but an over-broad pattern can hide files that should be tracked, and a pattern added late does nothing for files already committed. Configuration has three levels (system, global, local); putting settings in the most specific level that fits keeps surprises low. Shared team settings belong in files that are committed, personal ones in the global file.
+
+## How it fails
+
+Common failures: adding a file to `.gitignore` after committing it and wondering why it is still tracked, committing `.env` before the rule existed, losing empty directories because Git tracks files, and line-ending differences that make whole-file diffs. A wrong `user.email` on a work repository attributes commits to the wrong account.
+
+## In production
+
+Repositories ship a `.gitignore` from the first commit, an `.gitattributes` for line endings and diff behaviour, and an `.env.example` rather than real values. Organisations set defaults through a global template or a hook manager, scan history for secrets, and use `git check-ignore -v` when a rule behaves unexpectedly.
+
 ## Interview angles
 
 - "I added a file to `.gitignore` but it still shows up in `git status`. Why?" It is already tracked. Run `git rm --cached` and commit.

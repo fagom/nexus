@@ -22,6 +22,18 @@ The rescue recipe relies on the fact that `git reset --hard <rev>` moves the **c
 
 Cherry-picking creates duplicate changes with different identities. When the two branches are later merged, Git compares trees rather than commit identity, so identical changes merge cleanly because both sides made the same edit. Trouble arises when one copy was later modified: the merge sees two differing edits on the same lines and reports a conflict. Rebase has a special case that detects an already-applied patch by its content hash (`git patch-id`) and skips it. Teams that cherry-pick between long-lived branches benefit from agreeing a single direction, fix on `main` and backport, so that duplicates are predictable.
 
+## Decisions and trade-offs
+
+Cherry-pick copies exactly the change you want, at the cost of duplicate commits with different hashes that can conflict later. Stash is fast for a short interruption but easy to forget; a work-in-progress branch is more durable. For parallel long-running work, a worktree beats both.
+
+## How it fails
+
+A cherry-pick can conflict when the surrounding code differs, or apply a change that depends on an earlier commit you did not take. Stashed work is forgotten, popped onto the wrong branch, or left behind because untracked files were not included. Dropped stashes are recoverable only for a short time.
+
+## In production
+
+Release teams backport with `cherry-pick -x` so the origin is traceable, often by bots that open a pull request per supported branch. Developers name their stashes, clear old ones, and prefer a branch or worktree when the interruption is long.
+
 ## Interview angles
 
 - "When would you use cherry-pick?" Backporting a fix to a release branch, rescuing a single commit, or moving a commit to the right branch; not as a routine way to share work.

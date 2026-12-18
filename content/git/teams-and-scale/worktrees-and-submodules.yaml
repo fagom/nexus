@@ -1,0 +1,157 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: db
+      x: 0.0
+      y: 1.0
+      label: repository
+    n1:
+      kind: tool
+      x: 4.0
+      y: 2.6
+      label: worktree
+    n2:
+      kind: doc
+      x: 8.0
+      y: 1.0
+      label: second folder
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: submodule pointer
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Worktrees and Submodules
+level: advanced
+minutes: 40
+summary: Check out several branches at once with worktrees, and embed one repository inside another with submodules
+  without losing track of versions.
+key_points:
+- A worktree is another working folder attached to the same repository, with its own branch checked out.
+- A submodule is a pointer to an exact commit of another repository, recorded in the parent commit.
+- Updating a submodule changes the pointer, which is a change in the parent that must be committed.
+interview:
+- q: Why use a worktree instead of stash?
+  a: You keep both tasks running in separate folders, so a long build or test run on one is not disturbed when you
+    switch to the other.
+  level: advanced
+- q: What does the parent repository store for a submodule?
+  a: 'A gitlink entry: the path and one commit hash of the submodule, plus the URL in .gitmodules. Not the files.'
+  level: advanced
+further_reading:
+- title: git-worktree documentation
+  url: https://git-scm.com/docs/git-worktree
+  source: git-scm.com
+- title: Pro Git, Submodules
+  url: https://git-scm.com/book/en/v2/Git-Tools-Submodules
+  source: git-scm.com
+goals:
+- text: Use git worktree to work on two branches without stashing
+  step: 1
+- text: Add, update and commit a submodule
+  step: 2
+- text: Explain that a submodule is a pinned commit, not a folder of files
+  step: 2
+steps:
+- short: Worktrees
+  chapter: setup
+  title: Two folders, one repository
+  body:
+  - Each worktree has its own branch checked out, and they share one object store.
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: repository
+    links: {}
+    flows: []
+- short: Submodules
+  chapter: technique
+  title: A pinned commit of another repo
+  body:
+  - The parent stores a gitlink to an exact commit, and the URL lives in .gitmodules.
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: repository
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: worktree
+        state: new
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: second folder
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Updating
+  chapter: tradeoff
+  title: A pointer move is a commit
+  body:
+  - Pulling newer submodule code changes the parent, so commit it.
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: repository
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: worktree
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: second folder
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: submodule pointer
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

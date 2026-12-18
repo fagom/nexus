@@ -1,0 +1,24 @@
+anim("Large repositories and leaked secrets", (a) => {
+  const big = a.box(200, 180, { label: "big repository", sub: "years of history", color: "violet", w: 270, h: 100 });
+  const shallow = a.box(640, 120, { label: "--depth 1", sub: "newest commit only", color: "blue", w: 250, h: 80 });
+  const partial = a.box(640, 230, { label: "--filter=blob:none", sub: "files on demand", color: "teal", w: 290, h: 80 });
+  const sparse = a.box(1030, 180, { label: "sparse-checkout", sub: "only web/", color: "green", w: 250, h: 90 });
+  const leak = a.box(200, 440, { label: "secret pushed", sub: "treat as public", color: "rose", w: 260, h: 90 });
+  const rot = a.box(560, 440, { label: "1. rotate", sub: "revoke the key", color: "orange", w: 220, h: 90 });
+  const rew = a.box(840, 440, { label: "2. rewrite", sub: "filter-repo", color: "violet", w: 220, h: 90 });
+  const clean = a.box(1100, 440, { label: "3. clean", sub: "refs · reflog · gc", color: "green", w: 220, h: 90 });
+  const note = a.text(640, 570, "", { size: 26, mono: true, weight: 700 });
+  a.say("A huge repository is slow to clone and heavy to browse. Three separate levers cut it down.");
+  a.show(big);
+  a.say("**Shallow** cuts history. **Partial** keeps history but fetches file contents on demand.");
+  a.show([shallow, partial]); a.show([a.link(big, shallow, { arrow: true }), a.link(big, partial, { arrow: true })]);
+  a.say("**Sparse checkout** shows only the folders you work in. The rest stay in the repository.");
+  a.show(sparse); a.show([a.link(shallow, sparse, { arrow: true }), a.link(partial, sparse, { arrow: true })]);
+  a.say("Now a secret is committed and pushed. Deleting the file does not remove it from history.");
+  a.show(leak); a.pulse(leak);
+  a.say("**Revoke it first.** It is the only step that removes the danger.");
+  a.show(rot); a.show(a.link(leak, rot, { arrow: true })); a.pulse(rot);
+  a.say("Then rewrite every commit, and clean the backup refs, reflog and unreachable objects.");
+  a.show([rew, clean]); a.show([a.link(rot, rew, { arrow: true }), a.link(rew, clean, { arrow: true })]);
+  a.show(note); a.set(note, "force-push · re-clone · purge host caches", { color: "ping" });
+});

@@ -22,6 +22,18 @@ Hosting platforms differ. Many keep deleted branches restorable for a limited ti
 
 Interactive rebase is the most common reason people search the reflog. The marker `rebase (start)` is the first line of a rebase's story, and the line just below it (older) is the pre-rebase tip. Resetting to it undoes the rebase. Amend leaves `commit (amend)` followed by the replaced commit. A complete undo of an operation is therefore "reset to the line below the operation's first reflog line", and a partial undo is "cherry-pick the one commit you want from the old chain".
 
+## Decisions and trade-offs
+
+The reflog makes most mistakes reversible, but only locally and only for a limited time, so it is a safety net and not a backup. Keeping entries longer costs disk; expiring them sooner frees space but shortens the window. Creating a branch or tag before a risky step is the durable form of the same idea.
+
+## How it fails
+
+Recovery fails when the work was never committed, when the reflog expired or was cleaned by an aggressive `gc`, when you act on the wrong `HEAD@{n}`, or when the mistake happened on someone else's machine or on the server, where no reflog exists.
+
+## In production
+
+Experienced engineers make a backup branch before large rewrites, check the reflog before assuming loss, and push important work early so a remote copy exists. Platforms record pushes and keep pull request refs, which helps when a branch is deleted or force-pushed.
+
 ## Interview angles
 
 - "I ran `git reset --hard` and lost commits. How do you recover?" Find the old tip in `git reflog` and `git reset --hard` to it, or branch from it; it works only for committed work.
