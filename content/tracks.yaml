@@ -532,3 +532,11 @@
       level: beginner
       summary: What a plugin is, a first plugin, installing and testing.
       lessons: [what-a-plugin-is, first-plugin, install-and-test]
+
+    - slug: components
+      num: "02"
+      title: Components
+      color: violet
+      level: intermediate
+      summary: Skills and commands, agents, hooks, and servers, executables and options.
+      lessons: [skills-and-commands, plugin-agents, plugin-hooks, mcp-bin-and-config]

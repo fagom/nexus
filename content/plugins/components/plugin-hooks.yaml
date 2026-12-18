@@ -1,0 +1,188 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: tool call
+    n1:
+      kind: tool
+      x: 3.0
+      y: 2.6
+      label: matcher
+    n2:
+      kind: tool
+      x: 6.0
+      y: 1.0
+      label: hook script
+    n3:
+      kind: tool
+      x: 9.0
+      y: 2.6
+      label: exit code
+    n4:
+      kind: user
+      x: 12.0
+      y: 1.0
+      label: allowed or blocked
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+    l3:
+      from: n3
+      to: n4
+  flows: []
+title: Hooks in Plugins
+level: intermediate
+minutes: 40
+summary: Write hooks that ship in a plugin, match tools with matchers, test a guard script as a plain function,
+  merge hook sources, and keep state in the data directory.
+key_points:
+- A hook receives the event as JSON on standard input. Exit 0 allows, exit 2 blocks and feeds standard error back
+  to Claude. Anything else is a non-blocking error.
+- A matcher selects which tool calls trigger a handler. An empty or star matcher matches everything, and a pattern
+  like Edit|Write matches either.
+- Hooks from the manifest and from hooks/hooks.json merge, so a plugin can split them. State belongs in the persistent
+  data directory, not beside the script.
+interview:
+- q: Why block with exit code 2 rather than 1?
+  a: Exit 2 is the blocking signal and its standard error is shown to Claude so it can change course. Other non-zero
+    codes are reported but do not block, so a crashing script does not stop your work by accident.
+  level: advanced
+- q: Should a guard fail open or closed on a malformed event?
+  a: Usually open. A bug in the guard should not make the whole session unusable, and the permission system is still
+    the real boundary. For security-critical checks fail closed on purpose and test it.
+  level: advanced
+further_reading:
+- title: Hooks reference
+  url: https://code.claude.com/docs/en/hooks
+  source: code.claude.com
+- title: Plugins reference
+  url: https://code.claude.com/docs/en/plugins-reference
+  source: code.claude.com
+goals:
+- text: Match events with matchers and know what an empty matcher means
+  step: 1
+- text: Write a guard that blocks with an exit code and a message Claude can act on
+  step: 2
+- text: Understand how manifest hooks and hooks.json combine
+  step: 2
+steps:
+- short: Matchers
+  chapter: setup
+  title: Which calls trigger
+  body:
+  - A matcher is a pattern over the tool name that decides whether a handler runs.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: tool call
+      n1:
+        kind: tool
+        x: 3.0
+        y: 2.6
+        label: matcher
+    links:
+      l0:
+        from: n0
+        to: n1
+    flows:
+    - route:
+      - l0
+      kind: req
+- short: Guards
+  chapter: technique
+  title: Exit codes carry the verdict
+  body:
+  - A guard reads the event, decides, and answers with an exit code and a message.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: tool call
+      n1:
+        kind: tool
+        x: 3.0
+        y: 2.6
+        label: matcher
+      n2:
+        kind: tool
+        x: 6.0
+        y: 1.0
+        label: hook script
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Merging
+  chapter: tradeoff
+  title: Sources and state
+  body:
+  - Hooks from several places combine, and anything the hook must remember goes in the data directory.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: tool call
+      n1:
+        kind: tool
+        x: 3.0
+        y: 2.6
+        label: matcher
+      n2:
+        kind: tool
+        x: 6.0
+        y: 1.0
+        label: hook script
+      n3:
+        kind: tool
+        x: 9.0
+        y: 2.6
+        label: exit code
+        state: new
+      n4:
+        kind: user
+        x: 12.0
+        y: 1.0
+        label: allowed or blocked
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+      l3:
+        from: n3
+        to: n4
+    flows:
+    - route:
+      - l3
+      kind: req

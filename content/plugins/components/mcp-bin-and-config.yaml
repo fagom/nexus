@@ -1,0 +1,161 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: doc
+      x: 0.0
+      y: 1.0
+      label: .mcp.json
+    n1:
+      kind: tool
+      x: 4.0
+      y: 2.6
+      label: substitute variables
+    n2:
+      kind: tool
+      x: 8.0
+      y: 1.0
+      label: start server
+    n3:
+      kind: user
+      x: 12.0
+      y: 2.6
+      label: tools available
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Servers, Executables and Options
+level: intermediate
+minutes: 40
+summary: Ship MCP servers and executables in a plugin, substitute the path variables, and let users configure it
+  with typed options and secrets.
+key_points:
+- A plugin can declare MCP servers in .mcp.json, and the paths in them use ${CLAUDE_PLUGIN_ROOT} so they work wherever
+  the plugin is installed.
+- Files in bin/ are put on the Bash tool's path while the plugin is enabled, which makes a plugin's helper programs
+  callable by name.
+- userConfig lets users supply values at install time. Mark secrets sensitive so they go to the credential store
+  rather than a settings file.
+interview:
+- q: Why use CLAUDE_PLUGIN_ROOT in a server command?
+  a: The plugin is installed in a cache directory whose path you do not control and which changes on update, so
+    a fixed path breaks. The variable expands to wherever this version is installed.
+  level: advanced
+- q: Where should a plugin store an API token?
+  a: In a userConfig option marked sensitive, so it is kept in the credential store. Never in the manifest, the
+    repository or a file in the plugin directory.
+  level: advanced
+further_reading:
+- title: Plugins reference
+  url: https://code.claude.com/docs/en/plugins-reference
+  source: code.claude.com
+- title: MCP
+  url: https://code.claude.com/docs/en/mcp
+  source: code.claude.com
+goals:
+- text: Declare MCP servers in .mcp.json and reach bundled files through the plugin root variable
+  step: 1
+- text: Put executables on the Bash path with bin/
+  step: 2
+- text: Define userConfig options, defaults and sensitive values
+  step: 2
+steps:
+- short: Servers
+  chapter: setup
+  title: .mcp.json in the plugin
+  body:
+  - A plugin declares servers the way a project does, with plugin-relative paths.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: .mcp.json
+    links: {}
+    flows: []
+- short: Variables
+  chapter: technique
+  title: Root, project and options
+  body:
+  - Three kinds of placeholders are filled in when the plugin runs.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: .mcp.json
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: substitute variables
+        state: new
+      n2:
+        kind: tool
+        x: 8.0
+        y: 1.0
+        label: start server
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Options
+  chapter: tradeoff
+  title: Typed, defaulted, sometimes secret
+  body:
+  - userConfig turns a plugin's settings into a small validated form.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: .mcp.json
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: substitute variables
+      n2:
+        kind: tool
+        x: 8.0
+        y: 1.0
+        label: start server
+      n3:
+        kind: user
+        x: 12.0
+        y: 2.6
+        label: tools available
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

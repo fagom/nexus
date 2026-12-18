@@ -1,0 +1,138 @@
+@plugins/components/skills-and-commands
+title: Skills and Commands in Plugins
+level: intermediate
+minutes: 40
+summary: Write the skills and commands a plugin ships, lint their descriptions, define commands in the manifest, and know which manifest paths add to the defaults and which replace them.
+goal: Write a skill whose description decides when it loads
+goal: Define commands in the manifest with source or content, and see the names they produce
+goal: Predict which folders are scanned when the manifest names paths
+kp: A skill's description is what Claude reads to decide whether to load it, so it must say what the skill does and when to use it. The plugin pays the description's context cost on every turn.
+kp: A manifest commands map gives each command exactly one of source (a file) or content (inline text).
+kp: Manifest paths for skills and hooks add to the default scan; for commands, agents and output styles they replace it.
+qa: Skill or command for new work? || A skill. It carries richer metadata, can bundle supporting files and loads by description. Commands remain for flat prompts and backwards compatibility.
+qa: Why keep skill descriptions short? || Every enabled plugin puts its names and descriptions into context on every turn, so a long description costs everyone, every time, whether or not the skill runs.
+ref: Plugins reference | https://code.claude.com/docs/en/plugins-reference | code.claude.com
+ref: Create plugins | https://code.claude.com/docs/en/plugins | code.claude.com
+e n0 doc 0.0 1.0 SKILL.md
+e n1 tool 4.0 2.6 description in context
+e n2 user 8.0 1.0 task matches
+e n3 tool 12.0 2.6 skill loads
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Skills | setup | Description decides loading
++ n0
+A skill is a folder with SKILL.md, and its front matter description is what gets matched against the task.
+> Commands | technique | Files or manifest entries
++ n1 n2
+f: l1
+Commands are flat prompts, either files in commands/ or entries in the manifest with source or content.
+> Paths | tradeoff | Add or replace
++ n3
+f: l2
+Naming a path in the manifest sometimes adds to the default folder and sometimes replaces it.
+
+@plugins/components/plugin-agents
+title: Agents in Plugins
+level: intermediate
+minutes: 40
+summary: Ship subagents in a plugin, lint their front matter, know which fields plugin agents ignore, and restrict their tools.
+goal: Write agent files with a description that tells Claude when to delegate
+goal: Know which front matter fields a plugin agent ignores and why
+goal: Resolve an agent's effective tool list
+kp: A plugin agent is a Markdown file in agents/ with front matter, namespaced as plugin:agent. Its description is what the main session reads to decide when to delegate.
+kp: Plugin agents ignore permissionMode, hooks, mcpServers and initialPrompt. A plugin must not rely on an agent to grant itself permissions or tools.
+kp: Restrict tools to what the agent needs. A reviewer that can edit files is a reviewer that can quietly fix what it should have reported.
+qa: Why can't a plugin agent set its own permission mode? || Installing a plugin should not let it widen what the user has allowed. Those fields are ignored so that a third-party agent cannot grant itself more access than the session has.
+qa: When should an agent live in the project instead? || When it needs the ignored fields, such as its own hooks or MCP servers. Keep it in the project, or ship the hook or server from the plugin itself.
+ref: Plugins reference | https://code.claude.com/docs/en/plugins-reference | code.claude.com
+ref: Create plugins | https://code.claude.com/docs/en/plugins | code.claude.com
+e n0 doc 0.0 1.0 agents/reviewer.md
+e n1 tool 4.0 2.6 front matter parsed
+e n2 tool 8.0 1.0 ignored fields dropped
+e n3 user 12.0 2.6 delegates by description
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Agent file | setup | Front matter and a prompt
++ n0
+An agent is a Markdown file whose front matter names it and describes it and whose body is its system prompt.
+> Ignored fields | technique | What a plugin cannot grant itself
++ n1 n2
+f: l1
+Four fields are ignored for plugin agents, so the plugin has to get the same effect another way.
+> Tools | tradeoff | Least privilege
++ n3
+f: l2
+The tools list is the agent's reach, and a narrower list is a safer and more predictable agent.
+
+@plugins/components/plugin-hooks
+title: Hooks in Plugins
+level: intermediate
+minutes: 40
+summary: Write hooks that ship in a plugin, match tools with matchers, test a guard script as a plain function, merge hook sources, and keep state in the data directory.
+goal: Match events with matchers and know what an empty matcher means
+goal: Write a guard that blocks with an exit code and a message Claude can act on
+goal: Understand how manifest hooks and hooks.json combine
+kp: A hook receives the event as JSON on standard input. Exit 0 allows, exit 2 blocks and feeds standard error back to Claude. Anything else is a non-blocking error.
+kp: A matcher selects which tool calls trigger a handler. An empty or star matcher matches everything, and a pattern like Edit|Write matches either.
+kp: Hooks from the manifest and from hooks/hooks.json merge, so a plugin can split them. State belongs in the persistent data directory, not beside the script.
+qa: Why block with exit code 2 rather than 1? || Exit 2 is the blocking signal and its standard error is shown to Claude so it can change course. Other non-zero codes are reported but do not block, so a crashing script does not stop your work by accident.
+qa: Should a guard fail open or closed on a malformed event? || Usually open. A bug in the guard should not make the whole session unusable, and the permission system is still the real boundary. For security-critical checks fail closed on purpose and test it.
+ref: Hooks reference | https://code.claude.com/docs/en/hooks | code.claude.com
+ref: Plugins reference | https://code.claude.com/docs/en/plugins-reference | code.claude.com
+e n0 user 0.0 1.0 tool call
+e n1 tool 3.0 2.6 matcher
+e n2 tool 6.0 1.0 hook script
+e n3 tool 9.0 2.6 exit code
+e n4 user 12.0 1.0 allowed or blocked
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+l l3 n3 n4
+> Matchers | setup | Which calls trigger
++ n0 n1
+f: l0
+A matcher is a pattern over the tool name that decides whether a handler runs.
+> Guards | technique | Exit codes carry the verdict
++ n2
+f: l1
+A guard reads the event, decides, and answers with an exit code and a message.
+> Merging | tradeoff | Sources and state
++ n3 n4
+f: l3
+Hooks from several places combine, and anything the hook must remember goes in the data directory.
+
+@plugins/components/mcp-bin-and-config
+title: Servers, Executables and Options
+level: intermediate
+minutes: 40
+summary: Ship MCP servers and executables in a plugin, substitute the path variables, and let users configure it with typed options and secrets.
+goal: Declare MCP servers in .mcp.json and reach bundled files through the plugin root variable
+goal: Put executables on the Bash path with bin/
+goal: Define userConfig options, defaults and sensitive values
+kp: A plugin can declare MCP servers in .mcp.json, and the paths in them use ${CLAUDE_PLUGIN_ROOT} so they work wherever the plugin is installed.
+kp: Files in bin/ are put on the Bash tool's path while the plugin is enabled, which makes a plugin's helper programs callable by name.
+kp: userConfig lets users supply values at install time. Mark secrets sensitive so they go to the credential store rather than a settings file.
+qa: Why use CLAUDE_PLUGIN_ROOT in a server command? || The plugin is installed in a cache directory whose path you do not control and which changes on update, so a fixed path breaks. The variable expands to wherever this version is installed.
+qa: Where should a plugin store an API token? || In a userConfig option marked sensitive, so it is kept in the credential store. Never in the manifest, the repository or a file in the plugin directory.
+ref: Plugins reference | https://code.claude.com/docs/en/plugins-reference | code.claude.com
+ref: MCP | https://code.claude.com/docs/en/mcp | code.claude.com
+e n0 doc 0.0 1.0 .mcp.json
+e n1 tool 4.0 2.6 substitute variables
+e n2 tool 8.0 1.0 start server
+e n3 user 12.0 2.6 tools available
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Servers | setup | .mcp.json in the plugin
++ n0
+A plugin declares servers the way a project does, with plugin-relative paths.
+> Variables | technique | Root, project and options
++ n1 n2
+f: l1
+Three kinds of placeholders are filled in when the plugin runs.
+> Options | tradeoff | Typed, defaulted, sometimes secret
++ n3
+f: l2
+userConfig turns a plugin's settings into a small validated form.

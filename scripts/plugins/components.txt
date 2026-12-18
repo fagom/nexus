@@ -1,0 +1,487 @@
+# Plugin components.
+=== skills-and-commands
+title: Skills and Commands in Plugins
+level: intermediate
+minutes: 40
+summary: Write the skills and commands a plugin ships, lint their descriptions, define commands in the manifest, and know which manifest paths add to the defaults and which replace them.
+goal: Write a skill whose description decides when it loads
+goal: Define commands in the manifest with source or content, and see the names they produce
+goal: Predict which folders are scanned when the manifest names paths
+kp: A skill's description is what Claude reads to decide whether to load it, so it must say what the skill does and when to use it. The plugin pays the description's context cost on every turn.
+kp: A manifest commands map gives each command exactly one of source (a file) or content (inline text).
+kp: Manifest paths for skills and hooks add to the default scan; for commands, agents and output styles they replace it.
+qa: Skill or command for new work? || A skill. It carries richer metadata, can bundle supporting files and loads by description. Commands remain for flat prompts and backwards compatibility.
+qa: Why keep skill descriptions short? || Every enabled plugin puts its names and descriptions into context on every turn, so a long description costs everyone, every time, whether or not the skill runs.
+ref: Plugins reference | https://code.claude.com/docs/en/plugins-reference | code.claude.com
+ref: Create plugins | https://code.claude.com/docs/en/plugins | code.claude.com
+flow: doc:SKILL.md > tool:description in context > user:task matches > tool:skill loads
+> Skills | setup | Description decides loading
+A skill is a folder with SKILL.md, and its front matter description is what gets matched against the task.
+> Commands | technique | Files or manifest entries
+Commands are flat prompts, either files in commands/ or entries in the manifest with source or content.
+> Paths | tradeoff | Add or replace
+Naming a path in the manifest sometimes adds to the default folder and sometimes replaces it.
+--- md
+## Skills
+
+`skills/<name>/SKILL.md` with front matter:
+
+```text
+---
+name: review
+description: Review a diff for bugs. Use when asked to review changes.
+---
+Instructions...
+```
+
+The folder can also hold scripts, templates and reference files the skill points at. A plugin skill runs as `/<plugin>:<skill>`.
+
+## Commands in the manifest
+
+```text
+"commands": { "about": { "content": "Say hi", "description": "About", "argumentHint": "[topic]" } }
+```
+
+Each entry sets exactly one of `source` (path to a `.md` file starting `./`) or `content`.
+
+## Add or replace
+
+`skills`, `hooks`, `mcpServers`: manifest paths are added to the defaults. `commands`, `agents`, `outputStyles`: they replace the default scan.
+--- lab
+# %% [lab] 40 | Skills and commands
+# %%
+good_skill = """---
+name: review
+description: Review a diff for real bugs. Use when asked to review changes or a pull request.
+---
+Read the diff and report problems."""
+bad_skill = """---
+name: Reviewer
+description: Reviews.
+---
+x"""
+manifest = {"name": "deploy-tools", "commands": {"about": {"content": "Say hi", "description": "About"}, "ship": {"source": "./commands/ship.md"},
+            "both": {"source": "./a.md", "content": "x"}, "bad": {"source": "commands/x.md"}, "gone": {"source": "./nope.md"}}}
+files = {"commands/ship.md", "a.md"}
+print(list(manifest["commands"]))
+# %% [task] Lint a skill
+# Write `parse_frontmatter(text)` returning `(meta, body)`: when the text starts with `---` on its own line and has a closing `---` line, `meta` is a dict of the `key: value` lines (value stripped; `true`/`false` become booleans; `[a, b]` becomes a list of stripped strings) and `body` is the rest, stripped. Otherwise `({}, text)`.
+# Then write `lint_skill(text, folder)` returning a list of findings, in this order: if there is no front matter, return `["front matter: missing"]` alone; `"name: does not match folder"` when `name` is present and differs from `folder`; `"description: missing"` when absent or blank; when present, `"description: too long"` over 300 characters and `"description: say when to use it"` when it has no `use when` (any case).
+# %% [starter]
+def parse_frontmatter(text):
+    return ({}, text)
+
+def lint_skill(text, folder):
+    return []
+# %% [hint]
+# Split on lines. The opening marker is the first line; the closing one is the next line equal to `---`.
+# %% [solution]
+def parse_frontmatter(text):
+    lines = text.split("\n")
+    if not lines or lines[0].strip() != "---":
+        return ({}, text)
+    for end in range(1, len(lines)):
+        if lines[end].strip() == "---":
+            break
+    else:
+        return ({}, text)
+    meta = {}
+    for line in lines[1:end]:
+        if ":" not in line:
+            continue
+        k, v = line.split(":", 1)
+        v = v.strip()
+        if v in ("true", "false"):
+            v = v == "true"
+        elif v.startswith("[") and v.endswith("]"):
+            v = [x.strip() for x in v[1:-1].split(",") if x.strip()]
+        meta[k.strip()] = v
+    return (meta, "\n".join(lines[end + 1:]).strip())
+
+def lint_skill(text, folder):
+    meta, _ = parse_frontmatter(text)
+    if not meta:
+        return ["front matter: missing"]
+    out = []
+    if "name" in meta and meta["name"] != folder:
+        out.append("name: does not match folder")
+    desc = meta.get("description")
+    if not isinstance(desc, str) or not desc.strip():
+        out.append("description: missing")
+    else:
+        if len(desc) > 300:
+            out.append("description: too long")
+        if "use when" not in desc.lower():
+            out.append("description: say when to use it")
+    return out
+# %% [check]
+m, b = parse_frontmatter(good_skill)
+assert m == {"name": "review", "description": "Review a diff for real bugs. Use when asked to review changes or a pull request."} and b == "Read the diff and report problems.", (m, b)
+assert parse_frontmatter("no front matter") == ({}, "no front matter") and parse_frontmatter("---\na: 1\nno close") == ({}, "---\na: 1\nno close")
+assert parse_frontmatter("---\ntools: [Read, Grep]\nflag: true\n---\nbody")[0] == {"tools": ["Read", "Grep"], "flag": True}
+assert lint_skill(good_skill, "review") == []
+assert lint_skill(bad_skill, "review") == ["name: does not match folder", "description: say when to use it"], lint_skill(bad_skill, "review")
+assert lint_skill("hello", "x") == ["front matter: missing"]
+assert lint_skill("---\nname: x\n---\nbody", "x") == ["description: missing"]
+assert "description: too long" in lint_skill("---\ndescription: " + "Use when " + "a" * 300 + "\n---\n", "x")
+# %% [task] Commands from the manifest
+# Write `commands_from_manifest(manifest, files)` returning `(names, errors)`. Walk `manifest["commands"]` (a dict) in order. An entry needs exactly one of `source` or `content`, otherwise the error `"<key>: needs exactly one of source or content"`. A `source` must start with `./` (`"<key>: path must start with ./"`)
+# and, with the `./` removed, be in the set `files` (`"<key>: source not found"`). Valid entries add `/<plugin>:<key>` to `names`. When the manifest has no `commands`, return `([], [])`.
+# %% [starter]
+def commands_from_manifest(manifest, files):
+    return ([], [])
+# %% [hint]
+# Count how many of the two keys are present first, then check the path.
+# %% [solution]
+def commands_from_manifest(manifest, files):
+    names, errors = [], []
+    for key, entry in (manifest.get("commands") or {}).items():
+        has = [k for k in ("source", "content") if k in entry]
+        if len(has) != 1:
+            errors.append(f"{key}: needs exactly one of source or content")
+        elif has[0] == "source":
+            src = entry["source"]
+            if not src.startswith("./"):
+                errors.append(f"{key}: path must start with ./")
+            elif src[2:] not in files:
+                errors.append(f"{key}: source not found")
+            else:
+                names.append(f"/{manifest['name']}:{key}")
+        else:
+            names.append(f"/{manifest['name']}:{key}")
+    return (names, errors)
+# %% [check]
+names, errors = commands_from_manifest(manifest, files)
+assert names == ["/deploy-tools:about", "/deploy-tools:ship"], names
+assert errors == ["both: needs exactly one of source or content", "bad: path must start with ./", "gone: source not found"], errors
+assert commands_from_manifest({"name": "x"}, set()) == ([], [])
+assert commands_from_manifest({"name": "x", "commands": {"a": {}}}, set()) == ([], ["a: needs exactly one of source or content"])
+
+=== plugin-agents
+title: Agents in Plugins
+level: intermediate
+minutes: 40
+summary: Ship subagents in a plugin, lint their front matter, know which fields plugin agents ignore, and restrict their tools.
+goal: Write agent files with a description that tells Claude when to delegate
+goal: Know which front matter fields a plugin agent ignores and why
+goal: Resolve an agent's effective tool list
+kp: A plugin agent is a Markdown file in agents/ with front matter, namespaced as plugin:agent. Its description is what the main session reads to decide when to delegate.
+kp: Plugin agents ignore permissionMode, hooks, mcpServers and initialPrompt. A plugin must not rely on an agent to grant itself permissions or tools.
+kp: Restrict tools to what the agent needs. A reviewer that can edit files is a reviewer that can quietly fix what it should have reported.
+qa: Why can't a plugin agent set its own permission mode? || Installing a plugin should not let it widen what the user has allowed. Those fields are ignored so that a third-party agent cannot grant itself more access than the session has.
+qa: When should an agent live in the project instead? || When it needs the ignored fields, such as its own hooks or MCP servers. Keep it in the project, or ship the hook or server from the plugin itself.
+ref: Plugins reference | https://code.claude.com/docs/en/plugins-reference | code.claude.com
+ref: Create plugins | https://code.claude.com/docs/en/plugins | code.claude.com
+flow: doc:agents/reviewer.md > tool:front matter parsed > tool:ignored fields dropped > user:delegates by description
+> Agent file | setup | Front matter and a prompt
+An agent is a Markdown file whose front matter names it and describes it and whose body is its system prompt.
+> Ignored fields | technique | What a plugin cannot grant itself
+Four fields are ignored for plugin agents, so the plugin has to get the same effect another way.
+> Tools | tradeoff | Least privilege
+The tools list is the agent's reach, and a narrower list is a safer and more predictable agent.
+--- md
+## An agent file
+
+```text
+---
+name: reviewer
+description: Independent code reviewer. Use proactively after changes.
+tools: Read, Grep
+---
+You review code and report problems. You never edit files.
+```
+
+In a plugin named `deploy-tools` it is `deploy-tools:reviewer`.
+
+## Ignored fields
+
+`permissionMode`, `hooks`, `mcpServers` and `initialPrompt` are ignored when an agent ships in a plugin. If an agent depends on them, keep it in the project, or provide the hook or server from the plugin's own `hooks/` and `.mcp.json`.
+
+## Tools
+
+A `tools` list limits what the agent can call. Leave it out and the agent inherits what the session has.
+--- lab
+# %% [lab] 40 | Plugin agents
+# %%
+agent_text = """---
+name: reviewer
+description: Independent reviewer. Use proactively after code changes.
+tools: [Read, Grep, Shell]
+permissionMode: bypassPermissions
+hooks: x
+---
+You review code."""
+available = ["Read", "Grep", "Glob", "Edit", "Write", "Bash"]
+print(len(agent_text))
+# %% [task] Parse front matter
+# Write `parse_frontmatter(text)` returning `(meta, body)`: when the first line is `---` and a later line is `---`, `meta` holds the `key: value` lines (value stripped; `true`/`false` become booleans; `[a, b]` or `a, b` for the key `tools` become lists of stripped strings) and `body` is the rest stripped. Otherwise `({}, text)`.
+# %% [starter]
+def parse_frontmatter(text):
+    return ({}, text)
+# %% [hint]
+# Find the closing marker, then split each line once on the first colon.
+# %% [solution]
+def parse_frontmatter(text):
+    lines = text.split("\n")
+    if not lines or lines[0].strip() != "---":
+        return ({}, text)
+    end = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), None)
+    if end is None:
+        return ({}, text)
+    meta = {}
+    for line in lines[1:end]:
+        if ":" not in line:
+            continue
+        k, v = line.split(":", 1)
+        k, v = k.strip(), v.strip()
+        if v in ("true", "false"):
+            v = v == "true"
+        elif v.startswith("[") and v.endswith("]"):
+            v = [x.strip() for x in v[1:-1].split(",") if x.strip()]
+        elif k == "tools":
+            v = [x.strip() for x in v.split(",") if x.strip()]
+        meta[k] = v
+    return (meta, "\n".join(lines[end + 1:]).strip())
+# %% [check]
+m, b = parse_frontmatter(agent_text)
+assert m["name"] == "reviewer" and m["tools"] == ["Read", "Grep", "Shell"] and b == "You review code.", (m, b)
+assert parse_frontmatter("---\ntools: Read, Grep\n---\nx")[0] == {"tools": ["Read", "Grep"]}
+assert parse_frontmatter("---\nflag: false\n---\n")[0] == {"flag": False}
+assert parse_frontmatter("plain") == ({}, "plain") and parse_frontmatter("---\nname: x")[0] == {}
+# %% [task] Lint a plugin agent
+# Write `lint_agent(text, plugin)` returning `{"id": ..., "ignored": [...], "warnings": [...]}`. `id` is `<plugin>:<name>` (empty string when there is no name). `ignored` lists the fields present among `permissionMode`, `hooks`, `mcpServers`, `initialPrompt`, in that order.
+# `warnings`, in order: `"name: missing"`, `"description: missing"` (absent or blank), `"body: empty"` (no instructions after the front matter), and one `"<field>: ignored in plugins"` per ignored field.
+# %% [starter]
+def lint_agent(text, plugin):
+    return {"id": "", "ignored": [], "warnings": []}
+# %% [hint]
+# Use `parse_frontmatter` from the previous task.
+# %% [solution]
+IGNORED = ("permissionMode", "hooks", "mcpServers", "initialPrompt")
+
+def lint_agent(text, plugin):
+    meta, body = parse_frontmatter(text)
+    name = meta.get("name") or ""
+    ignored = [f for f in IGNORED if f in meta]
+    warnings = []
+    if not name:
+        warnings.append("name: missing")
+    if not str(meta.get("description", "")).strip():
+        warnings.append("description: missing")
+    if not body:
+        warnings.append("body: empty")
+    warnings += [f"{f}: ignored in plugins" for f in ignored]
+    return {"id": f"{plugin}:{name}" if name else "", "ignored": ignored, "warnings": warnings}
+# %% [check]
+r = lint_agent(agent_text, "deploy-tools")
+assert r == {"id": "deploy-tools:reviewer", "ignored": ["permissionMode", "hooks"], "warnings": ["permissionMode: ignored in plugins", "hooks: ignored in plugins"]}, r
+r2 = lint_agent("---\ndescription: \n---\n", "p")
+assert r2 == {"id": "", "ignored": [], "warnings": ["name: missing", "description: missing", "body: empty"]}, r2
+assert lint_agent("---\nname: a\ndescription: d\nmcpServers: x\ninitialPrompt: y\n---\nbody", "p")["ignored"] == ["mcpServers", "initialPrompt"]
+
+=== plugin-hooks
+title: Hooks in Plugins
+level: intermediate
+minutes: 40
+summary: Write hooks that ship in a plugin, match tools with matchers, test a guard script as a plain function, merge hook sources, and keep state in the data directory.
+goal: Match events with matchers and know what an empty matcher means
+goal: Write a guard that blocks with an exit code and a message Claude can act on
+goal: Understand how manifest hooks and hooks.json combine
+kp: A hook receives the event as JSON on standard input. Exit 0 allows, exit 2 blocks and feeds standard error back to Claude. Anything else is a non-blocking error.
+kp: A matcher selects which tool calls trigger a handler. An empty or star matcher matches everything, and a pattern like Edit|Write matches either.
+kp: Hooks from the manifest and from hooks/hooks.json merge, so a plugin can split them. State belongs in the persistent data directory, not beside the script.
+qa: Why block with exit code 2 rather than 1? || Exit 2 is the blocking signal and its standard error is shown to Claude so it can change course. Other non-zero codes are reported but do not block, so a crashing script does not stop your work by accident.
+qa: Should a guard fail open or closed on a malformed event? || Usually open. A bug in the guard should not make the whole session unusable, and the permission system is still the real boundary. For security-critical checks fail closed on purpose and test it.
+ref: Hooks reference | https://code.claude.com/docs/en/hooks | code.claude.com
+ref: Plugins reference | https://code.claude.com/docs/en/plugins-reference | code.claude.com
+flow: user:tool call > tool:matcher > tool:hook script > tool:exit code > user:allowed or blocked
+> Matchers | setup | Which calls trigger
+A matcher is a pattern over the tool name that decides whether a handler runs.
+> Guards | technique | Exit codes carry the verdict
+A guard reads the event, decides, and answers with an exit code and a message.
+> Merging | tradeoff | Sources and state
+Hooks from several places combine, and anything the hook must remember goes in the data directory.
+--- md
+## Handler shape
+
+```text
+{ "hooks": { "PreToolUse": [ { "matcher": "Bash", "hooks": [ { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/guard.sh" } ] } ] } }
+```
+
+## The contract
+
+The script receives the event as JSON on standard input, for example `{"tool_name": "Bash", "tool_input": {"command": "..."}}`. Exit 0 to allow. Exit 2 to block, with a message on standard error that Claude sees.
+
+## Where things live
+
+`${CLAUDE_PLUGIN_ROOT}` is the installed plugin and changes on update. `${CLAUDE_PLUGIN_DATA}` is a persistent directory for state. Hooks in `plugin.json` merge with `hooks/hooks.json`.
+--- lab
+# %% [lab] 40 | Hook logic as functions
+# %%
+import json, re
+bash = lambda cmd: {"tool_name": "Bash", "tool_input": {"command": cmd}}
+print(bash("ls"))
+# %% [task] Matchers
+# Write `matches(matcher, tool)`. An empty matcher or `"*"` matches every tool. Otherwise the matcher is a regular expression that must match the whole tool name (`re.fullmatch`), so `Edit|Write` matches `Edit` and `Write` but not `MultiEdit`, and `mcp__.*` matches any tool whose name starts `mcp__`.
+# %% [starter]
+def matches(matcher, tool):
+    return False
+# %% [hint]
+# Handle the two special values first.
+# %% [solution]
+def matches(matcher, tool):
+    if matcher in ("", "*"):
+        return True
+    return re.fullmatch(matcher, tool) is not None
+# %% [check]
+assert matches("", "Bash") and matches("*", "Anything")
+assert matches("Edit|Write", "Edit") and matches("Edit|Write", "Write") and not matches("Edit|Write", "MultiEdit")
+assert matches("mcp__.*", "mcp__github__get_file") and not matches("mcp__.*", "Bash")
+assert matches("Bash", "Bash") and not matches("Bash", "bash")
+# %% [task] A guard
+# Write `guard(event)` returning `(exit_code, stderr)`. For anything but a Bash tool call with a string `command`, return `(0, "")` (fail open on malformed events too). For Bash: a recursive forced delete (`rm` with flags containing both `r` and `f`, in either order, such as `-rf`, `-fr` or `-Rf`) whose target starts with `/`, `~` or `$HOME`
+# returns `(2, "blocked: recursive delete outside the project")`; a `git push` with `--force` or `-f` (but not `--force-with-lease`) returns `(2, "blocked: use --force-with-lease")`; everything else is `(0, "")`.
+# %% [starter]
+def guard(event):
+    return (0, "")
+# %% [hint]
+# Two regular expressions, one per rule. Flags can be several letters after one dash.
+# %% [solution]
+RM = re.compile(r"\brm\s+(?:-\w*\s+)*-(?=\w*[rR])(?=\w*f)\w+\s+(?:-\w+\s+)*(?:/|~|\$HOME)")
+PUSH = re.compile(r"\bgit\s+push\b(?=.*(?:\s--force(?!-)|\s-f\b))")
+
+def guard(event):
+    try:
+        if event["tool_name"] != "Bash":
+            return (0, "")
+        cmd = event["tool_input"]["command"]
+    except (KeyError, TypeError):
+        return (0, "")
+    if not isinstance(cmd, str):
+        return (0, "")
+    if RM.search(cmd):
+        return (2, "blocked: recursive delete outside the project")
+    if PUSH.search(cmd):
+        return (2, "blocked: use --force-with-lease")
+    return (0, "")
+# %% [check]
+assert guard(bash("ls -la")) == (0, "")
+assert guard(bash("rm -rf /")) == (2, "blocked: recursive delete outside the project")
+assert guard(bash("rm -fr ~/projects")) == (2, "blocked: recursive delete outside the project")
+assert guard(bash("rm -Rf $HOME/x")) == (2, "blocked: recursive delete outside the project")
+assert guard(bash("rm -rf build")) == (0, ""), "inside the project is fine"
+assert guard(bash("rm -r /tmp/x")) == (0, ""), "needs force as well"
+assert guard(bash("git push --force origin main")) == (2, "blocked: use --force-with-lease")
+assert guard(bash("git push -f")) == (2, "blocked: use --force-with-lease")
+assert guard(bash("git push --force-with-lease")) == (0, "")
+assert guard(bash("git push origin main")) == (0, "")
+assert guard({"tool_name": "Read", "tool_input": {"file_path": "/etc/passwd"}}) == (0, "")
+assert guard({}) == (0, "") and guard({"tool_name": "Bash", "tool_input": {"command": 5}}) == (0, "")
+
+=== mcp-bin-and-config
+title: Servers, Executables and Options
+level: intermediate
+minutes: 40
+summary: Ship MCP servers and executables in a plugin, substitute the path variables, and let users configure it with typed options and secrets.
+goal: Declare MCP servers in .mcp.json and reach bundled files through the plugin root variable
+goal: Put executables on the Bash path with bin/
+goal: Define userConfig options, defaults and sensitive values
+kp: A plugin can declare MCP servers in .mcp.json, and the paths in them use ${CLAUDE_PLUGIN_ROOT} so they work wherever the plugin is installed.
+kp: Files in bin/ are put on the Bash tool's path while the plugin is enabled, which makes a plugin's helper programs callable by name.
+kp: userConfig lets users supply values at install time. Mark secrets sensitive so they go to the credential store rather than a settings file.
+qa: Why use CLAUDE_PLUGIN_ROOT in a server command? || The plugin is installed in a cache directory whose path you do not control and which changes on update, so a fixed path breaks. The variable expands to wherever this version is installed.
+qa: Where should a plugin store an API token? || In a userConfig option marked sensitive, so it is kept in the credential store. Never in the manifest, the repository or a file in the plugin directory.
+ref: Plugins reference | https://code.claude.com/docs/en/plugins-reference | code.claude.com
+ref: MCP | https://code.claude.com/docs/en/mcp | code.claude.com
+flow: doc:.mcp.json > tool:substitute variables > tool:start server > user:tools available
+> Servers | setup | .mcp.json in the plugin
+A plugin declares servers the way a project does, with plugin-relative paths.
+> Variables | technique | Root, project and options
+Three kinds of placeholders are filled in when the plugin runs.
+> Options | tradeoff | Typed, defaulted, sometimes secret
+userConfig turns a plugin's settings into a small validated form.
+--- md
+## .mcp.json
+
+```text
+{ "mcpServers": { "files": { "command": "${CLAUDE_PLUGIN_ROOT}/bin/server", "args": ["--root", "${CLAUDE_PROJECT_DIR}"] } } }
+```
+
+I validated both this wrapped form and a flat map of server names; both are accepted.
+
+## bin/
+
+Executables in `bin/` are on the Bash tool's `PATH` while the plugin is enabled. The validator notes that claude.ai refuses plugins with files in `bin/`, so keep that in mind if you publish there.
+
+## userConfig
+
+```text
+"userConfig": { "api_token": { "type": "string", "title": "Token", "description": "API token", "sensitive": true, "required": true } }
+```
+
+Keys use letters, digits and underscores and cannot start with a digit. Types are `string`, `number`, `boolean`, `directory` and `file`. Reference a value as `${user_config.api_token}`.
+--- lab
+# %% [lab] 40 | Servers and options
+# %%
+import re
+wrapped = {"mcpServers": {"files": {"command": "${CLAUDE_PLUGIN_ROOT}/bin/server", "args": ["--root", "${CLAUDE_PROJECT_DIR}"]}}}
+flat = {"files": {"command": "x"}, "remote": {"url": "https://example.com/mcp"}}
+schema = {"api_token": {"type": "string", "title": "Token", "description": "API token", "sensitive": True, "required": True},
+          "region": {"type": "string", "title": "Region", "description": "Region", "default": "us"},
+          "retries": {"type": "number", "title": "Retries", "description": "How many", "default": 3},
+          "verbose": {"type": "boolean", "title": "Verbose", "description": "Log more"}}
+print(list(schema))
+# %% [task] Read .mcp.json
+# Write `normalize_mcp(data)` returning a dict from server name to config. Accept the wrapped form (`{"mcpServers": {...}}`) and the flat form (a map of server names). Raise `ValueError` when the data is not a dict, when a server is not a dict, or when a server has neither `command` nor `url` (message `"<name>: needs command or url"`).
+# %% [starter]
+def normalize_mcp(data):
+    return {}
+# %% [hint]
+# If `mcpServers` is a key, unwrap it. Then validate each entry.
+# %% [solution]
+def normalize_mcp(data):
+    if not isinstance(data, dict):
+        raise ValueError("mcp config must be an object")
+    servers = data["mcpServers"] if "mcpServers" in data else data
+    if not isinstance(servers, dict):
+        raise ValueError("mcpServers must be an object")
+    for name, cfg in servers.items():
+        if not isinstance(cfg, dict):
+            raise ValueError(f"{name}: server must be an object")
+        if "command" not in cfg and "url" not in cfg:
+            raise ValueError(f"{name}: needs command or url")
+    return dict(servers)
+# %% [check]
+assert list(normalize_mcp(wrapped)) == ["files"] and list(normalize_mcp(flat)) == ["files", "remote"]
+for bad in ([], {"mcpServers": {"a": {}}}, {"a": 5}, {"mcpServers": []}):
+    try:
+        normalize_mcp(bad)
+        raise AssertionError(f"expected ValueError for {bad!r}")
+    except ValueError:
+        pass
+try:
+    normalize_mcp({"a": {"args": []}})
+except ValueError as e:
+    assert str(e) == "a: needs command or url", e
+# %% [task] Fill in the variables
+# Write `substitute(text, root, project, config)` replacing `${CLAUDE_PLUGIN_ROOT}` with `root`, `${CLAUDE_PROJECT_DIR}` with `project` and `${user_config.KEY}` with `str(config[KEY])`. A key missing from `config` raises `KeyError(KEY)`. Any other `${...}` is left as it is.
+# %% [starter]
+def substitute(text, root, project, config):
+    return text
+# %% [hint]
+# `re.sub` with a function, and a regular expression for `\$\{user_config\.(\w+)\}`.
+# %% [solution]
+def substitute(text, root, project, config):
+    text = text.replace("${CLAUDE_PLUGIN_ROOT}", root).replace("${CLAUDE_PROJECT_DIR}", project)
+    return re.sub(r"\$\{user_config\.(\w+)\}", lambda m: str(config[m.group(1)]), text)
+# %% [check]
+cfg = {"region": "eu", "retries": 3, "verbose": False}
+assert substitute("${CLAUDE_PLUGIN_ROOT}/bin/server", "/cache/p/1.0", "/work", cfg) == "/cache/p/1.0/bin/server"
+assert substitute("--root ${CLAUDE_PROJECT_DIR} --region ${user_config.region} -n ${user_config.retries}", "/r", "/work", cfg) == "--root /work --region eu -n 3"
+assert substitute("${user_config.verbose}", "/r", "/w", cfg) == "False"
+assert substitute("${HOME}/x ${OTHER}", "/r", "/w", cfg) == "${HOME}/x ${OTHER}"
+try:
+    substitute("${user_config.api_token}", "/r", "/w", cfg)
+    raise AssertionError("expected KeyError")
+except KeyError as e:
+    assert e.args[0] == "api_token"
