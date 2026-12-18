@@ -1,0 +1,160 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: doc
+      x: 0.0
+      y: 1.0
+      label: tool definitions
+    n1:
+      kind: tool
+      x: 4.0
+      y: 2.6
+      label: model asks
+    n2:
+      kind: user
+      x: 8.0
+      y: 1.0
+      label: your code runs it
+    n3:
+      kind: doc
+      x: 12.0
+      y: 2.6
+      label: tool_result
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Tool Use
+level: intermediate
+minutes: 40
+summary: Define tools with JSON schemas, run the calls the model asks for, return results correctly, and validate
+  what the model sends before you act on it.
+key_points:
+- A tool is a name, a description and a JSON Schema for its input. The model asks to call it; your code runs it
+  and sends back the result.
+- Every tool_use block needs a matching tool_result with the same id, all returned together in one user message.
+  Failures use is_error.
+- Tool input is model output. Validate it like untrusted user input before it touches a file, a shell or a database.
+interview:
+- q: What does a tool_result need to be accepted?
+  a: A tool_use_id equal to the id of the tool_use block it answers, in a user message, with content and optionally
+    is_error. Results for parallel calls go in one message.
+  level: advanced
+- q: Why validate tool input when there is a schema?
+  a: The schema guides the model but does not make its output safe. Without strict mode, values can be missing or
+    wrong, and even valid values can be harmful, so check types, ranges and permissions in code.
+  level: advanced
+further_reading:
+- title: Tool use overview
+  url: https://docs.claude.com/en/docs/agents-and-tools/tool-use/overview
+  source: docs.claude.com
+- title: Implement tool use
+  url: https://docs.claude.com/en/docs/agents-and-tools/tool-use/implement-tool-use
+  source: docs.claude.com
+goals:
+- text: Write a tool definition the model can use well
+  step: 1
+- text: Return tool results in the shape the API requires, including errors and parallel calls
+  step: 2
+- text: Validate model-supplied input against its schema before executing
+  step: 2
+steps:
+- short: Define
+  chapter: setup
+  title: Name, description, schema
+  body:
+  - The description is the main signal for when to call the tool, so say when, not only what.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: tool definitions
+    links: {}
+    flows: []
+- short: Return
+  chapter: technique
+  title: One result per call, same id
+  body:
+  - Run every requested call and send all results back together, marking failures with is_error.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: tool definitions
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: model asks
+        state: new
+      n2:
+        kind: user
+        x: 8.0
+        y: 1.0
+        label: your code runs it
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Validate
+  chapter: tradeoff
+  title: The input is untrusted
+  body:
+  - Check inputs in code, keep tools narrow, and gate anything with side effects.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: tool definitions
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: model asks
+      n2:
+        kind: user
+        x: 8.0
+        y: 1.0
+        label: your code runs it
+      n3:
+        kind: doc
+        x: 12.0
+        y: 2.6
+        label: tool_result
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

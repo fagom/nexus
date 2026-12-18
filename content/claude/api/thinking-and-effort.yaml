@@ -1,0 +1,161 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: request
+    n1:
+      kind: doc
+      x: 4.0
+      y: 2.6
+      label: 'thinking: adaptive'
+    n2:
+      kind: doc
+      x: 8.0
+      y: 1.0
+      label: output_config.effort
+    n3:
+      kind: db
+      x: 12.0
+      y: 2.6
+      label: cost vs quality
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Thinking and Effort
+level: intermediate
+minutes: 40
+summary: Control how much the model reasons with adaptive thinking and the effort setting, handle thinking blocks
+  correctly, and choose a level by measurement instead of habit.
+key_points:
+- Current models use adaptive thinking, where the model decides when and how much to reason, and effort in output_config
+  sets how thorough to be. The old budget_tokens setting is removed on the newest models.
+- Thinking is billed as output, hidden by default (display omitted gives empty text), and its blocks must be sent
+  back unchanged when you continue a tool conversation.
+- Effort trades quality against cost and latency. Measure it on your own tasks per route instead of raising the
+  default everywhere.
+interview:
+- q: Why not give a thinking budget in tokens?
+  a: Newer models reject budget_tokens with a 400. Adaptive thinking lets the model choose, and effort is the control
+    you set instead.
+  level: advanced
+- q: How do you choose an effort level?
+  a: Run the same eval set at several levels, record quality and cost, and pick the cheapest level that meets your
+    quality bar for that kind of task.
+  level: advanced
+further_reading:
+- title: Extended thinking
+  url: https://docs.claude.com/en/docs/build-with-claude/extended-thinking
+  source: docs.claude.com
+- title: Effort
+  url: https://docs.claude.com/en/docs/build-with-claude/effort
+  source: docs.claude.com
+goals:
+- text: Write correct thinking and effort parameters for a model
+  step: 1
+- text: Handle thinking blocks in responses and when replaying history
+  step: 2
+- text: Choose an effort level from measured quality and cost
+  step: 2
+steps:
+- short: Parameters
+  chapter: setup
+  title: Adaptive thinking and effort
+  body:
+  - Set thinking to adaptive and choose an effort level; model rules differ.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: request
+    links: {}
+    flows: []
+- short: Blocks
+  chapter: technique
+  title: Visible, billed, replayed
+  body:
+  - Thinking arrives as blocks you pass back unchanged, and display controls whether text is shown.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: request
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: 'thinking: adaptive'
+        state: new
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: output_config.effort
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Choosing
+  chapter: tradeoff
+  title: Measure, then set
+  body:
+  - The right level depends on the task, so test several on a fixed eval set.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: request
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: 'thinking: adaptive'
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: output_config.effort
+      n3:
+        kind: db
+        x: 12.0
+        y: 2.6
+        label: cost vs quality
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

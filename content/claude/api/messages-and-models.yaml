@@ -1,0 +1,161 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: your code
+    n1:
+      kind: tool
+      x: 4.0
+      y: 2.6
+      label: POST /v1/messages
+    n2:
+      kind: doc
+      x: 8.0
+      y: 1.0
+      label: content blocks
+    n3:
+      kind: db
+      x: 12.0
+      y: 2.6
+      label: stop_reason
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Messages and Models
+level: intermediate
+minutes: 40
+summary: Learn the shape of a Messages API request and response, why the API is stateless, how to react to each
+  stop reason, and how to choose and pin a model.
+key_points:
+- One endpoint, POST /v1/messages, does everything. A request names a model, sets max_tokens and sends the whole
+  conversation.
+- The API is stateless. You resend the history every time, and you append the assistant's content blocks exactly
+  as returned.
+- 'stop_reason tells you why generation ended: end_turn, max_tokens, tool_use, refusal, pause_turn, or stop_sequence.
+  Code that ignores it breaks silently.'
+interview:
+- q: Why must you resend the conversation every turn?
+  a: The API keeps no conversation between requests. The model sees only what the request contains, so the history
+    is yours to store, trim and send.
+  level: advanced
+- q: What should code do when stop_reason is max_tokens?
+  a: Treat the text as incomplete. Raise max_tokens, or continue the turn, and never parse or show it as a finished
+    answer.
+  level: advanced
+further_reading:
+- title: Messages API
+  url: https://docs.claude.com/en/api/messages
+  source: docs.claude.com
+- title: Models overview
+  url: https://docs.claude.com/en/docs/about-claude/models/overview
+  source: docs.claude.com
+goals:
+- text: Build a valid Messages request with model, max_tokens, system and messages
+  step: 1
+- text: Read content blocks, usage and stop_reason from a response
+  step: 2
+- text: Handle truncation and refusal deliberately instead of by accident
+  step: 2
+steps:
+- short: Request
+  chapter: setup
+  title: Model, limit, messages
+  body:
+  - A request is a model id, a max_tokens limit, an optional system prompt and the list of messages so far.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: your code
+    links: {}
+    flows: []
+- short: Response
+  chapter: technique
+  title: Blocks and a stop reason
+  body:
+  - The reply is a list of typed content blocks, a usage record and the reason generation stopped.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: your code
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: POST /v1/messages
+        state: new
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: content blocks
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Handling
+  chapter: tradeoff
+  title: Every stop reason is a branch
+  body:
+  - Truncation, refusal and tool use each need their own code path, or they become silent bugs.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: your code
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: POST /v1/messages
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: content blocks
+      n3:
+        kind: db
+        x: 12.0
+        y: 2.6
+        label: stop_reason
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

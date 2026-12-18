@@ -1,0 +1,161 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: doc
+      x: 0.0
+      y: 1.0
+      label: tools
+    n1:
+      kind: doc
+      x: 4.0
+      y: 2.6
+      label: system
+    n2:
+      kind: doc
+      x: 8.0
+      y: 1.0
+      label: messages
+    n3:
+      kind: db
+      x: 12.0
+      y: 2.6
+      label: cache breakpoint
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Prompt Caching
+level: intermediate
+minutes: 40
+summary: Cut cost and latency by reusing a stable prompt prefix, place breakpoints correctly, and find the silent
+  invalidators that make a cache never hit.
+key_points:
+- Caching works on an exact prefix. The order is tools, then system, then messages, and any change at one point
+  invalidates everything after it.
+- A cache write costs more than normal input and a read costs far less. The default lifetime is 5 minutes, refreshed
+  by each hit, and 1 hour costs more to write.
+- Verify with usage. If cache_read_input_tokens stays at zero, something in the prefix changes between requests,
+  such as a timestamp or unsorted JSON.
+interview:
+- q: Why does a timestamp at the top of the system prompt ruin caching?
+  a: The cache matches an exact prefix. A value that changes every request changes the prefix from that point on,
+    so nothing after it can ever be read from the cache.
+  level: advanced
+- q: How do you know caching works?
+  a: Check usage on repeated requests. The first shows cache_creation_input_tokens, later ones show cache_read_input_tokens.
+    If reads stay at zero, the prefix is changing or is below the minimum length.
+  level: advanced
+further_reading:
+- title: Prompt caching
+  url: https://docs.claude.com/en/docs/build-with-claude/prompt-caching
+  source: docs.claude.com
+- title: Pricing
+  url: https://docs.claude.com/en/docs/about-claude/pricing
+  source: docs.claude.com
+goals:
+- text: Explain the prefix rule that every caching decision follows from
+  step: 1
+- text: Compute the cost of requests with cache writes and reads
+  step: 2
+- text: Read usage fields to confirm hits and find what broke the cache
+  step: 2
+steps:
+- short: Prefix
+  chapter: setup
+  title: Same bytes, in the same order
+  body:
+  - Tools, system and messages are rendered in that order, and a cache hit needs an identical prefix.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: tools
+    links: {}
+    flows: []
+- short: Economics
+  chapter: technique
+  title: Pay once, read cheaply
+  body:
+  - Writes cost a premium and reads cost a small fraction, so reuse pays off from the second request.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: tools
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: system
+        state: new
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: messages
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Debugging
+  chapter: tradeoff
+  title: Watch the usage fields
+  body:
+  - Zero reads means something varies, or the prefix is shorter than the minimum.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: tools
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: system
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: messages
+      n3:
+        kind: db
+        x: 12.0
+        y: 2.6
+        label: cache breakpoint
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

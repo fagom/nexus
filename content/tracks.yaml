@@ -504,3 +504,11 @@
       level: intermediate
       summary: Headless runs, CI, and the settings that govern them.
       lessons: [headless-and-ci, settings-and-scopes]
+
+    - slug: api
+      num: "04"
+      title: The Claude API
+      color: blue
+      level: intermediate
+      summary: Messages, tools, structured output, caching and thinking.
+      lessons: [messages-and-models, tool-use, structured-output, prompt-caching, thinking-and-effort]
