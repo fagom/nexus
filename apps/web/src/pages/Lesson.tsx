@@ -64,9 +64,12 @@ function Stage({ lesson, step, setStep }: { lesson: LessonT; step: number; setSt
   const s = steps[step]!;
   const [full, setFull] = useState(false);
   const animated = useAnimations().data?.includes(lesson.id) ?? false;
-  const [view, setView] = useState<"diagram" | "watch">("diagram");
+  // Animated lessons open on Watch; whichever view you last chose is remembered.
+  const preferred = () => (localStorage.getItem("nexus.lessonView") === "diagram" ? "diagram" : "watch");
+  const [view, setView] = useState<"diagram" | "watch">(preferred);
+  const chooseView = (v: "diagram" | "watch") => { setView(v); localStorage.setItem("nexus.lessonView", v); };
   const watching = animated && view === "watch";
-  useEffect(() => setView("diagram"), [lesson.id]);
+  useEffect(() => setView(preferred()), [lesson.id]);
   const frame = useMemo(() => frameOf(steps.map((x) => x.scene)), [steps]);
   const Callout = s.callout ? CALLOUT[s.callout.kind] : null;
   return (
@@ -78,7 +81,7 @@ function Stage({ lesson, step, setStep }: { lesson: LessonT; step: number; setSt
           {animated && (
             <div className="flex shrink-0 rounded-md border border-border bg-background/80 p-0.5 text-xs" role="group" aria-label="Diagram or animation">
               {(["diagram", "watch"] as const).map((v) => (
-                <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}
+                <button key={v} type="button" aria-pressed={view === v} onClick={() => chooseView(v)}
                         className={cn("flex items-center gap-1 rounded px-2 py-1", view === v ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}>
                   {v === "watch" ? <Play className="size-3" /> : <Workflow className="size-3" />} {v === "watch" ? "Watch" : "Diagram"}
                 </button>
