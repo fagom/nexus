@@ -496,3 +496,11 @@
       level: intermediate
       summary: Skills, hooks, subagents and MCP servers.
       lessons: [skills, hooks, subagents, mcp-servers]
+
+    - slug: automation
+      num: "03"
+      title: Automation
+      color: teal
+      level: intermediate
+      summary: Headless runs, CI, and the settings that govern them.
+      lessons: [headless-and-ci, settings-and-scopes]

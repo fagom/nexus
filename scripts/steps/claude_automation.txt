@@ -1,0 +1,67 @@
+@claude/automation/headless-and-ci
+title: Headless Runs and CI
+level: intermediate
+minutes: 40
+summary: Run Claude Code non-interactively with -p, read its JSON and streaming output, cap cost, pre-approve tools, and wire it into GitHub Actions without letting it run wild.
+goal: Build a safe non-interactive command line with output format, allowed tools and a budget
+goal: Decide from the exit code and JSON whether a run really succeeded
+goal: Read stream-json events and understand the GitHub Action setup
+kp: The -p flag runs one prompt and exits. There is nobody to approve prompts, so allowed tools, a permission mode and a budget must be decided up front.
+kp: The JSON result carries result, session_id, is_error, subtype and total_cost_usd. An API error can leave subtype as success, so test is_error.
+kp: In CI the model is only one part. Treat its output as untrusted, give it narrow permissions, and have a deterministic check decide pass or fail.
+qa: Why can a run exit with code 0 and still have failed? || Some failures, such as missing authentication, are reported as the result on stdout. With the json format, is_error is true and subtype can still read success, so check is_error.
+qa: How do you stop a CI run from spending without limit? || Set --max-budget-usd, restrict tools with --allowedTools, run in a non-prompting permission mode, and set a job timeout in the CI system.
+ref: Run Claude Code programmatically | https://code.claude.com/docs/en/headless | code.claude.com
+ref: Claude Code GitHub Actions | https://code.claude.com/docs/en/github-actions | code.claude.com
+e n0 tool 0.0 1.0 CI job
+e n1 user 4.0 2.6 claude -p
+e n2 doc 8.0 1.0 JSON result
+e n3 db 12.0 2.6 check decides
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Print mode | setup | One prompt in, one answer out
++ n0
+The -p flag removes the interactive loop, so everything a person would answer must be decided in advance.
+> Reading results | technique | Exit code, then JSON
++ n1 n2
+f: l1
+Both the exit code and the is_error field decide whether a run worked.
+> CI | tradeoff | Narrow, capped, verified
++ n3
+f: l2
+Pre-approve a short tool list, cap spending, and let a test decide whether the change is acceptable.
+
+@claude/automation/settings-and-scopes
+title: Settings and Scopes
+level: intermediate
+minutes: 40
+summary: Understand where Claude Code reads settings from, which layer wins, which keys merge and which override, and how folder trust changes what applies.
+goal: Name the settings files and their precedence
+goal: Predict the merged result, including lists that combine and values that override
+goal: Explain what an untrusted folder is allowed to change
+kp: Settings come from user, shared project, project local, command line and managed sources. Precedence from highest is managed, command line, project local, shared project, user.
+kp: Scalar keys take the value from the highest layer. List keys such as permissions.allow merge across layers. A few keys, such as fallbackModel, take one whole value.
+kp: Project settings come from a repository you may not control, so dangerous settings and allow rules apply only after you trust the folder.
+qa: Why does a project settings file not get to turn on bypassPermissions? || A repository you cloned could otherwise switch off your protections. permissions.defaultMode values auto and bypassPermissions do not take effect from project or local settings.
+qa: If user settings allow Bash(npm test) and project settings allow Bash(npm run build), what is allowed? || Both. List keys merge instead of one file replacing the other.
+ref: Claude Code settings | https://code.claude.com/docs/en/settings | code.claude.com
+ref: Configure permissions | https://code.claude.com/docs/en/permissions | code.claude.com
+e n0 doc 0.0 1.0 user file
+e n1 doc 4.0 2.6 project file
+e n2 doc 8.0 1.0 local file
+e n3 doc 12.0 2.6 managed
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Layers | setup | Where settings live
++ n0
+User, shared project, project local, command line and managed sources.
+> Merging | technique | Scalars override, lists combine
++ n1 n2
+f: l1
+The highest layer sets a scalar; lists from every layer are combined.
+> Trust | tradeoff | A repository is not you
++ n3
+f: l2
+Allow rules from an untrusted folder do not apply, and the risky default modes are ignored from project files.

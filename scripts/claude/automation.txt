@@ -1,0 +1,220 @@
+# Automating Claude Code.
+=== headless-and-ci
+title: Headless Runs and CI
+level: intermediate
+minutes: 40
+summary: Run Claude Code non-interactively with -p, read its JSON and streaming output, cap cost, pre-approve tools, and wire it into GitHub Actions without letting it run wild.
+goal: Build a safe non-interactive command line with output format, allowed tools and a budget
+goal: Decide from the exit code and JSON whether a run really succeeded
+goal: Read stream-json events and understand the GitHub Action setup
+kp: The -p flag runs one prompt and exits. There is nobody to approve prompts, so allowed tools, a permission mode and a budget must be decided up front.
+kp: The JSON result carries result, session_id, is_error, subtype and total_cost_usd. An API error can leave subtype as success, so test is_error.
+kp: In CI the model is only one part. Treat its output as untrusted, give it narrow permissions, and have a deterministic check decide pass or fail.
+qa: Why can a run exit with code 0 and still have failed? || Some failures, such as missing authentication, are reported as the result on stdout. With the json format, is_error is true and subtype can still read success, so check is_error.
+qa: How do you stop a CI run from spending without limit? || Set --max-budget-usd, restrict tools with --allowedTools, run in a non-prompting permission mode, and set a job timeout in the CI system.
+ref: Run Claude Code programmatically | https://code.claude.com/docs/en/headless | code.claude.com
+ref: Claude Code GitHub Actions | https://code.claude.com/docs/en/github-actions | code.claude.com
+flow: tool:CI job > user:claude -p > doc:JSON result > db:check decides
+> Print mode | setup | One prompt in, one answer out
+The -p flag removes the interactive loop, so everything a person would answer must be decided in advance.
+> Reading results | technique | Exit code, then JSON
+Both the exit code and the is_error field decide whether a run worked.
+> CI | tradeoff | Narrow, capped, verified
+Pre-approve a short tool list, cap spending, and let a test decide whether the change is acceptable.
+--- md
+## Print mode
+
+`claude -p "prompt"` (or `--print`) runs one prompt non-interactively and exits with code 0 on success. Input can be piped: `cat build-error.txt | claude -p "explain the root cause" > out.txt` (stdin is capped at 10 MB). `--output-format` is `text` (default), `json` or `stream-json`.
+
+## Permissions without a person
+
+`--allowedTools` uses permission-rule syntax, for example `"Bash(git commit *)"`. `--permission-mode` takes values such as `acceptEdits` or `dontAsk`; `--permission-prompts none` denies anything that would prompt unless a hook allows it. `--max-budget-usd` stops a run at a spending cap. `--bare` skips auto-discovery of hooks, skills, subagents, MCP servers, auto memory and CLAUDE.md for a faster, more reproducible start.
+
+## The JSON result
+
+`result`, `session_id`, `is_error`, `subtype`, `total_cost_usd`, and with `--json-schema` a `structured_output`.
+--- lab
+# %% [lab] 40 | A safe CI command
+# %%
+import json
+ok = json.dumps({"type": "result", "subtype": "success", "is_error": False, "result": "Fixed the test.", "session_id": "s1", "total_cost_usd": 0.12})
+print(json.loads(ok)["result"])
+# %% [task] Build the command line
+# Write `claude_command(prompt, allowed=(), mode=None, budget=None, bare=False, output="json", schema=None, append=None)` returning the argument list.
+# Start with `["claude", "-p", prompt]`, then add in this order when set: `--bare`; `--output-format <output>`; `--allowedTools` with the
+# tools joined by commas; `--permission-mode <mode>`; `--max-budget-usd <budget as text>`; `--json-schema` with the schema as compact JSON
+# (`json.dumps(schema, separators=(",", ":"))`); `--append-system-prompt <append>`. A schema needs the `json` output format: otherwise raise `ValueError`.
+# %% [starter]
+def claude_command(prompt, allowed=(), mode=None, budget=None, bare=False, output="json", schema=None, append=None):
+    return ["claude", "-p", prompt]
+# %% [hint]
+# Build a list and extend it step by step; keep the order given.
+# %% [solution]
+import json
+
+def claude_command(prompt, allowed=(), mode=None, budget=None, bare=False, output="json", schema=None, append=None):
+    if schema is not None and output != "json":
+        raise ValueError("--json-schema needs --output-format json")
+    cmd = ["claude", "-p", prompt]
+    if bare:
+        cmd.append("--bare")
+    cmd += ["--output-format", output]
+    if allowed:
+        cmd += ["--allowedTools", ",".join(allowed)]
+    if mode:
+        cmd += ["--permission-mode", mode]
+    if budget is not None:
+        cmd += ["--max-budget-usd", str(budget)]
+    if schema is not None:
+        cmd += ["--json-schema", json.dumps(schema, separators=(",", ":"))]
+    if append:
+        cmd += ["--append-system-prompt", append]
+    return cmd
+# %% [check]
+assert claude_command("hi") == ["claude", "-p", "hi", "--output-format", "json"]
+c = claude_command("fix", allowed=["Read", "Bash(git commit *)"], mode="dontAsk", budget=2.5, bare=True, append="Be brief.")
+assert c == ["claude", "-p", "fix", "--bare", "--output-format", "json", "--allowedTools", "Read,Bash(git commit *)",
+             "--permission-mode", "dontAsk", "--max-budget-usd", "2.5", "--append-system-prompt", "Be brief."], c
+s = claude_command("x", schema={"type": "object"})
+assert s[-2:] == ["--json-schema", '{"type":"object"}'], s
+try:
+    claude_command("x", output="text", schema={})
+    raise AssertionError("expected ValueError")
+except ValueError:
+    pass
+# %% [task] Did the run work
+# Write `judge_run(exit_code, stdout)` returning `(status, payload)`. A non-zero exit code is `("failed", "exit <code>")`. Otherwise parse
+# `stdout` as JSON; text that is not JSON is `("failed", "not json")`. If `is_error` is true the status is `("failed", <result text>)`, even when
+# `subtype` is `"success"`. If the object has `structured_output`, return `("ok", that value)`; otherwise `("ok", <result text>)`.
+# %% [starter]
+def judge_run(exit_code, stdout):
+    return ("ok", "")
+# %% [hint]
+# Check things in order: exit code, parse, is_error, structured_output.
+# %% [solution]
+import json
+
+def judge_run(exit_code, stdout):
+    if exit_code != 0:
+        return ("failed", f"exit {exit_code}")
+    try:
+        data = json.loads(stdout)
+    except ValueError:
+        return ("failed", "not json")
+    if not isinstance(data, dict):
+        return ("failed", "not json")
+    if data.get("is_error"):
+        return ("failed", data.get("result", ""))
+    if "structured_output" in data:
+        return ("ok", data["structured_output"])
+    return ("ok", data.get("result", ""))
+# %% [check]
+assert judge_run(0, ok) == ("ok", "Fixed the test.")
+assert judge_run(1, ok) == ("failed", "exit 1")
+assert judge_run(0, "Authentication failed") == ("failed", "not json")
+err = json.dumps({"type": "result", "subtype": "success", "is_error": True, "result": "Rate limit reached"})
+assert judge_run(0, err) == ("failed", "Rate limit reached"), "exit 0 and subtype success can still be an error"
+st = json.dumps({"is_error": False, "result": "done", "structured_output": {"verdict": "pass"}})
+assert judge_run(0, st) == ("ok", {"verdict": "pass"})
+assert judge_run(0, "[1, 2]") == ("failed", "not json")
+
+=== settings-and-scopes
+title: Settings and Scopes
+level: intermediate
+minutes: 40
+summary: Understand where Claude Code reads settings from, which layer wins, which keys merge and which override, and how folder trust changes what applies.
+goal: Name the settings files and their precedence
+goal: Predict the merged result, including lists that combine and values that override
+goal: Explain what an untrusted folder is allowed to change
+kp: Settings come from user, shared project, project local, command line and managed sources. Precedence from highest is managed, command line, project local, shared project, user.
+kp: Scalar keys take the value from the highest layer. List keys such as permissions.allow merge across layers. A few keys, such as fallbackModel, take one whole value.
+kp: Project settings come from a repository you may not control, so dangerous settings and allow rules apply only after you trust the folder.
+qa: Why does a project settings file not get to turn on bypassPermissions? || A repository you cloned could otherwise switch off your protections. permissions.defaultMode values auto and bypassPermissions do not take effect from project or local settings.
+qa: If user settings allow Bash(npm test) and project settings allow Bash(npm run build), what is allowed? || Both. List keys merge instead of one file replacing the other.
+ref: Claude Code settings | https://code.claude.com/docs/en/settings | code.claude.com
+ref: Configure permissions | https://code.claude.com/docs/en/permissions | code.claude.com
+flow: doc:user file > doc:project file > doc:local file > doc:managed
+> Layers | setup | Where settings live
+User, shared project, project local, command line and managed sources.
+> Merging | technique | Scalars override, lists combine
+The highest layer sets a scalar; lists from every layer are combined.
+> Trust | tradeoff | A repository is not you
+Allow rules from an untrusted folder do not apply, and the risky default modes are ignored from project files.
+--- md
+## Files
+
+User `~/.claude/settings.json`, shared project `.claude/settings.json`, project local `.claude/settings.local.json`, the command line `--settings <file-or-json>`, and managed settings in a system directory. Files are strict JSON: a comment or a trailing comma is a syntax error.
+
+## Precedence
+
+Highest first: managed settings, command line, project local, shared project, user. A scalar such as `model` takes the highest layer that sets it. List keys such as `permissions.allow` combine across layers. `fallbackModel` and `modelPicker` take the whole value from one source.
+
+## Model choice
+
+`--model` beats the `ANTHROPIC_MODEL` environment variable, which beats `model` from any settings file.
+
+## Trust
+
+`permissions.allow`, additional directories and most `env` values apply only after a folder is trusted; `deny` and `ask` apply immediately. `auto` and `bypassPermissions` as a default mode do not take effect from project or local files.
+--- lab
+# %% [lab] 40 | Merging settings
+# %%
+user = {"model": "sonnet", "permissions": {"allow": ["Bash(npm test)"], "deny": ["Read(./.env)"]}}
+project = {"model": "opus", "permissions": {"allow": ["Bash(npm run build)"]}, "fallbackModel": "sonnet"}
+local = {"permissions": {"allow": ["Bash(npm test)", "Bash(git status)"]}}
+print(sorted(user))
+# %% [task] Merge the layers
+# Write `merge_settings(layers)`. `layers` is a list of settings dicts from LOWEST to HIGHEST precedence. Merge dicts key by key (recursively).
+# A scalar takes the value from the highest layer that sets it. A list is combined: the items of every layer in order, without duplicates.
+# The keys `fallbackModel` and `modelPicker` (at the top level) take the whole value from the highest layer that defines them, never merged.
+# %% [starter]
+def merge_settings(layers):
+    return {}
+# %% [hint]
+# Start with an empty dict and fold each layer in with a recursive helper.
+# %% [solution]
+WHOLE = {"fallbackModel", "modelPicker"}
+
+def _merge(a, b, top):
+    out = dict(a)
+    for k, v in b.items():
+        if top and k in WHOLE:
+            out[k] = v
+        elif isinstance(v, dict) and isinstance(out.get(k), dict):
+            out[k] = _merge(out[k], v, False)
+        elif isinstance(v, list) and isinstance(out.get(k), list):
+            out[k] = out[k] + [x for x in v if x not in out[k]]
+        else:
+            out[k] = v
+    return out
+
+def merge_settings(layers):
+    out = {}
+    for layer in layers:
+        out = _merge(out, layer, True)
+    return out
+# %% [check]
+m = merge_settings([user, project, local])
+assert m["model"] == "opus", m
+assert m["permissions"]["allow"] == ["Bash(npm test)", "Bash(npm run build)", "Bash(git status)"], m["permissions"]
+assert m["permissions"]["deny"] == ["Read(./.env)"]
+assert m["fallbackModel"] == "sonnet"
+assert merge_settings([{"fallbackModel": "a"}, {"fallbackModel": ["b"]}])["fallbackModel"] == ["b"], "whole value, not merged"
+assert merge_settings([]) == {}
+# %% [task] Which model
+# Write `effective_model(settings, env, flag=None, default="default")`. The `--model` flag wins, then the `ANTHROPIC_MODEL` environment value,
+# then the `model` key of the merged settings, then `default`.
+# %% [starter]
+def effective_model(settings, env, flag=None, default="default"):
+    return default
+# %% [hint]
+# `flag or env.get("ANTHROPIC_MODEL") or settings.get("model") or default`.
+# %% [solution]
+def effective_model(settings, env, flag=None, default="default"):
+    return flag or env.get("ANTHROPIC_MODEL") or settings.get("model") or default
+# %% [check]
+assert effective_model({"model": "opus"}, {}, None) == "opus"
+assert effective_model({"model": "opus"}, {"ANTHROPIC_MODEL": "haiku"}) == "haiku"
+assert effective_model({"model": "opus"}, {"ANTHROPIC_MODEL": "haiku"}, "sonnet") == "sonnet"
+assert effective_model({}, {}) == "default"
+assert effective_model({}, {}, default="x") == "x"

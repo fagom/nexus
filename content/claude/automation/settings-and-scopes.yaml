@@ -1,0 +1,160 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: doc
+      x: 0.0
+      y: 1.0
+      label: user file
+    n1:
+      kind: doc
+      x: 4.0
+      y: 2.6
+      label: project file
+    n2:
+      kind: doc
+      x: 8.0
+      y: 1.0
+      label: local file
+    n3:
+      kind: doc
+      x: 12.0
+      y: 2.6
+      label: managed
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Settings and Scopes
+level: intermediate
+minutes: 40
+summary: Understand where Claude Code reads settings from, which layer wins, which keys merge and which override,
+  and how folder trust changes what applies.
+key_points:
+- Settings come from user, shared project, project local, command line and managed sources. Precedence from highest
+  is managed, command line, project local, shared project, user.
+- Scalar keys take the value from the highest layer. List keys such as permissions.allow merge across layers. A
+  few keys, such as fallbackModel, take one whole value.
+- Project settings come from a repository you may not control, so dangerous settings and allow rules apply only
+  after you trust the folder.
+interview:
+- q: Why does a project settings file not get to turn on bypassPermissions?
+  a: A repository you cloned could otherwise switch off your protections. permissions.defaultMode values auto and
+    bypassPermissions do not take effect from project or local settings.
+  level: advanced
+- q: If user settings allow Bash(npm test) and project settings allow Bash(npm run build), what is allowed?
+  a: Both. List keys merge instead of one file replacing the other.
+  level: advanced
+further_reading:
+- title: Claude Code settings
+  url: https://code.claude.com/docs/en/settings
+  source: code.claude.com
+- title: Configure permissions
+  url: https://code.claude.com/docs/en/permissions
+  source: code.claude.com
+goals:
+- text: Name the settings files and their precedence
+  step: 1
+- text: Predict the merged result, including lists that combine and values that override
+  step: 2
+- text: Explain what an untrusted folder is allowed to change
+  step: 2
+steps:
+- short: Layers
+  chapter: setup
+  title: Where settings live
+  body:
+  - User, shared project, project local, command line and managed sources.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: user file
+    links: {}
+    flows: []
+- short: Merging
+  chapter: technique
+  title: Scalars override, lists combine
+  body:
+  - The highest layer sets a scalar; lists from every layer are combined.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: user file
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: project file
+        state: new
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: local file
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Trust
+  chapter: tradeoff
+  title: A repository is not you
+  body:
+  - Allow rules from an untrusted folder do not apply, and the risky default modes are ignored from project files.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: user file
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: project file
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: local file
+      n3:
+        kind: doc
+        x: 12.0
+        y: 2.6
+        label: managed
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req
