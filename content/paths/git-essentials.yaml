@@ -1,0 +1,50 @@
+title: Git essentials
+level: L4
+summary: Commits, branches, merging, remotes and pull requests, then rewriting history and recovering from mistakes.
+expectations:
+- Explain how Git stores history and move work between branches with confidence
+- Resolve conflicts and run a pull-request flow without help
+- Recover lost commits and rewrite local history safely
+items:
+- kind: lesson
+  ref: git/foundations/how-git-thinks
+  week: 1
+- kind: lesson
+  ref: git/foundations/first-commits
+  week: 1
+- kind: lesson
+  ref: git/foundations/undoing-changes
+  week: 1
+- kind: lesson
+  ref: git/foundations/gitignore-and-config
+  week: 1
+- kind: lesson
+  ref: git/branching/branches
+  week: 2
+- kind: lesson
+  ref: git/branching/merging-and-conflicts
+  week: 2
+- kind: lesson
+  ref: git/branching/remotes
+  week: 2
+- kind: lesson
+  ref: git/branching/pull-request-flow
+  week: 2
+- kind: lesson
+  ref: git/rewriting-history/amend-and-interactive-rebase
+  week: 3
+- kind: lesson
+  ref: git/rewriting-history/rebase-vs-merge
+  week: 3
+- kind: lesson
+  ref: git/rewriting-history/cherry-pick-and-stash
+  week: 3
+- kind: lesson
+  ref: git/under-the-hood/objects-and-refs
+  week: 3
+- kind: lesson
+  ref: git/under-the-hood/reflog-and-recovery
+  week: 4
+- kind: lesson
+  ref: git/under-the-hood/bisect-and-blame
+  week: 4

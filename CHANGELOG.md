@@ -6,6 +6,19 @@ minor release may need manual upgrade steps; [UPGRADING.md](UPGRADING.md) lists 
 
 ## [Unreleased]
 
+### Added
+
+- **Git track:** 18 lessons from how Git stores history to branching strategies, hooks, worktrees and
+  recovering from leaked secrets. Each lab runs real `git` in a throwaway repository and checks the result.
+- **Claude track:** 19 lessons on Claude Code (sessions, permissions, memory, skills, hooks, subagents, MCP
+  servers, headless runs and settings) and the Claude API (messages, tool use, structured output, prompt
+  caching, thinking), ending with agent loops, context management, eval datasets and regression gates.
+- **Claude Code plugins track:** 17 lessons on the manifest, skills, agents, hooks and servers, designing
+  plugins for agents, safety review, state and context cost, marketplaces, versions and tags, debugging, and
+  plugin evals with `claude plugin eval`.
+- Three learning paths: Git essentials, Claude Code engineer and Claude Code plugin developer.
+- The three tracks appear in the sidebar, the first-run track picker and the study-plan calendar.
+
 ## [0.4.0] - 2026-12-15
 
 ### Added

@@ -1,0 +1,65 @@
+title: Claude Code engineer
+level: L5
+summary: Use Claude Code well, extend it with skills, hooks, subagents and servers, automate it, and build on the Claude API.
+expectations:
+- Work in Claude Code safely, with permissions, memory and plan mode
+- Extend it with skills, hooks, subagents and MCP servers
+- Call the API with tools, structured output and caching, and evaluate the result
+items:
+- kind: lesson
+  ref: claude/basics/first-session
+  week: 1
+- kind: lesson
+  ref: claude/basics/prompting-and-plan-mode
+  week: 1
+- kind: lesson
+  ref: claude/basics/permissions-and-safety
+  week: 1
+- kind: lesson
+  ref: claude/basics/claude-md-and-memory
+  week: 1
+- kind: lesson
+  ref: claude/extending/skills
+  week: 2
+- kind: lesson
+  ref: claude/extending/hooks
+  week: 2
+- kind: lesson
+  ref: claude/extending/subagents
+  week: 2
+- kind: lesson
+  ref: claude/extending/mcp-servers
+  week: 2
+- kind: lesson
+  ref: claude/automation/headless-and-ci
+  week: 3
+- kind: lesson
+  ref: claude/automation/settings-and-scopes
+  week: 3
+- kind: lesson
+  ref: claude/api/messages-and-models
+  week: 3
+- kind: lesson
+  ref: claude/api/tool-use
+  week: 3
+- kind: lesson
+  ref: claude/api/structured-output
+  week: 4
+- kind: lesson
+  ref: claude/api/prompt-caching
+  week: 4
+- kind: lesson
+  ref: claude/api/thinking-and-effort
+  week: 4
+- kind: lesson
+  ref: claude/agents-and-evals/agent-loop-design
+  week: 4
+- kind: lesson
+  ref: claude/agents-and-evals/context-management
+  week: 5
+- kind: lesson
+  ref: claude/agents-and-evals/eval-datasets-and-graders
+  week: 5
+- kind: lesson
+  ref: claude/agents-and-evals/regression-gates
+  week: 5

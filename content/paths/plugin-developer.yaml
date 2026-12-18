@@ -1,0 +1,59 @@
+title: Claude Code plugin developer
+level: L5
+summary: Build, secure, ship and evaluate Claude Code plugins, from the manifest to regression gates in CI.
+expectations:
+- Package skills, agents, hooks and servers as a plugin with a valid manifest
+- Review plugins for safety and keep their context cost down
+- Ship through a marketplace with versions and tags, and gate releases with plugin evals
+items:
+- kind: lesson
+  ref: plugins/plugin-basics/what-a-plugin-is
+  week: 1
+- kind: lesson
+  ref: plugins/plugin-basics/first-plugin
+  week: 1
+- kind: lesson
+  ref: plugins/plugin-basics/install-and-test
+  week: 1
+- kind: lesson
+  ref: plugins/components/skills-and-commands
+  week: 1
+- kind: lesson
+  ref: plugins/components/plugin-agents
+  week: 2
+- kind: lesson
+  ref: plugins/components/plugin-hooks
+  week: 2
+- kind: lesson
+  ref: plugins/components/mcp-bin-and-config
+  week: 2
+- kind: lesson
+  ref: plugins/designing-for-agents/descriptions-for-agents
+  week: 2
+- kind: lesson
+  ref: plugins/designing-for-agents/plugin-safety
+  week: 3
+- kind: lesson
+  ref: plugins/designing-for-agents/state-and-context-cost
+  week: 3
+- kind: lesson
+  ref: plugins/shipping/marketplaces
+  week: 3
+- kind: lesson
+  ref: plugins/shipping/versions-and-updates
+  week: 3
+- kind: lesson
+  ref: plugins/shipping/debugging-plugins
+  week: 4
+- kind: lesson
+  ref: plugins/evals/skill-trigger-evals
+  week: 4
+- kind: lesson
+  ref: plugins/evals/grader-types
+  week: 4
+- kind: lesson
+  ref: plugins/evals/scoring-and-ablation
+  week: 4
+- kind: lesson
+  ref: plugins/evals/eval-gates-in-ci
+  week: 5
