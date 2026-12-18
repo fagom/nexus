@@ -1,0 +1,158 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: doc
+      x: 0.0
+      y: 1.0
+      label: working folder
+    n1:
+      kind: note
+      x: 4.0
+      y: 2.6
+      label: staging area
+    n2:
+      kind: db
+      x: 8.0
+      y: 1.0
+      label: repository
+    n3:
+      kind: server
+      x: 12.0
+      y: 2.6
+      label: remote
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: How Git Thinks
+level: beginner
+minutes: 35
+summary: Snapshots instead of differences, the three places a change lives, and why a commit is a permanent, named
+  point in history.
+key_points:
+- A commit is a complete snapshot of the tracked files, not a list of edits.
+- A change moves from the working folder to the staging area to the repository, one deliberate step at a time.
+- Every commit has a hash that names its content, and points at its parent, so history is a chain.
+interview:
+- q: Is a Git commit a diff?
+  a: No. It is a snapshot of every tracked file. Git computes a diff on demand by comparing two snapshots, and stores
+    unchanged files only once.
+  level: advanced
+- q: Why does Git have a staging area?
+  a: So you choose what goes into the next commit. You can fix two unrelated things in one afternoon and still record
+    them as two clear commits.
+  level: advanced
+further_reading:
+- title: 'Pro Git, Getting Started: What is Git?'
+  url: https://git-scm.com/book/en/v2/Getting-Started-What-is-Git%3F
+  source: git-scm.com
+- title: Pro Git, Recording Changes to the Repository
+  url: https://git-scm.com/book/en/v2/Git-Basics-Recording-Changes-to-the-Repository
+  source: git-scm.com
+goals:
+- text: Explain the working folder, the staging area and the repository
+  step: 1
+- text: Commit only some of your changes
+  step: 2
+- text: Read a past snapshot without leaving your place
+  step: 2
+steps:
+- short: Snapshots
+  chapter: setup
+  title: A commit is a picture of the whole project
+  body:
+  - Git saves complete snapshots of your files, and shows differences only when you ask for them.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: working folder
+    links: {}
+    flows: []
+- short: Three places
+  chapter: technique
+  title: Folder, staging area, repository
+  body:
+  - Edit in the working folder, choose with `git add`, and record with `git commit`.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: working folder
+      n1:
+        kind: note
+        x: 4.0
+        y: 2.6
+        label: staging area
+        state: new
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: repository
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: History
+  chapter: insight
+  title: A chain of named snapshots
+  body:
+  - Each commit records its parent, so history is a chain that no one can quietly rewrite.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: working folder
+      n1:
+        kind: note
+        x: 4.0
+        y: 2.6
+        label: staging area
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: repository
+      n3:
+        kind: server
+        x: 12.0
+        y: 2.6
+        label: remote
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

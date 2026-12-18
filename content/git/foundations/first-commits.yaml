@@ -1,0 +1,156 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: you
+    n1:
+      kind: doc
+      x: 4.0
+      y: 2.6
+      label: files
+    n2:
+      kind: note
+      x: 8.0
+      y: 1.0
+      label: index
+    n3:
+      kind: db
+      x: 12.0
+      y: 2.6
+      label: history
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Your First Commits
+level: beginner
+minutes: 35
+summary: 'init, add, commit, status, diff and log: the everyday loop, and how to read what each command tells you.'
+key_points:
+- git status tells you where every change is; read it before and after each command.
+- git diff compares the working folder with the index; git diff --cached compares the index with the last commit.
+- A good commit is one idea, with a subject line that says what it does.
+interview:
+- q: What is the difference between git diff and git diff --cached?
+  a: The first shows changes you have not staged yet. The second shows what you have staged, which is what the next
+    commit would record.
+  level: advanced
+- q: What makes a good commit message?
+  a: A short imperative subject that says what the commit does, and a body, when needed, that says why.
+  level: advanced
+further_reading:
+- title: Pro Git, Git Basics
+  url: https://git-scm.com/book/en/v2/Git-Basics-Getting-a-Git-Repository
+  source: git-scm.com
+- title: git-commit documentation
+  url: https://git-scm.com/docs/git-commit
+  source: git-scm.com
+goals:
+- text: Run the init, add, commit loop with confidence
+  step: 1
+- text: Tell staged changes from unstaged ones
+  step: 2
+- text: Write a commit message that a teammate can use
+  step: 2
+steps:
+- short: Start
+  chapter: setup
+  title: init and the first commit
+  body:
+  - '`git init` creates the repository, and the first commit records where you began.'
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+    links: {}
+    flows: []
+- short: Loop
+  chapter: technique
+  title: Edit, stage, commit
+  body:
+  - 'The daily loop: change files, check `git status`, stage with `git add`, commit with a message.'
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: files
+        state: new
+      n2:
+        kind: note
+        x: 8.0
+        y: 1.0
+        label: index
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Read
+  chapter: insight
+  title: status, diff and log
+  body:
+  - Three commands answer where you are, what changed, and what happened before.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: files
+      n2:
+        kind: note
+        x: 8.0
+        y: 1.0
+        label: index
+      n3:
+        kind: db
+        x: 12.0
+        y: 2.6
+        label: history
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

@@ -432,3 +432,15 @@
     - {slug: tries-bits, num: "14", title: Tries & Bits, color: teal, level: advanced,
        summary: "Prefix trees and bit tricks.",
        lessons: [tries, bit-manipulation]}
+
+- id: git
+  title: Git
+  summary: Git from your first commit to history surgery, internals and team workflows, every lesson with a runnable lab in a real repository.
+  modules:
+    - slug: foundations
+      num: "01"
+      title: Foundations
+      color: green
+      level: beginner
+      summary: How Git thinks, the daily loop, undoing mistakes safely, and ignoring files.
+      lessons: [how-git-thinks, first-commits, undoing-changes, gitignore-and-config]

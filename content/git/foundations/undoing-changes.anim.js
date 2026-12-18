@@ -1,0 +1,20 @@
+anim("Undoing changes safely", (a) => {
+  const c = [a.box(190, 160, { label: "c1", color: "slate", w: 100, h: 62 }), a.box(340, 160, { label: "c2", color: "slate", w: 100, h: 62 }), a.box(490, 160, { label: "c3", color: "slate", w: 100, h: 62 })];
+  const main = a.box(490, 70, { label: "main", color: "green", w: 110, h: 46, size: 22 });
+  const wf = a.box(190, 400, { label: "working folder", color: "blue", w: 250, h: 96 });
+  const ix = a.box(530, 400, { label: "index", color: "orange", w: 200, h: 96 });
+  const rev = a.box(900, 160, { label: "revert c3", sub: "a new commit", color: "teal", w: 220, h: 90 });
+  const warn = a.text(900, 400, "", { size: 26, mono: true, weight: 700 });
+  a.say("Mistakes live in one of three layers: your **files**, the **index**, or a **commit**.");
+  a.show(c); a.show([a.link(c[1], c[0]), a.link(c[2], c[1])]); a.show(main); a.show([wf, ix]);
+  a.say("`git restore <file>` throws away a file edit. `git restore --staged` only takes it out of the index.");
+  a.send(ix, wf, { color: "data", label: "restore" }); a.pulse(wf);
+  a.say("`git reset --soft HEAD~1` moves the branch back one commit and keeps its work **staged**.");
+  a.move(main, 340, 70); a.dim(c[2]); a.paint(ix, "green"); a.pulse(ix);
+  a.say("`git revert` goes **forward**: it adds a commit that cancels an old one, so shared history is safe.");
+  a.move(main, 490, 70); a.paint(c[2], "slate"); a.show(rev); a.show(a.link(rev, c[2]));
+  a.say("A committed snapshot can almost always be found again in the `reflog`.");
+  a.show(warn); a.set(warn, "committed → recoverable", { color: "res" });
+  a.say("Only edits you **never committed** can be lost. Commit or stash before you experiment.");
+  a.set(warn, "uncommitted → gone for good", { color: "err" }); a.paint(wf, "rose");
+});

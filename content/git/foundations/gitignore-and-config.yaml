@@ -1,0 +1,156 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: doc
+      x: 0.0
+      y: 1.0
+      label: project folder
+    n1:
+      kind: note
+      x: 4.0
+      y: 2.6
+      label: .gitignore
+    n2:
+      kind: tool
+      x: 8.0
+      y: 1.0
+      label: git config
+    n3:
+      kind: db
+      x: 12.0
+      y: 2.6
+      label: repository
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Ignoring Files and Configuring Git
+level: beginner
+minutes: 30
+summary: Keep generated files, secrets and noise out of the repository with .gitignore, and set your identity, editor
+  and aliases.
+key_points:
+- .gitignore only affects files that are not yet tracked.
+- Configuration has three scopes, system, global and local, and the most local wins.
+- 'Never commit secrets: once pushed, assume they are public even if you delete them later.'
+interview:
+- q: I added a file to .gitignore but Git still shows it. Why?
+  a: It was committed earlier, so it is tracked. Run git rm --cached <file> to stop tracking it, then commit.
+  level: advanced
+- q: Where does git config --global write?
+  a: To your user-level file, usually ~/.gitconfig, and it applies to all your repositories.
+  level: advanced
+further_reading:
+- title: 'Pro Git, Git Basics: Ignoring Files'
+  url: https://git-scm.com/book/en/v2/Git-Basics-Recording-Changes-to-the-Repository#_ignoring
+  source: git-scm.com
+- title: gitignore documentation
+  url: https://git-scm.com/docs/gitignore
+  source: git-scm.com
+goals:
+- text: Write .gitignore rules, including exceptions
+  step: 1
+- text: Stop tracking a file that was committed by mistake
+  step: 2
+- text: Set identity and aliases at the right scope
+  step: 2
+steps:
+- short: Ignore
+  chapter: setup
+  title: Patterns for what Git skips
+  body:
+  - A `.gitignore` file lists patterns for files that should never be committed.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: project folder
+    links: {}
+    flows: []
+- short: Configure
+  chapter: technique
+  title: Identity, editor, aliases
+  body:
+  - Settings live at system, global and local scope. The closest scope wins.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: project folder
+      n1:
+        kind: note
+        x: 4.0
+        y: 2.6
+        label: .gitignore
+        state: new
+      n2:
+        kind: tool
+        x: 8.0
+        y: 1.0
+        label: git config
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Mistakes
+  chapter: tradeoff
+  title: Already tracked, already pushed
+  body:
+  - Ignoring does not remove what Git tracks. Secrets that reached a remote must be treated as leaked.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: project folder
+      n1:
+        kind: note
+        x: 4.0
+        y: 2.6
+        label: .gitignore
+      n2:
+        kind: tool
+        x: 8.0
+        y: 1.0
+        label: git config
+      n3:
+        kind: db
+        x: 12.0
+        y: 2.6
+        label: repository
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

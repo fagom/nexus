@@ -1,0 +1,131 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: db
+      x: 0.0
+      y: 1.0
+      label: last commit
+    n1:
+      kind: note
+      x: 6.0
+      y: 2.6
+      label: index
+    n2:
+      kind: doc
+      x: 12.0
+      y: 1.0
+      label: working folder
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+  flows: []
+title: Undoing Changes Safely
+level: beginner
+minutes: 40
+summary: Discard edits, unstage files, amend a mistake and revert a commit, and know which undo is safe once others
+  have your work.
+key_points:
+- restore changes files; reset moves a branch; revert adds a new commit that cancels an old one.
+- Anything you have not committed can be lost for good; anything committed can almost always be found again.
+- On commits other people have, prefer revert, which never rewrites history.
+interview:
+- q: How do you unstage a file without losing the edit?
+  a: git restore --staged <file>. The edit stays in your working folder.
+  level: advanced
+- q: When do you use revert instead of reset?
+  a: When the commit is already shared. Revert adds a new commit that undoes it, so nobody's history changes.
+  level: advanced
+further_reading:
+- title: Pro Git, Undoing Things
+  url: https://git-scm.com/book/en/v2/Git-Basics-Undoing-Things
+  source: git-scm.com
+- title: git-restore documentation
+  url: https://git-scm.com/docs/git-restore
+  source: git-scm.com
+goals:
+- text: Choose the right undo for edits, staged files and commits
+  step: 1
+- text: Use restore, reset and revert without losing work
+  step: 2
+- text: Explain why shared history is undone with a new commit
+  step: 2
+steps:
+- short: Edits
+  chapter: setup
+  title: Throw away or unstage
+  body:
+  - '`git restore` copies content from the last commit, or the index, back over a file.'
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: last commit
+    links: {}
+    flows: []
+- short: Commits
+  chapter: technique
+  title: Move back, or cancel out
+  body:
+  - '`git reset` moves the branch; `git revert` records a new commit that reverses an old one.'
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: last commit
+      n1:
+        kind: note
+        x: 6.0
+        y: 2.6
+        label: index
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+    flows:
+    - route:
+      - l0
+      kind: req
+- short: Safety
+  chapter: tradeoff
+  title: What cannot be recovered
+  body:
+  - Uncommitted edits are the only work Git cannot bring back. Commit or stash before you experiment.
+  scene:
+    entities:
+      n0:
+        kind: db
+        x: 0.0
+        y: 1.0
+        label: last commit
+      n1:
+        kind: note
+        x: 6.0
+        y: 2.6
+        label: index
+      n2:
+        kind: doc
+        x: 12.0
+        y: 1.0
+        label: working folder
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req

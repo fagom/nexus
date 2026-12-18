@@ -1,0 +1,133 @@
+@git/foundations/how-git-thinks
+title: How Git Thinks
+level: beginner
+minutes: 35
+summary: Snapshots instead of differences, the three places a change lives, and why a commit is a permanent, named point in history.
+goal: Explain the working folder, the staging area and the repository
+goal: Commit only some of your changes
+goal: Read a past snapshot without leaving your place
+kp: A commit is a complete snapshot of the tracked files, not a list of edits.
+kp: A change moves from the working folder to the staging area to the repository, one deliberate step at a time.
+kp: Every commit has a hash that names its content, and points at its parent, so history is a chain.
+qa: Is a Git commit a diff? || No. It is a snapshot of every tracked file. Git computes a diff on demand by comparing two snapshots, and stores unchanged files only once.
+qa: Why does Git have a staging area? || So you choose what goes into the next commit. You can fix two unrelated things in one afternoon and still record them as two clear commits.
+ref: Pro Git, Getting Started: What is Git? | https://git-scm.com/book/en/v2/Getting-Started-What-is-Git%3F | git-scm.com
+ref: Pro Git, Recording Changes to the Repository | https://git-scm.com/book/en/v2/Git-Basics-Recording-Changes-to-the-Repository | git-scm.com
+e n0 doc 0.0 1.0 working folder
+e n1 note 4.0 2.6 staging area
+e n2 db 8.0 1.0 repository
+e n3 server 12.0 2.6 remote
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Snapshots | setup | A commit is a picture of the whole project
++ n0
+Git saves complete snapshots of your files, and shows differences only when you ask for them.
+> Three places | technique | Folder, staging area, repository
++ n1 n2
+f: l1
+Edit in the working folder, choose with `git add`, and record with `git commit`.
+> History | insight | A chain of named snapshots
++ n3
+f: l2
+Each commit records its parent, so history is a chain that no one can quietly rewrite.
+
+@git/foundations/first-commits
+title: Your First Commits
+level: beginner
+minutes: 35
+summary: init, add, commit, status, diff and log: the everyday loop, and how to read what each command tells you.
+goal: Run the init, add, commit loop with confidence
+goal: Tell staged changes from unstaged ones
+goal: Write a commit message that a teammate can use
+kp: git status tells you where every change is; read it before and after each command.
+kp: git diff compares the working folder with the index; git diff --cached compares the index with the last commit.
+kp: A good commit is one idea, with a subject line that says what it does.
+qa: What is the difference between git diff and git diff --cached? || The first shows changes you have not staged yet. The second shows what you have staged, which is what the next commit would record.
+qa: What makes a good commit message? || A short imperative subject that says what the commit does, and a body, when needed, that says why.
+ref: Pro Git, Git Basics | https://git-scm.com/book/en/v2/Git-Basics-Getting-a-Git-Repository | git-scm.com
+ref: git-commit documentation | https://git-scm.com/docs/git-commit | git-scm.com
+e n0 user 0.0 1.0 you
+e n1 doc 4.0 2.6 files
+e n2 note 8.0 1.0 index
+e n3 db 12.0 2.6 history
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Start | setup | init and the first commit
++ n0
+`git init` creates the repository, and the first commit records where you began.
+> Loop | technique | Edit, stage, commit
++ n1 n2
+f: l1
+The daily loop: change files, check `git status`, stage with `git add`, commit with a message.
+> Read | insight | status, diff and log
++ n3
+f: l2
+Three commands answer where you are, what changed, and what happened before.
+
+@git/foundations/undoing-changes
+title: Undoing Changes Safely
+level: beginner
+minutes: 40
+summary: Discard edits, unstage files, amend a mistake and revert a commit, and know which undo is safe once others have your work.
+goal: Choose the right undo for edits, staged files and commits
+goal: Use restore, reset and revert without losing work
+goal: Explain why shared history is undone with a new commit
+kp: restore changes files; reset moves a branch; revert adds a new commit that cancels an old one.
+kp: Anything you have not committed can be lost for good; anything committed can almost always be found again.
+kp: On commits other people have, prefer revert, which never rewrites history.
+qa: How do you unstage a file without losing the edit? || git restore --staged <file>. The edit stays in your working folder.
+qa: When do you use revert instead of reset? || When the commit is already shared. Revert adds a new commit that undoes it, so nobody's history changes.
+ref: Pro Git, Undoing Things | https://git-scm.com/book/en/v2/Git-Basics-Undoing-Things | git-scm.com
+ref: git-restore documentation | https://git-scm.com/docs/git-restore | git-scm.com
+e n0 db 0.0 1.0 last commit
+e n1 note 6.0 2.6 index
+e n2 doc 12.0 1.0 working folder
+l l0 n0 n1
+l l1 n1 n2
+> Edits | setup | Throw away or unstage
++ n0
+`git restore` copies content from the last commit, or the index, back over a file.
+> Commits | technique | Move back, or cancel out
++ n1
+f: l0
+`git reset` moves the branch; `git revert` records a new commit that reverses an old one.
+> Safety | tradeoff | What cannot be recovered
++ n2
+f: l1
+Uncommitted edits are the only work Git cannot bring back. Commit or stash before you experiment.
+
+@git/foundations/gitignore-and-config
+title: Ignoring Files and Configuring Git
+level: beginner
+minutes: 30
+summary: Keep generated files, secrets and noise out of the repository with .gitignore, and set your identity, editor and aliases.
+goal: Write .gitignore rules, including exceptions
+goal: Stop tracking a file that was committed by mistake
+goal: Set identity and aliases at the right scope
+kp: .gitignore only affects files that are not yet tracked.
+kp: Configuration has three scopes, system, global and local, and the most local wins.
+kp: Never commit secrets: once pushed, assume they are public even if you delete them later.
+qa: I added a file to .gitignore but Git still shows it. Why? || It was committed earlier, so it is tracked. Run git rm --cached <file> to stop tracking it, then commit.
+qa: Where does git config --global write? || To your user-level file, usually ~/.gitconfig, and it applies to all your repositories.
+ref: Pro Git, Git Basics: Ignoring Files | https://git-scm.com/book/en/v2/Git-Basics-Recording-Changes-to-the-Repository#_ignoring | git-scm.com
+ref: gitignore documentation | https://git-scm.com/docs/gitignore | git-scm.com
+e n0 doc 0.0 1.0 project folder
+e n1 note 4.0 2.6 .gitignore
+e n2 tool 8.0 1.0 git config
+e n3 db 12.0 2.6 repository
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Ignore | setup | Patterns for what Git skips
++ n0
+A `.gitignore` file lists patterns for files that should never be committed.
+> Configure | technique | Identity, editor, aliases
++ n1 n2
+f: l1
+Settings live at system, global and local scope. The closest scope wins.
+> Mistakes | tradeoff | Already tracked, already pushed
++ n3
+f: l2
+Ignoring does not remove what Git tracks. Secrets that reached a remote must be treated as leaked.
