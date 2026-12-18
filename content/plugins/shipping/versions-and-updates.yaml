@@ -1,0 +1,161 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: doc
+      x: 0.0
+      y: 1.0
+      label: plugin.json version
+    n1:
+      kind: tool
+      x: 4.0
+      y: 2.6
+      label: claude plugin tag
+    n2:
+      kind: doc
+      x: 8.0
+      y: 1.0
+      label: name--vX.Y.Z
+    n3:
+      kind: user
+      x: 12.0
+      y: 2.6
+      label: claude plugin update
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Versions, Tags and Updates
+level: advanced
+minutes: 40
+summary: Version plugins so updates reach users, check a release before tagging it, and choose a version bump from
+  what changed.
+key_points:
+- Setting a version pins the plugin to it until you change it, so changes shipped without a version bump may never
+  reach users who are already installed.
+- plugin.json wins over the marketplace entry at install time. The tag command refuses a release where the two disagree,
+  or where the working tree is dirty.
+- 'Choose the bump from what users will notice: removed or renamed things are major, new capability is minor, fixes
+  are patch.'
+interview:
+- q: Why does the tag name include the plugin name?
+  a: A marketplace repository can hold many plugins, each with its own versions. A tag like review-kit--v1.2.0 says
+    which plugin and which version, so tags from different plugins never collide.
+  level: advanced
+- q: Do users get updates automatically?
+  a: It depends on the marketplace. Auto-update is on by default for official marketplaces and claude.ai marketplaces,
+    and off for community, third-party and local ones, where users update on purpose.
+  level: advanced
+further_reading:
+- title: Plugin marketplaces
+  url: https://code.claude.com/docs/en/plugin-marketplaces
+  source: code.claude.com
+- title: Semantic Versioning
+  url: https://semver.org
+  source: semver.org
+goals:
+- text: Apply semantic versioning to a plugin and bump it correctly
+  step: 1
+- text: Check that plugin.json and the marketplace entry agree before tagging
+  step: 2
+- text: Decide major, minor or patch from the capabilities that changed
+  step: 2
+steps:
+- short: Version
+  chapter: setup
+  title: A pin
+  body:
+  - The version string decides what counts as a new release.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: plugin.json version
+    links: {}
+    flows: []
+- short: Release
+  chapter: technique
+  title: Check, tag, push
+  body:
+  - The tag command validates agreement and cleanliness before tagging.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: plugin.json version
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: claude plugin tag
+        state: new
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: name--vX.Y.Z
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Bump
+  chapter: tradeoff
+  title: What users notice
+  body:
+  - The size of the bump is a promise about breakage.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: plugin.json version
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: claude plugin tag
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: name--vX.Y.Z
+      n3:
+        kind: user
+        x: 12.0
+        y: 2.6
+        label: claude plugin update
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

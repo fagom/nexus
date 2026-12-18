@@ -1,0 +1,101 @@
+@plugins/shipping/marketplaces
+title: Marketplaces
+level: advanced
+minutes: 40
+summary: Publish plugins through a marketplace: write and validate marketplace.json, choose a source type for each entry, and understand how install names are resolved.
+goal: Write a valid marketplace.json and read what the validator checks
+goal: Choose between relative, GitHub, git subdirectory, URL, archive, npm and command sources
+goal: Explain why the entry name, not the manifest name, is the install id
+kp: A marketplace is a catalogue at .claude-plugin/marketplace.json with a name, an owner and a list of plugin entries. Each entry needs a name and a source.
+kp: A relative source is written from the marketplace root and starts with ./. A path with .. is an error, and a missing directory passes validation but fails at install.
+kp: The entry name is what users install. If it differs from the plugin manifest name, installing by the manifest name fails.
+qa: When do you use a relative source and when a repository source? || Relative when the plugin lives inside the marketplace repository, which keeps one place to review and release. A GitHub or git source when the plugin has its own repository, owners or release cadence.
+qa: What does strict mode control? || It decides whether a marketplace entry may add components to a plugin that has its own plugin.json. The default is strict true, where the entry adds to the manifest; with strict false, declaring the same component in both is a conflict.
+ref: Plugin marketplaces | https://code.claude.com/docs/en/plugin-marketplaces | code.claude.com
+ref: Discover and install plugins | https://code.claude.com/docs/en/discover-plugins | code.claude.com
+e n0 doc 0.0 1.0 marketplace.json
+e n1 tool 4.0 2.6 validate
+e n2 tool 8.0 1.0 marketplace add
+e n3 user 12.0 2.6 install name@marketplace
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Catalogue | setup | One file, many plugins
++ n0
+marketplace.json lists plugins and where to get each.
+> Sources | technique | Where a plugin comes from
++ n1 n2
+f: l1
+Seven source types cover repositories, subdirectories, archives and packages.
+> Names | tradeoff | Entry name is the install id
++ n3
+f: l2
+The name users type is the entry name, so keep it the same as the manifest name.
+
+@plugins/shipping/versions-and-updates
+title: Versions, Tags and Updates
+level: advanced
+minutes: 40
+summary: Version plugins so updates reach users, check a release before tagging it, and choose a version bump from what changed.
+goal: Apply semantic versioning to a plugin and bump it correctly
+goal: Check that plugin.json and the marketplace entry agree before tagging
+goal: Decide major, minor or patch from the capabilities that changed
+kp: Setting a version pins the plugin to it until you change it, so changes shipped without a version bump may never reach users who are already installed.
+kp: plugin.json wins over the marketplace entry at install time. The tag command refuses a release where the two disagree, or where the working tree is dirty.
+kp: Choose the bump from what users will notice: removed or renamed things are major, new capability is minor, fixes are patch.
+qa: Why does the tag name include the plugin name? || A marketplace repository can hold many plugins, each with its own versions. A tag like review-kit--v1.2.0 says which plugin and which version, so tags from different plugins never collide.
+qa: Do users get updates automatically? || It depends on the marketplace. Auto-update is on by default for official marketplaces and claude.ai marketplaces, and off for community, third-party and local ones, where users update on purpose.
+ref: Plugin marketplaces | https://code.claude.com/docs/en/plugin-marketplaces | code.claude.com
+ref: Semantic Versioning | https://semver.org | semver.org
+e n0 doc 0.0 1.0 plugin.json version
+e n1 tool 4.0 2.6 claude plugin tag
+e n2 doc 8.0 1.0 name--vX.Y.Z
+e n3 user 12.0 2.6 claude plugin update
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Version | setup | A pin
++ n0
+The version string decides what counts as a new release.
+> Release | technique | Check, tag, push
++ n1 n2
+f: l1
+The tag command validates agreement and cleanliness before tagging.
+> Bump | tradeoff | What users notice
++ n3
+f: l2
+The size of the bump is a promise about breakage.
+
+@plugins/shipping/debugging-plugins
+title: Debugging Plugins
+level: advanced
+minutes: 40
+summary: Work out why a plugin does nothing: walk the install chain in order, read validator reports, and tell a blocking hook from a broken one by its exit code.
+goal: Walk marketplace, install, enable, load and reload in order
+goal: Read a validator report as errors, warnings and a verdict
+goal: Interpret hook exit codes, including permission and not-found failures
+kp: Most plugin problems sit at one of five steps: the marketplace is not added, the plugin is not installed, it is not enabled at the scope you expect, it has a load error, or the session was not reloaded.
+kp: claude plugin validate, list and details tell you what exists and what loaded. The plugin panel's Errors tab shows load failures in a running session.
+kp: A hook that exits 2 is blocking on purpose; 126 and 127 mean the script could not be run or found, and other non-zero codes are non-blocking errors.
+qa: A plugin shows in the list but its skill is missing. What do you check? || Run validate on the source for errors, run details to see what components loaded, check for a path that replaced a default folder, and reload the session so you are not testing the old copy.
+qa: A hook never seems to run. What are the likely causes? || The matcher does not match the tool name, the script lost its executable bit or path, the hooks file lacks its wrapper key, the plugin is disabled at a more specific scope, or the original project hook is running instead.
+ref: Create plugins | https://code.claude.com/docs/en/plugins | code.claude.com
+ref: Discover and install plugins | https://code.claude.com/docs/en/discover-plugins | code.claude.com
+e n0 tool 0.0 1.0 validate
+e n1 tool 4.0 2.6 list and details
+e n2 tool 8.0 1.0 session errors
+e n3 user 12.0 2.6 reload and retry
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Chain | setup | Five steps in order
++ n0
+Work from the marketplace to the reload, and stop at the first broken link.
+> Reports | technique | Verdicts
++ n1 n2
+f: l1
+Read the validator for errors, warnings and the final result.
+> Hooks | tradeoff | Exit codes
++ n3
+f: l2
+The code tells you whether a hook blocked, failed or never ran.

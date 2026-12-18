@@ -548,3 +548,11 @@
       level: intermediate
       summary: Descriptions a model can route on, safety and review, and state and context cost.
       lessons: [descriptions-for-agents, plugin-safety, state-and-context-cost]
+
+    - slug: shipping
+      num: "04"
+      title: Shipping
+      color: teal
+      level: advanced
+      summary: Marketplaces, versions, tags and updates, and debugging.
+      lessons: [marketplaces, versions-and-updates, debugging-plugins]
