@@ -540,3 +540,11 @@
       level: intermediate
       summary: Skills and commands, agents, hooks, and servers, executables and options.
       lessons: [skills-and-commands, plugin-agents, plugin-hooks, mcp-bin-and-config]
+
+    - slug: designing-for-agents
+      num: "03"
+      title: Designing for Agents
+      color: orange
+      level: intermediate
+      summary: Descriptions a model can route on, safety and review, and state and context cost.
+      lessons: [descriptions-for-agents, plugin-safety, state-and-context-cost]
