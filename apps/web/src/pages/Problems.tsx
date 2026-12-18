@@ -224,6 +224,11 @@ export function ProblemPage() {
   const [openSub, setOpenSub] = useState<string | null>(null);
   const p = problem.data;
 
+  // The playground may have left a language that problems cannot be judged in (e.g. Python + data).
+  useEffect(() => {
+    if (langs.data && !langs.data.some((l) => l.judge && l.id === lang)) setLang("python");
+  }, [langs.data, lang]);
+
   useEffect(() => {
     if (!p) return;
     const saved = localStorage.getItem(draftKey(slug, lang));
