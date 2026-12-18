@@ -512,3 +512,11 @@
       level: intermediate
       summary: Messages, tools, structured output, caching and thinking.
       lessons: [messages-and-models, tool-use, structured-output, prompt-caching, thinking-and-effort]
+
+    - slug: agents-and-evals
+      num: "05"
+      title: Agents and Evals
+      color: rose
+      level: advanced
+      summary: Agent loops, context, and evals that gate releases.
+      lessons: [agent-loop-design, context-management, eval-datasets-and-graders, regression-gates]

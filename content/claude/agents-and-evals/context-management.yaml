@@ -1,0 +1,161 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: doc
+      x: 0.0
+      y: 1.0
+      label: long history
+    n1:
+      kind: tool
+      x: 4.0
+      y: 2.6
+      label: clear stale results
+    n2:
+      kind: tool
+      x: 8.0
+      y: 1.0
+      label: compact
+    n3:
+      kind: db
+      x: 12.0
+      y: 2.6
+      label: memory files
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Context Management
+level: advanced
+minutes: 45
+summary: Keep long agent runs inside the context window and within budget by clearing stale tool results, compacting
+  history safely, and storing memory outside the conversation.
+key_points:
+- Everything in the context window is re-read and re-billed on every turn. Old tool results are the usual bulk,
+  and most of them are never needed again.
+- Three tools work at different scales. Context editing clears stale content, compaction summarises early history,
+  and memory keeps facts outside the conversation across sessions.
+- History edits must keep every tool_use paired with its tool_result, and every edit changes the cached prefix,
+  so do them deliberately and rarely.
+interview:
+- q: What is the difference between compaction and memory?
+  a: Compaction shortens one conversation by summarising its early part. Memory stores facts in files that outlive
+    any conversation and are read back when needed.
+  level: advanced
+- q: What breaks if you trim history carelessly?
+  a: A tool_result without its tool_use, or the reverse, is rejected, and removing blocks the model relies on, such
+    as thinking blocks in a tool loop, can cause errors or confused behaviour.
+  level: advanced
+further_reading:
+- title: Context windows
+  url: https://docs.claude.com/en/docs/build-with-claude/context-windows
+  source: docs.claude.com
+- title: Context editing
+  url: https://docs.claude.com/en/docs/build-with-claude/context-editing
+  source: docs.claude.com
+goals:
+- text: Explain why long runs degrade and which tools manage context
+  step: 1
+- text: Clear stale tool results and compact history without breaking tool pairing
+  step: 2
+- text: Design a safe file-based memory
+  step: 2
+steps:
+- short: Pressure
+  chapter: setup
+  title: Cost and attention grow with every turn
+  body:
+  - Each turn re-sends the whole history, so long runs get slow, expensive and distracted.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: long history
+    links: {}
+    flows: []
+- short: Tools
+  chapter: technique
+  title: Edit, compact, remember
+  body:
+  - Clear what is stale, summarise what is old, and write durable facts to files.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: long history
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: clear stale results
+        state: new
+      n2:
+        kind: tool
+        x: 8.0
+        y: 1.0
+        label: compact
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Care
+  chapter: tradeoff
+  title: Edits are not free
+  body:
+  - Pairing rules and cache invalidation make context surgery something to do in few, planned moments.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: long history
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: clear stale results
+      n2:
+        kind: tool
+        x: 8.0
+        y: 1.0
+        label: compact
+      n3:
+        kind: db
+        x: 12.0
+        y: 2.6
+        label: memory files
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req
