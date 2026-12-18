@@ -556,3 +556,11 @@
       level: advanced
       summary: Marketplaces, versions, tags and updates, and debugging.
       lessons: [marketplaces, versions-and-updates, debugging-plugins]
+
+    - slug: evals
+      num: "05"
+      title: Evals for Plugins
+      color: rose
+      level: advanced
+      summary: Trigger evals, graders, scores and the baseline arm, and gates in CI.
+      lessons: [skill-trigger-evals, grader-types, scoring-and-ablation, eval-gates-in-ci]
