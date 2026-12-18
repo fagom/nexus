@@ -1,0 +1,159 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: doc
+      x: 0.0
+      y: 1.0
+      label: .claude/ files
+    n1:
+      kind: tool
+      x: 4.0
+      y: 2.6
+      label: move and rewrite
+    n2:
+      kind: doc
+      x: 8.0
+      y: 1.0
+      label: plugin layout
+    n3:
+      kind: tool
+      x: 12.0
+      y: 2.6
+      label: validate
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Your First Plugin
+level: beginner
+minutes: 35
+summary: 'Turn a standalone .claude setup into a plugin: move skills and agents, rewrite the hooks into a hooks.json
+  with the required wrapper, and validate the result.'
+key_points:
+- Standalone .claude configuration and a plugin hold the same pieces. A plugin moves them to the plugin root, adds
+  a manifest, and gives them a namespace.
+- hooks/hooks.json must wrap the events in a top-level "hooks" key. A file with only the event map fails to load.
+- Reference bundled scripts with ${CLAUDE_PLUGIN_ROOT}, because the plugin is installed somewhere you do not control.
+interview:
+- q: What changes in a hook when it moves into a plugin?
+  a: The settings.json hooks object goes into hooks/hooks.json under a hooks key, and script paths use ${CLAUDE_PLUGIN_ROOT}
+    instead of the project directory.
+  level: advanced
+- q: How do you check a plugin before sharing it?
+  a: Run claude plugin validate on the directory. It checks the manifest, the hooks file and the skills and agents,
+    and --strict turns warnings into failures.
+  level: advanced
+further_reading:
+- title: Create plugins
+  url: https://code.claude.com/docs/en/plugins
+  source: code.claude.com
+- title: Plugins reference
+  url: https://code.claude.com/docs/en/plugins-reference
+  source: code.claude.com
+goals:
+- text: Convert a project's .claude files into a plugin layout
+  step: 1
+- text: Write hooks/hooks.json correctly, using the wrapper key and CLAUDE_PLUGIN_ROOT
+  step: 2
+- text: Run claude plugin validate and read its output
+  step: 2
+steps:
+- short: Convert
+  chapter: setup
+  title: Same pieces, new home
+  body:
+  - Skills, commands and agents keep their format; only their location changes.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: .claude/ files
+    links: {}
+    flows: []
+- short: Hooks
+  chapter: technique
+  title: The wrapper and the root variable
+  body:
+  - hooks.json wraps events in a hooks key, and scripts are reached through CLAUDE_PLUGIN_ROOT.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: .claude/ files
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: move and rewrite
+        state: new
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: plugin layout
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Validate
+  chapter: tradeoff
+  title: Errors fail, warnings inform
+  body:
+  - The validator separates what breaks loading from what is only incomplete.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: .claude/ files
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: move and rewrite
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: plugin layout
+      n3:
+        kind: tool
+        x: 12.0
+        y: 2.6
+        label: validate
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

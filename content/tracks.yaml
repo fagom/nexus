@@ -520,3 +520,15 @@
       level: advanced
       summary: Agent loops, context, and evals that gate releases.
       lessons: [agent-loop-design, context-management, eval-datasets-and-graders, regression-gates]
+
+- id: plugins
+  title: Claude Code Plugins
+  summary: Build, test, ship and evaluate Claude Code plugins.
+  modules:
+    - slug: plugin-basics
+      num: "01"
+      title: Plugin Basics
+      color: green
+      level: beginner
+      summary: What a plugin is, a first plugin, installing and testing.
+      lessons: [what-a-plugin-is, first-plugin, install-and-test]

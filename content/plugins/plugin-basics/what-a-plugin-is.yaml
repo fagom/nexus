@@ -1,0 +1,160 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: doc
+      x: 0.0
+      y: 1.0
+      label: plugin.json
+    n1:
+      kind: doc
+      x: 4.0
+      y: 2.6
+      label: skills/ agents/ hooks/
+    n2:
+      kind: tool
+      x: 8.0
+      y: 1.0
+      label: Claude Code
+    n3:
+      kind: user
+      x: 12.0
+      y: 2.6
+      label: /plugin:skill
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: What a Plugin Is
+level: beginner
+minutes: 35
+summary: See a Claude Code plugin as one directory that bundles skills, agents, hooks and servers, learn what goes
+  in the manifest, and check names, paths and layout the way the validator does.
+key_points:
+- A plugin is a directory with an optional .claude-plugin/plugin.json manifest. Claude Code installs and loads the
+  whole directory as one unit.
+- Only name is required. Every component folder (skills, agents, hooks and so on) sits at the plugin root, never
+  inside .claude-plugin.
+- Components are namespaced by the plugin name, so two plugins can both have a review skill without clashing.
+interview:
+- q: Why package things as a plugin instead of copying .claude files between projects?
+  a: A plugin has a name, a version and an install command. It can be shared through a marketplace, updated in one
+    place, enabled or disabled as a unit, and its names are namespaced so it does not collide with yours.
+  level: advanced
+- q: Where does a plugin's skills folder go?
+  a: At the plugin root, as skills/<name>/SKILL.md. Putting it inside .claude-plugin/ is the classic mistake, because
+    only the manifest belongs there.
+  level: advanced
+further_reading:
+- title: Plugins
+  url: https://code.claude.com/docs/en/plugins
+  source: code.claude.com
+- title: Plugins reference
+  url: https://code.claude.com/docs/en/plugins-reference
+  source: code.claude.com
+goals:
+- text: Explain what a plugin bundles and why it exists
+  step: 1
+- text: Read and validate a plugin.json, including name rules and path rules
+  step: 2
+- text: Place components in the right default folders and avoid the most common layout mistake
+  step: 2
+steps:
+- short: Unit
+  chapter: setup
+  title: One directory, many components
+  body:
+  - A plugin bundles skills, agents, hooks, MCP servers and more behind a single name.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: plugin.json
+    links: {}
+    flows: []
+- short: Manifest
+  chapter: technique
+  title: plugin.json
+  body:
+  - Only the name is required, but a description, version and author make the plugin usable and shareable.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: plugin.json
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: skills/ agents/ hooks/
+        state: new
+      n2:
+        kind: tool
+        x: 8.0
+        y: 1.0
+        label: Claude Code
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Layout
+  chapter: tradeoff
+  title: Defaults and namespacing
+  body:
+  - Components live at the root in known folders, and the plugin name prefixes everything it provides.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: plugin.json
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: skills/ agents/ hooks/
+      n2:
+        kind: tool
+        x: 8.0
+        y: 1.0
+        label: Claude Code
+      n3:
+        kind: user
+        x: 12.0
+        y: 2.6
+        label: /plugin:skill
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

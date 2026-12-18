@@ -1,0 +1,101 @@
+@plugins/plugin-basics/what-a-plugin-is
+title: What a Plugin Is
+level: beginner
+minutes: 35
+summary: See a Claude Code plugin as one directory that bundles skills, agents, hooks and servers, learn what goes in the manifest, and check names, paths and layout the way the validator does.
+goal: Explain what a plugin bundles and why it exists
+goal: Read and validate a plugin.json, including name rules and path rules
+goal: Place components in the right default folders and avoid the most common layout mistake
+kp: A plugin is a directory with an optional .claude-plugin/plugin.json manifest. Claude Code installs and loads the whole directory as one unit.
+kp: Only name is required. Every component folder (skills, agents, hooks and so on) sits at the plugin root, never inside .claude-plugin.
+kp: Components are namespaced by the plugin name, so two plugins can both have a review skill without clashing.
+qa: Why package things as a plugin instead of copying .claude files between projects? || A plugin has a name, a version and an install command. It can be shared through a marketplace, updated in one place, enabled or disabled as a unit, and its names are namespaced so it does not collide with yours.
+qa: Where does a plugin's skills folder go? || At the plugin root, as skills/<name>/SKILL.md. Putting it inside .claude-plugin/ is the classic mistake, because only the manifest belongs there.
+ref: Plugins | https://code.claude.com/docs/en/plugins | code.claude.com
+ref: Plugins reference | https://code.claude.com/docs/en/plugins-reference | code.claude.com
+e n0 doc 0.0 1.0 plugin.json
+e n1 doc 4.0 2.6 skills/ agents/ hooks/
+e n2 tool 8.0 1.0 Claude Code
+e n3 user 12.0 2.6 /plugin:skill
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Unit | setup | One directory, many components
++ n0
+A plugin bundles skills, agents, hooks, MCP servers and more behind a single name.
+> Manifest | technique | plugin.json
++ n1 n2
+f: l1
+Only the name is required, but a description, version and author make the plugin usable and shareable.
+> Layout | tradeoff | Defaults and namespacing
++ n3
+f: l2
+Components live at the root in known folders, and the plugin name prefixes everything it provides.
+
+@plugins/plugin-basics/first-plugin
+title: Your First Plugin
+level: beginner
+minutes: 35
+summary: Turn a standalone .claude setup into a plugin: move skills and agents, rewrite the hooks into a hooks.json with the required wrapper, and validate the result.
+goal: Convert a project's .claude files into a plugin layout
+goal: Write hooks/hooks.json correctly, using the wrapper key and CLAUDE_PLUGIN_ROOT
+goal: Run claude plugin validate and read its output
+kp: Standalone .claude configuration and a plugin hold the same pieces. A plugin moves them to the plugin root, adds a manifest, and gives them a namespace.
+kp: hooks/hooks.json must wrap the events in a top-level "hooks" key. A file with only the event map fails to load.
+kp: Reference bundled scripts with ${CLAUDE_PLUGIN_ROOT}, because the plugin is installed somewhere you do not control.
+qa: What changes in a hook when it moves into a plugin? || The settings.json hooks object goes into hooks/hooks.json under a hooks key, and script paths use ${CLAUDE_PLUGIN_ROOT} instead of the project directory.
+qa: How do you check a plugin before sharing it? || Run claude plugin validate on the directory. It checks the manifest, the hooks file and the skills and agents, and --strict turns warnings into failures.
+ref: Create plugins | https://code.claude.com/docs/en/plugins | code.claude.com
+ref: Plugins reference | https://code.claude.com/docs/en/plugins-reference | code.claude.com
+e n0 doc 0.0 1.0 .claude/ files
+e n1 tool 4.0 2.6 move and rewrite
+e n2 doc 8.0 1.0 plugin layout
+e n3 tool 12.0 2.6 validate
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Convert | setup | Same pieces, new home
++ n0
+Skills, commands and agents keep their format; only their location changes.
+> Hooks | technique | The wrapper and the root variable
++ n1 n2
+f: l1
+hooks.json wraps events in a hooks key, and scripts are reached through CLAUDE_PLUGIN_ROOT.
+> Validate | tradeoff | Errors fail, warnings inform
++ n3
+f: l2
+The validator separates what breaks loading from what is only incomplete.
+
+@plugins/plugin-basics/install-and-test
+title: Installing and Testing
+level: beginner
+minutes: 35
+summary: Add a marketplace, install a plugin at the right scope, test local changes without publishing, and understand which scope wins when settings disagree.
+goal: Read a plugin reference and a marketplace source correctly
+goal: Predict which plugins are enabled when user, project and local settings disagree
+goal: Test a plugin locally and reload it without reinstalling
+kp: Plugins are installed as name@marketplace. A marketplace is a catalog you add first, then install from.
+kp: There are three scopes: user (everywhere), project (committed to the repository) and local (this repository, just you). Local beats project, and project beats user.
+kp: While developing, load the plugin directory directly and reload it, so you never have to publish to test.
+qa: What does name@marketplace mean? || The plugin name and the marketplace that lists it, which together identify one plugin. Install defaults to the user scope, and you can pass a scope to change it.
+qa: How do teammates get a project-scoped plugin? || The project settings file lists it and is committed, but each collaborator still installs it once per clone. The settings file declares what the project expects, and installation fetches it.
+ref: Discover and install plugins | https://code.claude.com/docs/en/discover-plugins | code.claude.com
+ref: Create and distribute a marketplace | https://code.claude.com/docs/en/plugin-marketplaces | code.claude.com
+e n0 doc 0.0 1.0 marketplace
+e n1 tool 4.0 2.6 install name@marketplace
+e n2 doc 8.0 1.0 scope settings
+e n3 user 12.0 2.6 /reload-plugins
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Marketplace | setup | A catalog you add first
++ n0
+A marketplace lists plugins and where to fetch each, and it comes from a repository, a URL or a local folder.
+> Scopes | technique | Three layers
++ n1 n2
+f: l1
+User, project and local settings each list enabled plugins, and the most specific one wins.
+> Local testing | tradeoff | Try it before you publish
++ n3
+f: l2
+Point Claude Code at the directory, edit, and reload.
