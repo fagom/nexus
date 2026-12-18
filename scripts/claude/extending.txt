@@ -1,0 +1,471 @@
+# Extending Claude Code.
+=== skills
+title: Skills
+level: intermediate
+minutes: 40
+summary: Package instructions as a SKILL.md that Claude loads only when it is relevant, and control who can invoke it, what it may use and how arguments flow in.
+goal: Write a SKILL.md with front matter and say how Claude decides to use it
+goal: Control invocation with disable-model-invocation and user-invocable
+goal: Pass arguments and pre-approve tools with allowed-tools
+kp: A skill is a folder with a SKILL.md. Only its description is always in context; the body loads when the skill is invoked.
+kp: The description is the matching signal, so it must say what the skill does and when to use it.
+kp: Two switches decide who can start a skill, you, Claude or both, and allowed-tools pre-approves tools while it runs.
+qa: Why use a skill instead of putting instructions in CLAUDE.md? || CLAUDE.md is loaded in full every session. A skill costs only its short description until it is needed, so it suits specialised procedures.
+qa: How do you make a skill that only you can start? || Set disable-model-invocation to true. You can still run it with /name, but Claude will not load it on its own.
+ref: Extend Claude with skills | https://code.claude.com/docs/en/skills | code.claude.com
+ref: Agent Skills overview | https://docs.claude.com/en/docs/agents-and-tools/agent-skills/overview | docs.claude.com
+flow: doc:SKILL.md > tool:description in context > user:invoked > doc:body loaded
+> Format | setup | A folder with SKILL.md
+Front matter between --- lines, then Markdown instructions, plus any supporting files in the folder.
+> Invocation | technique | Who may start it
+By default you and Claude can. Two switches restrict that.
+> Arguments | insight | Pass input in, pre-approve tools
+Placeholders carry your arguments into the body, and allowed-tools lets the skill run named tools without asking.
+--- md
+## Where skills live
+
+`~/.claude/skills/<name>/SKILL.md` for you, `.claude/skills/<name>/SKILL.md` for a project, and `<plugin>/skills/<name>/SKILL.md` inside a plugin, where it is invoked as `/plugin-name:skill-name`. The older `.claude/commands/*.md` files still work.
+
+## The file
+
+Front matter, read only if `---` is the first line, then the instructions. All fields are optional and `description` is recommended: `name`, `description`, `when_to_use`, `argument-hint`, `arguments`, `disable-model-invocation`, `user-invocable`, `allowed-tools`, `model`, `effort`, `context`, `paths`, `hooks`. Keep SKILL.md under 500 lines and put detail in supporting files.
+
+## Invoking
+
+Claude sees each skill's description and loads the body when it fits the task. You start one by beginning your message with `/name`, for example `/deploy staging`. `$ARGUMENTS` carries what you typed after the name.
+--- lab
+# %% [lab] 40 | Read a skill
+# %%
+skill = """---
+name: fix-issue
+description: Fix a GitHub issue end to end. Use when asked to fix or resolve an issue.
+allowed-tools: Bash(git add *) Bash(git commit *) Read
+---
+Fix issue $ARGUMENTS and commit the result.
+"""
+print(skill.split("\n")[1])
+# %% [task] Parse a skill
+# Write `parse_skill(text, dirname)`. Front matter counts only if the FIRST line is `---`; it ends at the next `---` line and holds
+# `key: value` lines. Return a dict with: `name` (the `name` field, or `dirname`), `description` (the field, or the first non-empty
+# line of the body when missing), `when_to_use` (field or empty string), `model_invocable` (True unless `disable-model-invocation`
+# is true), `user_invocable` (True unless `user-invocable` is false), `allowed_tools` (a list: the field is separated by spaces
+# or commas, but a space INSIDE parentheses belongs to the tool, as in `Bash(git add *)`), and `body` (the text after the front matter).
+# Booleans accept true, yes, on, 1 and false, no, off, 0.
+# %% [starter]
+def parse_skill(text, dirname):
+    return {}
+# %% [hint]
+# Tools: `re.findall(r"[^\s,()]+(?:\([^)]*\))?", value)`. A flag: `value.lower() in ("true", "yes", "on", "1")`.
+# %% [solution]
+import re
+
+def parse_skill(text, dirname):
+    lines, meta, body = text.split("\n"), {}, text
+    if lines and lines[0].strip() == "---":
+        for i in range(1, len(lines)):
+            if lines[i].strip() == "---":
+                for line in lines[1:i]:
+                    if ":" in line:
+                        k, v = line.split(":", 1)
+                        meta[k.strip()] = v.strip()
+                body = "\n".join(lines[i + 1:]).strip("\n")
+                break
+    def flag(key, default):
+        v = meta.get(key)
+        return default if v is None else v.lower() in ("true", "yes", "on", "1")
+    first = next((l.strip() for l in body.split("\n") if l.strip()), "")
+    return {
+        "name": meta.get("name") or dirname,
+        "description": meta.get("description") or first,
+        "when_to_use": meta.get("when_to_use", ""),
+        "model_invocable": not flag("disable-model-invocation", False),
+        "user_invocable": flag("user-invocable", True),
+        "allowed_tools": re.findall(r"[^\s,()]+(?:\([^)]*\))?", meta.get("allowed-tools", "")),
+        "body": body,
+    }
+# %% [check]
+s = parse_skill(skill, "ignored")
+assert s["name"] == "fix-issue" and s["description"].startswith("Fix a GitHub issue end to end."), s
+assert s["allowed_tools"] == ["Bash(git add *)", "Bash(git commit *)", "Read"], s["allowed_tools"]
+assert s["body"] == "Fix issue $ARGUMENTS and commit the result.", repr(s["body"])
+assert s["model_invocable"] is True and s["user_invocable"] is True
+t = parse_skill("Explain the diff in plain words.\nMore.", "explain")
+assert t["name"] == "explain" and t["description"] == "Explain the diff in plain words." and t["allowed_tools"] == [], t
+u = parse_skill("---\ndisable-model-invocation: yes\nuser-invocable: off\nallowed-tools: Read, Grep\n---\nbody", "x")
+assert u["model_invocable"] is False and u["user_invocable"] is False and u["allowed_tools"] == ["Read", "Grep"], u
+late = parse_skill("intro\n---\nname: nope\n---\nbody", "late")
+assert late["name"] == "late", "Front matter is read only when --- is the first line"
+# %% [task] What Claude sees
+# Write `skill_listing(skills, limit=1536)`. `skills` is a list of dicts from `parse_skill`. Return a dict from name to the text that
+# stays in context: `description`, a space, `when_to_use`, stripped, cut to `limit` characters. Skills that Claude may not
+# invoke itself (`model_invocable` is False) are left out.
+# %% [starter]
+def skill_listing(skills, limit=1536):
+    return {}
+# %% [hint]
+# `(s["description"] + " " + s["when_to_use"]).strip()[:limit]`.
+# %% [solution]
+def skill_listing(skills, limit=1536):
+    return {s["name"]: (s["description"] + " " + s["when_to_use"]).strip()[:limit]
+            for s in skills if s["model_invocable"]}
+# %% [check]
+a = {"name": "deploy", "description": "Deploy the app.", "when_to_use": "Only when asked.", "model_invocable": False}
+b = {"name": "review", "description": "Review a diff.", "when_to_use": "", "model_invocable": True}
+c = {"name": "long", "description": "x" * 2000, "when_to_use": "y", "model_invocable": True}
+got = skill_listing([a, b, c])
+assert list(got) == ["review", "long"], list(got)
+assert got["review"] == "Review a diff."
+assert len(got["long"]) == 1536 and set(got["long"]) == {"x"}
+assert skill_listing([c], limit=10)["long"] == "x" * 10
+
+=== hooks
+title: Hooks
+level: intermediate
+minutes: 40
+summary: Run your own commands at fixed points in Claude Code's loop to block, check or reshape what it does, and learn the exit-code and JSON rules that make them reliable.
+goal: Place a hook on an event with a matcher and a command
+goal: Read the exit code and JSON a hook returns as a decision
+goal: Combine several hooks and know which decision wins
+kp: A hook is a command the harness runs at a lifecycle event. Unlike CLAUDE.md, it is enforced, not requested.
+kp: Exit 0 means success, exit 2 means block, and any other code is a non-blocking error unless onFailure is block.
+kp: When several PreToolUse hooks answer, deny beats defer, which beats ask, which beats allow.
+qa: Why use a hook instead of an instruction in CLAUDE.md? || An instruction is guidance the model may ignore. A hook is code Claude Code runs itself, so a PreToolUse hook that exits 2 stops the call every time.
+qa: How does a PreToolUse hook block a tool call? || By exiting with code 2, with the reason on stderr, or by printing JSON with permissionDecision set to deny.
+ref: Hooks reference | https://code.claude.com/docs/en/hooks | code.claude.com
+ref: Automate workflows with hooks | https://code.claude.com/docs/en/hooks-guide | code.claude.com
+flow: tool:tool call > tool:PreToolUse hook > doc:decision > db:tool runs or is blocked
+> Events | setup | Points in the lifecycle
+PreToolUse, PostToolUse, UserPromptSubmit, Stop, SessionStart and many more, each with a matcher.
+> Decisions | technique | Exit codes and JSON
+Exit 2 blocks. Exit 0 can carry JSON with a permission decision.
+> Several hooks | tradeoff | The strictest answer wins
+Matching hooks all run, and deny, defer, ask, allow decide the result in that order.
+--- md
+## Configuration
+
+```text
+{ "hooks": { "PreToolUse": [ { "matcher": "Bash", "hooks": [ { "type": "command", "command": "${CLAUDE_PROJECT_DIR}/.claude/hooks/block-rm.sh" } ] } ] } }
+```
+
+Three levels: the event, a matcher group, and the handlers. Handler types are `command`, `http`, `mcp_tool`, `prompt` and `agent`. Put them in `~/.claude/settings.json`, `.claude/settings.json`, `.claude/settings.local.json`, managed settings, a plugin's `hooks/hooks.json`, or skill and subagent front matter.
+
+## Input and output
+
+The hook receives JSON on stdin (`session_id`, `cwd`, `permission_mode`, `hook_event_name`, and for tool events `tool_name` and `tool_input`). Exit 0 lets the action go ahead and any JSON printed is applied. Exit 2 blocks, with stderr as the reason. Any other code is a non-blocking error.
+
+## Matchers
+
+A matcher of `*`, empty or omitted matches everything. Letters, digits, `_`, `-`, spaces, `,` and `|` make an exact name or a list. Anything else is an unanchored JavaScript regular expression.
+--- lab
+# %% [lab] 40 | Hooks as decisions
+# %%
+import json
+event = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "rm -rf build"}}
+print(json.dumps(event))
+# %% [task] Read a hook's answer
+# Write `hook_outcome(exit_code, stdout, stderr, on_failure="continue")` for a PreToolUse hook. Return `(outcome, reason)`.
+# STDOUT counts as JSON only when the whole text is one JSON object; the decision is then in
+# `hookSpecificOutput.permissionDecision` with an optional `permissionDecisionReason`. Exit 2 returns `("block", reason)` where the reason
+# is the JSON reason if there is one, else the stripped stderr (even if the JSON says allow). Exit 0 returns `("block", reason)` for `deny`,
+# `("ask", reason)` for `ask`, `("defer", reason)` for `defer`, and `("proceed", "")` otherwise. Any other exit code is a non-blocking
+# error: `("proceed", "")`, unless `on_failure` is `"block"`, which returns `("block", "hook failed")`.
+# %% [starter]
+def hook_outcome(exit_code, stdout, stderr, on_failure="continue"):
+    return ("proceed", "")
+# %% [hint]
+# `json.loads` raises ValueError on empty or mixed text; check `isinstance(obj, dict)`.
+# %% [solution]
+import json
+
+def hook_outcome(exit_code, stdout, stderr, on_failure="continue"):
+    data = {}
+    try:
+        obj = json.loads(stdout)
+        if isinstance(obj, dict):
+            data = obj.get("hookSpecificOutput") or {}
+    except ValueError:
+        pass
+    reason = data.get("permissionDecisionReason", "")
+    if exit_code == 2:
+        return ("block", reason or stderr.strip())
+    if exit_code != 0:
+        return ("block", "hook failed") if on_failure == "block" else ("proceed", "")
+    decision = data.get("permissionDecision")
+    if decision == "deny":
+        return ("block", reason)
+    if decision in ("ask", "defer"):
+        return (decision, reason)
+    return ("proceed", "")
+# %% [check]
+assert hook_outcome(0, "", "") == ("proceed", "")
+assert hook_outcome(2, "", "no rm -rf here\n") == ("block", "no rm -rf here")
+assert hook_outcome(2, '{"hookSpecificOutput": {"permissionDecision": "allow"}}', "stderr text") == ("block", "stderr text"), "exit 2 still blocks"
+assert hook_outcome(2, '{"hookSpecificOutput": {"permissionDecisionReason": "policy"}}', "x") == ("block", "policy")
+deny = '{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "protected path"}}'
+assert hook_outcome(0, deny, "") == ("block", "protected path")
+assert hook_outcome(0, '{"hookSpecificOutput": {"permissionDecision": "ask", "permissionDecisionReason": "sure?"}}', "") == ("ask", "sure?")
+assert hook_outcome(0, '{"hookSpecificOutput": {"permissionDecision": "defer"}}', "") == ("defer", "")
+assert hook_outcome(0, "note: " + deny, "") == ("proceed", ""), "Text around the JSON means it is not JSON"
+assert hook_outcome(1, "", "oops") == ("proceed", ""), "Other codes do not block by default"
+assert hook_outcome(1, "", "oops", on_failure="block") == ("block", "hook failed")
+# %% [task] Several hooks, one answer
+# Write `combine(decisions)`. `decisions` is a list of `"allow"`, `"ask"`, `"defer"` or `"deny"` from several hooks.
+# Return the one that wins: `deny`, then `defer`, then `ask`, then `allow`. An empty list returns `"allow"`.
+# %% [starter]
+def combine(decisions):
+    return "allow"
+# %% [hint]
+# Loop over `("deny", "defer", "ask", "allow")` and return the first one present.
+# %% [solution]
+def combine(decisions):
+    for d in ("deny", "defer", "ask", "allow"):
+        if d in decisions:
+            return d
+    return "allow"
+# %% [check]
+assert combine(["allow", "allow"]) == "allow"
+assert combine(["allow", "ask"]) == "ask"
+assert combine(["ask", "defer", "allow"]) == "defer"
+assert combine(["allow", "deny", "ask", "defer"]) == "deny"
+assert combine([]) == "allow"
+
+=== subagents
+title: Subagents
+level: intermediate
+minutes: 40
+summary: Define specialised helpers that run in their own context window with their own tools and model, and know how Claude chooses and invokes them.
+goal: Write a subagent file with name, description, tools and a prompt
+goal: Resolve which model a subagent uses
+goal: Restrict a subagent's tools and explain why isolation helps
+kp: A subagent is a Markdown file with front matter. It runs in a fresh context window and returns a summary to the main conversation.
+kp: Isolation keeps bulky exploration out of your main context, and a narrow tool list limits what a helper can do.
+kp: The description decides when Claude delegates, so write it like a trigger.
+qa: What does a subagent not see? || The main conversation's history, the skills already invoked and the files Claude already read. It gets its own system prompt, the task text, and basic environment details.
+qa: How is a subagent's model chosen? || The per-call model first, then the definition's model field (inherit means the main model), then the CLAUDE_CODE_SUBAGENT_MODEL variable, then the main conversation's model.
+ref: Create custom subagents | https://code.claude.com/docs/en/sub-agents | code.claude.com
+ref: Claude Code settings | https://code.claude.com/docs/en/settings | code.claude.com
+flow: user:main session > tool:delegate > doc:subagent context > db:summary returned
+> Definition | setup | A Markdown file
+Front matter names it and describes when to use it; the body is its system prompt.
+> Resolution | technique | Model and tools
+The model follows a fixed order, and the tool list is the inherited tools minus the disallowed ones, narrowed by tools.
+> Isolation | insight | A separate context window
+The helper does the noisy work and hands back only its conclusion.
+--- md
+## The file
+
+`.claude/agents/code-reviewer.md` (project), `~/.claude/agents/` (you), or a plugin's `agents/` folder.
+
+```text
+---
+name: code-reviewer
+description: Reviews diffs for bugs and style. Use proactively after code changes.
+tools: Read, Grep, Glob
+model: sonnet
+---
+You review code. Report only real problems, with file and line.
+```
+
+Only `name` and `description` are required. Other fields include `disallowedTools`, `permissionMode`, `maxTurns`, `skills`, `mcpServers`, `hooks`, `memory`, `background`, `effort`, `isolation` and `color`. A file with no name, no description, an opening `---` that is not on line one, or a name that starts with `-`, contains `:` or is over 256 characters is skipped.
+
+## Using one
+
+Ask in words ("use the code-reviewer subagent"), mention it with `@agent-code-reviewer`, or run the whole session as one with `claude --agent code-reviewer`. Claude also delegates by itself when a task matches a description.
+--- lab
+# %% [lab] 40 | Define a helper
+# %%
+agent = """---
+name: code-reviewer
+description: Reviews diffs for bugs. Use proactively after code changes.
+tools: Read, Grep, Glob
+---
+You review code. Report real problems only.
+"""
+print(agent.splitlines()[1])
+# %% [task] Parse a subagent file
+# Write `parse_agent(text)`. Return `None` (the file is skipped) when the first line is not `---`, there is no closing `---`,
+# `name` or `description` is missing, or `name` starts with `-`, contains `:` or is longer than 256 characters.
+# Otherwise return a dict: `name`, `description`, `tools` (a list from the comma-separated field, or `None` when the field is
+# absent), `model` (the field or `None`) and `prompt` (the body after the front matter, stripped).
+# %% [starter]
+def parse_agent(text):
+    return None
+# %% [hint]
+# Split each front matter line once on the first `:`. A name such as `a:b` keeps its colon in the value, so you can test for it.
+# %% [solution]
+def parse_agent(text):
+    lines = text.split("\n")
+    if not lines or lines[0].strip() != "---":
+        return None
+    end = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), None)
+    if end is None:
+        return None
+    meta = {}
+    for line in lines[1:end]:
+        if ":" in line:
+            k, v = line.split(":", 1)
+            meta[k.strip()] = v.strip()
+    name, desc = meta.get("name"), meta.get("description")
+    if not name or not desc or name.startswith("-") or ":" in name or len(name) > 256:
+        return None
+    tools = [t.strip() for t in meta["tools"].split(",") if t.strip()] if "tools" in meta else None
+    return {"name": name, "description": desc, "tools": tools, "model": meta.get("model"),
+            "prompt": "\n".join(lines[end + 1:]).strip()}
+# %% [check]
+a = parse_agent(agent)
+assert a == {"name": "code-reviewer", "description": "Reviews diffs for bugs. Use proactively after code changes.",
+             "tools": ["Read", "Grep", "Glob"], "model": None, "prompt": "You review code. Report real problems only."}, a
+assert parse_agent("---\nname: x\ndescription: d\nmodel: sonnet\n---\nbody")["tools"] is None
+assert parse_agent("---\nname: x\ndescription: d\nmodel: sonnet\n---\nbody")["model"] == "sonnet"
+assert parse_agent("---\nname: x\n---\nbody") is None, "description is required"
+assert parse_agent("---\ndescription: d\n---\nbody") is None, "name is required"
+assert parse_agent("---\nname: a:b\ndescription: d\n---\nbody") is None
+assert parse_agent("---\nname: -x\ndescription: d\n---\nbody") is None
+assert parse_agent("---\nname: " + "n" * 257 + "\ndescription: d\n---\nbody") is None
+assert parse_agent("notes\n---\nname: x\ndescription: d\n---\nbody") is None
+# %% [task] Which model runs
+# Write `resolve_model(call_model, agent_model, env_model, main_model)`. Use the first that applies: the model passed with this call;
+# the definition's model (the word `inherit` means the main model); the environment variable's model; the main model.
+# Any of the first three may be `None`.
+# %% [starter]
+def resolve_model(call_model, agent_model, env_model, main_model):
+    return main_model
+# %% [hint]
+# Check the arguments in order. `inherit` is a value, so it stops the search and returns `main_model`.
+# %% [solution]
+def resolve_model(call_model, agent_model, env_model, main_model):
+    if call_model:
+        return call_model
+    if agent_model:
+        return main_model if agent_model == "inherit" else agent_model
+    if env_model:
+        return env_model
+    return main_model
+# %% [check]
+assert resolve_model("haiku", "sonnet", "opus", "main") == "haiku"
+assert resolve_model(None, "sonnet", "opus", "main") == "sonnet"
+assert resolve_model(None, "inherit", "opus", "main") == "main", "inherit stops the search"
+assert resolve_model(None, None, "opus", "main") == "opus"
+assert resolve_model(None, None, None, "main") == "main"
+
+=== mcp-servers
+title: MCP Servers
+level: intermediate
+minutes: 40
+summary: Connect Claude Code to outside tools and data with the Model Context Protocol: transports, scopes, the .mcp.json file, environment variables and tool names.
+goal: Add a server over stdio or HTTP and say which scope it lives in
+goal: Write a valid .mcp.json with environment variable expansion
+goal: Name MCP tools correctly in permission rules, hooks and subagents
+kp: MCP is a protocol that lets a server offer tools, resources and prompts to a client such as Claude Code.
+kp: A server is local (stdio, a process Claude Code starts) or remote (HTTP). The scope decides who sees it: local, project or user.
+kp: MCP tools are named mcp__server__tool, and that full name is what rules, hooks and subagents use.
+qa: What is the difference between local, project and user scope? || Local is only you in this project (the default), project is shared with everyone through .mcp.json in the repository, and user is you across all projects.
+qa: How do you keep a secret out of .mcp.json? || Reference an environment variable with ${NAME}, optionally with a default as ${NAME:-default}, so the file holds no value.
+ref: Connect Claude Code to tools via MCP | https://code.claude.com/docs/en/mcp | code.claude.com
+ref: Model Context Protocol | https://modelcontextprotocol.io | modelcontextprotocol.io
+flow: user:Claude Code > tool:MCP client > tool:server > db:outside system
+> Connect | setup | Add a server
+claude mcp add with a transport, a name and a URL or command.
+> Configure | technique | .mcp.json and scopes
+A project file shares servers with the team, with variables so that secrets stay out.
+> Names | insight | mcp__server__tool
+Use the full name in rules, hooks and subagent tool lists.
+--- md
+## Adding servers
+
+```text
+claude mcp add --transport http notion https://mcp.notion.com/mcp
+claude mcp add --env AIRTABLE_API_KEY=YOUR_KEY --transport stdio airtable -- npx -y airtable-mcp-server
+claude mcp add-json <name> '<json>'
+claude mcp list
+claude mcp get <name>
+claude mcp remove <name>
+```
+
+HTTP is recommended for remote servers, SSE is deprecated, and stdio runs a local process. The `--` separates Claude's options from the server command. Use `/mcp` inside a session to see status and authenticate.
+
+## Scopes
+
+`--scope local` (default, you in this project), `--scope project` (written to `.mcp.json` at the project root and shared), and `--scope user` (you, everywhere). A project server asks for approval before it is used.
+
+## Names
+
+`mcp__<server>__<tool>`, and for a server that comes from a plugin `mcp__plugin_<plugin>_<server>__<tool>`.
+--- lab
+# %% [lab] 40 | A project .mcp.json
+# %%
+config = {"mcpServers": {
+    "github": {"type": "http", "url": "https://api.example.com/mcp", "headers": {"Authorization": "Bearer ${GITHUB_TOKEN}"}},
+    "db": {"command": "npx", "args": ["-y", "db-mcp"], "env": {"DB_URL": "${DB_URL:-sqlite:///dev.db}"}},
+}}
+print(list(config["mcpServers"]))
+# %% [task] Expand variables
+# Write `expand_env(text, env)`. Replace `${NAME}` with `env["NAME"]` when it is set, and `${NAME:-default}` with the value when it
+# is set or with `default` when it is not. A variable that is unset and has no default is left exactly as written.
+# %% [starter]
+def expand_env(text, env):
+    return text
+# %% [hint]
+# `re.sub(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}", fn, text)`.
+# %% [solution]
+import re
+
+def expand_env(text, env):
+    def fn(m):
+        name, default = m.group(1), m.group(2)
+        if name in env:
+            return env[name]
+        return default if default is not None else m.group(0)
+    return re.sub(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}", fn, text)
+# %% [check]
+env = {"TOKEN": "abc", "HOST": "db.local"}
+assert expand_env("Bearer ${TOKEN}", env) == "Bearer abc"
+assert expand_env("${HOST}:${PORT:-5432}", env) == "db.local:5432"
+assert expand_env("${PORT:-5432}", {"PORT": "6000"}) == "6000"
+assert expand_env("${MISSING}", env) == "${MISSING}"
+assert expand_env("no variables, $5", env) == "no variables, $5"
+# %% [task] Validate a config
+# Write `parse_mcp_config(cfg)`. Return `(servers, errors)`. For each entry of `cfg["mcpServers"]`: with no `type`, an entry that has a
+# `command` is `stdio`; an entry without a command is an error (a `url` with no `type` is not read as a remote server). The type
+# `streamable-http` is an alias for `http`. `stdio` needs `command`; `http`, `sse` and `ws` need `url`; any other type is an error.
+# Valid entries go into `servers` (name to the entry with its final `type`); each invalid one adds a string starting with its name and a colon to `errors`.
+# %% [starter]
+def parse_mcp_config(cfg):
+    return {}, []
+# %% [hint]
+# Work out the type first, then check the required field for that type.
+# %% [solution]
+def parse_mcp_config(cfg):
+    servers, errors = {}, []
+    for name, s in cfg.get("mcpServers", {}).items():
+        t = s.get("type")
+        if t is None:
+            if "command" not in s:
+                errors.append(f"{name}: entry has no type and no command")
+                continue
+            t = "stdio"
+        if t == "streamable-http":
+            t = "http"
+        if t == "stdio":
+            if "command" not in s:
+                errors.append(f"{name}: stdio needs a command")
+                continue
+        elif t in ("http", "sse", "ws"):
+            if "url" not in s:
+                errors.append(f"{name}: {t} needs a url")
+                continue
+        else:
+            errors.append(f"{name}: unknown type {t}")
+            continue
+        servers[name] = {**s, "type": t}
+    return servers, errors
+# %% [check]
+servers, errors = parse_mcp_config(config)
+assert errors == [] and servers["db"]["type"] == "stdio" and servers["github"]["type"] == "http", (servers, errors)
+bad = {"mcpServers": {
+    "a": {"url": "https://x"}, "b": {"type": "streamable-http", "url": "https://y"}, "c": {"type": "stdio"},
+    "d": {"type": "grpc", "url": "u"}, "e": {"type": "ws"}, "f": {"command": "run"}}}
+servers, errors = parse_mcp_config(bad)
+assert sorted(servers) == ["b", "f"] and servers["b"]["type"] == "http", servers
+assert sorted(e.split(":")[0] for e in errors) == ["a", "c", "d", "e"], errors
+assert parse_mcp_config({}) == ({}, [])

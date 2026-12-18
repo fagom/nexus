@@ -1,0 +1,160 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: main session
+    n1:
+      kind: tool
+      x: 4.0
+      y: 2.6
+      label: delegate
+    n2:
+      kind: doc
+      x: 8.0
+      y: 1.0
+      label: subagent context
+    n3:
+      kind: db
+      x: 12.0
+      y: 2.6
+      label: summary returned
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Subagents
+level: intermediate
+minutes: 40
+summary: Define specialised helpers that run in their own context window with their own tools and model, and know
+  how Claude chooses and invokes them.
+key_points:
+- A subagent is a Markdown file with front matter. It runs in a fresh context window and returns a summary to the
+  main conversation.
+- Isolation keeps bulky exploration out of your main context, and a narrow tool list limits what a helper can do.
+- The description decides when Claude delegates, so write it like a trigger.
+interview:
+- q: What does a subagent not see?
+  a: The main conversation's history, the skills already invoked and the files Claude already read. It gets its
+    own system prompt, the task text, and basic environment details.
+  level: advanced
+- q: How is a subagent's model chosen?
+  a: The per-call model first, then the definition's model field (inherit means the main model), then the CLAUDE_CODE_SUBAGENT_MODEL
+    variable, then the main conversation's model.
+  level: advanced
+further_reading:
+- title: Create custom subagents
+  url: https://code.claude.com/docs/en/sub-agents
+  source: code.claude.com
+- title: Claude Code settings
+  url: https://code.claude.com/docs/en/settings
+  source: code.claude.com
+goals:
+- text: Write a subagent file with name, description, tools and a prompt
+  step: 1
+- text: Resolve which model a subagent uses
+  step: 2
+- text: Restrict a subagent's tools and explain why isolation helps
+  step: 2
+steps:
+- short: Definition
+  chapter: setup
+  title: A Markdown file
+  body:
+  - Front matter names it and describes when to use it; the body is its system prompt.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: main session
+    links: {}
+    flows: []
+- short: Resolution
+  chapter: technique
+  title: Model and tools
+  body:
+  - The model follows a fixed order, and the tool list is the inherited tools minus the disallowed ones, narrowed
+    by tools.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: main session
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: delegate
+        state: new
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: subagent context
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Isolation
+  chapter: insight
+  title: A separate context window
+  body:
+  - The helper does the noisy work and hands back only its conclusion.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: main session
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: delegate
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: subagent context
+      n3:
+        kind: db
+        x: 12.0
+        y: 2.6
+        label: summary returned
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

@@ -1,0 +1,157 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: tool
+      x: 0.0
+      y: 1.0
+      label: tool call
+    n1:
+      kind: tool
+      x: 4.0
+      y: 2.6
+      label: PreToolUse hook
+    n2:
+      kind: doc
+      x: 8.0
+      y: 1.0
+      label: decision
+    n3:
+      kind: db
+      x: 12.0
+      y: 2.6
+      label: tool runs or is blocked
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Hooks
+level: intermediate
+minutes: 40
+summary: Run your own commands at fixed points in Claude Code's loop to block, check or reshape what it does, and
+  learn the exit-code and JSON rules that make them reliable.
+key_points:
+- A hook is a command the harness runs at a lifecycle event. Unlike CLAUDE.md, it is enforced, not requested.
+- Exit 0 means success, exit 2 means block, and any other code is a non-blocking error unless onFailure is block.
+- When several PreToolUse hooks answer, deny beats defer, which beats ask, which beats allow.
+interview:
+- q: Why use a hook instead of an instruction in CLAUDE.md?
+  a: An instruction is guidance the model may ignore. A hook is code Claude Code runs itself, so a PreToolUse hook
+    that exits 2 stops the call every time.
+  level: advanced
+- q: How does a PreToolUse hook block a tool call?
+  a: By exiting with code 2, with the reason on stderr, or by printing JSON with permissionDecision set to deny.
+  level: advanced
+further_reading:
+- title: Hooks reference
+  url: https://code.claude.com/docs/en/hooks
+  source: code.claude.com
+- title: Automate workflows with hooks
+  url: https://code.claude.com/docs/en/hooks-guide
+  source: code.claude.com
+goals:
+- text: Place a hook on an event with a matcher and a command
+  step: 1
+- text: Read the exit code and JSON a hook returns as a decision
+  step: 2
+- text: Combine several hooks and know which decision wins
+  step: 2
+steps:
+- short: Events
+  chapter: setup
+  title: Points in the lifecycle
+  body:
+  - PreToolUse, PostToolUse, UserPromptSubmit, Stop, SessionStart and many more, each with a matcher.
+  scene:
+    entities:
+      n0:
+        kind: tool
+        x: 0.0
+        y: 1.0
+        label: tool call
+    links: {}
+    flows: []
+- short: Decisions
+  chapter: technique
+  title: Exit codes and JSON
+  body:
+  - Exit 2 blocks. Exit 0 can carry JSON with a permission decision.
+  scene:
+    entities:
+      n0:
+        kind: tool
+        x: 0.0
+        y: 1.0
+        label: tool call
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: PreToolUse hook
+        state: new
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: decision
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Several hooks
+  chapter: tradeoff
+  title: The strictest answer wins
+  body:
+  - Matching hooks all run, and deny, defer, ask, allow decide the result in that order.
+  scene:
+    entities:
+      n0:
+        kind: tool
+        x: 0.0
+        y: 1.0
+        label: tool call
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: PreToolUse hook
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: decision
+      n3:
+        kind: db
+        x: 12.0
+        y: 2.6
+        label: tool runs or is blocked
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

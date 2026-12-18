@@ -488,3 +488,11 @@
       level: beginner
       summary: Sessions and the agent loop, prompting and plan mode, permissions, and CLAUDE.md and memory.
       lessons: [first-session, prompting-and-plan-mode, permissions-and-safety, claude-md-and-memory]
+
+    - slug: extending
+      num: "02"
+      title: Extending Claude Code
+      color: violet
+      level: intermediate
+      summary: Skills, hooks, subagents and MCP servers.
+      lessons: [skills, hooks, subagents, mcp-servers]

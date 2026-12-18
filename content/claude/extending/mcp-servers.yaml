@@ -1,0 +1,159 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: Claude Code
+    n1:
+      kind: tool
+      x: 4.0
+      y: 2.6
+      label: MCP client
+    n2:
+      kind: tool
+      x: 8.0
+      y: 1.0
+      label: server
+    n3:
+      kind: db
+      x: 12.0
+      y: 2.6
+      label: outside system
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: MCP Servers
+level: intermediate
+minutes: 40
+summary: 'Connect Claude Code to outside tools and data with the Model Context Protocol: transports, scopes, the
+  .mcp.json file, environment variables and tool names.'
+key_points:
+- MCP is a protocol that lets a server offer tools, resources and prompts to a client such as Claude Code.
+- 'A server is local (stdio, a process Claude Code starts) or remote (HTTP). The scope decides who sees it: local,
+  project or user.'
+- MCP tools are named mcp__server__tool, and that full name is what rules, hooks and subagents use.
+interview:
+- q: What is the difference between local, project and user scope?
+  a: Local is only you in this project (the default), project is shared with everyone through .mcp.json in the repository,
+    and user is you across all projects.
+  level: advanced
+- q: How do you keep a secret out of .mcp.json?
+  a: Reference an environment variable with ${NAME}, optionally with a default as ${NAME:-default}, so the file
+    holds no value.
+  level: advanced
+further_reading:
+- title: Connect Claude Code to tools via MCP
+  url: https://code.claude.com/docs/en/mcp
+  source: code.claude.com
+- title: Model Context Protocol
+  url: https://modelcontextprotocol.io
+  source: modelcontextprotocol.io
+goals:
+- text: Add a server over stdio or HTTP and say which scope it lives in
+  step: 1
+- text: Write a valid .mcp.json with environment variable expansion
+  step: 2
+- text: Name MCP tools correctly in permission rules, hooks and subagents
+  step: 2
+steps:
+- short: Connect
+  chapter: setup
+  title: Add a server
+  body:
+  - claude mcp add with a transport, a name and a URL or command.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: Claude Code
+    links: {}
+    flows: []
+- short: Configure
+  chapter: technique
+  title: .mcp.json and scopes
+  body:
+  - A project file shares servers with the team, with variables so that secrets stay out.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: Claude Code
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: MCP client
+        state: new
+      n2:
+        kind: tool
+        x: 8.0
+        y: 1.0
+        label: server
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Names
+  chapter: insight
+  title: mcp__server__tool
+  body:
+  - Use the full name in rules, hooks and subagent tool lists.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: Claude Code
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: MCP client
+      n2:
+        kind: tool
+        x: 8.0
+        y: 1.0
+        label: server
+      n3:
+        kind: db
+        x: 12.0
+        y: 2.6
+        label: outside system
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req
