@@ -1,0 +1,20 @@
+anim("Tree-sitter and queries", (a) => {
+  const src = a.box(130, 130, { label: "Source text", sub: "local function add()", color: "blue", w: 230, h: 84, shape: "doc" });
+  const parser = a.box(470, 130, { label: "Parser", sub: "incremental", color: "violet", w: 200, h: 84 });
+  const tree = a.box(830, 130, { label: "Syntax tree", sub: "typed nodes", color: "green", w: 220, h: 84 });
+  const path = a.cells(250, 300, ["identifier", "binary_expression", "return_statement", "function_declaration", "chunk"], { color: "slate", w: 200, h: 50, gap: 10, size: 17 });
+  const note = a.text(640, 420, "", { size: 24, mono: true });
+  const uses = a.cells(250, 520, ["highlight", "folds", "text objects", "injections"], { color: "teal", w: 200, h: 50, gap: 14, size: 20 });
+  a.say("A parser turns text into a **tree**, and Neovim keeps it current as you type by re-parsing only what changed.");
+  a.show(src); a.show(parser); a.show(tree); a.show(note); a.show([a.link(src, parser), a.link(parser, tree)]);
+  a.send(src, parser, { color: "data", label: "text" }); a.send(parser, tree, { color: "res", label: "nodes" });
+  a.say("`get_node()` returns the smallest named node at the cursor. Walking `parent()` goes outwards, step by step.");
+  a.show(path); a.set(note, "vim.treesitter.get_node()", { color: "res" });
+  a.pulse(path[0]); a.pulse(path[1]); a.pulse(path[2]); a.pulse(path[3]); a.pulse(path[4]);
+  a.say("A **query** matches a pattern and captures nodes: `(function_declaration name: (_) @name)`.");
+  a.set(note, "(function_declaration name: (_) @name)", { color: "ping" }); a.paint(path[3], "orange"); a.pulse(path[3]);
+  a.say("The same tree and queries drive highlighting, folds, text objects and embedded languages.");
+  a.show(uses); a.pulse(uses);
+  a.say("The tree knows syntax, not meaning. Types, references and errors come from a language server.");
+  a.set(note, "syntax: tree-sitter   meaning: LSP", { color: "res" }); a.paint(tree, "orange"); a.pulse(tree);
+});

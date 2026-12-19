@@ -1,0 +1,167 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: you
+    n1:
+      kind: client
+      x: 4.0
+      y: 2.6
+      label: Neovim LSP client
+    n2:
+      kind: server
+      x: 8.0
+      y: 1.0
+      label: language server
+    n3:
+      kind: doc
+      x: 12.0
+      y: 2.6
+      label: project
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: 'LSP: Language Servers'
+level: intermediate
+minutes: 55
+summary: The Language Server Protocol gives Neovim the same code intelligence as an IDE. Learn what a server is,
+  how Neovim starts one and attaches it to buffers, how diagnostics and requests flow, and how to wire up keymaps
+  and format on save. The labs run a real, tiny language server.
+key_points:
+- 'A language server is a separate program that understands one language and speaks JSON-RPC over stdio. Neovim
+  has a built-in client: `vim.lsp.start({ name, cmd, root_dir })` starts the server (or reuses it for the same root)
+  and attaches the buffer. `:checkhealth vim.lsp` shows what is attached, and `:LspInfo` does too when nvim-lspconfig
+  is installed.'
+- 'The server pushes diagnostics, which land in `vim.diagnostic`, and answers requests: `vim.lsp.buf.hover()`, `definition()`,
+  `references()`, `rename()`, `code_action()` and `format()`. Create buffer-local keymaps in an `LspAttach` autocommand
+  so that they exist only where a server is attached.'
+- Most people use the nvim-lspconfig plugin for ready-made server settings and mason.nvim to install servers, but
+  both only produce the same `vim.lsp.start` call. Newer Neovim versions add built-in defaults and `vim.lsp.config`;
+  check `:help lsp` for your version.
+interview:
+- q: Why does a language server need a root directory?
+  a: The server analyses a project, not a file. The root (usually the folder with `.git`, `pyproject.toml`, `package.json`
+    or similar, found with `vim.fs.root`) tells it where the project begins, so imports, settings and indexes resolve
+    correctly. Neovim starts one server per root and shares it between buffers.
+  level: advanced
+- q: What is the difference between omnifunc completion and completion plugins?
+  a: When a server that offers completion attaches, Neovim sets `omnifunc` so that `Ctrl-x Ctrl-o` completes from
+    it. Completion plugins call the same requests automatically as you type and add a menu, documentation and snippets.
+  level: advanced
+further_reading:
+- title: Neovim reference, LSP
+  url: https://neovim.io/doc/user/lsp.html
+  source: neovim.io
+- title: Language Server Protocol
+  url: https://microsoft.github.io/language-server-protocol/
+  source: microsoft.github.io
+goals:
+- text: Explain the client and server roles in the Language Server Protocol
+  step: 1
+- text: Start a server with vim.lsp.start and react to LspAttach
+  step: 2
+- text: Use diagnostics, hover, definition and formatting from Lua
+  step: 2
+steps:
+- short: The protocol
+  chapter: setup
+  title: One editor, many languages
+  body:
+  - A server per language speaks a standard protocol, and the editor needs only one client.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+    links: {}
+    flows: []
+- short: Attaching
+  chapter: technique
+  title: vim.lsp.start and LspAttach
+  body:
+  - Start the server for the project, attach buffers, and add keymaps on attach.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: client
+        x: 4.0
+        y: 2.6
+        label: Neovim LSP client
+        state: new
+      n2:
+        kind: server
+        x: 8.0
+        y: 1.0
+        label: language server
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: In use
+  chapter: insight
+  title: Diagnostics, requests and limits
+  body:
+  - Servers push problems and answer questions, and each can fail or be slow.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: client
+        x: 4.0
+        y: 2.6
+        label: Neovim LSP client
+      n2:
+        kind: server
+        x: 8.0
+        y: 1.0
+        label: language server
+      n3:
+        kind: doc
+        x: 12.0
+        y: 2.6
+        label: project
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

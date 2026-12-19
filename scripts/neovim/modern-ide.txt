@@ -1,0 +1,580 @@
+# Neovim as an IDE.
+=== treesitter-and-queries
+title: Tree-sitter: Code as a Tree
+level: intermediate
+minutes: 45
+summary: Tree-sitter parses source code into a syntax tree that Neovim keeps up to date as you type. Learn how to read the tree, ask it questions with queries, and see what highlighting, folding and structural editing build on it.
+goal: Read a syntax tree and find the node under the cursor
+goal: Write a query with captures to extract parts of the code
+goal: Explain what uses the tree and what it cannot know
+kp: Tree-sitter turns text into a tree of nodes (`function_declaration`, `identifier`, `block` ...) incrementally, so it can re-parse only what you changed. Neovim 0.10 ships parsers for C, Lua, Vimscript, vimdoc, query files and Markdown; other languages need a parser installed, usually through the nvim-treesitter plugin.
+kp: `vim.treesitter.get_parser(buf, lang):parse()` gives the tree, `vim.treesitter.get_node()` the named node at the cursor, and `node:parent()`, `node:type()` and `vim.treesitter.get_node_text(node, buf)` walk and read it. `:InspectTree` shows the tree and `:Inspect` the highlight groups at the cursor.
+kp: A query is an S-expression pattern with captures, for example `(function_declaration name: (_) @name)`. Highlighting, folding (`vim.treesitter.foldexpr()`) and text objects are queries over the same tree. The tree knows syntax, not meaning: it cannot tell what a name refers to, which is the job of a language server.
+qa: Tree-sitter or LSP? || They answer different questions. Tree-sitter knows the structure of the file in front of it, fast and offline, so it drives highlighting, folds and text objects. A language server knows the meaning across the project, such as types, references and errors. Most setups use both.
+qa: Why does Tree-sitter highlighting beat regex syntax files? || A regex file matches text line by line and guesses. A parser knows that something is a function name or a string because of where it sits in the grammar, handles nesting and multi-line constructs correctly, and stays correct while the code is incomplete, because it recovers from errors.
+ref: Neovim reference, Tree-sitter | https://neovim.io/doc/user/treesitter.html | neovim.io
+ref: Tree-sitter documentation | https://tree-sitter.github.io/tree-sitter/ | tree-sitter.github.io
+flow: user:you > doc:source text > tool:parser > doc:syntax tree
+> Trees | setup | Why a tree and not regexes
+A parser turns text into nested nodes, and Neovim keeps the tree current as you edit.
+> Queries | technique | Nodes, captures and the API
+Walk the tree with the Lua API or ask for patterns with a query.
+> What it powers | insight | Highlighting, folds, text objects and their limits
+The same tree drives highlighting and folding, and it knows syntax only.
+--- md
+## A tree instead of text
+
+Older syntax highlighting matches regular expressions line by line. Tree-sitter runs a real parser for the language and produces a tree: a `function_declaration` node contains a `name` identifier, a `parameters` node and a `block`, and the block contains statements. The parser is incremental, so after an edit only the changed part is re-parsed, and it keeps working on code that does not compile yet.
+
+## Using the tree
+
+`vim.treesitter.get_node()` returns the smallest named node at the cursor. Its `parent()` walks outwards and its `type()` names it. `get_node_text` reads the code a node covers. `:InspectTree` opens a live view of the tree and is the best way to learn the node names of a language.
+
+## Queries
+
+A query is a pattern written in parentheses. `(function_declaration name: (_) @name)` finds every function declaration and captures its name node. Neovim uses queries for highlighting, folds and injections (code in another language inside a string or a Markdown block).
+--- lab
+# %% [lab] 35 | Read code as a tree
+# %%
+import nexus_lab
+
+CODE = """local function add(a, b)
+  return a + b
+end
+
+function M.sub(a, b)
+  return a - b
+end
+
+local mul = function(a, b) return a * b end
+"""
+e = nexus_lab.nvim(CODE, ft="lua")
+print("root node:", e.lua("return vim.treesitter.get_parser(0, 'lua'):parse()[1]:root():type()"))
+# Which parsers does this Neovim ship? The others come from a plugin.
+for lang in ("lua", "c", "vim", "vimdoc", "query", "markdown", "python"):
+    print(f"  {lang:9}", e.lua("return (pcall(vim.treesitter.language.add, ...))", lang))
+# %%
+# The node under the cursor, and its ancestors up to the root.
+e.cmd("call cursor(2, 10)")
+print(e.lua("""
+local node, path = vim.treesitter.get_node(), {}
+while node do path[#path + 1] = node:type(); node = node:parent() end
+return path
+"""))
+print("text of the node:", repr(e.lua("return vim.treesitter.get_node_text(vim.treesitter.get_node(), 0)")))
+# %%
+# A query with a capture. (_) matches any node in the name position.
+print(e.lua("""
+local query = vim.treesitter.query.parse('lua', '(function_declaration name: (_) @name)')
+local root = vim.treesitter.get_parser(0, 'lua'):parse()[1]:root()
+local names = {}
+for _, node in query:iter_captures(root, 0) do names[#names + 1] = vim.treesitter.get_node_text(node, 0) end
+return names
+"""))
+# %%
+# Highlighting is a query over the tree. Start it for the buffer, then ask what is at a position.
+e.lua("vim.treesitter.start(0, 'lua')")
+for name, col in (("local", 0), ("function", 6), ("add", 15)):
+    print(f"{name:9}", e.lua("local out = {}; for _, c in ipairs(vim.treesitter.get_captures_at_pos(0, 0, ...)) do out[#out + 1] = c.capture end; return out", col))
+# %%
+# Folds computed from the tree: close everything and see what folded.
+e.lua("vim.wo.foldmethod = 'expr'; vim.wo.foldexpr = 'v:lua.vim.treesitter.foldexpr()'")
+e.cmd("normal! zM")
+print("first fold:", e.eval("foldclosed(1)"), "to", e.eval("foldclosedend(1)"))
+# %% [task] Function names
+# Write `lua_code()` returning Lua source that **returns** the names of the functions declared with `function name(...)` in the current Lua buffer, in order, as a list of strings.
+# `function M.sub()` has the name `M.sub`. Use a query: `(function_declaration name: (_) @name)`.
+# %% [starter]
+def lua_code():
+    return ""
+# %% [hint]
+# Parse a query with `vim.treesitter.query.parse('lua', ...)`, get the root with `vim.treesitter.get_parser(0, 'lua'):parse()[1]:root()`, loop over `query:iter_captures(root, 0)` and read each node with `vim.treesitter.get_node_text(node, 0)`.
+# %% [solution]
+def lua_code():
+    return """
+local query = vim.treesitter.query.parse('lua', '(function_declaration name: (_) @name)')
+local root = vim.treesitter.get_parser(0, 'lua'):parse()[1]:root()
+local names = {}
+for _, node in query:iter_captures(root, 0) do
+  names[#names + 1] = vim.treesitter.get_node_text(node, 0)
+end
+return names
+"""
+# %% [check]
+import nexus_lab
+code = "local function add(a, b)\n  return a + b\nend\n\nfunction M.sub(a, b)\n  return a - b\nend\n\nlocal mul = function(a, b) return a * b end\n"
+t = nexus_lab.nvim(code, ft="lua")
+assert t.lua(lua_code()) == ["add", "M.sub"], f"Got {t.lua(lua_code())}"
+t2 = nexus_lab.nvim("local x = 1\n", ft="lua")
+assert t2.lua(lua_code()) in ([], {}, None), "a buffer with no function should give an empty list"
+# %% [task] The path to the root
+# Write `lua_code()` returning Lua source that **returns** the node types from the node under the cursor up to the root, as a list, innermost first.
+# %% [starter]
+def lua_code():
+    return ""
+# %% [hint]
+# `vim.treesitter.get_node()` is the node under the cursor. Loop with `node = node:parent()` until it is nil, collecting `node:type()`.
+# %% [solution]
+def lua_code():
+    return """
+local node, path = vim.treesitter.get_node(), {}
+while node do
+  path[#path + 1] = node:type()
+  node = node:parent()
+end
+return path
+"""
+# %% [check]
+import nexus_lab
+code = "local function add(a, b)\n  return a + b\nend\n"
+t = nexus_lab.nvim(code, ft="lua")
+t.cmd("call cursor(2, 10)")
+got = t.lua(lua_code())
+assert got[0] == "identifier" and got[-1] == "chunk", f"Got {got}"
+assert "function_declaration" in got and "return_statement" in got, f"Got {got}"
+t.cmd("call cursor(1, 1)")
+got = t.lua(lua_code())
+assert got[-1] == "chunk" and len(got) >= 2
+=== lsp-language-servers
+title: LSP: Language Servers
+level: intermediate
+minutes: 55
+summary: The Language Server Protocol gives Neovim the same code intelligence as an IDE. Learn what a server is, how Neovim starts one and attaches it to buffers, how diagnostics and requests flow, and how to wire up keymaps and format on save. The labs run a real, tiny language server.
+goal: Explain the client and server roles in the Language Server Protocol
+goal: Start a server with vim.lsp.start and react to LspAttach
+goal: Use diagnostics, hover, definition and formatting from Lua
+kp: A language server is a separate program that understands one language and speaks JSON-RPC over stdio. Neovim has a built-in client: `vim.lsp.start({ name, cmd, root_dir })` starts the server (or reuses it for the same root) and attaches the buffer. `:checkhealth vim.lsp` shows what is attached, and `:LspInfo` does too when nvim-lspconfig is installed.
+kp: The server pushes diagnostics, which land in `vim.diagnostic`, and answers requests: `vim.lsp.buf.hover()`, `definition()`, `references()`, `rename()`, `code_action()` and `format()`. Create buffer-local keymaps in an `LspAttach` autocommand so that they exist only where a server is attached.
+kp: Most people use the nvim-lspconfig plugin for ready-made server settings and mason.nvim to install servers, but both only produce the same `vim.lsp.start` call. Newer Neovim versions add built-in defaults and `vim.lsp.config`; check `:help lsp` for your version.
+qa: Why does a language server need a root directory? || The server analyses a project, not a file. The root (usually the folder with `.git`, `pyproject.toml`, `package.json` or similar, found with `vim.fs.root`) tells it where the project begins, so imports, settings and indexes resolve correctly. Neovim starts one server per root and shares it between buffers.
+qa: What is the difference between omnifunc completion and completion plugins? || When a server that offers completion attaches, Neovim sets `omnifunc` so that `Ctrl-x Ctrl-o` completes from it. Completion plugins call the same requests automatically as you type and add a menu, documentation and snippets.
+ref: Neovim reference, LSP | https://neovim.io/doc/user/lsp.html | neovim.io
+ref: Language Server Protocol | https://microsoft.github.io/language-server-protocol/ | microsoft.github.io
+flow: user:you > client:Neovim LSP client > server:language server > doc:project
+> The protocol | setup | One editor, many languages
+A server per language speaks a standard protocol, and the editor needs only one client.
+> Attaching | technique | vim.lsp.start and LspAttach
+Start the server for the project, attach buffers, and add keymaps on attach.
+> In use | insight | Diagnostics, requests and limits
+Servers push problems and answer questions, and each can fail or be slow.
+--- md
+## The problem LSP solves
+
+Understanding a language (types, references, errors) used to be built into each editor for each language. The Language Server Protocol splits it: a **server** per language, a **client** in each editor, and a standard conversation between them. Neovim has the client built in.
+
+## Starting a server
+
+`vim.lsp.start({ name = 'x', cmd = { 'server-binary' }, root_dir = ... })` starts the program and attaches the current buffer. You usually call it from a `FileType` autocommand so that it runs for each buffer of that language, and Neovim reuses the running server for buffers in the same project.
+
+## Using it
+
+Diagnostics arrive from the server and are shown by `vim.diagnostic`. Requests such as `vim.lsp.buf.hover()` ask the server a question about the cursor position. Define keymaps in an `LspAttach` autocommand so they are local to buffers that have a server.
+--- lab
+# %% [lab] 40 | Talk to a real language server
+# %%
+import nexus_lab
+
+# nexus_lab.TODO_LSP_SERVER is a small real server: it speaks JSON-RPC on stdio and offers diagnostics (a warning on every TODO),
+# hover, go to definition and formatting. Neovim starts it exactly as it would start lua-language-server or pyright.
+CONFIG = {"init.lua": """
+vim.api.nvim_create_autocmd('FileType', {
+  pattern = 'lua',
+  callback = function()
+    vim.lsp.start({ name = 'todo-ls', cmd = { 'python3', vim.fn.getcwd() .. '/server.py' }, root_dir = vim.fn.getcwd() })
+  end,
+})
+"""}
+APP = "local function greet(name)\n  return 'hi ' .. name   \nend\n\ngreet('you') -- TODO call it\n"
+e = nexus_lab.Nvim("", config=CONFIG, files={"server.py": nexus_lab.TODO_LSP_SERVER, "app.lua": APP})
+e.cmd("edit app.lua")
+WAIT = "vim.wait(4000, function() return %s end)"
+e.lua(WAIT % "#vim.lsp.get_clients({ bufnr = 0 }) > 0")
+print("clients:", e.lua("return vim.tbl_map(function(c) return c.name end, vim.lsp.get_clients({ bufnr = 0 }))"))
+print("can hover/define/format:", e.lua("local c = vim.lsp.get_clients({ bufnr = 0 })[1].server_capabilities; return {c.hoverProvider, c.definitionProvider, c.documentFormattingProvider}"))
+# %%
+# Diagnostics are pushed by the server and stored by vim.diagnostic.
+e.lua(WAIT % "#vim.diagnostic.get(0) > 0")
+print(e.lua("local d = vim.diagnostic.get(0)[1]; return { d.lnum, d.col, d.message, d.source, d.severity }"))
+# %%
+# A request: hover on the word under the cursor.
+e.cmd("call cursor(5, 2)")
+print(e.lua("local r = vim.lsp.buf_request_sync(0, 'textDocument/hover', vim.lsp.util.make_position_params(), 3000); return r[next(r)].result.contents.value"))
+# %%
+# Go to definition: the cursor jumps to where greet is declared.
+e.cmd("call cursor(5, 2)")
+e.lua("vim.lsp.buf.definition()"); e.lua(WAIT % "vim.api.nvim_win_get_cursor(0)[1] ~= 5")
+print("cursor now at (line, column):", e.cursor)
+# %%
+# Formatting asks the server for edits and applies them.
+print("before:", e.lines[1].__repr__())
+e.lua("vim.lsp.buf.format({ async = false, timeout_ms = 3000 })")
+print("after :", e.lines[1].__repr__())
+# %% [task] Start the server
+# Write `init_lua()` returning an `init.lua` that starts the language server for every Lua buffer. Use a `FileType` autocommand for `lua` that calls `vim.lsp.start` with a name, the command `{ 'python3', <cwd>/server.py }`
+# and `root_dir = vim.fn.getcwd()`.
+# %% [starter]
+def init_lua():
+    return ""
+# %% [hint]
+# `vim.api.nvim_create_autocmd('FileType', { pattern = 'lua', callback = function() vim.lsp.start({ ... }) end })`. The server file is `server.py` in the working directory.
+# %% [solution]
+def init_lua():
+    return """
+vim.api.nvim_create_autocmd('FileType', {
+  pattern = 'lua',
+  callback = function()
+    vim.lsp.start({
+      name = 'todo-ls',
+      cmd = { 'python3', vim.fn.getcwd() .. '/server.py' },
+      root_dir = vim.fn.getcwd(),
+    })
+  end,
+})
+"""
+# %% [check]
+import nexus_lab
+APP = "local x = 1 -- TODO later\nlocal y = 2\n"
+t = nexus_lab.Nvim("", config={"init.lua": init_lua()}, files={"server.py": nexus_lab.TODO_LSP_SERVER, "app.lua": APP})
+t.cmd("edit app.lua")
+t.lua("vim.wait(5000, function() return #vim.lsp.get_clients({ bufnr = 0 }) > 0 end)")
+assert t.lua("return #vim.lsp.get_clients({ bufnr = 0 })") == 1, "the server should be attached to the Lua buffer"
+t.lua("vim.wait(5000, function() return #vim.diagnostic.get(0) > 0 end)")
+assert t.lua("return #vim.diagnostic.get(0)") == 1, "the server should report the TODO"
+t.cmd("enew"); t.cmd("set filetype=text")
+assert t.lua("return #vim.lsp.get_clients({ bufnr = 0 })") == 0, "a text buffer must not get the Lua server"
+# %% [task] Keymaps on attach
+# Write `init_lua()` that sets the leader to a space, starts the server for Lua buffers, and in an `LspAttach` autocommand creates **buffer-local** Normal-mode mappings: `K` for `vim.lsp.buf.hover`,
+# `gd` for `vim.lsp.buf.definition`, and `<leader>f` for formatting (`vim.lsp.buf.format`), each with a `desc`.
+# %% [starter]
+def init_lua():
+    return ""
+# %% [hint]
+# In the `LspAttach` callback the argument has `buf`: `vim.keymap.set('n', 'K', vim.lsp.buf.hover, { buffer = args.buf, desc = 'Hover' })`. For the format key wrap the call in a function so that no event argument is passed.
+# %% [solution]
+def init_lua():
+    return """
+vim.g.mapleader = ' '
+vim.api.nvim_create_autocmd('FileType', {
+  pattern = 'lua',
+  callback = function()
+    vim.lsp.start({ name = 'todo-ls', cmd = { 'python3', vim.fn.getcwd() .. '/server.py' }, root_dir = vim.fn.getcwd() })
+  end,
+})
+vim.api.nvim_create_autocmd('LspAttach', {
+  callback = function(args)
+    local opts = function(desc) return { buffer = args.buf, desc = desc } end
+    vim.keymap.set('n', 'K', vim.lsp.buf.hover, opts('Hover'))
+    vim.keymap.set('n', 'gd', vim.lsp.buf.definition, opts('Go to definition'))
+    vim.keymap.set('n', '<leader>f', function() vim.lsp.buf.format({ async = false }) end, opts('Format'))
+  end,
+})
+"""
+# %% [check]
+import nexus_lab
+APP = "local function greet(name)\n  return name\nend\n\ngreet('you')\n"
+t = nexus_lab.Nvim("", config={"init.lua": init_lua()}, files={"server.py": nexus_lab.TODO_LSP_SERVER, "app.lua": APP})
+t.cmd("edit app.lua")
+t.lua("vim.wait(5000, function() return #vim.lsp.get_clients({ bufnr = 0 }) > 0 end)")
+t.lua("vim.wait(2000, function() return vim.fn.maparg('gd', 'n') ~= '' end)")
+for lhs in ("K", "gd", "<leader>f"):
+    info = t.lua(f"local i = vim.fn.maparg('{lhs}', 'n', false, true); return {{ buffer = i.buffer, desc = i.desc }}")
+    assert info and info.get("buffer") == 1, f"{lhs} should be a buffer-local mapping"
+    assert info.get("desc"), f"give {lhs} a desc"
+t.cmd("call cursor(5, 2)")
+t.keys("gd")
+t.lua("vim.wait(4000, function() return vim.api.nvim_win_get_cursor(0)[1] ~= 5 end)")
+assert t.cursor[0] == 1, f"gd should jump to the definition, cursor is at {t.cursor}"
+t.cmd("enew")
+assert t.eval("maparg('K', 'n')") == "", "the mappings must not exist in buffers without a server"
+=== completion-formatting-linting
+title: Completion, Formatting and Linting
+level: intermediate
+minutes: 50
+summary: The three things an IDE does as you type. Completion offers what could come next, formatting normalises the text, and linting reports problems. Build each from Neovim's own pieces: completefunc, external formatters through vim.system, and diagnostics from any tool's output.
+goal: Use the built-in completion menu and write a completefunc
+goal: Format a buffer with an external program safely
+goal: Turn linter output into diagnostics and quickfix entries
+kp: Completion is a function that, given the text before the cursor, returns candidates. `completefunc` and `omnifunc` use a two-call protocol (`findstart` then `base`), `vim.fn.complete()` shows a list directly, and plugins such as nvim-cmp and blink.cmp merge sources (LSP, buffer words, paths, snippets) into one popup. `vim.snippet.expand` expands LSP-style snippets.
+kp: Formatting is a pure function from text to text. Run an external formatter with `vim.system(cmd, { stdin = text }):wait()`, replace the buffer only when the exit code is 0 and the output differs, and restore the view. `gq` uses `formatprg` or `formatexpr`, and `vim.lsp.buf.format` asks a server.
+kp: Linting is a program's output turned into diagnostics. `vim.diagnostic.set(namespace, buffer, list)` takes `{ lnum, col, message, severity }` (zero-based), and `errorformat` with `:cgetexpr` turns text into quickfix entries.
+qa: Where should formatting happen, in the editor or in CI? || Both, with the same tool and configuration. Format on save keeps diffs clean while you work, and a CI check guarantees nobody bypasses it. Keep the formatter's config in the repository, not in anyone's editor.
+qa: Why replace the buffer only when the output differs? || Setting lines marks the buffer modified, moves marks and can disturb undo and the cursor. If the formatter changed nothing, or failed, leaving the buffer alone avoids noise and never replaces your text with an error message.
+ref: Neovim reference, Completion | https://neovim.io/doc/user/insert.html#ins-completion | neovim.io
+ref: Neovim reference, Diagnostics | https://neovim.io/doc/user/diagnostic.html | neovim.io
+flow: user:you > tool:completion > tool:formatter > doc:diagnostics
+> Completion | setup | A function from context to candidates
+Every completion source answers the same question: what could go here?
+> Formatting | technique | Text in, text out
+Run a formatter as a process and replace the buffer only when it succeeded.
+> Linting | insight | Output lines become diagnostics
+Any tool that prints file, line and message can feed the editor.
+--- md
+## Completion
+
+The built-in popup is driven by functions. `completefunc` is called twice: with `findstart = 1` to ask where the word starts, and with `findstart = 0` and the typed prefix to get the candidates. Plugins add automatic popups, fuzzy matching and several sources.
+
+## Formatting
+
+A formatter reads text and prints formatted text. Run it with `vim.system`, check the exit code, compare with the buffer, and only then replace the lines. `conform.nvim` is a plugin that does this for many formatters.
+
+## Linting
+
+A linter prints problems, usually as `file:line:col: message`. Parse each line into a diagnostic and give the list to `vim.diagnostic.set`. `nvim-lint` is a plugin that does this for many linters.
+--- lab
+# %% [lab] 35 | Complete, format, lint
+# %%
+import nexus_lab
+
+e = nexus_lab.nvim("alpha beta\n")
+# A completefunc is called twice: first to find where the word starts, then with the prefix to get candidates.
+e.lua("""
+function _G.words(findstart, base)
+  if findstart == 1 then
+    local before = vim.api.nvim_get_current_line():sub(1, vim.fn.col('.') - 1)
+    return #before - #before:match('%w*$')
+  end
+  local out = {}
+  for _, w in ipairs({ 'foo', 'foobar', 'baz' }) do
+    if vim.startswith(w, base) then out[#out + 1] = w end
+  end
+  return out
+end
+vim.bo.completefunc = 'v:lua.words'
+""")
+e.set_text("\n"); e.keys("ifoob<C-x><C-u><Esc>"); print("completed:", e.lines)
+# %%
+# A snippet: placeholders and tab stops, in the LSP snippet syntax.
+e.set_text("")
+e.lua("vim.snippet.expand('for ${1:item} in ${2:items}:')")
+e.press("<Esc>"); print(e.lines)
+# %%
+# Formatting is text in, text out. The formatter here is sed.
+e.set_text("a   \nb\t\nc\n")
+res = e.lua("""
+local text = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), '\\n') .. '\\n'
+local r = vim.system({ 'sed', 's/[[:space:]]*$//' }, { stdin = text, text = true }):wait()
+return { r.code, r.stdout }
+""")
+print(res)
+# %%
+# Linting: parse "file:line:col: message" into diagnostics.
+e.set_text("one\ntwo\nthree\n")
+OUTPUT = "x.txt:2:1: style problem\nx.txt:3:3: worse\n"
+e.lua("""
+local ns = vim.api.nvim_create_namespace('demo-lint')
+local list = {}
+for line, col, msg in (...):gmatch('[^:\\n]+:(%d+):(%d+): ([^\\n]*)') do
+  list[#list + 1] = { lnum = tonumber(line) - 1, col = tonumber(col) - 1, message = msg, severity = vim.diagnostic.severity.WARN }
+end
+vim.diagnostic.set(ns, 0, list)
+""", OUTPUT)
+print(e.lua("return vim.tbl_map(function(d) return { d.lnum, d.col, d.message } end, vim.diagnostic.get(0))"))
+# %%
+# The same text as quickfix entries: errorformat describes the line shape, and setqflist parses the lines with it.
+e.lua("vim.fn.setqflist({}, ' ', { lines = vim.split(..., '\\n', { trimempty = true }), efm = '%f:%l:%c: %m' })", OUTPUT)
+print(e.lua("return vim.tbl_map(function(q) return { q.lnum, q.col, q.text } end, vim.fn.getqflist())"))
+# %% [task] Format with a program
+# Write `init_lua()` that defines a global function `format_buffer(cmd)`. It pipes the current buffer through the command (a list such as `{ 'sed', 's/[[:space:]]*$//' }`) with `vim.system`.
+# If the command exits with 0 and its output differs from the buffer, it replaces the lines, keeps the cursor where it was and returns `true`. Otherwise it leaves the buffer alone and returns `false`.
+# %% [starter]
+def init_lua():
+    return ""
+# %% [hint]
+# `vim.system(cmd, { stdin = text, text = true }):wait()` gives `.code` and `.stdout`. Split the output with `vim.split(out, '\n', { plain = true })` and drop a final empty item. Save the view with `vim.fn.winsaveview()` before `nvim_buf_set_lines` and restore it after.
+# %% [solution]
+def init_lua():
+    return """
+function _G.format_buffer(cmd)
+  local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+  local res = vim.system(cmd, { stdin = table.concat(lines, '\\n') .. '\\n', text = true }):wait()
+  if res.code ~= 0 then return false end
+  local out = vim.split(res.stdout, '\\n', { plain = true })
+  if out[#out] == '' then table.remove(out) end
+  if vim.deep_equal(out, lines) then return false end
+  local view = vim.fn.winsaveview()
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, out)
+  vim.fn.winrestview(view)
+  return true
+end
+"""
+# %% [check]
+import nexus_lab
+t = nexus_lab.Nvim("a  \nb\t\nc\n", config={"init.lua": init_lua()})
+t.cmd("call cursor(2, 1)")
+assert t.lua("return format_buffer(...)", ["sed", "s/[[:space:]]*$//"]) is True
+assert t.lines == ["a", "b", "c"], f"Got {t.lines}"
+assert t.cursor[0] == 2, "the cursor should stay on line 2"
+assert t.lua("return format_buffer(...)", ["sed", "s/[[:space:]]*$//"]) is False, "nothing changed the second time"
+t.set_text("keep me  \n")
+assert t.lua("return format_buffer(...)", ["sh", "-c", "echo oops; exit 3"]) is False
+assert t.lines == ["keep me  "], "a failing formatter must not touch the buffer"
+# %% [task] Linter output to diagnostics
+# Write `init_lua()` that defines a global function `lint(cmd)`. It runs the command (a list), parses every output line of the form `file:line:col: message` and sets them as **warnings** for the current buffer in a namespace
+# named `mylint`, replacing the previous ones. Lines that do not match are ignored. It returns the number of diagnostics set.
+# %% [starter]
+def init_lua():
+    return ""
+# %% [hint]
+# `vim.api.nvim_create_namespace('mylint')` returns the same id each time. Match each line with `line:match('^[^:]+:(%d+):(%d+): (.*)$')`. Diagnostics are zero-based: `lnum = line - 1`, `col = col - 1`. Setting an empty list clears the old ones.
+# %% [solution]
+def init_lua():
+    return """
+function _G.lint(cmd)
+  local ns = vim.api.nvim_create_namespace('mylint')
+  local res = vim.system(cmd, { text = true }):wait()
+  local list = {}
+  for _, line in ipairs(vim.split(res.stdout or '', '\\n', { plain = true })) do
+    local l, c, msg = line:match('^[^:]+:(%d+):(%d+): (.*)$')
+    if l then
+      list[#list + 1] = { lnum = tonumber(l) - 1, col = tonumber(c) - 1, message = msg, severity = vim.diagnostic.severity.WARN }
+    end
+  end
+  vim.diagnostic.set(ns, 0, list)
+  return #list
+end
+"""
+# %% [check]
+import nexus_lab
+t = nexus_lab.Nvim("one\ntwo\nthree\n", config={"init.lua": init_lua()})
+n = t.lua("return lint(...)", ["printf", "x.txt:1:3: bad\\nx.txt:3:1: worse\\nnoise\\n"])
+assert n == 2, f"Got {n}"
+got = t.lua("local d = vim.diagnostic.get(0); table.sort(d, function(a, b) return a.lnum < b.lnum end); return vim.tbl_map(function(x) return { x.lnum, x.col, x.message, x.severity } end, d)")
+assert got == [[0, 2, "bad", 2], [2, 0, "worse", 2]], f"Got {got}"
+assert t.lua("return lint(...)", ["printf", ""]) == 0
+assert t.lua("return #vim.diagnostic.get(0)") == 0, "running the linter again must replace the old results"
+=== navigation-and-git
+title: Navigation and Git
+level: advanced
+minutes: 50
+summary: Move around a large project and see what changed. Find files and text with built-in tools and understand how fuzzy pickers work, use diff mode to compare and merge, and read Git's diff output to build the hunk signs that plugins such as gitsigns show. The labs run real Git.
+goal: Find files and text with :find, globs, grep and fuzzy matching
+goal: Compare and merge files with diff mode
+goal: Parse git diff output into hunks and signs
+kp: Built-in navigation: `:find` with `path+=**`, `gf` on a file name, `:vimgrep` and `:grep` into quickfix, `:buffers` and `:b`, the jumplist (`Ctrl-o`, `Ctrl-i`) and marks. Fuzzy pickers (telescope, fzf-lua, snacks.picker) add a live list over the same data, scored like `vim.fn.matchfuzzy`.
+kp: Diff mode compares buffers: `:diffthis` in each window, `]c` and `[c` to jump between changes, `do` to obtain a change from the other buffer and `dp` to put one there. `vim.diff(a, b)` computes the same differences from Lua.
+kp: `git diff -U0` prints only the changed lines with headers like `@@ -2 +2 @@`. Parsing the `+start,count` part gives the changed line numbers, and extmarks with `sign_text` draw them in the sign column, which is what gitsigns does.
+qa: Do I need a fuzzy finder plugin? || Not to be productive: `:find`, `:b`, `:vimgrep` and the quickfix list cover a lot. A picker is faster for large projects because it narrows a live list as you type, preview included, and it can search buffers, symbols, git files and more through one interface.
+qa: Why use `git diff -U0` for signs? || Context lines are noise for a sign column. With zero lines of context each hunk header gives exactly the line range that changed, and a pure deletion has a count of 0 and marks no line.
+ref: Neovim reference, Diff mode | https://neovim.io/doc/user/diff.html | neovim.io
+ref: Git documentation, git-diff | https://git-scm.com/docs/git-diff | git-scm.com
+flow: user:you > tool:picker > doc:file > tool:git
+> Finding things | setup | Files, text, buffers and the jumplist
+Several tools answer where something is, each suited to a size of project.
+> Diff mode | technique | Compare, jump and merge
+Diff mode shows differences between buffers and lets you move changes either way.
+> Git in the editor | insight | Hunks, signs and what plugins do
+Reading git diff output gives you what gitsigns shows.
+--- md
+## Finding things
+
+Inside a project you look for three kinds of thing: a file, a text, and a place you have already been. `:find name` opens a file by name (with `path+=**` it searches every folder below). `:vimgrep` and `:grep` fill the quickfix list. `:ls` and `:b` switch buffers, and `Ctrl-o` jumps back through where you were.
+
+## Fuzzy pickers
+
+A picker plugin shows a list that narrows as you type, scoring candidates by how well the typed letters match in order. The same scoring is available as `vim.fn.matchfuzzy`.
+
+## Diff mode and Git
+
+`:diffthis` marks a window as part of a comparison and highlights differences. Git integrations read `git diff` output to show added, changed and removed lines and to stage individual hunks.
+--- lab
+# %% [lab] 40 | Find, compare and see what changed
+# %%
+import nexus_lab, subprocess
+
+e = nexus_lab.Nvim("one\ntwo\nthree\n", files={"notes.txt": "a\n", "src/deep/target.txt": "found\n", "src/other.lua": "return 1\n"})
+# :find searches the 'path' option; ** means every folder below.
+e.lua("vim.opt.path:append('**'); vim.cmd.find('target.txt')")
+print("opened:", e.lua("return vim.fn.expand('%:p:t')"), "from", e.lua("return vim.fn.expand('%:h')"))
+print("globpath:", e.lua("return vim.fn.globpath('.', '**/*.txt', false, true)"))
+# %%
+# Fuzzy matching: letters in order, best match first.
+print(e.lua("return vim.fn.matchfuzzy({ 'src/main.lua', 'README.md', 'src/mail.py', 'docs/make.md' }, 'mai')"))
+# %%
+# Diff mode: two windows, one comparison.
+e = nexus_lab.Nvim("a\nb\nc\n", files={"other.txt": "a\nB\nc\nd\n"})
+e.cmd("diffthis"); e.cmd("vsplit other.txt"); e.cmd("diffthis"); e.cmd("wincmd l")   # back to the first file (the right window)
+print("this buffer :", e.lines, "| the other file:", e.lua("return vim.api.nvim_buf_get_lines(vim.fn.bufnr('other.txt'), 0, -1, false)"))
+e.keys("gg]c"); print("]c moved to line", e.cursor[0])
+e.keys("do"); print("after do (obtain the change):", e.lines)
+print("vim.diff:", e.lua("return vim.diff('a\\nb\\nc\\n', 'a\\nx\\nc\\n', { result_type = 'indices' })"))
+# %%
+# Real Git. A repository with one commit and then a change.
+def git(*args):
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=g.dir, check=True, capture_output=True)
+g = nexus_lab.Nvim("", files={"f.txt": "one\ntwo\nthree\nfour\n"})
+git("init", "-q"); git("add", "f.txt"); git("commit", "-qm", "first")
+g.write("f.txt", "one\nTWO\nthree\nfour\nfive\n")
+print(g.lua("return vim.system({ 'git', 'diff', '-U0', '--no-color', 'f.txt' }, { text = true }):wait().stdout"))
+# %% [task] Fuzzy match
+# Write `lua_code()` returning Lua source that starts with `local items, query = ...` and **returns** the items that contain the characters of `query` in order (case-insensitive, not necessarily next to each other),
+# shortest item first, ties in alphabetical order.
+# %% [starter]
+def lua_code():
+    return ""
+# %% [hint]
+# Lower-case both. Walk the item once, advancing a position in the query each time the current character equals the next wanted one; it matches if you reach the end of the query. Then `table.sort` with a comparison on `#a`, then on `a`.
+# %% [solution]
+def lua_code():
+    return """
+local items, query = ...
+local q = query:lower()
+local function matches(item)
+  local i = 1
+  local s = item:lower()
+  for j = 1, #s do
+    if i <= #q and s:sub(j, j) == q:sub(i, i) then i = i + 1 end
+  end
+  return i > #q
+end
+local out = {}
+for _, item in ipairs(items) do
+  if matches(item) then out[#out + 1] = item end
+end
+table.sort(out, function(a, b)
+  if #a ~= #b then return #a < #b end
+  return a < b
+end)
+return out
+"""
+# %% [check]
+import nexus_lab
+t = nexus_lab.nvim("")
+items = ["src/main.lua", "README.md", "src/mail.py", "docs/make.md", "MAIN.txt"]
+got = t.lua(lua_code(), items, "mai")
+assert got == ["MAIN.txt", "src/mail.py", "src/main.lua"], f"Got {got}"
+assert t.lua(lua_code(), items, "rdm") == ["README.md"], "letters must appear in order"
+assert t.lua(lua_code(), items, "zzz") in ([], {})
+# %% [task] Changed lines from git
+# Write `lua_code()` returning Lua source that starts with `local file = ...`, runs `git diff -U0 --no-color` on that file with `vim.system`, and **returns** the line numbers (in the new file) of added or changed lines, in order.
+# A hunk header `@@ -a,b +c,d @@` covers lines `c` to `c + d - 1`; a missing `,d` means 1; `d = 0` is a pure deletion and covers none.
+# %% [starter]
+def lua_code():
+    return ""
+# %% [hint]
+# Match each line against `^@@ %-%d+,?%d* %+(%d+),?(%d*) @@`. The count is `tonumber(d)` or 1 when `d` is empty, and 0 means no lines. Loop from `c` to `c + count - 1` and collect the numbers.
+# %% [solution]
+def lua_code():
+    return """
+local file = ...
+local res = vim.system({ 'git', 'diff', '-U0', '--no-color', file }, { text = true }):wait()
+local lines = {}
+for _, row in ipairs(vim.split(res.stdout, '\\n', { plain = true })) do
+  local c, d = row:match('^@@ %-%d+,?%d* %+(%d+),?(%d*) @@')
+  if c then
+    local count = (d == '') and 1 or tonumber(d)
+    for n = tonumber(c), tonumber(c) + count - 1 do lines[#lines + 1] = n end
+  end
+end
+return lines
+"""
+# %% [check]
+import nexus_lab, subprocess
+def git(t, *args):
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=t.dir, check=True, capture_output=True)
+t = nexus_lab.Nvim("", files={"f.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"})
+git(t, "init", "-q"); git(t, "add", "f.txt"); git(t, "commit", "-qm", "first")
+t.write("f.txt", "one\nTWO\nthree\nfive\nsix\nseven\neight\n")
+got = t.lua(lua_code(), "f.txt")
+assert got == [2, 6, 7], f"Got {got}"
+t.write("f.txt", "one\ntwo\nthree\nfour\nfive\nsix\n")
+assert t.lua(lua_code(), "f.txt") in ([], {}), "no changes, no lines"

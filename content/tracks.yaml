@@ -599,3 +599,10 @@
       level: intermediate
       summary: Neovim's own language and a configuration you write yourself. The vim table, options, keymaps and autocommands, plugins with lazy.nvim and lazy loading, a modular layout, and measuring startup.
       lessons: [lua-for-neovim, options-keymaps-and-autocmds, lazy-nvim-plugins, config-structure-and-startup]
+    - slug: modern-ide
+      num: "05"
+      title: The Modern IDE
+      color: teal
+      level: advanced
+      summary: What turns Neovim into an IDE. Tree-sitter for syntax, the Language Server Protocol for code intelligence, completion, formatting and linting built from first principles, and navigation, diff mode and Git.
+      lessons: [treesitter-and-queries, lsp-language-servers, completion-formatting-linting, navigation-and-git]

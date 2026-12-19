@@ -1,0 +1,135 @@
+@neovim/modern-ide/treesitter-and-queries
+title: Tree-sitter: Code as a Tree
+level: intermediate
+minutes: 45
+summary: Tree-sitter parses source code into a syntax tree that Neovim keeps up to date as you type. Learn how to read the tree, ask it questions with queries, and see what highlighting, folding and structural editing build on it.
+goal: Read a syntax tree and find the node under the cursor
+goal: Write a query with captures to extract parts of the code
+goal: Explain what uses the tree and what it cannot know
+kp: Tree-sitter turns text into a tree of nodes (`function_declaration`, `identifier`, `block` ...) incrementally, so it can re-parse only what you changed. Neovim 0.10 ships parsers for C, Lua, Vimscript, vimdoc, query files and Markdown; other languages need a parser installed, usually through the nvim-treesitter plugin.
+kp: `vim.treesitter.get_parser(buf, lang):parse()` gives the tree, `vim.treesitter.get_node()` the named node at the cursor, and `node:parent()`, `node:type()` and `vim.treesitter.get_node_text(node, buf)` walk and read it. `:InspectTree` shows the tree and `:Inspect` the highlight groups at the cursor.
+kp: A query is an S-expression pattern with captures, for example `(function_declaration name: (_) @name)`. Highlighting, folding (`vim.treesitter.foldexpr()`) and text objects are queries over the same tree. The tree knows syntax, not meaning: it cannot tell what a name refers to, which is the job of a language server.
+qa: Tree-sitter or LSP? || They answer different questions. Tree-sitter knows the structure of the file in front of it, fast and offline, so it drives highlighting, folds and text objects. A language server knows the meaning across the project, such as types, references and errors. Most setups use both.
+qa: Why does Tree-sitter highlighting beat regex syntax files? || A regex file matches text line by line and guesses. A parser knows that something is a function name or a string because of where it sits in the grammar, handles nesting and multi-line constructs correctly, and stays correct while the code is incomplete, because it recovers from errors.
+ref: Neovim reference, Tree-sitter | https://neovim.io/doc/user/treesitter.html | neovim.io
+ref: Tree-sitter documentation | https://tree-sitter.github.io/tree-sitter/ | tree-sitter.github.io
+e n0 user 0.0 1.0 you
+e n1 doc 4.0 2.6 source text
+e n2 tool 8.0 1.0 parser
+e n3 doc 12.0 2.6 syntax tree
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Trees | setup | Why a tree and not regexes
++ n0
+A parser turns text into nested nodes, and Neovim keeps the tree current as you edit.
+> Queries | technique | Nodes, captures and the API
++ n1 n2
+f: l1
+Walk the tree with the Lua API or ask for patterns with a query.
+> What it powers | insight | Highlighting, folds, text objects and their limits
++ n3
+f: l2
+The same tree drives highlighting and folding, and it knows syntax only.
+
+@neovim/modern-ide/lsp-language-servers
+title: LSP: Language Servers
+level: intermediate
+minutes: 55
+summary: The Language Server Protocol gives Neovim the same code intelligence as an IDE. Learn what a server is, how Neovim starts one and attaches it to buffers, how diagnostics and requests flow, and how to wire up keymaps and format on save. The labs run a real, tiny language server.
+goal: Explain the client and server roles in the Language Server Protocol
+goal: Start a server with vim.lsp.start and react to LspAttach
+goal: Use diagnostics, hover, definition and formatting from Lua
+kp: A language server is a separate program that understands one language and speaks JSON-RPC over stdio. Neovim has a built-in client: `vim.lsp.start({ name, cmd, root_dir })` starts the server (or reuses it for the same root) and attaches the buffer. `:checkhealth vim.lsp` shows what is attached, and `:LspInfo` does too when nvim-lspconfig is installed.
+kp: The server pushes diagnostics, which land in `vim.diagnostic`, and answers requests: `vim.lsp.buf.hover()`, `definition()`, `references()`, `rename()`, `code_action()` and `format()`. Create buffer-local keymaps in an `LspAttach` autocommand so that they exist only where a server is attached.
+kp: Most people use the nvim-lspconfig plugin for ready-made server settings and mason.nvim to install servers, but both only produce the same `vim.lsp.start` call. Newer Neovim versions add built-in defaults and `vim.lsp.config`; check `:help lsp` for your version.
+qa: Why does a language server need a root directory? || The server analyses a project, not a file. The root (usually the folder with `.git`, `pyproject.toml`, `package.json` or similar, found with `vim.fs.root`) tells it where the project begins, so imports, settings and indexes resolve correctly. Neovim starts one server per root and shares it between buffers.
+qa: What is the difference between omnifunc completion and completion plugins? || When a server that offers completion attaches, Neovim sets `omnifunc` so that `Ctrl-x Ctrl-o` completes from it. Completion plugins call the same requests automatically as you type and add a menu, documentation and snippets.
+ref: Neovim reference, LSP | https://neovim.io/doc/user/lsp.html | neovim.io
+ref: Language Server Protocol | https://microsoft.github.io/language-server-protocol/ | microsoft.github.io
+e n0 user 0.0 1.0 you
+e n1 client 4.0 2.6 Neovim LSP client
+e n2 server 8.0 1.0 language server
+e n3 doc 12.0 2.6 project
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> The protocol | setup | One editor, many languages
++ n0
+A server per language speaks a standard protocol, and the editor needs only one client.
+> Attaching | technique | vim.lsp.start and LspAttach
++ n1 n2
+f: l1
+Start the server for the project, attach buffers, and add keymaps on attach.
+> In use | insight | Diagnostics, requests and limits
++ n3
+f: l2
+Servers push problems and answer questions, and each can fail or be slow.
+
+@neovim/modern-ide/completion-formatting-linting
+title: Completion, Formatting and Linting
+level: intermediate
+minutes: 50
+summary: The three things an IDE does as you type. Completion offers what could come next, formatting normalises the text, and linting reports problems. Build each from Neovim's own pieces: completefunc, external formatters through vim.system, and diagnostics from any tool's output.
+goal: Use the built-in completion menu and write a completefunc
+goal: Format a buffer with an external program safely
+goal: Turn linter output into diagnostics and quickfix entries
+kp: Completion is a function that, given the text before the cursor, returns candidates. `completefunc` and `omnifunc` use a two-call protocol (`findstart` then `base`), `vim.fn.complete()` shows a list directly, and plugins such as nvim-cmp and blink.cmp merge sources (LSP, buffer words, paths, snippets) into one popup. `vim.snippet.expand` expands LSP-style snippets.
+kp: Formatting is a pure function from text to text. Run an external formatter with `vim.system(cmd, { stdin = text }):wait()`, replace the buffer only when the exit code is 0 and the output differs, and restore the view. `gq` uses `formatprg` or `formatexpr`, and `vim.lsp.buf.format` asks a server.
+kp: Linting is a program's output turned into diagnostics. `vim.diagnostic.set(namespace, buffer, list)` takes `{ lnum, col, message, severity }` (zero-based), and `errorformat` with `:cgetexpr` turns text into quickfix entries.
+qa: Where should formatting happen, in the editor or in CI? || Both, with the same tool and configuration. Format on save keeps diffs clean while you work, and a CI check guarantees nobody bypasses it. Keep the formatter's config in the repository, not in anyone's editor.
+qa: Why replace the buffer only when the output differs? || Setting lines marks the buffer modified, moves marks and can disturb undo and the cursor. If the formatter changed nothing, or failed, leaving the buffer alone avoids noise and never replaces your text with an error message.
+ref: Neovim reference, Completion | https://neovim.io/doc/user/insert.html#ins-completion | neovim.io
+ref: Neovim reference, Diagnostics | https://neovim.io/doc/user/diagnostic.html | neovim.io
+e n0 user 0.0 1.0 you
+e n1 tool 4.0 2.6 completion
+e n2 tool 8.0 1.0 formatter
+e n3 doc 12.0 2.6 diagnostics
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Completion | setup | A function from context to candidates
++ n0
+Every completion source answers the same question: what could go here?
+> Formatting | technique | Text in, text out
++ n1 n2
+f: l1
+Run a formatter as a process and replace the buffer only when it succeeded.
+> Linting | insight | Output lines become diagnostics
++ n3
+f: l2
+Any tool that prints file, line and message can feed the editor.
+
+@neovim/modern-ide/navigation-and-git
+title: Navigation and Git
+level: advanced
+minutes: 50
+summary: Move around a large project and see what changed. Find files and text with built-in tools and understand how fuzzy pickers work, use diff mode to compare and merge, and read Git's diff output to build the hunk signs that plugins such as gitsigns show. The labs run real Git.
+goal: Find files and text with :find, globs, grep and fuzzy matching
+goal: Compare and merge files with diff mode
+goal: Parse git diff output into hunks and signs
+kp: Built-in navigation: `:find` with `path+=**`, `gf` on a file name, `:vimgrep` and `:grep` into quickfix, `:buffers` and `:b`, the jumplist (`Ctrl-o`, `Ctrl-i`) and marks. Fuzzy pickers (telescope, fzf-lua, snacks.picker) add a live list over the same data, scored like `vim.fn.matchfuzzy`.
+kp: Diff mode compares buffers: `:diffthis` in each window, `]c` and `[c` to jump between changes, `do` to obtain a change from the other buffer and `dp` to put one there. `vim.diff(a, b)` computes the same differences from Lua.
+kp: `git diff -U0` prints only the changed lines with headers like `@@ -2 +2 @@`. Parsing the `+start,count` part gives the changed line numbers, and extmarks with `sign_text` draw them in the sign column, which is what gitsigns does.
+qa: Do I need a fuzzy finder plugin? || Not to be productive: `:find`, `:b`, `:vimgrep` and the quickfix list cover a lot. A picker is faster for large projects because it narrows a live list as you type, preview included, and it can search buffers, symbols, git files and more through one interface.
+qa: Why use `git diff -U0` for signs? || Context lines are noise for a sign column. With zero lines of context each hunk header gives exactly the line range that changed, and a pure deletion has a count of 0 and marks no line.
+ref: Neovim reference, Diff mode | https://neovim.io/doc/user/diff.html | neovim.io
+ref: Git documentation, git-diff | https://git-scm.com/docs/git-diff | git-scm.com
+e n0 user 0.0 1.0 you
+e n1 tool 4.0 2.6 picker
+e n2 doc 8.0 1.0 file
+e n3 tool 12.0 2.6 git
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Finding things | setup | Files, text, buffers and the jumplist
++ n0
+Several tools answer where something is, each suited to a size of project.
+> Diff mode | technique | Compare, jump and merge
++ n1 n2
+f: l1
+Diff mode shows differences between buffers and lets you move changes either way.
+> Git in the editor | insight | Hunks, signs and what plugins do
++ n3
+f: l2
+Reading git diff output gives you what gitsigns shows.

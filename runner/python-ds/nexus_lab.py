@@ -520,6 +520,108 @@ def nvim(text: str = "", **kwargs) -> Nvim:
     return Nvim(text, **kwargs)
 
 
+# A tiny language server for the LSP labs, so that nothing needs a download. Write it into the working
+# directory (`files={"server.py": nexus_lab.TODO_LSP_SERVER}`) and start it with `python3 server.py`.
+# It talks JSON-RPC over stdio like any real server and offers: diagnostics (a warning on every TODO),
+# hover (the word and its length), go to definition (`function x`, `def x`, `local x =` or `x =`), and
+# whole-file formatting (trailing whitespace removed).
+TODO_LSP_SERVER = r"""
+import json
+import re
+import sys
+
+
+def read():
+    headers = {}
+    while True:
+        line = sys.stdin.buffer.readline()
+        if not line:
+            return None
+        line = line.strip()
+        if not line:
+            break
+        key, value = line.decode().split(":", 1)
+        headers[key.lower()] = value.strip()
+    return json.loads(sys.stdin.buffer.read(int(headers["content-length"])))
+
+
+def send(obj):
+    data = json.dumps(obj).encode()
+    sys.stdout.buffer.write(b"Content-Length: %d\r\n\r\n" % len(data) + data)
+    sys.stdout.buffer.flush()
+
+
+docs = {}
+
+
+def publish(uri):
+    found = []
+    for i, line in enumerate(docs[uri].split("\n")):
+        j = line.find("TODO")
+        if j >= 0:
+            found.append({"range": {"start": {"line": i, "character": j}, "end": {"line": i, "character": j + 4}},
+                          "severity": 2, "message": "TODO found", "source": "todo-ls"})
+    send({"jsonrpc": "2.0", "method": "textDocument/publishDiagnostics", "params": {"uri": uri, "diagnostics": found}})
+
+
+def word_at(uri, pos):
+    line = docs[uri].split("\n")[pos["line"]]
+    for m in re.finditer(r"\w+", line):
+        if m.start() <= pos["character"] <= m.end():
+            return m.group()
+    return None
+
+
+while True:
+    msg = read()
+    if msg is None:
+        break
+    method, params = msg.get("method"), msg.get("params", {})
+    if method == "initialize":
+        send({"jsonrpc": "2.0", "id": msg["id"], "result": {"capabilities": {
+            "textDocumentSync": 1, "hoverProvider": True, "definitionProvider": True,
+            "documentFormattingProvider": True}}})
+    elif method == "textDocument/didOpen":
+        d = params["textDocument"]
+        docs[d["uri"]] = d["text"]
+        publish(d["uri"])
+    elif method == "textDocument/didChange":
+        uri = params["textDocument"]["uri"]
+        docs[uri] = params["contentChanges"][-1]["text"]
+        publish(uri)
+    elif method == "textDocument/hover":
+        uri = params["textDocument"]["uri"]
+        w = word_at(uri, params["position"])
+        result = {"contents": {"kind": "plaintext", "value": "%s (%d chars)" % (w, len(w))}} if w else None
+        send({"jsonrpc": "2.0", "id": msg["id"], "result": result})
+    elif method == "textDocument/definition":
+        uri = params["textDocument"]["uri"]
+        w = word_at(uri, params["position"])
+        result = None
+        if w:
+            pat = re.compile(r"(function|def)\s+%s\b|^\s*(local\s+)?%s\s*=" % (re.escape(w), re.escape(w)))
+            for i, line in enumerate(docs[uri].split("\n")):
+                m = pat.search(line)
+                if m:
+                    c = line.find(w, m.start())
+                    result = {"uri": uri, "range": {"start": {"line": i, "character": c}, "end": {"line": i, "character": c + len(w)}}}
+                    break
+        send({"jsonrpc": "2.0", "id": msg["id"], "result": result})
+    elif method == "textDocument/formatting":
+        text = docs[params["textDocument"]["uri"]]
+        new = "\n".join(l.rstrip() for l in text.split("\n"))
+        n = len(text.split("\n"))
+        send({"jsonrpc": "2.0", "id": msg["id"], "result": [
+            {"range": {"start": {"line": 0, "character": 0}, "end": {"line": n, "character": 0}}, "newText": new}]})
+    elif method == "shutdown":
+        send({"jsonrpc": "2.0", "id": msg["id"], "result": None})
+    elif method == "exit":
+        break
+    elif "id" in msg:
+        send({"jsonrpc": "2.0", "id": msg["id"], "result": None})
+"""
+
+
 # ---------------------------------------------------------------- tracing ---
 
 class Tracing:

@@ -1,0 +1,167 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: you
+    n1:
+      kind: doc
+      x: 4.0
+      y: 2.6
+      label: source text
+    n2:
+      kind: tool
+      x: 8.0
+      y: 1.0
+      label: parser
+    n3:
+      kind: doc
+      x: 12.0
+      y: 2.6
+      label: syntax tree
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: 'Tree-sitter: Code as a Tree'
+level: intermediate
+minutes: 45
+summary: Tree-sitter parses source code into a syntax tree that Neovim keeps up to date as you type. Learn how to
+  read the tree, ask it questions with queries, and see what highlighting, folding and structural editing build
+  on it.
+key_points:
+- Tree-sitter turns text into a tree of nodes (`function_declaration`, `identifier`, `block` ...) incrementally,
+  so it can re-parse only what you changed. Neovim 0.10 ships parsers for C, Lua, Vimscript, vimdoc, query files
+  and Markdown; other languages need a parser installed, usually through the nvim-treesitter plugin.
+- '`vim.treesitter.get_parser(buf, lang):parse()` gives the tree, `vim.treesitter.get_node()` the named node at
+  the cursor, and `node:parent()`, `node:type()` and `vim.treesitter.get_node_text(node, buf)` walk and read it.
+  `:InspectTree` shows the tree and `:Inspect` the highlight groups at the cursor.'
+- 'A query is an S-expression pattern with captures, for example `(function_declaration name: (_) @name)`. Highlighting,
+  folding (`vim.treesitter.foldexpr()`) and text objects are queries over the same tree. The tree knows syntax,
+  not meaning: it cannot tell what a name refers to, which is the job of a language server.'
+interview:
+- q: Tree-sitter or LSP?
+  a: They answer different questions. Tree-sitter knows the structure of the file in front of it, fast and offline,
+    so it drives highlighting, folds and text objects. A language server knows the meaning across the project, such
+    as types, references and errors. Most setups use both.
+  level: advanced
+- q: Why does Tree-sitter highlighting beat regex syntax files?
+  a: A regex file matches text line by line and guesses. A parser knows that something is a function name or a string
+    because of where it sits in the grammar, handles nesting and multi-line constructs correctly, and stays correct
+    while the code is incomplete, because it recovers from errors.
+  level: advanced
+further_reading:
+- title: Neovim reference, Tree-sitter
+  url: https://neovim.io/doc/user/treesitter.html
+  source: neovim.io
+- title: Tree-sitter documentation
+  url: https://tree-sitter.github.io/tree-sitter/
+  source: tree-sitter.github.io
+goals:
+- text: Read a syntax tree and find the node under the cursor
+  step: 1
+- text: Write a query with captures to extract parts of the code
+  step: 2
+- text: Explain what uses the tree and what it cannot know
+  step: 2
+steps:
+- short: Trees
+  chapter: setup
+  title: Why a tree and not regexes
+  body:
+  - A parser turns text into nested nodes, and Neovim keeps the tree current as you edit.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+    links: {}
+    flows: []
+- short: Queries
+  chapter: technique
+  title: Nodes, captures and the API
+  body:
+  - Walk the tree with the Lua API or ask for patterns with a query.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: source text
+        state: new
+      n2:
+        kind: tool
+        x: 8.0
+        y: 1.0
+        label: parser
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: What it powers
+  chapter: insight
+  title: Highlighting, folds, text objects and their limits
+  body:
+  - The same tree drives highlighting and folding, and it knows syntax only.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: source text
+      n2:
+        kind: tool
+        x: 8.0
+        y: 1.0
+        label: parser
+      n3:
+        kind: doc
+        x: 12.0
+        y: 2.6
+        label: syntax tree
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

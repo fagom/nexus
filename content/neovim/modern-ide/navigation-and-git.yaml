@@ -1,0 +1,166 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: you
+    n1:
+      kind: tool
+      x: 4.0
+      y: 2.6
+      label: picker
+    n2:
+      kind: doc
+      x: 8.0
+      y: 1.0
+      label: file
+    n3:
+      kind: tool
+      x: 12.0
+      y: 2.6
+      label: git
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Navigation and Git
+level: advanced
+minutes: 50
+summary: Move around a large project and see what changed. Find files and text with built-in tools and understand
+  how fuzzy pickers work, use diff mode to compare and merge, and read Git's diff output to build the hunk signs
+  that plugins such as gitsigns show. The labs run real Git.
+key_points:
+- 'Built-in navigation: `:find` with `path+=**`, `gf` on a file name, `:vimgrep` and `:grep` into quickfix, `:buffers`
+  and `:b`, the jumplist (`Ctrl-o`, `Ctrl-i`) and marks. Fuzzy pickers (telescope, fzf-lua, snacks.picker) add a
+  live list over the same data, scored like `vim.fn.matchfuzzy`.'
+- 'Diff mode compares buffers: `:diffthis` in each window, `]c` and `[c` to jump between changes, `do` to obtain
+  a change from the other buffer and `dp` to put one there. `vim.diff(a, b)` computes the same differences from
+  Lua.'
+- '`git diff -U0` prints only the changed lines with headers like `@@ -2 +2 @@`. Parsing the `+start,count` part
+  gives the changed line numbers, and extmarks with `sign_text` draw them in the sign column, which is what gitsigns
+  does.'
+interview:
+- q: Do I need a fuzzy finder plugin?
+  a: 'Not to be productive: `:find`, `:b`, `:vimgrep` and the quickfix list cover a lot. A picker is faster for
+    large projects because it narrows a live list as you type, preview included, and it can search buffers, symbols,
+    git files and more through one interface.'
+  level: advanced
+- q: Why use `git diff -U0` for signs?
+  a: Context lines are noise for a sign column. With zero lines of context each hunk header gives exactly the line
+    range that changed, and a pure deletion has a count of 0 and marks no line.
+  level: advanced
+further_reading:
+- title: Neovim reference, Diff mode
+  url: https://neovim.io/doc/user/diff.html
+  source: neovim.io
+- title: Git documentation, git-diff
+  url: https://git-scm.com/docs/git-diff
+  source: git-scm.com
+goals:
+- text: Find files and text with :find, globs, grep and fuzzy matching
+  step: 1
+- text: Compare and merge files with diff mode
+  step: 2
+- text: Parse git diff output into hunks and signs
+  step: 2
+steps:
+- short: Finding things
+  chapter: setup
+  title: Files, text, buffers and the jumplist
+  body:
+  - Several tools answer where something is, each suited to a size of project.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+    links: {}
+    flows: []
+- short: Diff mode
+  chapter: technique
+  title: Compare, jump and merge
+  body:
+  - Diff mode shows differences between buffers and lets you move changes either way.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: picker
+        state: new
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: file
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Git in the editor
+  chapter: insight
+  title: Hunks, signs and what plugins do
+  body:
+  - Reading git diff output gives you what gitsigns shows.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: picker
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: file
+      n3:
+        kind: tool
+        x: 12.0
+        y: 2.6
+        label: git
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

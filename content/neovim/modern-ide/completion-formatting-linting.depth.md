@@ -1,0 +1,31 @@
+## How the pieces are wired
+
+The completion popup is a small state machine in the editor. An Insert-mode key (`Ctrl-x Ctrl-u`, `Ctrl-x Ctrl-o`, `Ctrl-n`) starts a source, the source returns items, and the popup menu owns the keyboard until you accept or cancel. Items are either plain strings or tables whose fields (`word`, `abbr`, `menu`, `kind`, `info`, `user_data`) say what to insert and what to show. Events let plugins hook in: `CompleteChanged` fires as the selection moves (to show documentation), and `CompleteDone` fires when an item is accepted (to expand a snippet or add an import). A completion plugin does not replace this machinery so much as drive it, collecting items from many sources and calling `vim.fn.complete()` with the merged list, while binding keys that move through the menu.
+
+A formatter integration is a pipeline: get text, send it to a process, get text back, apply the difference. The weakest step is "apply": replacing the whole buffer is simple but throws away positions (marks, folds, extmarks, the undo tree's granularity). Better integrations compute a diff between the old and new text (Neovim exposes one as `vim.diff`) and apply only the changed hunks. The format cycle also has an ordering problem: formatting on `BufWritePre` must complete before the write, so it has to be synchronous, whereas linting on `BufWritePost` can be asynchronous because nothing waits for it.
+
+Diagnostics are stored per buffer, per namespace, as a list. Each has a position, severity, message, source and optional code; display options (virtual text, signs, underline, float) are applied by handlers and can be set globally or per namespace through `vim.diagnostic.config`. Clearing a namespace's diagnostics, or setting an empty list, is how a tool says "no problems now". That is why every producer should have its own namespace.
+
+## Decisions and trade-offs
+
+**Built-in completion or a plugin.** The built-in keys are enough for words, files and lines and need nothing. For code, a plugin plus a language server gives automatic, ranked, documented suggestions, at the cost of more configuration and some latency per keystroke. Keep a few built-in keys in muscle memory: a plugin can break, and `Ctrl-x Ctrl-f` for paths in a config file still works over a slow SSH session.
+
+**Format in the editor, a pre-commit hook or CI.** The same formatter in all three is the point. The editor gives instant feedback, the hook catches what the editor missed, and CI is the authority. If you can only have one place to be strict, make it CI, and make the editor and hook convenient copies of it.
+
+**Language-server formatting or a separate formatter.** Some servers format well (`gopls`, `rust-analyzer` with `rustfmt`, `clangd` with `clang-format`); in other ecosystems the formatter is a separate tool with the community's agreed style (`black`, `ruff format`, `prettier`, `stylua`). Use whichever the project already uses, and avoid two competing formatters on one filetype.
+
+**Lint on every change, on save or on demand.** On-change linting is the most responsive and the most expensive, and suits fast checkers. On save is the common compromise. On demand (a key or a command) suits slow or noisy tools. Matching the frequency to the cost keeps the editor responsive.
+
+**Diagnostics or quickfix for tool output.** Diagnostics show problems inline and update as you work; they belong to the open buffers. Quickfix suits project-wide output (a build, a test run) where you want to walk a list across files. Many people use both: the server and fast linters in diagnostics, `:make` and test runners in quickfix.
+
+## How it fails
+
+The recurring problems are **a formatter that fails and its error text replacing the buffer** (always check the exit code), **format-on-save that is asynchronous** (the file is written unformatted), **cursor and fold loss** after a whole-buffer replacement, **a timeout that is too long** (the editor freezes on each save) or too short (a slow machine never formats), **two formatters fighting**, **a linter's positions in different units** (tabs counted as one column or eight, bytes against characters), **off-by-one lines** from mixing zero- and one-based numbering, **diagnostics that never clear** because a namespace was never reset, **blocking** `:wait()` calls in an event that fires often, and **callbacks that touch the buffer from outside the main loop** (use `vim.schedule`). For completion, **a `completefunc` that is not global** (so `v:lua.name` fails), **a start column past the cursor**, **items that are not lists** (returning a string), and **a popup that steals Enter** because `noselect` is missing are the classics.
+
+## In production
+
+The practical approach for a team is boring and effective. Choose a formatter and a linter per language, put their configuration in the repository (`pyproject.toml`, `.prettierrc`, `stylua.toml`, `.clang-format`), run them in pre-commit and CI, and give people an editor setup that runs the same commands on save. Document the tools a contributor needs, and make the commands fail loudly in CI rather than silently in an editor. For generated files and vendored code, exclude them from both. When a rule is noisy, turn it off in the project's configuration, not in individual editors, so that everyone agrees. If you maintain an editor configuration for others, prefer plugins that expose the underlying command, so that when something looks wrong a person can run it in a terminal and see the same message.
+
+## Interview angles
+
+Candidates are sometimes asked to describe how format-on-save should be built safely. The answer has the shape of this lesson: run the formatter on a copy, check the exit status, compare, apply with minimal disruption, restore the view, use a timeout, and run it synchronously before the write. Another common prompt is "how do you get linter output into the editor?", where you can describe `vim.diagnostic.set` with a namespace and positions converted to zero-based, or `errorformat` and quickfix, and say when you would use each. A reliable way to stand out is to mention that the same tools run in CI so that the editor and the pipeline agree, and that the configuration lives in the repository.

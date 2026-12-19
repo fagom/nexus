@@ -1,0 +1,20 @@
+anim("Completion, formatting, linting", (a) => {
+  const typed = a.box(120, 120, { label: "foob", sub: "typed", color: "blue", w: 180, h: 76 });
+  const fn = a.box(470, 120, { label: "completefunc", sub: "findstart, then base", color: "violet", w: 250, h: 76 });
+  const menu = a.cells(880, 90, ["foo", "foobar", "baz"], { color: "slate", w: 200, h: 44, gap: 8, size: 20, vertical: true });
+  const note = a.text(640, 290, "", { size: 24, mono: true });
+  const fmt = a.cells(250, 380, ["a   ", "b\t", "c"], { color: "orange", w: 160, h: 48, gap: 12, size: 22 });
+  const lint = a.cells(250, 490, ["x.txt:2:1: style", "x.txt:3:3: worse"], { color: "teal", w: 280, h: 48, gap: 14, size: 19 });
+  a.say("Completion is a function from context to candidates. Neovim calls it twice: where does the word start, then what matches?");
+  a.show(typed); a.show(fn); a.show(note); a.show([a.link(typed, fn)]);
+  a.set(note, "findstart = 1  ->  column 0", { color: "res" }); a.send(typed, fn, { color: "data", label: "context" });
+  a.show(menu); a.show(a.link(fn, menu[0])); a.set(note, "findstart = 0, base = 'foob'  ->  { 'foobar' }", { color: "ping" });
+  a.paint(menu[1], "green"); a.pulse(menu[1]);
+  a.say("A formatter is text in, text out. Replace the buffer only if the exit code is 0 and the text really changed.");
+  a.show(fmt); a.set(note, "vim.system({ 'sed', ... }, { stdin = text }):wait()", { color: "res" });
+  a.set(fmt[0], "a"); a.set(fmt[1], "b"); a.paint(fmt, "green"); a.pulse(fmt);
+  a.say("A linter prints `file:line:col: message`. Parse each line into a diagnostic in its own namespace.");
+  a.show(lint); a.set(note, "vim.diagnostic.set(ns, 0, list)   -- zero-based", { color: "res" }); a.pulse(lint);
+  a.say("Running the linter again replaces the namespace's list, so fixed problems disappear.");
+  a.paint(lint[0], "green"); a.dim(lint[0]);
+});

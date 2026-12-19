@@ -1,0 +1,166 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: you
+    n1:
+      kind: tool
+      x: 4.0
+      y: 2.6
+      label: completion
+    n2:
+      kind: tool
+      x: 8.0
+      y: 1.0
+      label: formatter
+    n3:
+      kind: doc
+      x: 12.0
+      y: 2.6
+      label: diagnostics
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Completion, Formatting and Linting
+level: intermediate
+minutes: 50
+summary: 'The three things an IDE does as you type. Completion offers what could come next, formatting normalises
+  the text, and linting reports problems. Build each from Neovim''s own pieces: completefunc, external formatters
+  through vim.system, and diagnostics from any tool''s output.'
+key_points:
+- Completion is a function that, given the text before the cursor, returns candidates. `completefunc` and `omnifunc`
+  use a two-call protocol (`findstart` then `base`), `vim.fn.complete()` shows a list directly, and plugins such
+  as nvim-cmp and blink.cmp merge sources (LSP, buffer words, paths, snippets) into one popup. `vim.snippet.expand`
+  expands LSP-style snippets.
+- Formatting is a pure function from text to text. Run an external formatter with `vim.system(cmd, { stdin = text
+  }):wait()`, replace the buffer only when the exit code is 0 and the output differs, and restore the view. `gq`
+  uses `formatprg` or `formatexpr`, and `vim.lsp.buf.format` asks a server.
+- Linting is a program's output turned into diagnostics. `vim.diagnostic.set(namespace, buffer, list)` takes `{
+  lnum, col, message, severity }` (zero-based), and `errorformat` with `:cgetexpr` turns text into quickfix entries.
+interview:
+- q: Where should formatting happen, in the editor or in CI?
+  a: Both, with the same tool and configuration. Format on save keeps diffs clean while you work, and a CI check
+    guarantees nobody bypasses it. Keep the formatter's config in the repository, not in anyone's editor.
+  level: advanced
+- q: Why replace the buffer only when the output differs?
+  a: Setting lines marks the buffer modified, moves marks and can disturb undo and the cursor. If the formatter
+    changed nothing, or failed, leaving the buffer alone avoids noise and never replaces your text with an error
+    message.
+  level: advanced
+further_reading:
+- title: Neovim reference, Completion
+  url: https://neovim.io/doc/user/insert.html#ins-completion
+  source: neovim.io
+- title: Neovim reference, Diagnostics
+  url: https://neovim.io/doc/user/diagnostic.html
+  source: neovim.io
+goals:
+- text: Use the built-in completion menu and write a completefunc
+  step: 1
+- text: Format a buffer with an external program safely
+  step: 2
+- text: Turn linter output into diagnostics and quickfix entries
+  step: 2
+steps:
+- short: Completion
+  chapter: setup
+  title: A function from context to candidates
+  body:
+  - 'Every completion source answers the same question: what could go here?'
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+    links: {}
+    flows: []
+- short: Formatting
+  chapter: technique
+  title: Text in, text out
+  body:
+  - Run a formatter as a process and replace the buffer only when it succeeded.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: completion
+        state: new
+      n2:
+        kind: tool
+        x: 8.0
+        y: 1.0
+        label: formatter
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Linting
+  chapter: insight
+  title: Output lines become diagnostics
+  body:
+  - Any tool that prints file, line and message can feed the editor.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: completion
+      n2:
+        kind: tool
+        x: 8.0
+        y: 1.0
+        label: formatter
+      n3:
+        kind: doc
+        x: 12.0
+        y: 2.6
+        label: diagnostics
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req
