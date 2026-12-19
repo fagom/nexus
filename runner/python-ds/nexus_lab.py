@@ -9,6 +9,8 @@ Labs use:
     nexus_lab.embeddings()      small deterministic embeddings (no model download, no network)
     nexus_lab.tracing()         OpenTelemetry tracing of LangChain/LangGraph, with the spans readable
     nexus_lab.repo()            a throwaway git repository with a fixed identity and a clock that ticks
+    nexus_lab.nvim(text)        a real headless Neovim holding `text`, driven with keys, commands and Lua
+    nexus_lab.keycount(keys)    how many keystrokes a key sequence is, for editing challenges
 """
 
 from __future__ import annotations
@@ -333,6 +335,189 @@ def repo(bare: bool = False, name: str = "repo") -> Repo:
     r = Repo(path, bare)
     r.git("init", "--quiet", "-b", "main", *(["--bare"] if bare else []))
     return r
+
+
+# ----------------------------------------------------------------- neovim ---
+
+class NvimError(Exception):
+    """Neovim reported an error (a failed command, or Lua that raised)."""
+
+
+def _clean(msg: str) -> str:
+    """Neovim's message without the RPC wrapper: 'E492: Not an editor command: x'."""
+    msg = msg.strip().splitlines()[0] if msg.strip() else "error"
+    msg = re.sub(r"^nvim_\w+\(\): ", "", msg)
+    msg = re.sub(r"^Error executing lua: (\[string \"[^\"]*\"\]:\d+: )?", "", msg)
+    return re.sub(r"^Vim(\(\w+\))?:", "", msg).strip()
+
+
+class Nvim:
+    """A real headless Neovim (no UI, no network) with one buffer, for the editor labs.
+
+    `Nvim("text")` starts with no configuration (like `nvim -u NONE`). Pass `config={"init.lua": "...",
+    "lua/mod.lua": "..."}` to start with a configuration directory instead, `data={...}` for files under the
+    data directory (packages go in "site/pack/<name>/start/<plugin>/..."), and `files={"a.txt": "..."}` for the
+    working directory. Positions follow what the ruler shows: lines and columns count from 1."""
+
+    def __init__(self, text: str = "", *, config: dict | None = None, data: dict | None = None,
+                 files: dict | None = None, ft: str | None = None):
+        import atexit
+        import os
+        import tempfile
+
+        import pynvim
+
+        self.root = tempfile.mkdtemp(prefix="nexus-nvim-")
+        self.dir = os.path.join(self.root, "work")
+        cfg = os.path.join(self.root, "config", "nvim")
+        dat = os.path.join(self.root, "data", "nvim")
+        for d in (self.dir, cfg, dat):
+            os.makedirs(d, exist_ok=True)
+        for base, tree in ((cfg, config), (dat, data), (self.dir, files)):
+            for name, body in (tree or {}).items():
+                full = os.path.join(base, name)
+                os.makedirs(os.path.dirname(full), exist_ok=True)
+                with open(full, "w", encoding="utf-8") as f:
+                    f.write(body)
+        env = dict(os.environ, HOME=self.root, LC_ALL="C.UTF-8", TERM="xterm-256color",
+                   XDG_CONFIG_HOME=os.path.join(self.root, "config"), XDG_DATA_HOME=os.path.join(self.root, "data"),
+                   XDG_STATE_HOME=os.path.join(self.root, "state"), XDG_CACHE_HOME=os.path.join(self.root, "cache"))
+        argv = ["nvim", "--embed", "--headless", "-i", "NONE", "-n"] + ([] if config is not None else ["-u", "NONE"])
+        old, here = os.environ.copy(), os.getcwd()
+        os.environ.update(env)
+        try:
+            os.chdir(self.dir)  # the editor starts in the working directory; this process goes back at once
+            self._nv = pynvim.attach("child", argv=argv)
+        finally:
+            os.chdir(here)
+            os.environ.clear()
+            os.environ.update(old)
+        atexit.register(self.close)
+        self._nv.command("set noswapfile nomore shortmess+=I")
+        if ft:
+            self._nv.command(f"setfiletype {ft}")
+        self.set_text(text)
+
+    # --- the buffer ---
+    def set_text(self, text: str) -> None:
+        """Replace the whole buffer, put the cursor at 1,1 and mark the buffer unmodified."""
+        lines = text.split("\n")
+        if lines and lines[-1] == "":
+            lines.pop()
+        buf = self._nv.current.buffer
+        buf[:] = lines or [""]
+        self._nv.current.window.cursor = (1, 0)
+        self._nv.command("set nomodified")
+
+    @property
+    def lines(self) -> list[str]:
+        return list(self._nv.current.buffer[:])
+
+    @property
+    def text(self) -> str:
+        return "\n".join(self.lines)
+
+    @property
+    def cursor(self) -> tuple[int, int]:
+        """(line, column) of the cursor, both from 1, as the ruler shows them."""
+        row, col = self._nv.current.window.cursor
+        return row, col + 1
+
+    @property
+    def mode(self) -> str:
+        return self._nv.api.get_mode()["mode"]
+
+    @property
+    def modified(self) -> bool:
+        return bool(self._nv.eval("&modified"))
+
+    # --- driving it ---
+    def keys(self, keys: str) -> "Nvim":
+        """Type keys as if at the keyboard, in Neovim's notation: `ciwnew<Esc>`, `<C-v>jj$A;<Esc>`, `5dd`.
+        Mappings apply. Returns self so calls chain."""
+        nv = self._nv
+        nv.command("let v:errmsg = ''")
+        nv.feedkeys(nv.replace_termcodes(keys, True, False, True), "tx", False)
+        err = nv.vvars["errmsg"]
+        if err:
+            raise NvimError(_clean(err))
+        return self
+
+    def press(self, keys: str) -> "Nvim":
+        """Like keys(), but leaves the editor exactly where the keys left it: after `i` it is still in Insert
+        mode, after `d` an operator is pending. Use it to look at modes; use keys() to run a whole edit."""
+        nv = self._nv
+        nv.input(nv.replace_termcodes(keys, True, False, True))
+        nv.eval("1")  # a round trip, so that the editor has handled the keys before we look
+        return self
+
+    def cmd(self, command: str) -> str:
+        """Run an Ex command (without the colon) and return what it printed."""
+        try:
+            return self._nv.api.exec2(command, {"output": True}).get("output", "")
+        except Exception as exc:
+            raise NvimError(_clean(str(exc))) from None
+
+    def eval(self, expr: str):
+        """Evaluate a Vimscript expression, e.g. eval("line('$')") or eval("getreg('a')")."""
+        try:
+            return self._nv.eval(expr)
+        except Exception as exc:
+            raise NvimError(_clean(str(exc))) from None
+
+    def lua(self, code: str, *args):
+        """Run Lua and return its value (`return ...`); the arguments arrive as `...`."""
+        try:
+            return self._nv.exec_lua(code, *args)
+        except Exception as exc:
+            raise NvimError(_clean(str(exc))) from None
+
+    def reg(self, name: str = '"') -> str:
+        """The text in a register."""
+        return self._nv.funcs.getreg(name)
+
+    def mark(self, name: str) -> tuple[int, int]:
+        """(line, column) of a mark, from 1; (0, 0) if it is not set."""
+        _, line, col, _ = self._nv.funcs.getpos(f"'{name}")
+        return line, col
+
+    def get_option(self, name: str):
+        return self._nv.eval(f"&{name}")
+
+    def write(self, name: str, text: str) -> str:
+        """Write a file in the working directory (outside the editor) and return its path."""
+        import os
+
+        full = os.path.join(self.dir, name)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "w", encoding="utf-8") as f:
+            f.write(text)
+        return full
+
+    def read(self, name: str) -> str:
+        import os
+
+        with open(os.path.join(self.dir, name), encoding="utf-8") as f:
+            return f.read()
+
+    def close(self) -> None:
+        try:
+            self._nv.close()
+        except Exception:
+            pass
+
+    def __repr__(self) -> str:
+        return f"<Nvim {self.lines[:2]}...>" if len(self.lines) > 2 else f"<Nvim {self.lines}>"
+
+
+def keycount(keys: str) -> int:
+    """How many keys a sequence is in Neovim's notation: `<Esc>` and `<C-v>` count as one each."""
+    return len(re.findall(r"<[^<>\s]+>|.", keys, re.S))
+
+
+def nvim(text: str = "", **kwargs) -> Nvim:
+    """A headless Neovim holding `text`. See Nvim for the options."""
+    return Nvim(text, **kwargs)
 
 
 # ---------------------------------------------------------------- tracing ---

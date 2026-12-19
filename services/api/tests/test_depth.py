@@ -4,7 +4,7 @@ import re
 ENGINEERING = (("Decisions and trade-offs",), ("How it fails", "Failure modes"), ("In production",))
 DSA = (("Real costs and memory",), ("Where it is used",))
 MIN_WORDS = {"system-design": 160, "ai-system-design": 100, "low-level-design": 300,
-             "python": 800, "java": 160, "dsa": 110, "git": 800, "claude": 800, "plugins": 800}
+             "python": 800, "java": 160, "dsa": 110, "git": 800, "claude": 800, "plugins": 800, "neovim": 800}
 
 
 def test_every_lesson_has_its_depth_sections(content):
