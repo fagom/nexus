@@ -1,0 +1,167 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: you
+    n1:
+      kind: doc
+      x: 4.0
+      y: 2.6
+      label: plugin layout
+    n2:
+      kind: tool
+      x: 8.0
+      y: 1.0
+      label: setup and commands
+    n3:
+      kind: doc
+      x: 12.0
+      y: 2.6
+      label: help and health
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Plugin Structure, Commands and Configuration
+level: advanced
+minutes: 55
+summary: What a plugin looks like on disk and how its pieces fit together. A lua module with setup(opts) and defaults,
+  a plugin file with the user command, completion, validation of options, the Plug mapping convention, help files
+  and a health check. You build a small plugin and test it in a real editor.
+key_points:
+- 'A plugin is a directory: `lua/<name>/init.lua` holds the code (loaded with `require`), `plugin/<name>.lua` runs
+  at startup and should only define commands and mappings, `doc/<name>.txt` is the help, and `lua/<name>/health.lua`
+  powers `:checkhealth <name>`. Namespace everything under your plugin name.'
+- '`setup(opts)` should merge over defaults with `vim.tbl_deep_extend(''force'', defaults, opts or {})` starting
+  from the defaults each time, and validate with `vim.validate`, so that a typo in an option fails with a message
+  that names it.'
+- '`nvim_create_user_command(name, fn, { nargs, complete, range, bang, desc })` defines a command. A `complete`
+  function receives the text typed so far and returns candidates. Prefer `<Plug>(name-action)` mappings for actions
+  so that users choose their own keys.'
+interview:
+- q: Why keep plugin/ files tiny?
+  a: Everything in `plugin/` runs at every startup. If it only defines a command whose callback does `require('name')`,
+    loading the real code is deferred until first use, which keeps startup fast for every user and works well with
+    lazy loaders.
+  level: advanced
+- q: Should a plugin call setup() on its own?
+  a: No. Define defaults and work without `setup`, or require the user to call it. Calling it for them hides configuration
+    errors and makes the plugin impossible to configure differently, and a plugin that does work at load time slows
+    every start.
+  level: advanced
+further_reading:
+- title: Neovim reference, plugins
+  url: https://neovim.io/doc/user/usr_51.html
+  source: neovim.io
+- title: Neovim reference, user commands
+  url: https://neovim.io/doc/user/api.html#nvim_create_user_command()
+  source: neovim.io
+goals:
+- text: Lay out a plugin and keep startup cheap
+  step: 1
+- text: Merge user options over defaults and validate them
+  step: 2
+- text: Define commands with completion, and ship help and health checks
+  step: 2
+steps:
+- short: Layout
+  chapter: setup
+  title: Where each piece goes
+  body:
+  - The directory structure tells Neovim when to load each file.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+    links: {}
+    flows: []
+- short: Configuration
+  chapter: technique
+  title: Defaults, merging and validation
+  body:
+  - Options need defaults, a clean merge, and errors that name the mistake.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: plugin layout
+        state: new
+      n2:
+        kind: tool
+        x: 8.0
+        y: 1.0
+        label: setup and commands
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Interface
+  chapter: insight
+  title: Commands, completion, Plug and docs
+  body:
+  - Users meet your plugin through commands, mappings, help and health checks.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: plugin layout
+      n2:
+        kind: tool
+        x: 8.0
+        y: 1.0
+        label: setup and commands
+      n3:
+        kind: doc
+        x: 12.0
+        y: 2.6
+        label: help and health
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

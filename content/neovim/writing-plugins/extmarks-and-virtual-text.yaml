@@ -1,0 +1,165 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: you
+    n1:
+      kind: tool
+      x: 4.0
+      y: 2.6
+      label: plugin code
+    n2:
+      kind: service
+      x: 8.0
+      y: 1.0
+      label: namespace
+    n3:
+      kind: doc
+      x: 12.0
+      y: 2.6
+      label: decoration
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Extmarks, Highlights and Virtual Text
+level: advanced
+minutes: 50
+summary: Extmarks are positions in a buffer that move with the text. They carry highlights, signs, virtual text
+  and virtual lines, and they are how diagnostics, git signs, inlay hints and search highlights are drawn. Learn
+  namespaces, the options, and how to clear and rebuild safely.
+key_points:
+- 'An extmark is `nvim_buf_set_extmark(buf, ns, row, col, opts)`. It belongs to a namespace (`nvim_create_namespace(name)`),
+  keeps its place as text is inserted and deleted around it, and can draw: `hl_group` with `end_row` and `end_col`,
+  `sign_text`, `virt_text` with `virt_text_pos`, and `virt_lines`.'
+- Clear a namespace with `nvim_buf_clear_namespace(buf, ns, start, end)` before drawing again, so that reruns do
+  not duplicate. Read marks back with `nvim_buf_get_extmarks(buf, ns, 0, -1, { details = true })`.
+- 'Decoration is not text: it is not in the file, not in registers, and not selectable. Highlight groups come from
+  the colour scheme, so link to existing groups (`Search`, `WarningMsg`, `Comment`) or define yours with `nvim_set_hl`.'
+interview:
+- q: Why extmarks rather than matchadd or syntax matches?
+  a: An extmark is tied to buffer positions that the editor updates on every edit, it supports virtual text, signs
+    and priorities, it belongs to a namespace that you can clear in one call, and it works per buffer. `matchadd`
+    is per window and has none of that.
+  level: advanced
+- q: How do I avoid flicker and slowness when redrawing decoration?
+  a: Draw only what is visible or changed, clear and redraw inside one function so that the screen updates once,
+    debounce the trigger (for example `TextChanged`), and avoid per-line `vim.fn` calls. For large buffers, decoration
+    providers draw lazily for the visible lines.
+  level: advanced
+further_reading:
+- title: Neovim reference, extmarks
+  url: https://neovim.io/doc/user/api.html#nvim_buf_set_extmark()
+  source: neovim.io
+- title: Neovim reference, highlights
+  url: https://neovim.io/doc/user/api.html#nvim_set_hl()
+  source: neovim.io
+goals:
+- text: Create extmarks in a namespace with highlights, signs and virtual text
+  step: 1
+- text: Explain how extmarks follow edits and how namespaces keep plugins apart
+  step: 2
+- text: Build decoration that is idempotent and cheap to redraw
+  step: 2
+steps:
+- short: Marks
+  chapter: setup
+  title: Positions that move
+  body:
+  - An extmark remembers a place in the text, and the editor keeps it correct while you edit.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+    links: {}
+    flows: []
+- short: Decoration
+  chapter: technique
+  title: Highlights, signs and virtual text
+  body:
+  - A mark can colour a range, add a sign, or show text that is not in the file.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: plugin code
+        state: new
+      n2:
+        kind: service
+        x: 8.0
+        y: 1.0
+        label: namespace
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Lifecycle
+  chapter: insight
+  title: Namespaces, clearing and cost
+  body:
+  - Own a namespace, clear it before redrawing, and keep the work small.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: plugin code
+      n2:
+        kind: service
+        x: 8.0
+        y: 1.0
+        label: namespace
+      n3:
+        kind: doc
+        x: 12.0
+        y: 2.6
+        label: decoration
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

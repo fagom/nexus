@@ -1,0 +1,167 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: you
+    n1:
+      kind: tool
+      x: 4.0
+      y: 2.6
+      label: plugin code
+    n2:
+      kind: service
+      x: 8.0
+      y: 1.0
+      label: Neovim API
+    n3:
+      kind: doc
+      x: 12.0
+      y: 2.6
+      label: buffers and windows
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Buffers, Windows and the API
+level: advanced
+minutes: 50
+summary: Everything a plugin does goes through the Neovim API. Learn the objects (buffers, windows, tab pages),
+  create scratch buffers and floating windows, edit text by position instead of by keys, and watch a buffer for
+  changes with nvim_buf_attach.
+key_points:
+- Buffers hold text, windows show buffers, and tab pages arrange windows. The API addresses each by a number (`0`
+  means the current one). `nvim_create_buf(false, true)` makes a scratch buffer, and `nvim_open_win(buf, enter,
+  config)` opens a window, floating when `relative` is set.
+- 'Edit by position, not by keys: `nvim_buf_set_lines(buf, start, end, strict, lines)` replaces whole lines and
+  `nvim_buf_set_text(buf, row, col, end_row, end_col, text)` replaces a range. Rows and columns are zero-based and
+  the end is exclusive. Edit from the end of a line backwards so that earlier columns stay valid.'
+- '`nvim_buf_attach(buf, false, { on_lines = fn })` calls `fn` after every change to the buffer. Returning `true`
+  from the callback detaches it. Scratch buffers use `buftype=nofile` and `bufhidden=wipe` so that they disappear
+  when hidden.'
+interview:
+- q: Why use the API instead of :normal in a plugin?
+  a: '`:normal` replays keys, so it depends on the user''s mappings, options, mode and cursor, and it moves the
+    cursor and clobbers registers. The API acts on exactly the text you name and nothing else, so it is predictable
+    and faster.'
+  level: advanced
+- q: How does a plugin show a message or list in a floating window?
+  a: It creates a scratch buffer, fills it with lines, makes it read-only and opens it with `nvim_open_win` using
+    `relative = 'editor'` (or `'cursor'`), a size and a position, usually with `style = 'minimal'` and a border.
+    Buffer-local mappings in that buffer handle selection and closing.
+  level: advanced
+further_reading:
+- title: Neovim reference, API
+  url: https://neovim.io/doc/user/api.html
+  source: neovim.io
+- title: Neovim reference, Lua guide
+  url: https://neovim.io/doc/user/lua-guide.html
+  source: neovim.io
+goals:
+- text: Create scratch buffers and floating windows from Lua
+  step: 1
+- text: Edit text precisely with nvim_buf_set_lines and nvim_buf_set_text
+  step: 2
+- text: React to changes with nvim_buf_attach and know the zero-based conventions
+  step: 2
+steps:
+- short: The objects
+  chapter: setup
+  title: Buffers, windows and tab pages
+  body:
+  - Three kinds of object hold everything you see, and the API names each by number.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+    links: {}
+    flows: []
+- short: Editing
+  chapter: technique
+  title: Lines, text ranges and scratch windows
+  body:
+  - A plugin changes text by position and shows results in windows it creates.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: plugin code
+        state: new
+      n2:
+        kind: service
+        x: 8.0
+        y: 1.0
+        label: Neovim API
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Watching
+  chapter: insight
+  title: nvim_buf_attach and conventions
+  body:
+  - A plugin can be told when text changes, if it respects zero-based positions and cleans up after itself.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: plugin code
+      n2:
+        kind: service
+        x: 8.0
+        y: 1.0
+        label: Neovim API
+      n3:
+        kind: doc
+        x: 12.0
+        y: 2.6
+        label: buffers and windows
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

@@ -1,0 +1,21 @@
+anim("Buffers, windows and the API", (a) => {
+  const plug = a.box(110, 130, { label: "Plugin", sub: "Lua code", color: "blue", w: 180, h: 84 });
+  const api = a.box(470, 130, { label: "nvim_* API", sub: "same for Lua and RPC", color: "violet", w: 240, h: 84, shape: "service" });
+  const buf = a.box(880, 80, { label: "Buffer", sub: "text, options", color: "green", w: 200, h: 70, shape: "doc" });
+  const win = a.box(880, 190, { label: "Window", sub: "view, cursor, float", color: "teal", w: 200, h: 70 });
+  const note = a.text(640, 330, "", { size: 24, mono: true });
+  const rows = a.cells(250, 420, ["alpha", "beta", "gamma"], { color: "slate", w: 200, h: 50, gap: 10, size: 22 });
+  const idx = a.cells(250, 490, ["0", "1", "2"], { color: "orange", w: 200, h: 36, gap: 10, size: 20 });
+  a.say("A plugin talks to the editor through the API. The same functions serve Lua, RPC clients and Vimscript.");
+  a.show(plug); a.show(api); a.show(buf); a.show(win); a.show(note); a.show([a.link(plug, api), a.link(api, buf), a.link(api, win)]);
+  a.send(plug, api, { color: "data", label: "call" }); a.send(api, buf, { color: "res", label: "lines" }); a.send(api, win, { color: "res", label: "open_win" });
+  a.say("Lines are **zero-based** and the end is **exclusive**; `-1` means the end of the buffer.");
+  a.show(rows); a.show(idx); a.set(note, "nvim_buf_get_lines(0, 0, 2, false)", { color: "res" });
+  a.paint([rows[0], rows[1]], "green"); a.pulse([rows[0], rows[1]]);
+  a.say("Edit inside a line with `nvim_buf_set_text`, and work from the end of the line backwards so earlier columns stay valid.");
+  a.set(note, "closing quote first, then the opening one", { color: "ping" }); a.pulse(buf);
+  a.say("A scratch buffer in a floating window shows output without touching the layout.");
+  a.set(note, "nvim_open_win(buf, false, { relative = 'editor', ... })", { color: "res" }); a.pulse(win);
+  a.say("`nvim_buf_attach` calls you after every change. Return `true` to detach, and defer any edit with `vim.schedule`.");
+  a.set(note, "on_lines = function() ... return true end", { color: "ping" }); a.send(buf, plug, { color: "ping", label: "on_lines" });
+});

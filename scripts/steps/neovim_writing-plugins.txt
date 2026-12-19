@@ -1,0 +1,135 @@
+@neovim/writing-plugins/buffers-windows-and-the-api
+title: Buffers, Windows and the API
+level: advanced
+minutes: 50
+summary: Everything a plugin does goes through the Neovim API. Learn the objects (buffers, windows, tab pages), create scratch buffers and floating windows, edit text by position instead of by keys, and watch a buffer for changes with nvim_buf_attach.
+goal: Create scratch buffers and floating windows from Lua
+goal: Edit text precisely with nvim_buf_set_lines and nvim_buf_set_text
+goal: React to changes with nvim_buf_attach and know the zero-based conventions
+kp: Buffers hold text, windows show buffers, and tab pages arrange windows. The API addresses each by a number (`0` means the current one). `nvim_create_buf(false, true)` makes a scratch buffer, and `nvim_open_win(buf, enter, config)` opens a window, floating when `relative` is set.
+kp: Edit by position, not by keys: `nvim_buf_set_lines(buf, start, end, strict, lines)` replaces whole lines and `nvim_buf_set_text(buf, row, col, end_row, end_col, text)` replaces a range. Rows and columns are zero-based and the end is exclusive. Edit from the end of a line backwards so that earlier columns stay valid.
+kp: `nvim_buf_attach(buf, false, { on_lines = fn })` calls `fn` after every change to the buffer. Returning `true` from the callback detaches it. Scratch buffers use `buftype=nofile` and `bufhidden=wipe` so that they disappear when hidden.
+qa: Why use the API instead of :normal in a plugin? || `:normal` replays keys, so it depends on the user's mappings, options, mode and cursor, and it moves the cursor and clobbers registers. The API acts on exactly the text you name and nothing else, so it is predictable and faster.
+qa: How does a plugin show a message or list in a floating window? || It creates a scratch buffer, fills it with lines, makes it read-only and opens it with `nvim_open_win` using `relative = 'editor'` (or `'cursor'`), a size and a position, usually with `style = 'minimal'` and a border. Buffer-local mappings in that buffer handle selection and closing.
+ref: Neovim reference, API | https://neovim.io/doc/user/api.html | neovim.io
+ref: Neovim reference, Lua guide | https://neovim.io/doc/user/lua-guide.html | neovim.io
+e n0 user 0.0 1.0 you
+e n1 tool 4.0 2.6 plugin code
+e n2 service 8.0 1.0 Neovim API
+e n3 doc 12.0 2.6 buffers and windows
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> The objects | setup | Buffers, windows and tab pages
++ n0
+Three kinds of object hold everything you see, and the API names each by number.
+> Editing | technique | Lines, text ranges and scratch windows
++ n1 n2
+f: l1
+A plugin changes text by position and shows results in windows it creates.
+> Watching | insight | nvim_buf_attach and conventions
++ n3
+f: l2
+A plugin can be told when text changes, if it respects zero-based positions and cleans up after itself.
+
+@neovim/writing-plugins/extmarks-and-virtual-text
+title: Extmarks, Highlights and Virtual Text
+level: advanced
+minutes: 50
+summary: Extmarks are positions in a buffer that move with the text. They carry highlights, signs, virtual text and virtual lines, and they are how diagnostics, git signs, inlay hints and search highlights are drawn. Learn namespaces, the options, and how to clear and rebuild safely.
+goal: Create extmarks in a namespace with highlights, signs and virtual text
+goal: Explain how extmarks follow edits and how namespaces keep plugins apart
+goal: Build decoration that is idempotent and cheap to redraw
+kp: An extmark is `nvim_buf_set_extmark(buf, ns, row, col, opts)`. It belongs to a namespace (`nvim_create_namespace(name)`), keeps its place as text is inserted and deleted around it, and can draw: `hl_group` with `end_row` and `end_col`, `sign_text`, `virt_text` with `virt_text_pos`, and `virt_lines`.
+kp: Clear a namespace with `nvim_buf_clear_namespace(buf, ns, start, end)` before drawing again, so that reruns do not duplicate. Read marks back with `nvim_buf_get_extmarks(buf, ns, 0, -1, { details = true })`.
+kp: Decoration is not text: it is not in the file, not in registers, and not selectable. Highlight groups come from the colour scheme, so link to existing groups (`Search`, `WarningMsg`, `Comment`) or define yours with `nvim_set_hl`.
+qa: Why extmarks rather than matchadd or syntax matches? || An extmark is tied to buffer positions that the editor updates on every edit, it supports virtual text, signs and priorities, it belongs to a namespace that you can clear in one call, and it works per buffer. `matchadd` is per window and has none of that.
+qa: How do I avoid flicker and slowness when redrawing decoration? || Draw only what is visible or changed, clear and redraw inside one function so that the screen updates once, debounce the trigger (for example `TextChanged`), and avoid per-line `vim.fn` calls. For large buffers, decoration providers draw lazily for the visible lines.
+ref: Neovim reference, extmarks | https://neovim.io/doc/user/api.html#nvim_buf_set_extmark() | neovim.io
+ref: Neovim reference, highlights | https://neovim.io/doc/user/api.html#nvim_set_hl() | neovim.io
+e n0 user 0.0 1.0 you
+e n1 tool 4.0 2.6 plugin code
+e n2 service 8.0 1.0 namespace
+e n3 doc 12.0 2.6 decoration
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Marks | setup | Positions that move
++ n0
+An extmark remembers a place in the text, and the editor keeps it correct while you edit.
+> Decoration | technique | Highlights, signs and virtual text
++ n1 n2
+f: l1
+A mark can colour a range, add a sign, or show text that is not in the file.
+> Lifecycle | insight | Namespaces, clearing and cost
++ n3
+f: l2
+Own a namespace, clear it before redrawing, and keep the work small.
+
+@neovim/writing-plugins/plugin-structure-and-commands
+title: Plugin Structure, Commands and Configuration
+level: advanced
+minutes: 55
+summary: What a plugin looks like on disk and how its pieces fit together. A lua module with setup(opts) and defaults, a plugin file with the user command, completion, validation of options, the Plug mapping convention, help files and a health check. You build a small plugin and test it in a real editor.
+goal: Lay out a plugin and keep startup cheap
+goal: Merge user options over defaults and validate them
+goal: Define commands with completion, and ship help and health checks
+kp: A plugin is a directory: `lua/<name>/init.lua` holds the code (loaded with `require`), `plugin/<name>.lua` runs at startup and should only define commands and mappings, `doc/<name>.txt` is the help, and `lua/<name>/health.lua` powers `:checkhealth <name>`. Namespace everything under your plugin name.
+kp: `setup(opts)` should merge over defaults with `vim.tbl_deep_extend('force', defaults, opts or {})` starting from the defaults each time, and validate with `vim.validate`, so that a typo in an option fails with a message that names it.
+kp: `nvim_create_user_command(name, fn, { nargs, complete, range, bang, desc })` defines a command. A `complete` function receives the text typed so far and returns candidates. Prefer `<Plug>(name-action)` mappings for actions so that users choose their own keys.
+qa: Why keep plugin/ files tiny? || Everything in `plugin/` runs at every startup. If it only defines a command whose callback does `require('name')`, loading the real code is deferred until first use, which keeps startup fast for every user and works well with lazy loaders.
+qa: Should a plugin call setup() on its own? || No. Define defaults and work without `setup`, or require the user to call it. Calling it for them hides configuration errors and makes the plugin impossible to configure differently, and a plugin that does work at load time slows every start.
+ref: Neovim reference, plugins | https://neovim.io/doc/user/usr_51.html | neovim.io
+ref: Neovim reference, user commands | https://neovim.io/doc/user/api.html#nvim_create_user_command() | neovim.io
+e n0 user 0.0 1.0 you
+e n1 doc 4.0 2.6 plugin layout
+e n2 tool 8.0 1.0 setup and commands
+e n3 doc 12.0 2.6 help and health
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Layout | setup | Where each piece goes
++ n0
+The directory structure tells Neovim when to load each file.
+> Configuration | technique | Defaults, merging and validation
++ n1 n2
+f: l1
+Options need defaults, a clean merge, and errors that name the mistake.
+> Interface | insight | Commands, completion, Plug and docs
++ n3
+f: l2
+Users meet your plugin through commands, mappings, help and health checks.
+
+@neovim/writing-plugins/testing-and-distributing-plugins
+title: Testing, Performance and Distribution
+level: advanced
+minutes: 55
+summary: A plugin is only finished when it is tested, cheap to load and easy to install. Run Lua headless with nvim -l, build a tiny test runner, write a debounce and a lazy require, and learn how releases, documentation, health checks and CI make a plugin something others can trust.
+goal: Run tests headless with nvim -l and read exit codes
+goal: Keep startup and typing cheap with debounce and lazy require
+goal: Prepare a plugin for release: versions, docs, health and CI
+kp: `nvim --headless -u NONE -l script.lua` runs a Lua script without a UI and exits with its status: `os.exit(n)` or an error (exit code 1). In `-l` mode `print` writes to stderr, so use `io.stdout:write` for output a test runner should capture.
+kp: Do almost nothing at load time. Put work behind commands and functions, `require` inside callbacks (or use a lazy require proxy), and debounce handlers for frequent events with a `vim.uv` timer and `vim.schedule_wrap`, because timer callbacks run outside the main loop and must not call most API functions directly.
+kp: Release with git tags that follow semantic versioning, document with `doc/<name>.txt` and `:helptags`, provide `:checkhealth <name>`, declare the Neovim versions you support and test them in CI with a matrix that includes the stable and nightly releases.
+qa: How do I test a plugin without a framework? || Start Neovim headless with a minimal config and run a Lua script that calls your functions and asserts. A few lines for `test(name, fn)` and a `pcall` loop that counts failures and exits non-zero is enough, and the same script runs in CI. Frameworks such as plenary.nvim or mini.test add discovery, nicer output and helpers for child Neovim processes.
+qa: What makes a plugin trustworthy to install? || A clear purpose, a stable and documented API, tests and CI that run against more than one Neovim version, tagged releases with a changelog, a health check, no work at load time, and a `setup` that fails loudly on wrong options. It also keeps your configuration out of its way: no global mappings or autocommands that the user did not ask for.
+ref: Neovim reference, -l | https://neovim.io/doc/user/starting.html#-l | neovim.io
+ref: Semantic Versioning | https://semver.org/ | semver.org
+e n0 user 0.0 1.0 you
+e n1 doc 4.0 2.6 test script
+e n2 tool 8.0 1.0 headless Neovim
+e n3 doc 12.0 2.6 release
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Testing | setup | Run Lua headless
++ n0
+A script, an exit code and no UI are enough to test most plugin logic.
+> Performance | technique | Debounce and lazy require
++ n1 n2
+f: l1
+Do work late, rarely and off the critical path.
+> Shipping | insight | Versions, docs, health and CI
++ n3
+f: l2
+A plugin people can rely on has a release process, documentation and checks.

@@ -1,0 +1,169 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: you
+    n1:
+      kind: doc
+      x: 4.0
+      y: 2.6
+      label: test script
+    n2:
+      kind: tool
+      x: 8.0
+      y: 1.0
+      label: headless Neovim
+    n3:
+      kind: doc
+      x: 12.0
+      y: 2.6
+      label: release
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Testing, Performance and Distribution
+level: advanced
+minutes: 55
+summary: A plugin is only finished when it is tested, cheap to load and easy to install. Run Lua headless with nvim
+  -l, build a tiny test runner, write a debounce and a lazy require, and learn how releases, documentation, health
+  checks and CI make a plugin something others can trust.
+key_points:
+- '`nvim --headless -u NONE -l script.lua` runs a Lua script without a UI and exits with its status: `os.exit(n)`
+  or an error (exit code 1). In `-l` mode `print` writes to stderr, so use `io.stdout:write` for output a test runner
+  should capture.'
+- Do almost nothing at load time. Put work behind commands and functions, `require` inside callbacks (or use a lazy
+  require proxy), and debounce handlers for frequent events with a `vim.uv` timer and `vim.schedule_wrap`, because
+  timer callbacks run outside the main loop and must not call most API functions directly.
+- Release with git tags that follow semantic versioning, document with `doc/<name>.txt` and `:helptags`, provide
+  `:checkhealth <name>`, declare the Neovim versions you support and test them in CI with a matrix that includes
+  the stable and nightly releases.
+interview:
+- q: How do I test a plugin without a framework?
+  a: Start Neovim headless with a minimal config and run a Lua script that calls your functions and asserts. A few
+    lines for `test(name, fn)` and a `pcall` loop that counts failures and exits non-zero is enough, and the same
+    script runs in CI. Frameworks such as plenary.nvim or mini.test add discovery, nicer output and helpers for
+    child Neovim processes.
+  level: advanced
+- q: What makes a plugin trustworthy to install?
+  a: 'A clear purpose, a stable and documented API, tests and CI that run against more than one Neovim version,
+    tagged releases with a changelog, a health check, no work at load time, and a `setup` that fails loudly on wrong
+    options. It also keeps your configuration out of its way: no global mappings or autocommands that the user did
+    not ask for.'
+  level: advanced
+further_reading:
+- title: Neovim reference, -l
+  url: https://neovim.io/doc/user/starting.html#-l
+  source: neovim.io
+- title: Semantic Versioning
+  url: https://semver.org/
+  source: semver.org
+goals:
+- text: Run tests headless with nvim -l and read exit codes
+  step: 1
+- text: Keep startup and typing cheap with debounce and lazy require
+  step: 2
+- text: 'Prepare a plugin for release: versions, docs, health and CI'
+  step: 2
+steps:
+- short: Testing
+  chapter: setup
+  title: Run Lua headless
+  body:
+  - A script, an exit code and no UI are enough to test most plugin logic.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+    links: {}
+    flows: []
+- short: Performance
+  chapter: technique
+  title: Debounce and lazy require
+  body:
+  - Do work late, rarely and off the critical path.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: test script
+        state: new
+      n2:
+        kind: tool
+        x: 8.0
+        y: 1.0
+        label: headless Neovim
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Shipping
+  chapter: insight
+  title: Versions, docs, health and CI
+  body:
+  - A plugin people can rely on has a release process, documentation and checks.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: test script
+      n2:
+        kind: tool
+        x: 8.0
+        y: 1.0
+        label: headless Neovim
+      n3:
+        kind: doc
+        x: 12.0
+        y: 2.6
+        label: release
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

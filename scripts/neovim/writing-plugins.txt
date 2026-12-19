@@ -1,0 +1,605 @@
+# Writing Neovim plugins.
+=== buffers-windows-and-the-api
+title: Buffers, Windows and the API
+level: advanced
+minutes: 50
+summary: Everything a plugin does goes through the Neovim API. Learn the objects (buffers, windows, tab pages), create scratch buffers and floating windows, edit text by position instead of by keys, and watch a buffer for changes with nvim_buf_attach.
+goal: Create scratch buffers and floating windows from Lua
+goal: Edit text precisely with nvim_buf_set_lines and nvim_buf_set_text
+goal: React to changes with nvim_buf_attach and know the zero-based conventions
+kp: Buffers hold text, windows show buffers, and tab pages arrange windows. The API addresses each by a number (`0` means the current one). `nvim_create_buf(false, true)` makes a scratch buffer, and `nvim_open_win(buf, enter, config)` opens a window, floating when `relative` is set.
+kp: Edit by position, not by keys: `nvim_buf_set_lines(buf, start, end, strict, lines)` replaces whole lines and `nvim_buf_set_text(buf, row, col, end_row, end_col, text)` replaces a range. Rows and columns are zero-based and the end is exclusive. Edit from the end of a line backwards so that earlier columns stay valid.
+kp: `nvim_buf_attach(buf, false, { on_lines = fn })` calls `fn` after every change to the buffer. Returning `true` from the callback detaches it. Scratch buffers use `buftype=nofile` and `bufhidden=wipe` so that they disappear when hidden.
+qa: Why use the API instead of :normal in a plugin? || `:normal` replays keys, so it depends on the user's mappings, options, mode and cursor, and it moves the cursor and clobbers registers. The API acts on exactly the text you name and nothing else, so it is predictable and faster.
+qa: How does a plugin show a message or list in a floating window? || It creates a scratch buffer, fills it with lines, makes it read-only and opens it with `nvim_open_win` using `relative = 'editor'` (or `'cursor'`), a size and a position, usually with `style = 'minimal'` and a border. Buffer-local mappings in that buffer handle selection and closing.
+ref: Neovim reference, API | https://neovim.io/doc/user/api.html | neovim.io
+ref: Neovim reference, Lua guide | https://neovim.io/doc/user/lua-guide.html | neovim.io
+flow: user:you > tool:plugin code > service:Neovim API > doc:buffers and windows
+> The objects | setup | Buffers, windows and tab pages
+Three kinds of object hold everything you see, and the API names each by number.
+> Editing | technique | Lines, text ranges and scratch windows
+A plugin changes text by position and shows results in windows it creates.
+> Watching | insight | nvim_buf_attach and conventions
+A plugin can be told when text changes, if it respects zero-based positions and cleans up after itself.
+--- md
+## The three objects
+
+A **buffer** is text in memory, a **window** is a viewport onto a buffer, and a **tab page** is a layout of windows. The API gives each a number. `0` always means the current one, so `nvim_buf_get_lines(0, ...)` reads the current buffer and `nvim_win_get_cursor(0)` the current window's cursor.
+
+## Scratch buffers and floating windows
+
+`nvim_create_buf(false, true)` returns an unlisted scratch buffer. Fill it with `nvim_buf_set_lines`, set `buftype=nofile` and `bufhidden=wipe`, and show it with `nvim_open_win`. A window with `relative = 'editor'` floats above the layout, which is how popups, pickers and previews are made.
+
+## Editing by position
+
+`nvim_buf_set_lines` replaces whole lines, `nvim_buf_set_text` replaces a range inside lines. Both are zero-based with an exclusive end, and `-1` means the end of the buffer.
+--- lab
+# %% [lab] 40 | Build with the API
+# %%
+import nexus_lab
+
+e = nexus_lab.nvim("alpha\nbeta\ngamma\n")
+print("buffers:", e.lua("return vim.api.nvim_list_bufs()"), "windows:", e.lua("return vim.api.nvim_list_wins()"), "editor size:", e.lua("return { vim.o.columns, vim.o.lines }"))
+# Reading and writing lines: zero-based, end exclusive, -1 means the end.
+print(e.lua("return vim.api.nvim_buf_get_lines(0, 0, 2, false)"), e.lua("return vim.api.nvim_buf_get_lines(0, -2, -1, false)"))
+e.lua("vim.api.nvim_buf_set_lines(0, 1, 2, false, { 'BETA', 'beta two' })")
+print(e.lines)
+# %%
+# Text inside a line: a range of columns, again zero-based with an exclusive end.
+e.lua("vim.api.nvim_buf_set_text(0, 0, 1, 0, 3, { 'LPH' })")
+print(e.lines[0])
+# Insert at both ends of a word: do the later column first, so that the earlier one is still right.
+e.set_text("say hello there\n")
+e.lua("vim.api.nvim_buf_set_text(0, 0, 9, 0, 9, { '>' }); vim.api.nvim_buf_set_text(0, 0, 4, 0, 4, { '<' })")
+print(e.lines)
+# %%
+# A scratch buffer in a floating window.
+e.set_text("one\n")
+print(e.lua("""
+local buf = vim.api.nvim_create_buf(false, true)       -- not listed, scratch
+vim.api.nvim_buf_set_lines(buf, 0, -1, false, { 'a floating', 'message' })
+vim.bo[buf].modifiable = false
+local win = vim.api.nvim_open_win(buf, false, { relative = 'editor', width = 20, height = 2, row = 3, col = 10, style = 'minimal', border = 'single' })
+local c = vim.api.nvim_win_get_config(win)
+return { c.relative, c.row, c.col, c.width, c.height, vim.bo[buf].buftype, vim.bo[buf].buflisted, #vim.api.nvim_list_wins() }
+"""))
+# %%
+# Watching a buffer: on_lines runs after each change. Returning true detaches it.
+e.lua("""
+vim.g.seen = 0
+vim.api.nvim_buf_attach(0, false, { on_lines = function() vim.g.seen = vim.g.seen + 1; if vim.g.seen >= 2 then return true end end })
+""")
+for _ in range(4):
+    e.lua("vim.api.nvim_buf_set_lines(0, 0, 0, false, { 'x' })")
+print("changes seen after four edits:", e.eval("g:seen"))
+# %% [task] A centered floating window
+# Write `lua_code()` returning Lua that starts with `local lines = ...` and shows `lines` in a **scratch buffer** inside a **floating window** centred in the editor, 30 columns wide and as tall as the number of lines.
+# The buffer must be scratch (`buftype=nofile`), unlisted, wiped when hidden (`bufhidden=wipe`) and not modifiable. **Return** `{ buf = buf, win = win }`. Centre with `row = floor((vim.o.lines - height) / 2)` and `col = floor((vim.o.columns - width) / 2)`.
+# %% [starter]
+def lua_code():
+    return ""
+# %% [hint]
+# `nvim_create_buf(false, true)`, then `nvim_buf_set_lines(buf, 0, -1, false, lines)`, then set `vim.bo[buf].modifiable = false` and `vim.bo[buf].bufhidden = 'wipe'`, then `nvim_open_win(buf, false, { relative = 'editor', width = 30, height = #lines, row = ..., col = ..., style = 'minimal' })`.
+# %% [solution]
+def lua_code():
+    return """
+local lines = ...
+local buf = vim.api.nvim_create_buf(false, true)
+vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+vim.bo[buf].modifiable = false
+vim.bo[buf].bufhidden = 'wipe'
+local width, height = 30, #lines
+local win = vim.api.nvim_open_win(buf, false, {
+  relative = 'editor', width = width, height = height, style = 'minimal', border = 'rounded',
+  row = math.floor((vim.o.lines - height) / 2), col = math.floor((vim.o.columns - width) / 2),
+})
+return { buf = buf, win = win }
+"""
+# %% [check]
+import nexus_lab
+t = nexus_lab.nvim("text\n")
+lines = ["one", "two", "three"]
+r = t.lua(lua_code(), lines)
+buf, win = r["buf"], r["win"]
+assert t.lua("return vim.api.nvim_buf_get_lines(..., 0, -1, false)", buf) == lines
+assert t.lua("return vim.bo[...].buftype", buf) == "nofile", "make it a scratch buffer"
+assert t.lua("return vim.bo[...].bufhidden", buf) == "wipe"
+assert t.lua("return vim.bo[...].buflisted", buf) is False
+assert t.lua("return vim.bo[...].modifiable", buf) is False
+c = t.lua("return vim.api.nvim_win_get_config(...)", win)
+assert c["relative"] == "editor", "the window must float"
+assert (c["width"], c["height"]) == (30, 3), f"size is {(c['width'], c['height'])}"
+assert (c["row"], c["col"]) == ((24 - 3) // 2, (80 - 30) // 2), f"position is {(c['row'], c['col'])}"
+# %% [task] Quote the word under the cursor
+# Write `lua_code()` returning Lua that puts a double quote before and after the word under the cursor (letters, digits and underscore), **without** `:normal`: use `nvim_buf_set_text`. If the cursor is not on a word character, change nothing.
+# %% [starter]
+def lua_code():
+    return ""
+# %% [hint]
+# `vim.api.nvim_win_get_cursor(0)` gives `{ row, col }` with a one-based row and a zero-based column. Find the start and end of the word in the line with two loops. Insert the closing quote first, then the opening one, so the opening column is still correct.
+# %% [solution]
+def lua_code():
+    return """
+local row, col = unpack(vim.api.nvim_win_get_cursor(0))
+local line = vim.api.nvim_get_current_line()
+local function word(i) return line:sub(i, i):match('[%w_]') ~= nil end
+if not word(col + 1) then return end
+local s, e = col + 1, col + 1
+while s > 1 and word(s - 1) do s = s - 1 end
+while e < #line and word(e + 1) do e = e + 1 end
+vim.api.nvim_buf_set_text(0, row - 1, e, row - 1, e, { '"' })
+vim.api.nvim_buf_set_text(0, row - 1, s - 1, row - 1, s - 1, { '"' })
+"""
+# %% [check]
+import nexus_lab
+for text, col, want in (("say hello there", 6, 'say "hello" there'), ("hello", 1, '"hello"'), ("a foo_bar", 9, 'a "foo_bar"'), ("a b", 2, "a b")):
+    t = nexus_lab.nvim(text + "\n")
+    t.cmd(f"call cursor(1, {col})")
+    t.lua(lua_code())
+    assert t.lines == [want], f"cursor at column {col} in {text!r}: got {t.lines}"
+=== extmarks-and-virtual-text
+title: Extmarks, Highlights and Virtual Text
+level: advanced
+minutes: 50
+summary: Extmarks are positions in a buffer that move with the text. They carry highlights, signs, virtual text and virtual lines, and they are how diagnostics, git signs, inlay hints and search highlights are drawn. Learn namespaces, the options, and how to clear and rebuild safely.
+goal: Create extmarks in a namespace with highlights, signs and virtual text
+goal: Explain how extmarks follow edits and how namespaces keep plugins apart
+goal: Build decoration that is idempotent and cheap to redraw
+kp: An extmark is `nvim_buf_set_extmark(buf, ns, row, col, opts)`. It belongs to a namespace (`nvim_create_namespace(name)`), keeps its place as text is inserted and deleted around it, and can draw: `hl_group` with `end_row` and `end_col`, `sign_text`, `virt_text` with `virt_text_pos`, and `virt_lines`.
+kp: Clear a namespace with `nvim_buf_clear_namespace(buf, ns, start, end)` before drawing again, so that reruns do not duplicate. Read marks back with `nvim_buf_get_extmarks(buf, ns, 0, -1, { details = true })`.
+kp: Decoration is not text: it is not in the file, not in registers, and not selectable. Highlight groups come from the colour scheme, so link to existing groups (`Search`, `WarningMsg`, `Comment`) or define yours with `nvim_set_hl`.
+qa: Why extmarks rather than matchadd or syntax matches? || An extmark is tied to buffer positions that the editor updates on every edit, it supports virtual text, signs and priorities, it belongs to a namespace that you can clear in one call, and it works per buffer. `matchadd` is per window and has none of that.
+qa: How do I avoid flicker and slowness when redrawing decoration? || Draw only what is visible or changed, clear and redraw inside one function so that the screen updates once, debounce the trigger (for example `TextChanged`), and avoid per-line `vim.fn` calls. For large buffers, decoration providers draw lazily for the visible lines.
+ref: Neovim reference, extmarks | https://neovim.io/doc/user/api.html#nvim_buf_set_extmark() | neovim.io
+ref: Neovim reference, highlights | https://neovim.io/doc/user/api.html#nvim_set_hl() | neovim.io
+flow: user:you > tool:plugin code > service:namespace > doc:decoration
+> Marks | setup | Positions that move
+An extmark remembers a place in the text, and the editor keeps it correct while you edit.
+> Decoration | technique | Highlights, signs and virtual text
+A mark can colour a range, add a sign, or show text that is not in the file.
+> Lifecycle | insight | Namespaces, clearing and cost
+Own a namespace, clear it before redrawing, and keep the work small.
+--- md
+## Positions that follow the text
+
+A line number is wrong as soon as a line is inserted above it. An **extmark** is a position the editor adjusts on every edit, so a mark on line 5 is on line 6 after a line is inserted above, and it is removed with the text it was attached to. It lives in a **namespace**, a number you get with `nvim_create_namespace('my-plugin')`, so that your marks are separate from everyone else's.
+
+## What a mark can draw
+
+With `end_row` and `end_col` and an `hl_group` it colours a range. With `sign_text` it shows a sign in the sign column. With `virt_text` it shows text at the end of the line (or inline) that is not in the file, and with `virt_lines` whole extra lines.
+
+## Rebuilding
+
+Because decoration is derived from the text, plugins recompute it when the text changes: clear the namespace, then set the marks again.
+--- lab
+# %% [lab] 40 | Marks that move
+# %%
+import nexus_lab
+
+e = nexus_lab.nvim("alpha beta TODO one\nsecond line\nthird TODO two\n")
+NS = "local ns = vim.api.nvim_create_namespace('demo')\n"
+# A highlight is a mark with a range. Columns are zero-based and end_col is exclusive.
+print(e.lua(NS + "local id = vim.api.nvim_buf_set_extmark(0, ns, 0, 11, { end_col = 15, hl_group = 'Search' }); return vim.api.nvim_buf_get_extmark_by_id(0, ns, id, { details = true })"))
+# It follows the text: insert a line above and the mark is now on row 1.
+e.lua("vim.api.nvim_buf_set_lines(0, 0, 0, false, { 'new first line' })")
+print("after inserting a line above:", e.lua(NS + "return vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, {})"))
+# %%
+# Virtual text is drawn after the line but is not part of it.
+print(e.lua("""
+local ns = vim.api.nvim_create_namespace('hints')
+vim.api.nvim_buf_set_extmark(0, ns, 1, 0, { virt_text = { { ' <- 19 chars', 'WarningMsg' } }, virt_text_pos = 'eol' })
+vim.api.nvim_buf_set_extmark(0, ns, 2, 0, { sign_text = '>>', virt_lines = { { { 'a virtual line', 'Comment' } } } })
+local out = {}
+for _, m in ipairs(vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, { details = true })) do
+  out[#out + 1] = { m[2], m[4].virt_text, m[4].sign_text, m[4].virt_lines }
+end
+return out
+"""))
+print("the buffer text is unchanged:", e.lines)
+# %%
+# Namespaces keep plugins apart: clearing one leaves the other.
+print(e.lua("local hints = vim.api.nvim_create_namespace('hints'); vim.api.nvim_buf_clear_namespace(0, hints, 0, -1); return { #vim.api.nvim_buf_get_extmarks(0, hints, 0, -1, {}), #vim.api.nvim_buf_get_extmarks(0, vim.api.nvim_create_namespace('demo'), 0, -1, {}) }"))
+# %%
+# Your own highlight group, and a link to an existing one.
+e.lua("vim.api.nvim_set_hl(0, 'MyAccent', { fg = '#ff8800', bold = true }); vim.api.nvim_set_hl(0, 'MyLink', { link = 'Comment' })")
+print(e.lua("local a = vim.api.nvim_get_hl(0, { name = 'MyAccent' }); local l = vim.api.nvim_get_hl(0, { name = 'MyLink', link = true }); return { a.bold, a.fg, l.link }"))
+# %% [task] Highlight every match
+# Write `lua_code()` returning Lua that starts with `local needle = ...` and highlights every non-overlapping, plain-text occurrence of `needle` in the current buffer with an extmark (`hl_group = 'Search'`) in a namespace named `hl_demo`. Clear that namespace first, so that running it twice does not duplicate.
+# **Return** the number of marks.
+# %% [starter]
+def lua_code():
+    return ""
+# %% [hint]
+# For each line use `line:find(needle, start, true)` (the `true` means plain text) in a loop. It returns the one-based start and end, so the mark is at column `s - 1` with `end_col = e`. Continue from `e + 1`.
+# %% [solution]
+def lua_code():
+    return """
+local needle = ...
+local ns = vim.api.nvim_create_namespace('hl_demo')
+vim.api.nvim_buf_clear_namespace(0, ns, 0, -1)
+local count = 0
+for row, line in ipairs(vim.api.nvim_buf_get_lines(0, 0, -1, false)) do
+  local start = 1
+  while true do
+    local s, e = line:find(needle, start, true)
+    if not s then break end
+    vim.api.nvim_buf_set_extmark(0, ns, row - 1, s - 1, { end_col = e, hl_group = 'Search' })
+    count = count + 1
+    start = e + 1
+  end
+end
+return count
+"""
+# %% [check]
+import nexus_lab
+t = nexus_lab.nvim("one two one\nthree one\nnone\n")
+assert t.lua(lua_code(), "one") == 4, "one in 'one two one', 'three one' and 'none'"
+assert t.lua(lua_code(), "one") == 4, "running it twice must not duplicate the marks"
+marks = t.lua("local ns = vim.api.nvim_create_namespace('hl_demo'); local r = {}; for _, m in ipairs(vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, { details = true })) do r[#r + 1] = { m[2], m[3], m[4].end_col, m[4].hl_group } end; return r")
+assert marks == [[0, 0, 3, "Search"], [0, 8, 11, "Search"], [1, 6, 9, "Search"], [2, 1, 4, "Search"]], f"Got {marks}"
+assert t.lua(lua_code(), "zzz") == 0
+assert t.lua("return #vim.api.nvim_buf_get_extmarks(0, vim.api.nvim_create_namespace('hl_demo'), 0, -1, {})") == 0
+# %% [task] Long-line hints
+# Write `lua_code()` returning Lua that starts with `local limit = ...` and, for each line **longer than** `limit` characters, adds virtual text at the end of the line, in a namespace named `longlines` that is cleared first. The text is a space, the line length and ` chars` (for example ` 23 chars`) with the highlight group `WarningMsg`
+# and `virt_text_pos = 'eol'`. **Return** the number of marks.
+# %% [starter]
+def lua_code():
+    return ""
+# %% [hint]
+# `vim.api.nvim_buf_set_extmark(0, ns, row, 0, { virt_text = { { text, 'WarningMsg' } }, virt_text_pos = 'eol' })` with a zero-based row. The length of a line is `#line`.
+# %% [solution]
+def lua_code():
+    return """
+local limit = ...
+local ns = vim.api.nvim_create_namespace('longlines')
+vim.api.nvim_buf_clear_namespace(0, ns, 0, -1)
+local count = 0
+for row, line in ipairs(vim.api.nvim_buf_get_lines(0, 0, -1, false)) do
+  if #line > limit then
+    vim.api.nvim_buf_set_extmark(0, ns, row - 1, 0, {
+      virt_text = { { ' ' .. #line .. ' chars', 'WarningMsg' } },
+      virt_text_pos = 'eol',
+    })
+    count = count + 1
+  end
+end
+return count
+"""
+# %% [check]
+import nexus_lab
+t = nexus_lab.nvim("short\nthis line is rather long\nmid size\n")
+assert t.lua(lua_code(), 8) == 1, "only the second line is longer than 8"
+assert t.lua(lua_code(), 8) == 1, "running it again must not duplicate"
+marks = t.lua("local ns = vim.api.nvim_create_namespace('longlines'); local r = {}; for _, m in ipairs(vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, { details = true })) do r[#r + 1] = { m[2], m[4].virt_text, m[4].virt_text_pos } end; return r")
+assert marks == [[1, [[" 24 chars", "WarningMsg"]], "eol"]], f"Got {marks}"
+assert t.lua(lua_code(), 4) == 3, "with a limit of 4 all three lines are longer"
+assert t.lua(lua_code(), 100) == 0
+=== plugin-structure-and-commands
+title: Plugin Structure, Commands and Configuration
+level: advanced
+minutes: 55
+summary: What a plugin looks like on disk and how its pieces fit together. A lua module with setup(opts) and defaults, a plugin file with the user command, completion, validation of options, the Plug mapping convention, help files and a health check. You build a small plugin and test it in a real editor.
+goal: Lay out a plugin and keep startup cheap
+goal: Merge user options over defaults and validate them
+goal: Define commands with completion, and ship help and health checks
+kp: A plugin is a directory: `lua/<name>/init.lua` holds the code (loaded with `require`), `plugin/<name>.lua` runs at startup and should only define commands and mappings, `doc/<name>.txt` is the help, and `lua/<name>/health.lua` powers `:checkhealth <name>`. Namespace everything under your plugin name.
+kp: `setup(opts)` should merge over defaults with `vim.tbl_deep_extend('force', defaults, opts or {})` starting from the defaults each time, and validate with `vim.validate`, so that a typo in an option fails with a message that names it.
+kp: `nvim_create_user_command(name, fn, { nargs, complete, range, bang, desc })` defines a command. A `complete` function receives the text typed so far and returns candidates. Prefer `<Plug>(name-action)` mappings for actions so that users choose their own keys.
+qa: Why keep plugin/ files tiny? || Everything in `plugin/` runs at every startup. If it only defines a command whose callback does `require('name')`, loading the real code is deferred until first use, which keeps startup fast for every user and works well with lazy loaders.
+qa: Should a plugin call setup() on its own? || No. Define defaults and work without `setup`, or require the user to call it. Calling it for them hides configuration errors and makes the plugin impossible to configure differently, and a plugin that does work at load time slows every start.
+ref: Neovim reference, plugins | https://neovim.io/doc/user/usr_51.html | neovim.io
+ref: Neovim reference, user commands | https://neovim.io/doc/user/api.html#nvim_create_user_command() | neovim.io
+flow: user:you > doc:plugin layout > tool:setup and commands > doc:help and health
+> Layout | setup | Where each piece goes
+The directory structure tells Neovim when to load each file.
+> Configuration | technique | Defaults, merging and validation
+Options need defaults, a clean merge, and errors that name the mistake.
+> Interface | insight | Commands, completion, Plug and docs
+Users meet your plugin through commands, mappings, help and health checks.
+--- md
+## The layout
+
+```text
+hello.nvim/
+  lua/hello/init.lua       the code: require('hello')
+  lua/hello/health.lua     :checkhealth hello
+  plugin/hello.lua         defines commands and mappings, nothing heavy
+  doc/hello.txt            :help hello
+  README.md
+```
+
+## setup and defaults
+
+A good `setup(opts)` starts from a table of defaults, merges the user's options over it, validates the result, and stores it. It is safe to call twice and works if never called.
+
+## Commands
+
+`nvim_create_user_command` defines `:Hello`. Its callback receives a table with `args`, `bang`, `range` and more. A `complete` function gives Tab completion. Keep the callback tiny and `require` the module inside it.
+--- lab
+# %% [lab] 40 | A small plugin
+# %%
+import nexus_lab
+
+HELLO = {
+    "lua/hello/init.lua": """
+local M = {}
+M.defaults = { greeting = 'Hello', punctuation = '!' }
+M.opts = vim.deepcopy(M.defaults)
+
+function M.setup(opts)
+  vim.validate({ greeting = { (opts or {}).greeting, 'string', true }, punctuation = { (opts or {}).punctuation, 'string', true } })
+  M.opts = vim.tbl_deep_extend('force', M.defaults, opts or {})
+end
+
+function M.greet(name)
+  return M.opts.greeting .. ', ' .. name .. M.opts.punctuation
+end
+return M
+""",
+    "plugin/hello.lua": """
+vim.api.nvim_create_user_command('Hello', function(a)
+  local name = a.args ~= '' and a.args or 'world'
+  vim.api.nvim_buf_set_lines(0, -1, -1, false, { require('hello').greet(name) })
+end, {
+  nargs = '?',
+  desc = 'Append a greeting',
+  complete = function(lead)
+    return vim.tbl_filter(function(n) return vim.startswith(n, lead) end, { 'Ada', 'Alan', 'Bob' })
+  end,
+})
+vim.keymap.set('n', '<Plug>(hello-greet)', '<cmd>Hello<cr>', { desc = 'Append a greeting' })
+""",
+}
+e = nexus_lab.Nvim("", config={"init.lua": "", **HELLO})
+print("loaded at startup?", e.lua("return package.loaded['hello'] ~= nil"), "| command exists:", e.eval("exists(':Hello')"))
+e.cmd("Hello Ada"); print(e.lines, "| loaded now:", e.lua("return package.loaded['hello'] ~= nil"))
+# %%
+# Options: merge over the defaults, starting from the defaults every time.
+e.lua("require('hello').setup({ greeting = 'Hi' })"); print(e.lua("return require('hello').greet('Ada')"))
+e.lua("require('hello').setup({ punctuation = '?' })"); print(e.lua("return require('hello').greet('Ada')"), "(the earlier greeting is not kept)")
+ok, msg = e.lua("return { pcall(require('hello').setup, { greeting = 5 }) }")
+print("bad option accepted?", ok, "| message:", msg.split(": ", 1)[-1])
+# %%
+# Completion for the command, from the plugin's own function.
+print(e.lua("return vim.fn.getcompletion('Hello A', 'cmdline')"), e.lua("return vim.fn.getcompletion('Hello B', 'cmdline')"))
+# A <Plug> mapping is an action users can bind to a key of their choice.
+e.lua("vim.keymap.set('n', '<leader>h', '<Plug>(hello-greet)', { remap = true })")   # remap = true, or <Plug> would not be expanded
+e.set_text(""); e.keys("\\h"); print(e.lines)
+# %% [task] The module
+# Write `module_source()` returning the text of `lua/hello/init.lua`. It must expose `setup(opts)` and `greet(name)`. The defaults are `greeting = 'Hello'` and `punctuation = '!'`; `greet('Ada')` returns `Hello, Ada!`.
+# `setup` merges the options over the defaults with `vim.tbl_deep_extend`, **starting from the defaults each time** (so a second `setup` does not keep options from the first), and works when called with `nil`. `greet` works without any call to `setup`.
+# %% [starter]
+def module_source():
+    return ""
+# %% [hint]
+# Keep `M.defaults` and a current `M.opts = vim.deepcopy(M.defaults)`. In `setup`: `M.opts = vim.tbl_deep_extend('force', M.defaults, opts or {})`. In `greet`: `M.opts.greeting .. ', ' .. name .. M.opts.punctuation`.
+# %% [solution]
+def module_source():
+    return """
+local M = {}
+M.defaults = { greeting = 'Hello', punctuation = '!' }
+M.opts = vim.deepcopy(M.defaults)
+
+function M.setup(opts)
+  M.opts = vim.tbl_deep_extend('force', M.defaults, opts or {})
+end
+
+function M.greet(name)
+  return M.opts.greeting .. ', ' .. name .. M.opts.punctuation
+end
+
+return M
+"""
+# %% [check]
+import nexus_lab
+t = nexus_lab.Nvim("x\n", config={"init.lua": "", "lua/hello/init.lua": module_source()})
+assert t.lua("return require('hello').greet('Ada')") == "Hello, Ada!", "greet must work without setup"
+t.lua("require('hello').setup({ greeting = 'Hi' })")
+assert t.lua("return require('hello').greet('Ada')") == "Hi, Ada!"
+t.lua("require('hello').setup({ punctuation = '?' })")
+assert t.lua("return require('hello').greet('Ada')") == "Hello, Ada?", "each setup must start from the defaults again"
+t.lua("require('hello').setup()")
+assert t.lua("return require('hello').greet('Ada')") == "Hello, Ada!"
+# %% [task] The command
+# Write `plugin_source()` returning the text of `plugin/hello.lua`. It defines the user command `:Hello [name]`: it appends the line `require('hello').greet(name)` at the **end** of the current buffer, with `name` defaulting to `world`. Tab completion offers the names `Ada`, `Alan` and `Bob` that start with what is typed.
+# The file must not load the `hello` module when Neovim starts, only when the command runs.
+# %% [starter]
+def plugin_source():
+    return ""
+# %% [hint]
+# `nvim_create_user_command('Hello', function(a) ... end, { nargs = '?', complete = function(lead) ... end })`. Call `require('hello')` **inside** the callback. Append with `vim.api.nvim_buf_set_lines(0, -1, -1, false, { text })`. Filter names with `vim.startswith`.
+# %% [solution]
+def plugin_source():
+    return """
+vim.api.nvim_create_user_command('Hello', function(a)
+  local name = a.args ~= '' and a.args or 'world'
+  vim.api.nvim_buf_set_lines(0, -1, -1, false, { require('hello').greet(name) })
+end, {
+  nargs = '?',
+  desc = 'Append a greeting',
+  complete = function(lead)
+    return vim.tbl_filter(function(n) return vim.startswith(n, lead) end, { 'Ada', 'Alan', 'Bob' })
+  end,
+})
+"""
+# %% [check]
+import nexus_lab
+MOD = "local M = {}\nfunction M.greet(n) return 'Hello, ' .. n .. '!' end\nreturn M\n"
+t = nexus_lab.Nvim("", config={"init.lua": "", "lua/hello/init.lua": MOD, "plugin/hello.lua": plugin_source()})
+assert t.lua("return package.loaded['hello']") is None, "the plugin file must not load the module at startup"
+t.cmd("Hello Ada")
+assert t.lines == ["", "Hello, Ada!"], f"Got {t.lines}"
+t.cmd("Hello")
+assert t.lines[-1] == "Hello, world!"
+assert t.lua("return vim.fn.getcompletion('Hello A', 'cmdline')") == ["Ada", "Alan"]
+assert t.lua("return vim.fn.getcompletion('Hello B', 'cmdline')") == ["Bob"]
+=== testing-and-distributing-plugins
+title: Testing, Performance and Distribution
+level: advanced
+minutes: 55
+summary: A plugin is only finished when it is tested, cheap to load and easy to install. Run Lua headless with nvim -l, build a tiny test runner, write a debounce and a lazy require, and learn how releases, documentation, health checks and CI make a plugin something others can trust.
+goal: Run tests headless with nvim -l and read exit codes
+goal: Keep startup and typing cheap with debounce and lazy require
+goal: Prepare a plugin for release: versions, docs, health and CI
+kp: `nvim --headless -u NONE -l script.lua` runs a Lua script without a UI and exits with its status: `os.exit(n)` or an error (exit code 1). In `-l` mode `print` writes to stderr, so use `io.stdout:write` for output a test runner should capture.
+kp: Do almost nothing at load time. Put work behind commands and functions, `require` inside callbacks (or use a lazy require proxy), and debounce handlers for frequent events with a `vim.uv` timer and `vim.schedule_wrap`, because timer callbacks run outside the main loop and must not call most API functions directly.
+kp: Release with git tags that follow semantic versioning, document with `doc/<name>.txt` and `:helptags`, provide `:checkhealth <name>`, declare the Neovim versions you support and test them in CI with a matrix that includes the stable and nightly releases.
+qa: How do I test a plugin without a framework? || Start Neovim headless with a minimal config and run a Lua script that calls your functions and asserts. A few lines for `test(name, fn)` and a `pcall` loop that counts failures and exits non-zero is enough, and the same script runs in CI. Frameworks such as plenary.nvim or mini.test add discovery, nicer output and helpers for child Neovim processes.
+qa: What makes a plugin trustworthy to install? || A clear purpose, a stable and documented API, tests and CI that run against more than one Neovim version, tagged releases with a changelog, a health check, no work at load time, and a `setup` that fails loudly on wrong options. It also keeps your configuration out of its way: no global mappings or autocommands that the user did not ask for.
+ref: Neovim reference, -l | https://neovim.io/doc/user/starting.html#-l | neovim.io
+ref: Semantic Versioning | https://semver.org/ | semver.org
+flow: user:you > doc:test script > tool:headless Neovim > doc:release
+> Testing | setup | Run Lua headless
+A script, an exit code and no UI are enough to test most plugin logic.
+> Performance | technique | Debounce and lazy require
+Do work late, rarely and off the critical path.
+> Shipping | insight | Versions, docs, health and CI
+A plugin people can rely on has a release process, documentation and checks.
+--- md
+## Headless Neovim
+
+`nvim --headless -u NONE -l test.lua` starts the real editor with no UI and no configuration, runs the script, and exits. Everything the API offers is available, so a test can create buffers, call your functions and assert on the result.
+
+## Cheap to load
+
+Startup cost is paid by every user on every launch. Keep `plugin/` files tiny, `require` lazily, and debounce handlers for events that fire often.
+
+## Releases
+
+Tag versions, write the help file, add a health check, and run the tests in CI on the Neovim versions you support.
+--- lab
+# %% [lab] 45 | Test it, speed it up, ship it
+# %%
+import nexus_lab, subprocess, tempfile, os
+
+def run_nvim(script, cwd=None, rtp=None):
+    """Run a Lua script with the real `nvim -l` and return (exit code, stdout, stderr)."""
+    d = tempfile.mkdtemp()
+    path = os.path.join(d, "t.lua")
+    open(path, "w").write(script)
+    cmd = ["nvim", "--headless", "-u", "NONE"] + (["--cmd", f"set rtp^={rtp}"] if rtp else []) + ["-l", path]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=30, cwd=cwd or d)
+    return r.returncode, r.stdout, r.stderr
+
+print(run_nvim("io.stdout:write('to stdout\\n'); print('print goes to stderr'); os.exit(3)"))
+print(run_nvim("error('boom')")[0], "<- an uncaught error exits with 1")
+# %%
+# The smallest useful test runner, in plain Lua.
+RUNNER = """
+local M = { tests = {} }
+function M.test(name, fn) M.tests[#M.tests + 1] = { name = name, fn = fn } end
+function M.run()
+  local failed = 0
+  for _, t in ipairs(M.tests) do
+    local ok, err = pcall(t.fn)
+    if ok then io.stdout:write('ok   ' .. t.name .. '\\n')
+    else failed = failed + 1; io.stdout:write('FAIL ' .. t.name .. ': ' .. tostring(err) .. '\\n') end
+  end
+  return failed
+end
+return M
+"""
+d = tempfile.mkdtemp(); os.makedirs(os.path.join(d, "lua")); open(os.path.join(d, "lua", "minitest.lua"), "w").write(RUNNER)
+code, out, err = run_nvim("""
+local t = require('minitest')
+t.test('adds', function() assert(1 + 1 == 2) end)
+t.test('breaks', function() error('nope') end)
+os.exit(t.run())
+""", rtp=d)
+print(code); print(out)
+# %%
+# Timers: callbacks run outside the main loop, so schedule anything that touches the editor.
+e = nexus_lab.nvim("x\n")
+print(e.lua("""
+local fired = 0
+local timer = vim.uv.new_timer()
+timer:start(30, 0, vim.schedule_wrap(function() fired = fired + 1; vim.api.nvim_set_current_line('set from a timer') end))
+vim.wait(500, function() return fired > 0 end)
+timer:close()
+return { fired, vim.api.nvim_get_current_line() }
+"""))
+# %%
+# Version gating: run on the Neovim you have, use the new API only where it exists.
+print(e.lua("return { vim.version().major, vim.version().minor, vim.version.cmp(vim.version(), { 0, 10, 0 }) >= 0, vim.fn.has('nvim-0.10') == 1, vim.fn.has('nvim-0.11') == 1 }"))
+# %% [task] A test runner
+# Write `runner_source()` returning the text of `lua/minitest.lua`. It returns a table with `test(name, fn)` that registers a test, and `run()` that runs every test in order inside `pcall`, writes `ok   <name>` or `FAIL <name>: <error>` for each to **stdout** (use `io.stdout:write`, one line each),
+# and returns the number of failures. A script will call `os.exit(t.run())`.
+# %% [starter]
+def runner_source():
+    return ""
+# %% [hint]
+# Keep a list of `{ name, fn }`. In `run`, `local ok, err = pcall(t.fn)`; count the failures and return the count. Remember the newline after each line, and that `print` goes to stderr in `-l` mode.
+# %% [solution]
+def runner_source():
+    return """
+local M = { tests = {} }
+
+function M.test(name, fn)
+  M.tests[#M.tests + 1] = { name = name, fn = fn }
+end
+
+function M.run()
+  local failed = 0
+  for _, t in ipairs(M.tests) do
+    local ok, err = pcall(t.fn)
+    if ok then
+      io.stdout:write('ok   ' .. t.name .. '\\n')
+    else
+      failed = failed + 1
+      io.stdout:write('FAIL ' .. t.name .. ': ' .. tostring(err) .. '\\n')
+    end
+  end
+  return failed
+end
+
+return M
+"""
+# %% [check]
+import nexus_lab, subprocess, tempfile, os
+d = tempfile.mkdtemp(); os.makedirs(os.path.join(d, "lua")); open(os.path.join(d, "lua", "minitest.lua"), "w").write(runner_source())
+def go(script):
+    p = os.path.join(d, "t.lua"); open(p, "w").write(script)
+    return subprocess.run(["nvim", "--headless", "-u", "NONE", "--cmd", f"set rtp^={d}", "-l", p], capture_output=True, text=True, timeout=30, cwd=d)
+r = go("local t = require('minitest')\nt.test('adds', function() assert(1 + 1 == 2) end)\nt.test('upper', function() assert(vim.fn.toupper('a') == 'A') end)\nos.exit(t.run())\n")
+assert r.returncode == 0, f"all tests pass, so the exit code is 0: {r.returncode} {r.stderr}"
+assert r.stdout.splitlines() == ["ok   adds", "ok   upper"], f"Got {r.stdout!r}"
+r = go("local t = require('minitest')\nt.test('adds', function() assert(1 + 1 == 2) end)\nt.test('breaks', function() error('nope') end)\nt.test('after', function() end)\nos.exit(t.run())\n")
+assert r.returncode == 1, f"one failure should exit with 1, got {r.returncode}"
+lines = r.stdout.splitlines()
+assert lines[0] == "ok   adds" and lines[1].startswith("FAIL breaks:") and "nope" in lines[1] and lines[2] == "ok   after", f"Got {lines}"
+# %% [task] Debounce
+# Write `lua_code()` returning Lua that **returns** a function `debounce(fn, ms)`. It returns a new function; calling that function (any number of times) schedules `fn` to run once, `ms` milliseconds after the **last** call, with the arguments of the last call.
+# Use a `vim.uv` timer and `vim.schedule_wrap`.
+# %% [starter]
+def lua_code():
+    return ""
+# %% [hint]
+# Make one timer per debounced function: `local timer = vim.uv.new_timer()`. Each call does `timer:stop()` and then `timer:start(ms, 0, vim.schedule_wrap(function() fn(unpack(args)) end))` with the `args` of that call.
+# %% [solution]
+def lua_code():
+    return """
+return function(fn, ms)
+  local timer = vim.uv.new_timer()
+  return function(...)
+    local args = { ... }
+    timer:stop()
+    timer:start(ms, 0, vim.schedule_wrap(function() fn(unpack(args)) end))
+  end
+end
+"""
+# %% [check]
+import nexus_lab
+t = nexus_lab.nvim("x\n")
+got = t.lua("""
+local debounce = assert(loadstring(...))()
+local calls = {}
+local f = debounce(function(x) calls[#calls + 1] = x end, 40)
+f(1); f(2); f(3)
+vim.wait(400, function() return #calls > 0 end)
+vim.wait(100)
+local after_burst = vim.deepcopy(calls)
+f(4)
+vim.wait(400, function() return #calls > 1 end)
+return { after_burst, calls }
+""", lua_code())
+assert got == [[3], [3, 4]], f"Expected one call with the last argument per burst, got {got}"

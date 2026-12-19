@@ -1,0 +1,22 @@
+anim("Plugin structure and commands", (a) => {
+  const user = a.box(110, 110, { label: "You", sub: ":Hello Ada", color: "blue", w: 170, h: 76 });
+  const plug = a.box(430, 110, { label: "plugin/hello.lua", sub: "defines :Hello only", color: "orange", w: 240, h: 76, shape: "doc" });
+  const mod = a.box(790, 110, { label: "lua/hello", sub: "loaded on first use", color: "green", w: 220, h: 76, shape: "doc" });
+  const opts = a.box(1090, 110, { label: "setup(opts)", sub: "defaults + yours", color: "violet", w: 200, h: 76 });
+  const note = a.text(640, 330, "", { size: 24, mono: true });
+  const cells = a.cells(300, 430, ["defaults", "deep extend", "validate", "store"], { color: "teal", w: 190, h: 50, gap: 14, size: 20 });
+  a.say("A plugin is a directory on the runtimepath. `plugin/` runs at startup, so it only declares entry points.");
+  a.show(user); a.show(plug); a.show(mod); a.show(opts); a.show(note);
+  a.show([a.link(user, plug), a.link(plug, mod), a.link(mod, opts)]);
+  a.send(user, plug, { color: "data", label: ":Hello" });
+  a.say("The command callback calls `require('hello')`, so the real code loads only now.");
+  a.send(plug, mod, { color: "ping", label: "require" }); a.pulse(mod);
+  a.set(note, "package.loaded['hello'] was nil until the command ran", { color: "res" });
+  a.say("`setup` merges the user's options over fresh defaults, then validates them.");
+  a.show(cells); a.send(mod, opts, { color: "data", label: "opts" });
+  a.paint(cells[0], "green"); a.pulse(cells[1]); a.pulse(cells[2]);
+  a.say("A bad option fails loudly with its name: `greeting: expected string, got number`.");
+  a.set(note, "error: unknown option: grating", { color: "ping" }); a.paint(cells[2], "orange");
+  a.say("Users bind keys to `<Plug>` names, so the plugin never steals a key.");
+  a.set(note, "vim.keymap.set('n', '<leader>h', '<Plug>(hello-greet)', { remap = true })", { color: "res" });
+});

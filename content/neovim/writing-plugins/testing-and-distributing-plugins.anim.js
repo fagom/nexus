@@ -1,0 +1,20 @@
+anim("Testing, performance and distribution", (a) => {
+  const test = a.box(110, 110, { label: "test.lua", sub: "assert + pcall", color: "blue", w: 180, h: 76, shape: "doc" });
+  const nvim = a.box(450, 110, { label: "nvim --headless", sub: "-u NONE -l", color: "violet", w: 230, h: 76 });
+  const code = a.box(800, 110, { label: "exit code", sub: "0 pass, 1 fail", color: "green", w: 200, h: 76 });
+  const ci = a.box(1110, 110, { label: "CI matrix", sub: "stable + nightly", color: "orange", w: 200, h: 76 });
+  const note = a.text(640, 330, "", { size: 24, mono: true });
+  const burst = a.cells(260, 430, ["f(1)", "f(2)", "f(3)", "... wait", "fn(3)"], { color: "slate", w: 140, h: 50, gap: 12, size: 21 });
+  a.say("Neovim can run with no screen, so a plain Lua script is a real test of a plugin.");
+  a.show(test); a.show(nvim); a.show(code); a.show(ci); a.show(note); a.show([a.link(test, nvim), a.link(nvim, code), a.link(code, ci)]);
+  a.send(test, nvim, { color: "data", label: "-l" }); a.send(nvim, code, { color: "res", label: "os.exit(n)" });
+  a.set(note, "print goes to stderr in -l mode; io.stdout:write for reports", { color: "ping" });
+  a.say("CI watches the exit code and runs it on several Neovim versions.");
+  a.send(code, ci, { color: "res", label: "status" }); a.pulse(ci);
+  a.say("Frequent events need a **debounce**: each call restarts a timer, so only the last one runs.");
+  a.show(burst); a.paint([burst[0], burst[1], burst[2]], "orange"); a.dim(burst[0]); a.dim(burst[1]); a.pulse(burst[2]); a.paint(burst[4], "green"); a.pulse(burst[4]);
+  a.set(note, "timer:start(ms, 0, vim.schedule_wrap(fn))", { color: "res" });
+  a.say("A **lazy require** pays the loading cost only when a field is first read.");
+  a.set(note, "setmetatable({}, { __index = function(_, k) return require(name)[k] end })", { color: "ping" });
+  a.pulse(nvim);
+});

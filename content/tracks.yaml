@@ -606,3 +606,10 @@
       level: advanced
       summary: What turns Neovim into an IDE. Tree-sitter for syntax, the Language Server Protocol for code intelligence, completion, formatting and linting built from first principles, and navigation, diff mode and Git.
       lessons: [treesitter-and-queries, lsp-language-servers, completion-formatting-linting, navigation-and-git]
+    - slug: writing-plugins
+      num: "06"
+      title: Writing Plugins
+      color: rose
+      level: advanced
+      summary: Build what you have been installing. The Neovim API for buffers and windows, extmarks and virtual text, plugin layout with setup, commands and validation, headless testing, performance patterns, and releasing a plugin others can trust.
+      lessons: [buffers-windows-and-the-api, extmarks-and-virtual-text, plugin-structure-and-commands, testing-and-distributing-plugins]
