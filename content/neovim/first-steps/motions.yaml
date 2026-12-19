@@ -1,0 +1,162 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: you
+    n1:
+      kind: doc
+      x: 4.0
+      y: 2.6
+      label: line
+    n2:
+      kind: doc
+      x: 8.0
+      y: 1.0
+      label: file
+    n3:
+      kind: note
+      x: 12.0
+      y: 2.6
+      label: jump target
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Motions
+level: beginner
+minutes: 40
+summary: Move the cursor by words, lines, characters, paragraphs and matching brackets, and use counts, so that
+  you stop reaching for the arrow keys.
+key_points:
+- A motion moves the cursor; the same motions are reused by every operator, so each one you learn pays off many
+  times.
+- '`w b e` move by word, `0 ^ $` by line, `gg G` by file, `{ }` by paragraph, `f t` to a character, and `%` to a
+  matching bracket.'
+- 'A count repeats a motion: `3w`, `5j`, `2f,`. The `;` and `,` keys repeat the last `f` or `t` forwards and backwards.'
+interview:
+- q: What is the difference between w and W?
+  a: '`w` stops at the start of each word, and treats punctuation as a word of its own, so `foo.bar` is three stops.
+    `W` treats everything between spaces as one WORD, so it is one stop. `b`, `e`, `B` and `E` follow the same split.'
+  level: advanced
+- q: When do I use f and when t?
+  a: '`f{char}` puts the cursor on the next occurrence of a character on the line; `t{char}` stops one character
+    before it. Use `t` when you are about to delete or change up to that character, and `f` when you want to land
+    on it.'
+  level: advanced
+further_reading:
+- title: Neovim user manual, Moving around (usr_03)
+  url: https://neovim.io/doc/user/usr_03.html
+  source: neovim.io
+- title: Neovim reference, Cursor motions
+  url: https://neovim.io/doc/user/motion.html
+  source: neovim.io
+goals:
+- text: Move by character, word, line, paragraph and screen
+  step: 1
+- text: Jump to a character on the line with f, t, ; and ,
+  step: 2
+- text: Use counts and the % key
+  step: 2
+steps:
+- short: Small steps
+  chapter: setup
+  title: Characters, words and lines
+  body:
+  - '`h j k l` move one character or line, `w b e` move by word, and `0 ^ $` move around a line.'
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+    links: {}
+    flows: []
+- short: Bigger jumps
+  chapter: technique
+  title: Find, paragraph, file, bracket
+  body:
+  - '`f` and `t` find a character, `{ }` skip paragraphs, `gg` and `G` go to the ends, and `%` finds the matching
+    bracket.'
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: line
+        state: new
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: file
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Counts
+  chapter: insight
+  title: Say how many
+  body:
+  - A number in front repeats a motion, and `;` repeats the last find, so a long move is two or three keys.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: line
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: file
+      n3:
+        kind: note
+        x: 12.0
+        y: 2.6
+        label: jump target
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

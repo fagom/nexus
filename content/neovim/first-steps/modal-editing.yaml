@@ -1,0 +1,161 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: you
+    n1:
+      kind: note
+      x: 4.0
+      y: 2.6
+      label: Normal mode
+    n2:
+      kind: doc
+      x: 8.0
+      y: 1.0
+      label: Insert and Visual
+    n3:
+      kind: db
+      x: 12.0
+      y: 2.6
+      label: file on disk
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Modal Editing
+level: beginner
+minutes: 35
+summary: Why Neovim has modes, how to move between Normal, Insert, Visual and Command-line mode, and the handful
+  of commands that let you open, edit, save and quit without fear.
+key_points:
+- Keys mean different things in different modes. Normal mode is the home base; you leave it only to type text and
+  come back with Esc.
+- Insert mode types text, Visual mode selects it, Command-line mode runs commands that start with a colon.
+- Everything you can do with the mouse in another editor is a key sequence here, and key sequences can be counted,
+  repeated and recorded.
+interview:
+- q: Why does Neovim have modes at all?
+  a: A keyboard has far fewer keys than an editor has commands. Instead of chords with modifiers, Neovim lets the
+    same letter mean "type this letter" in Insert mode and "do this to the text" in Normal mode. Most of the time
+    you are not typing text, you are reading and changing it, so Normal mode is the default.
+  level: advanced
+- q: I am stuck and cannot quit. What do I press?
+  a: Press Esc to be sure you are in Normal mode, then type `:q` and Enter. If you have changes you want to throw
+    away, type `:q!`. To save and leave, type `:wq`.
+  level: advanced
+further_reading:
+- title: Neovim user manual, Getting started (usr_02)
+  url: https://neovim.io/doc/user/usr_02.html
+  source: neovim.io
+- title: Neovim reference, Modes (intro)
+  url: https://neovim.io/doc/user/intro.html
+  source: neovim.io
+goals:
+- text: Explain what a mode is and name the four you will use every day
+  step: 1
+- text: Open a file, change it, save it and quit
+  step: 2
+- text: Look things up in the built-in help
+  step: 2
+steps:
+- short: A modal editor
+  chapter: setup
+  title: The same key, different meanings
+  body:
+  - In Normal mode `x` deletes a character; in Insert mode it types an x. The mode decides what a key means.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+    links: {}
+    flows: []
+- short: The four modes
+  chapter: technique
+  title: Normal, Insert, Visual, Command-line
+  body:
+  - Normal moves and changes, Insert types, Visual selects, and a colon starts a command.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: note
+        x: 4.0
+        y: 2.6
+        label: Normal mode
+        state: new
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: Insert and Visual
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Save and leave
+  chapter: insight
+  title: Keys are a language
+  body:
+  - Learn the few commands that open, save and quit, and then every other command is a sentence you build.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: note
+        x: 4.0
+        y: 2.6
+        label: Normal mode
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: Insert and Visual
+      n3:
+        kind: db
+        x: 12.0
+        y: 2.6
+        label: file on disk
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

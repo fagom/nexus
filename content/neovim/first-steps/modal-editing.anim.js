@@ -1,0 +1,28 @@
+anim("Modal editing", (a) => {
+  const normal = a.box(640, 270, { label: "Normal", sub: "keys are commands", color: "blue", w: 250, h: 100 });
+  const ins = a.box(230, 150, { label: "Insert", sub: "keys are text", color: "green", w: 210, h: 96 });
+  const vis = a.box(1050, 150, { label: "Visual", sub: "keys select", color: "violet", w: 210, h: 96 });
+  const cmd = a.box(230, 400, { label: "Command-line", sub: ":w  :q  :help", color: "orange", w: 250, h: 96 });
+  const file = a.box(1050, 400, { label: "file on disk", shape: "db", color: "slate", w: 210, h: 120 });
+  const key = a.text(640, 520, "", { size: 30, mono: true, weight: 700 });
+  a.say("Neovim starts in **Normal mode**. Every key is a command: `x` deletes, `w` moves, `dd` removes a line.");
+  a.show(normal); a.pulse(normal);
+  a.say("`i`, `a` or `o` switch to **Insert mode**, where keys are letters. `Esc` always comes back.");
+  a.show(ins); a.show(a.link(normal, ins));
+  a.show(key); a.set(key, "i  ->  type text  ->  Esc", { color: "res" });
+  a.send(normal, ins, { color: "data", label: "i" }); a.paint(ins, "teal");
+  a.send(ins, normal, { color: "res", label: "Esc" }); a.paint(ins, "green");
+  a.say("`v`, `V` and `Ctrl-v` start **Visual mode**: move the cursor to stretch a selection, then press an operator.");
+  a.show(vis); a.show(a.link(normal, vis));
+  a.set(key, "v  ->  jj  ->  d", { color: "res" });
+  a.send(normal, vis, { color: "data", label: "v" }); a.pulse(vis);
+  a.send(vis, normal, { color: "res", label: "d" });
+  a.say("A colon starts **Command-line mode**. Type an Ex command and press Enter: `:w` saves, `:q` quits.");
+  a.show(cmd); a.show(a.link(normal, cmd));
+  a.set(key, ":wq  <Enter>", { color: "res" });
+  a.send(normal, cmd, { color: "data", label: ":" }); a.pulse(cmd);
+  a.show(file); a.show(a.link(cmd, file));
+  a.send(cmd, file, { color: "res", label: "write" }); a.paint(file, "green");
+  a.say("Most of your time is spent in **Normal mode**. Insert is an excursion: go in, type, press `Esc`.");
+  a.pulse(normal);
+});

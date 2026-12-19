@@ -1,0 +1,404 @@
+# Neovim first steps.
+=== modal-editing
+title: Modal Editing
+level: beginner
+minutes: 35
+summary: Why Neovim has modes, how to move between Normal, Insert, Visual and Command-line mode, and the handful of commands that let you open, edit, save and quit without fear.
+goal: Explain what a mode is and name the four you will use every day
+goal: Open a file, change it, save it and quit
+goal: Look things up in the built-in help
+kp: Keys mean different things in different modes. Normal mode is the home base; you leave it only to type text and come back with Esc.
+kp: Insert mode types text, Visual mode selects it, Command-line mode runs commands that start with a colon.
+kp: Everything you can do with the mouse in another editor is a key sequence here, and key sequences can be counted, repeated and recorded.
+qa: Why does Neovim have modes at all? || A keyboard has far fewer keys than an editor has commands. Instead of chords with modifiers, Neovim lets the same letter mean "type this letter" in Insert mode and "do this to the text" in Normal mode. Most of the time you are not typing text, you are reading and changing it, so Normal mode is the default.
+qa: I am stuck and cannot quit. What do I press? || Press Esc to be sure you are in Normal mode, then type `:q` and Enter. If you have changes you want to throw away, type `:q!`. To save and leave, type `:wq`.
+ref: Neovim user manual, Getting started (usr_02) | https://neovim.io/doc/user/usr_02.html | neovim.io
+ref: Neovim reference, Modes (intro) | https://neovim.io/doc/user/intro.html | neovim.io
+flow: user:you > note:Normal mode > doc:Insert and Visual > db:file on disk
+> A modal editor | setup | The same key, different meanings
+In Normal mode `x` deletes a character; in Insert mode it types an x. The mode decides what a key means.
+> The four modes | technique | Normal, Insert, Visual, Command-line
+Normal moves and changes, Insert types, Visual selects, and a colon starts a command.
+> Save and leave | insight | Keys are a language
+Learn the few commands that open, save and quit, and then every other command is a sentence you build.
+--- md
+## Why a modal editor
+
+Most editors type whatever you press. Neovim asks first: are you typing text, or telling the editor what to do with text? Those are different jobs, and Neovim gives each its own **mode**. In **Normal mode** every key is a command. In **Insert mode** keys are text. **Visual mode** selects text so that a command can act on it. **Command-line mode** begins with a colon and runs an Ex command such as `:write`.
+
+## The loop
+
+You start in Normal mode, move to the place you care about, press a key such as `i`, `a` or `o` to start typing, and press `Esc` to come back. Because you are in Normal mode most of the time, the whole keyboard is available for commands without holding Ctrl or Alt.
+
+## Getting out
+
+`:w` saves, `:q` quits, `:wq` does both, and `:q!` quits and throws away changes. `:help` opens the built-in manual, and `:help {topic}` jumps to a topic.
+--- lab
+# %% [lab] 25 | Watch the modes change
+# %%
+import nexus_lab
+
+e = nexus_lab.nvim("The quick brown fox\njumps over the lazy dog\n")
+print("mode:", e.mode, "cursor:", e.cursor)
+# %%
+# press() types keys and leaves the editor where they left it, so you can look at the mode.
+e.press("i")
+print("after i:", e.mode)
+e.press("Hello, <Esc>")
+print("after Esc:", e.mode, "|", e.lines[0])
+# %%
+# The same key means different things in different modes.
+e.keys("0x")            # Normal mode: x deletes the character under the cursor
+print(e.lines[0])
+e.press("ix")           # Insert mode: x is just a letter
+e.press("<Esc>")
+print(e.lines[0])
+# %%
+# v starts Visual mode, a colon starts Command-line mode.
+e.press("v")
+print("after v:", e.mode)
+e.press("<Esc>:")
+print("after colon:", e.mode)
+e.press("<Esc>d")
+print("after d:", e.mode, "(operator-pending: waiting for a motion)")
+e.press("<Esc>")
+# %% [task] Append a closing bracket
+# Write `keys()` that returns the key sequence to type. The buffer holds the single line `print('hi'` with the
+# cursor at the start. Add the missing `)` at the **end** of the line.
+# %% [starter]
+def keys():
+    return ""
+# %% [hint]
+# Capital `A` starts Insert mode at the end of the line. Finish with `<Esc>`.
+# %% [solution]
+def keys():
+    return "A)<Esc>"
+# %% [check]
+import nexus_lab
+t = nexus_lab.nvim("print('hi'\nprint('bye')\n")
+t.keys(keys())
+assert t.lines == ["print('hi')", "print('bye')"], f"Expected the bracket at the end of line 1, got {t.lines}"
+assert t.mode == "n", f"You should finish in Normal mode, not {t.mode!r}"
+# %% [task] Replace a word
+# Write `keys()` for the buffer `hello world` with the cursor at the start. Change it to `hello vim`. Use
+# one command that replaces a word and then types the new one.
+# %% [starter]
+def keys():
+    return ""
+# %% [hint]
+# `w` moves to the next word. `cw` deletes to the end of the word and starts Insert mode.
+# %% [solution]
+def keys():
+    return "wcwvim<Esc>"
+# %% [check]
+import nexus_lab
+t = nexus_lab.nvim("hello world\nsecond line\n")
+t.keys(keys())
+assert t.lines == ["hello vim", "second line"], f"Got {t.lines}"
+assert nexus_lab.keycount(keys()) <= 8, f"{nexus_lab.keycount(keys())} keys is more than this edit needs"
+
+=== motions
+title: Motions
+level: beginner
+minutes: 40
+summary: Move the cursor by words, lines, characters, paragraphs and matching brackets, and use counts, so that you stop reaching for the arrow keys.
+goal: Move by character, word, line, paragraph and screen
+goal: Jump to a character on the line with f, t, ; and ,
+goal: Use counts and the % key
+kp: A motion moves the cursor; the same motions are reused by every operator, so each one you learn pays off many times.
+kp: `w b e` move by word, `0 ^ $` by line, `gg G` by file, `{ }` by paragraph, `f t` to a character, and `%` to a matching bracket.
+kp: A count repeats a motion: `3w`, `5j`, `2f,`. The `;` and `,` keys repeat the last `f` or `t` forwards and backwards.
+qa: What is the difference between w and W? || `w` stops at the start of each word, and treats punctuation as a word of its own, so `foo.bar` is three stops. `W` treats everything between spaces as one WORD, so it is one stop. `b`, `e`, `B` and `E` follow the same split.
+qa: When do I use f and when t? || `f{char}` puts the cursor on the next occurrence of a character on the line; `t{char}` stops one character before it. Use `t` when you are about to delete or change up to that character, and `f` when you want to land on it.
+ref: Neovim user manual, Moving around (usr_03) | https://neovim.io/doc/user/usr_03.html | neovim.io
+ref: Neovim reference, Cursor motions | https://neovim.io/doc/user/motion.html | neovim.io
+flow: user:you > doc:line > doc:file > note:jump target
+> Small steps | setup | Characters, words and lines
+`h j k l` move one character or line, `w b e` move by word, and `0 ^ $` move around a line.
+> Bigger jumps | technique | Find, paragraph, file, bracket
+`f` and `t` find a character, `{ }` skip paragraphs, `gg` and `G` go to the ends, and `%` finds the matching bracket.
+> Counts | insight | Say how many
+A number in front repeats a motion, and `;` repeats the last find, so a long move is two or three keys.
+--- md
+## Moving is most of the work
+
+You spend more time moving to the place you want than changing it, so motions are the core of the editor. Each motion is a short key sequence that moves the cursor to a well-defined place.
+
+## Families
+
+- **Characters and lines:** `h j k l`, `0` (column one), `^` (first non-blank), `$` (end of line).
+- **Words:** `w` next word start, `b` previous word start, `e` word end. Capital letters use space-separated WORDS.
+- **Find on the line:** `f{c}` lands on a character, `t{c}` lands before it, `;` and `,` repeat.
+- **Larger structure:** `{` and `}` for paragraphs, `gg` and `G` for the ends of the file, `%` for a matching bracket.
+
+## Counts
+
+Put a number first and the motion repeats: `3w` is three words, `10j` is ten lines down.
+--- lab
+# %% [lab] 30 | Move around a function
+# %%
+import nexus_lab
+
+CODE = """def total(items, tax):
+    subtotal = sum(i.price for i in items)
+    return subtotal * (1 + tax)
+"""
+e = nexus_lab.nvim(CODE)
+print("start:", e.cursor)
+# %%
+# Positions are (line, column), counted from 1, as the ruler shows them.
+for k in ["w", "w", "$", "j", "0", "^", "G"]:
+    e.keys(k)
+    print(f"{k!r:5} -> {e.cursor}")
+# %%
+# w stops at punctuation too; W does not.
+e.keys("gg0")
+e.keys("ww"); print("ww:", e.cursor)
+e.keys("gg0"); e.keys("WW"); print("WW:", e.cursor)
+# %%
+# f and t find a character on the line; ; repeats the find.
+e.keys("gg0f,"); print("f, ->", e.cursor)
+e.keys("2j0"); e.keys("f("); print("f( ->", e.cursor)
+e.keys("%"); print("%  ->", e.cursor)
+# %% [task] Land on a word
+# Write `keys()` for the code above with the cursor at line 1, column 1. Move the cursor onto the **s** of
+# `subtotal` on the **last** line (the one that starts with `return`). Use at most 4 keys.
+# %% [starter]
+def keys():
+    return ""
+# %% [hint]
+# `G` goes to the last line but keeps the column, which is a space. A word motion then lands on `return`.
+# %% [solution]
+def keys():
+    return "Gww"
+# %% [check]
+import nexus_lab
+CODE = "def total(items, tax):\n    subtotal = sum(i.price for i in items)\n    return subtotal * (1 + tax)\n"
+t = nexus_lab.nvim(CODE)
+t.keys(keys())
+want = (3, CODE.splitlines()[2].index("subtotal") + 1)
+assert t.cursor == want, f"Cursor is at {t.cursor}, expected {want}"
+assert nexus_lab.keycount(keys()) <= 4, f"{nexus_lab.keycount(keys())} keys; use at most 4"
+# %% [task] Find a bracket
+# Write `keys()`. From line 1, column 1, put the cursor on the **opening** bracket of `(1 + tax)` on the last line
+# in at most 3 keys.
+# %% [starter]
+def keys():
+    return ""
+# %% [hint]
+# `G` jumps to the last line, and `f(` finds the next bracket on that line.
+# %% [solution]
+def keys():
+    return "Gf("
+# %% [check]
+import nexus_lab
+CODE = "def total(items, tax):\n    subtotal = sum(i.price for i in items)\n    return subtotal * (1 + tax)\n"
+t = nexus_lab.nvim(CODE)
+t.keys(keys())
+want = (3, CODE.splitlines()[2].index("(") + 1)
+assert t.cursor == want, f"Cursor is at {t.cursor}, expected {want}"
+assert nexus_lab.keycount(keys()) <= 3, "Use at most 3 keys"
+
+=== operators-and-text-objects
+title: Operators and Text Objects
+level: beginner
+minutes: 40
+summary: The grammar of editing: an operator such as d, c or y, followed by a motion or a text object, with a count if you like. Learn the grammar once and every edit becomes a short sentence.
+goal: Combine an operator with a motion
+goal: Use text objects such as iw, i", i( and it
+goal: Read and write edits as verb plus object
+kp: An operator waits for a motion, then acts on the text between the cursor and where the motion ends: `d` deletes, `c` changes, `y` yanks (copies), `>` indents, `gU` upper-cases.
+kp: A text object names a piece of structure, such as a word, a quoted string or a bracket pair, and works from anywhere inside it: `ci"` changes the text inside quotes.
+kp: Doubling an operator applies it to the whole line: `dd`, `cc`, `yy`, `>>`.
+qa: What is the difference between ciw and caw? || `iw` is the word under the cursor without surrounding space ("inner"). `aw` is the word plus one adjacent space ("a word"). Use `i` when you are replacing the content and `a` when you are removing the item so that no extra space is left.
+qa: Why does ci" work when my cursor is before the quotes? || If the cursor is not inside a pair of quotes, Neovim looks forward on the same line for the first pair, and acts on that. Recent versions do the same for brackets, but older Vim needed the cursor inside the pair. Moving onto the bracket first with `f(` works everywhere, so it is a good habit.
+ref: Neovim reference, Operators and text objects | https://neovim.io/doc/user/motion.html | neovim.io
+ref: Neovim user manual, Making small changes (usr_04) | https://neovim.io/doc/user/usr_04.html | neovim.io
+flow: user:you > note:operator > doc:motion or object > doc:changed text
+> One idea | setup | Verb, then noun
+`d` means delete, but it needs to be told what to delete, so Neovim waits for a motion.
+> The pieces | technique | Operators, motions and text objects
+Any operator works with any motion, and text objects such as `i"` and `ap` add whole structures.
+> Doubling | insight | Lines and counts
+Typing an operator twice means "this line", and a count in front repeats the whole sentence.
+--- md
+## Edits are sentences
+
+Most editors have a "delete word" command, a "delete line" command and a "delete to end of line" command. Neovim has one **delete** command and many ways of saying what to delete. `dw` deletes a word, `d$` to the end of the line, `dap` a paragraph. The first key is the **operator**; the rest is a **motion** or **text object**.
+
+## Text objects
+
+A text object is a named chunk of text. `iw` is a word, `i"` the inside of a double-quoted string, `i(` or `ib` the inside of parentheses, `it` the inside of an HTML tag, `ip` a paragraph. With `a` instead of `i` the object includes its surroundings.
+
+## Shortcuts that follow from the rule
+
+`dd`, `cc`, `yy` work on lines; `D` and `C` are `d$` and `c$`; `x` is `dl`. They are not special cases, only shorter spellings.
+--- lab
+# %% [lab] 30 | Build edits from parts
+# %%
+import nexus_lab
+
+e = nexus_lab.nvim('say("hello world") # greet\nconnect(host, port, timeout)\n')
+e.keys("dw"); print(e.lines[0])
+e.keys("u")
+print("undone:", e.lines[0])
+# %%
+# Same operator, different motions.
+for keys in ["df(", "dt(", "d$", "dd"]:
+    e.keys("gg0" + keys)
+    print(f"{keys:5}", e.lines)
+    e.keys("u")
+# %%
+# Text objects work from anywhere inside, and some from before.
+e.keys('gg0ci"bye<Esc>'); print(e.lines[0]); e.keys("u")
+e.keys("jf(ci(<Esc>"); print(e.lines[1]); e.keys("u")
+e.keys("jwdaw"); print(e.lines[1])
+# %% [task] Change a quoted string
+# Write `keys()` for the line `say("hello world")` with the cursor at column 1. Change the message so that the line is
+# `say("bye")`. You may use at most 8 keys.
+# %% [starter]
+def keys():
+    return ""
+# %% [hint]
+# `ci"` changes the text inside the next pair of quotes on the line, even from before it.
+# %% [solution]
+def keys():
+    return 'ci"bye<Esc>'
+# %% [check]
+import nexus_lab
+t = nexus_lab.nvim('say("hello world")\nsay("other")\n')
+t.keys(keys())
+assert t.lines == ['say("bye")', 'say("other")'], f"Got {t.lines}"
+assert nexus_lab.keycount(keys()) <= 8
+# %% [task] Empty the argument list
+# Write `keys()` for `connect(host, port, timeout)` with the cursor at column 1. Remove everything between the
+# brackets, so that the line is `connect()`, in at most 6 keys. The cursor starts **before** the brackets.
+# %% [starter]
+def keys():
+    return ""
+# %% [hint]
+# `f(` moves onto the bracket. Then `di(` deletes inside the pair.
+# %% [solution]
+def keys():
+    return "f(di("
+# %% [check]
+import nexus_lab
+t = nexus_lab.nvim("connect(host, port, timeout)\nconnect(other)\n")
+t.keys(keys())
+assert t.lines == ["connect()", "connect(other)"], f"Got {t.lines}"
+assert nexus_lab.keycount(keys()) <= 6
+
+=== files-buffers-windows
+title: Files, Buffers, Windows and Tabs
+level: beginner
+minutes: 40
+summary: Neovim keeps files in buffers, shows them in windows, and groups windows in tab pages. Learn the difference, and the commands that open, switch, split and close them.
+goal: Tell a buffer, a window and a tab page apart
+goal: Open files and switch between them
+goal: Split windows and move between them
+kp: A buffer is a file loaded in memory, a window is a view of a buffer, and a tab page is a layout of windows. Closing a window does not close its buffer.
+kp: `:e file` opens a file, `:ls` lists buffers, `:b {name}` switches buffer, and `:bd` unloads it from the list.
+kp: `:split` and `:vsplit` make windows, `Ctrl-w` plus `h j k l` moves between them, and `:only` closes every window but one.
+qa: I closed a window. Is my file closed? || No. The buffer stays loaded, including unsaved changes, and shows up in `:ls`. Closing the window only removes the view. Use `:bd` to remove the buffer too.
+qa: Do I need tabs? || Usually not. A tab page in Neovim is a saved arrangement of windows, not a file. Most people work with several buffers and one or two splits, and use tabs only to keep a second layout.
+ref: Neovim user manual, Editing more than one file (usr_07) | https://neovim.io/doc/user/usr_07.html | neovim.io
+ref: Neovim user manual, Splitting windows (usr_08) | https://neovim.io/doc/user/usr_08.html | neovim.io
+flow: doc:file on disk > note:buffer > client:window > client:tab page
+> Three layers | setup | File, buffer, window
+Opening a file loads it into a buffer, and a window shows that buffer.
+> Working with buffers | technique | Open, list, switch, close
+`:e`, `:ls`, `:b`, `:bn` and `:bd` manage the files you have loaded.
+> Splitting the screen | insight | Windows and tab pages
+`:sp`, `:vsp` and `Ctrl-w` build a layout; one buffer can appear in several windows at once.
+--- md
+## Three words that are easy to mix up
+
+A **buffer** is the in-memory text of a file, with its unsaved changes. A **window** is a rectangle on screen that shows one buffer. A **tab page** is a collection of windows. One buffer can be shown in many windows, and a buffer can exist with no window at all.
+
+## Everyday commands
+
+- `:e path` opens a file, `:w` writes it, `:ls` lists buffers, `:b name` and `:bn`, `:bp` switch.
+- `:sp` and `:vsp` split horizontally and vertically; `Ctrl-w h j k l` move between windows; `Ctrl-w c` closes one; `:only` keeps one.
+- `:tabnew` and `gt` create and switch tab pages.
+
+## Why it matters
+
+Once you stop thinking "one file, one window", you can keep a dozen files loaded and jump between them in a few keys.
+--- lab
+# %% [lab] 30 | Buffers, windows and tabs
+# %%
+import nexus_lab
+
+e = nexus_lab.nvim("", files={"a.txt": "alpha\n", "b.txt": "bravo\n", "c.txt": "charlie\n"})
+e.cmd("edit a.txt")
+e.cmd("edit b.txt")
+print(e.cmd("ls"))
+# %%
+def layout(e):
+    return e.lua("""
+        local out = {}
+        for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+          out[#out + 1] = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(w)), ":t")
+        end
+        return out""")
+
+print("windows:", layout(e))
+e.cmd("vsplit c.txt")
+print("windows:", layout(e))
+e.keys("<C-w>l")
+print("now in:", e.lua("return vim.fn.expand('%:t')"))
+# %%
+# Closing a window leaves its buffer loaded.
+e.cmd("close")
+print("windows:", layout(e))
+print(e.cmd("ls"))
+# %% [task] Two files side by side
+# Write `side_by_side(e, left, right)`. The editor `e` starts with a single window. Make **two** windows
+# next to each other (a vertical split): `left` in the left window and `right` in the right window.
+# %% [starter]
+def side_by_side(e, left, right):
+    pass
+# %% [hint]
+# `:edit` loads a file into the current window; `:vsplit file` opens one in a new window to its **left**.
+# %% [solution]
+def side_by_side(e, left, right):
+    e.cmd(f"edit {right}")
+    e.cmd(f"leftabove vsplit {left}")
+# %% [check]
+import nexus_lab
+t = nexus_lab.nvim("", files={"one.txt": "1\n", "two.txt": "2\n"})
+side_by_side(t, "one.txt", "two.txt")
+got = t.lua("""
+    local res = {}
+    for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+      res[#res + 1] = {vim.fn.fnamemodify(vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(w)), ":t"), vim.api.nvim_win_get_position(w)[2]}
+    end
+    table.sort(res, function(a, b) return a[2] < b[2] end)
+    return res""")
+assert [g[0] for g in got] == ["one.txt", "two.txt"], f"Left to right should be one.txt, two.txt; got {got}"
+assert got[0][1] < got[1][1], "The windows must be side by side, not stacked"
+# %% [task] List the open files
+# Write `open_files(e)`. Return the **sorted base names** of the files loaded in listed buffers, such as
+# `["a.txt", "b.txt"]`. Ignore buffers with no name.
+# %% [starter]
+def open_files(e):
+    return []
+# %% [hint]
+# `vim.fn.getbufinfo({"buflisted": 1})` returns the listed buffers, each with a `name`.
+# %% [solution]
+def open_files(e):
+    names = e.lua("""
+        local out = {}
+        for _, b in ipairs(vim.fn.getbufinfo({buflisted = 1})) do
+          if b.name ~= "" then out[#out + 1] = vim.fn.fnamemodify(b.name, ":t") end
+        end
+        return out""")
+    return sorted(names)
+# %% [check]
+import nexus_lab
+t = nexus_lab.nvim("", files={"a.txt": "a", "b.txt": "b", "c.txt": "c"})
+assert open_files(t) == [], f"A new editor has no named buffers, got {open_files(t)}"
+t.cmd("edit c.txt"); t.cmd("edit a.txt"); t.cmd("vsplit b.txt")
+assert open_files(t) == ["a.txt", "b.txt", "c.txt"], open_files(t)
+t.cmd("bdelete c.txt")
+assert open_files(t) == ["a.txt", "b.txt"], open_files(t)

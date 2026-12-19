@@ -1,0 +1,162 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: you
+    n1:
+      kind: note
+      x: 4.0
+      y: 2.6
+      label: operator
+    n2:
+      kind: doc
+      x: 8.0
+      y: 1.0
+      label: motion or object
+    n3:
+      kind: doc
+      x: 12.0
+      y: 2.6
+      label: changed text
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Operators and Text Objects
+level: beginner
+minutes: 40
+summary: 'The grammar of editing: an operator such as d, c or y, followed by a motion or a text object, with a count
+  if you like. Learn the grammar once and every edit becomes a short sentence.'
+key_points:
+- 'An operator waits for a motion, then acts on the text between the cursor and where the motion ends: `d` deletes,
+  `c` changes, `y` yanks (copies), `>` indents, `gU` upper-cases.'
+- 'A text object names a piece of structure, such as a word, a quoted string or a bracket pair, and works from anywhere
+  inside it: `ci"` changes the text inside quotes.'
+- 'Doubling an operator applies it to the whole line: `dd`, `cc`, `yy`, `>>`.'
+interview:
+- q: What is the difference between ciw and caw?
+  a: '`iw` is the word under the cursor without surrounding space ("inner"). `aw` is the word plus one adjacent
+    space ("a word"). Use `i` when you are replacing the content and `a` when you are removing the item so that
+    no extra space is left.'
+  level: advanced
+- q: Why does ci" work when my cursor is before the quotes?
+  a: If the cursor is not inside a pair of quotes, Neovim looks forward on the same line for the first pair, and
+    acts on that. Recent versions do the same for brackets, but older Vim needed the cursor inside the pair. Moving
+    onto the bracket first with `f(` works everywhere, so it is a good habit.
+  level: advanced
+further_reading:
+- title: Neovim reference, Operators and text objects
+  url: https://neovim.io/doc/user/motion.html
+  source: neovim.io
+- title: Neovim user manual, Making small changes (usr_04)
+  url: https://neovim.io/doc/user/usr_04.html
+  source: neovim.io
+goals:
+- text: Combine an operator with a motion
+  step: 1
+- text: Use text objects such as iw, i", i( and it
+  step: 2
+- text: Read and write edits as verb plus object
+  step: 2
+steps:
+- short: One idea
+  chapter: setup
+  title: Verb, then noun
+  body:
+  - '`d` means delete, but it needs to be told what to delete, so Neovim waits for a motion.'
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+    links: {}
+    flows: []
+- short: The pieces
+  chapter: technique
+  title: Operators, motions and text objects
+  body:
+  - Any operator works with any motion, and text objects such as `i"` and `ap` add whole structures.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: note
+        x: 4.0
+        y: 2.6
+        label: operator
+        state: new
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: motion or object
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Doubling
+  chapter: insight
+  title: Lines and counts
+  body:
+  - Typing an operator twice means "this line", and a count in front repeats the whole sentence.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: note
+        x: 4.0
+        y: 2.6
+        label: operator
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: motion or object
+      n3:
+        kind: doc
+        x: 12.0
+        y: 2.6
+        label: changed text
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

@@ -564,3 +564,15 @@
       level: advanced
       summary: Trigger evals, graders, scores and the baseline arm, and gates in CI.
       lessons: [skill-trigger-evals, grader-types, scoring-and-ablation, eval-gates-in-ci]
+
+- id: neovim
+  title: Neovim
+  summary: From your first keystrokes to a Lua configuration, a modern IDE setup and your own plugins.
+  modules:
+    - slug: first-steps
+      num: "01"
+      title: First Steps
+      color: green
+      level: beginner
+      summary: Modes, motions, operators and text objects, and files, buffers and windows.
+      lessons: [modal-editing, motions, operators-and-text-objects, files-buffers-windows]

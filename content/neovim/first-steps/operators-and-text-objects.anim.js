@@ -1,0 +1,27 @@
+anim("Operators and text objects", (a) => {
+  const op = a.box(190, 170, { label: "operator", sub: "d  c  y  >  gU", color: "orange", w: 250, h: 100 });
+  const tgt = a.box(640, 170, { label: "motion or object", sub: "w  $  iw  i\"  ap", color: "teal", w: 280, h: 100 });
+  const res = a.box(1090, 170, { label: "changed text", color: "violet", w: 220, h: 100 });
+  const line = a.cells(150, 380, ["say", "(", "\"hello\"", ")"], { color: "slate", w: 150, h: 62, gap: 14, size: 22 });
+  const key = a.text(900, 380, "", { size: 34, mono: true, weight: 700 });
+  const out = a.text(900, 450, "", { size: 22, mono: true });
+  a.say("An **operator** is a verb. Press `d` and Neovim waits: delete *what*?");
+  a.show(op); a.pulse(op);
+  a.say("A **motion** or **text object** supplies the noun. Any operator works with any target.");
+  a.show(tgt); a.show(a.link(op, tgt)); a.show(res); a.show(a.link(tgt, res));
+  a.say("`ci\"` is *change inner quotes*. It works from anywhere inside the string, or from before it on the line.");
+  a.show(line); a.show(key); a.show(out);
+  a.set(key, "ci\"", { color: "res" });
+  a.send(op, tgt, { color: "data", label: "c" }); a.paint(line[2], "teal"); a.pulse(line[2]);
+  a.set(out, "type: bye, then Esc", { color: "ping" });
+  a.send(tgt, res, { color: "res", label: "i\"" }); a.paint(line[2], "green");
+  a.say("`i` means the inside and `a` includes the delimiters. `daw` removes a word and the space after it.");
+  a.set(key, "daw", { color: "res" }); a.set(out, "word + one space", { color: "ping" });
+  a.pulse(line[0]); a.dim(line[0]);
+  a.say("Typing the operator twice means *this line*: `dd`, `cc`, `yy`, `>>`. A count repeats: `3dd`.");
+  a.set(key, "3dd", { color: "res" }); a.set(out, "three lines", { color: "ping" });
+  a.pulse([op, tgt]);
+  a.say("`.` repeats the whole last change. Make one good sentence, then press `.` on the next target.");
+  a.set(key, ".", { color: "res" }); a.set(out, "repeat the sentence", { color: "ping" });
+  a.pulse(res);
+});

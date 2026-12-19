@@ -1,0 +1,135 @@
+@neovim/first-steps/modal-editing
+title: Modal Editing
+level: beginner
+minutes: 35
+summary: Why Neovim has modes, how to move between Normal, Insert, Visual and Command-line mode, and the handful of commands that let you open, edit, save and quit without fear.
+goal: Explain what a mode is and name the four you will use every day
+goal: Open a file, change it, save it and quit
+goal: Look things up in the built-in help
+kp: Keys mean different things in different modes. Normal mode is the home base; you leave it only to type text and come back with Esc.
+kp: Insert mode types text, Visual mode selects it, Command-line mode runs commands that start with a colon.
+kp: Everything you can do with the mouse in another editor is a key sequence here, and key sequences can be counted, repeated and recorded.
+qa: Why does Neovim have modes at all? || A keyboard has far fewer keys than an editor has commands. Instead of chords with modifiers, Neovim lets the same letter mean "type this letter" in Insert mode and "do this to the text" in Normal mode. Most of the time you are not typing text, you are reading and changing it, so Normal mode is the default.
+qa: I am stuck and cannot quit. What do I press? || Press Esc to be sure you are in Normal mode, then type `:q` and Enter. If you have changes you want to throw away, type `:q!`. To save and leave, type `:wq`.
+ref: Neovim user manual, Getting started (usr_02) | https://neovim.io/doc/user/usr_02.html | neovim.io
+ref: Neovim reference, Modes (intro) | https://neovim.io/doc/user/intro.html | neovim.io
+e n0 user 0.0 1.0 you
+e n1 note 4.0 2.6 Normal mode
+e n2 doc 8.0 1.0 Insert and Visual
+e n3 db 12.0 2.6 file on disk
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> A modal editor | setup | The same key, different meanings
++ n0
+In Normal mode `x` deletes a character; in Insert mode it types an x. The mode decides what a key means.
+> The four modes | technique | Normal, Insert, Visual, Command-line
++ n1 n2
+f: l1
+Normal moves and changes, Insert types, Visual selects, and a colon starts a command.
+> Save and leave | insight | Keys are a language
++ n3
+f: l2
+Learn the few commands that open, save and quit, and then every other command is a sentence you build.
+
+@neovim/first-steps/motions
+title: Motions
+level: beginner
+minutes: 40
+summary: Move the cursor by words, lines, characters, paragraphs and matching brackets, and use counts, so that you stop reaching for the arrow keys.
+goal: Move by character, word, line, paragraph and screen
+goal: Jump to a character on the line with f, t, ; and ,
+goal: Use counts and the % key
+kp: A motion moves the cursor; the same motions are reused by every operator, so each one you learn pays off many times.
+kp: `w b e` move by word, `0 ^ $` by line, `gg G` by file, `{ }` by paragraph, `f t` to a character, and `%` to a matching bracket.
+kp: A count repeats a motion: `3w`, `5j`, `2f,`. The `;` and `,` keys repeat the last `f` or `t` forwards and backwards.
+qa: What is the difference between w and W? || `w` stops at the start of each word, and treats punctuation as a word of its own, so `foo.bar` is three stops. `W` treats everything between spaces as one WORD, so it is one stop. `b`, `e`, `B` and `E` follow the same split.
+qa: When do I use f and when t? || `f{char}` puts the cursor on the next occurrence of a character on the line; `t{char}` stops one character before it. Use `t` when you are about to delete or change up to that character, and `f` when you want to land on it.
+ref: Neovim user manual, Moving around (usr_03) | https://neovim.io/doc/user/usr_03.html | neovim.io
+ref: Neovim reference, Cursor motions | https://neovim.io/doc/user/motion.html | neovim.io
+e n0 user 0.0 1.0 you
+e n1 doc 4.0 2.6 line
+e n2 doc 8.0 1.0 file
+e n3 note 12.0 2.6 jump target
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Small steps | setup | Characters, words and lines
++ n0
+`h j k l` move one character or line, `w b e` move by word, and `0 ^ $` move around a line.
+> Bigger jumps | technique | Find, paragraph, file, bracket
++ n1 n2
+f: l1
+`f` and `t` find a character, `{ }` skip paragraphs, `gg` and `G` go to the ends, and `%` finds the matching bracket.
+> Counts | insight | Say how many
++ n3
+f: l2
+A number in front repeats a motion, and `;` repeats the last find, so a long move is two or three keys.
+
+@neovim/first-steps/operators-and-text-objects
+title: Operators and Text Objects
+level: beginner
+minutes: 40
+summary: The grammar of editing: an operator such as d, c or y, followed by a motion or a text object, with a count if you like. Learn the grammar once and every edit becomes a short sentence.
+goal: Combine an operator with a motion
+goal: Use text objects such as iw, i", i( and it
+goal: Read and write edits as verb plus object
+kp: An operator waits for a motion, then acts on the text between the cursor and where the motion ends: `d` deletes, `c` changes, `y` yanks (copies), `>` indents, `gU` upper-cases.
+kp: A text object names a piece of structure, such as a word, a quoted string or a bracket pair, and works from anywhere inside it: `ci"` changes the text inside quotes.
+kp: Doubling an operator applies it to the whole line: `dd`, `cc`, `yy`, `>>`.
+qa: What is the difference between ciw and caw? || `iw` is the word under the cursor without surrounding space ("inner"). `aw` is the word plus one adjacent space ("a word"). Use `i` when you are replacing the content and `a` when you are removing the item so that no extra space is left.
+qa: Why does ci" work when my cursor is before the quotes? || If the cursor is not inside a pair of quotes, Neovim looks forward on the same line for the first pair, and acts on that. Recent versions do the same for brackets, but older Vim needed the cursor inside the pair. Moving onto the bracket first with `f(` works everywhere, so it is a good habit.
+ref: Neovim reference, Operators and text objects | https://neovim.io/doc/user/motion.html | neovim.io
+ref: Neovim user manual, Making small changes (usr_04) | https://neovim.io/doc/user/usr_04.html | neovim.io
+e n0 user 0.0 1.0 you
+e n1 note 4.0 2.6 operator
+e n2 doc 8.0 1.0 motion or object
+e n3 doc 12.0 2.6 changed text
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> One idea | setup | Verb, then noun
++ n0
+`d` means delete, but it needs to be told what to delete, so Neovim waits for a motion.
+> The pieces | technique | Operators, motions and text objects
++ n1 n2
+f: l1
+Any operator works with any motion, and text objects such as `i"` and `ap` add whole structures.
+> Doubling | insight | Lines and counts
++ n3
+f: l2
+Typing an operator twice means "this line", and a count in front repeats the whole sentence.
+
+@neovim/first-steps/files-buffers-windows
+title: Files, Buffers, Windows and Tabs
+level: beginner
+minutes: 40
+summary: Neovim keeps files in buffers, shows them in windows, and groups windows in tab pages. Learn the difference, and the commands that open, switch, split and close them.
+goal: Tell a buffer, a window and a tab page apart
+goal: Open files and switch between them
+goal: Split windows and move between them
+kp: A buffer is a file loaded in memory, a window is a view of a buffer, and a tab page is a layout of windows. Closing a window does not close its buffer.
+kp: `:e file` opens a file, `:ls` lists buffers, `:b {name}` switches buffer, and `:bd` unloads it from the list.
+kp: `:split` and `:vsplit` make windows, `Ctrl-w` plus `h j k l` moves between them, and `:only` closes every window but one.
+qa: I closed a window. Is my file closed? || No. The buffer stays loaded, including unsaved changes, and shows up in `:ls`. Closing the window only removes the view. Use `:bd` to remove the buffer too.
+qa: Do I need tabs? || Usually not. A tab page in Neovim is a saved arrangement of windows, not a file. Most people work with several buffers and one or two splits, and use tabs only to keep a second layout.
+ref: Neovim user manual, Editing more than one file (usr_07) | https://neovim.io/doc/user/usr_07.html | neovim.io
+ref: Neovim user manual, Splitting windows (usr_08) | https://neovim.io/doc/user/usr_08.html | neovim.io
+e n0 doc 0.0 1.0 file on disk
+e n1 note 4.0 2.6 buffer
+e n2 client 8.0 1.0 window
+e n3 client 12.0 2.6 tab page
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Three layers | setup | File, buffer, window
++ n0
+Opening a file loads it into a buffer, and a window shows that buffer.
+> Working with buffers | technique | Open, list, switch, close
++ n1 n2
+f: l1
+`:e`, `:ls`, `:b`, `:bn` and `:bd` manage the files you have loaded.
+> Splitting the screen | insight | Windows and tab pages
++ n3
+f: l2
+`:sp`, `:vsp` and `Ctrl-w` build a layout; one buffer can appear in several windows at once.

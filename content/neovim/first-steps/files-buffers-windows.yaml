@@ -1,0 +1,160 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: doc
+      x: 0.0
+      y: 1.0
+      label: file on disk
+    n1:
+      kind: note
+      x: 4.0
+      y: 2.6
+      label: buffer
+    n2:
+      kind: client
+      x: 8.0
+      y: 1.0
+      label: window
+    n3:
+      kind: client
+      x: 12.0
+      y: 2.6
+      label: tab page
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Files, Buffers, Windows and Tabs
+level: beginner
+minutes: 40
+summary: Neovim keeps files in buffers, shows them in windows, and groups windows in tab pages. Learn the difference,
+  and the commands that open, switch, split and close them.
+key_points:
+- A buffer is a file loaded in memory, a window is a view of a buffer, and a tab page is a layout of windows. Closing
+  a window does not close its buffer.
+- '`:e file` opens a file, `:ls` lists buffers, `:b {name}` switches buffer, and `:bd` unloads it from the list.'
+- '`:split` and `:vsplit` make windows, `Ctrl-w` plus `h j k l` moves between them, and `:only` closes every window
+  but one.'
+interview:
+- q: I closed a window. Is my file closed?
+  a: No. The buffer stays loaded, including unsaved changes, and shows up in `:ls`. Closing the window only removes
+    the view. Use `:bd` to remove the buffer too.
+  level: advanced
+- q: Do I need tabs?
+  a: Usually not. A tab page in Neovim is a saved arrangement of windows, not a file. Most people work with several
+    buffers and one or two splits, and use tabs only to keep a second layout.
+  level: advanced
+further_reading:
+- title: Neovim user manual, Editing more than one file (usr_07)
+  url: https://neovim.io/doc/user/usr_07.html
+  source: neovim.io
+- title: Neovim user manual, Splitting windows (usr_08)
+  url: https://neovim.io/doc/user/usr_08.html
+  source: neovim.io
+goals:
+- text: Tell a buffer, a window and a tab page apart
+  step: 1
+- text: Open files and switch between them
+  step: 2
+- text: Split windows and move between them
+  step: 2
+steps:
+- short: Three layers
+  chapter: setup
+  title: File, buffer, window
+  body:
+  - Opening a file loads it into a buffer, and a window shows that buffer.
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: file on disk
+    links: {}
+    flows: []
+- short: Working with buffers
+  chapter: technique
+  title: Open, list, switch, close
+  body:
+  - '`:e`, `:ls`, `:b`, `:bn` and `:bd` manage the files you have loaded.'
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: file on disk
+      n1:
+        kind: note
+        x: 4.0
+        y: 2.6
+        label: buffer
+        state: new
+      n2:
+        kind: client
+        x: 8.0
+        y: 1.0
+        label: window
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Splitting the screen
+  chapter: insight
+  title: Windows and tab pages
+  body:
+  - '`:sp`, `:vsp` and `Ctrl-w` build a layout; one buffer can appear in several windows at once.'
+  scene:
+    entities:
+      n0:
+        kind: doc
+        x: 0.0
+        y: 1.0
+        label: file on disk
+      n1:
+        kind: note
+        x: 4.0
+        y: 2.6
+        label: buffer
+      n2:
+        kind: client
+        x: 8.0
+        y: 1.0
+        label: window
+      n3:
+        kind: client
+        x: 12.0
+        y: 2.6
+        label: tab page
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

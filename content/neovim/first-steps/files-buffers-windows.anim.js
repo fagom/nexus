@@ -1,0 +1,26 @@
+anim("Files, buffers, windows", (a) => {
+  const f1 = a.box(150, 120, { label: "a.txt", sub: "on disk", shape: "doc", color: "slate", w: 190, h: 80 });
+  const f2 = a.box(150, 260, { label: "b.txt", sub: "on disk", shape: "doc", color: "slate", w: 190, h: 80 });
+  const b1 = a.box(470, 120, { label: "buffer 1", sub: "a.txt", color: "blue", w: 200, h: 80 });
+  const b2 = a.box(470, 260, { label: "buffer 2", sub: "b.txt  (+ unsaved)", color: "blue", w: 230, h: 80 });
+  const w1 = a.box(830, 120, { label: "window", sub: "shows buffer 1", color: "green", w: 220, h: 80 });
+  const w2 = a.box(830, 260, { label: "window", sub: "shows buffer 1 again", color: "green", w: 250, h: 80 });
+  const tab = a.zone(660, 70, 520, 250, "tab page: a layout of windows", { color: "violet" });
+  const note = a.text(640, 440, "", { size: 26, mono: true, weight: 700 });
+  a.say("A **file** is bytes on disk. `:e a.txt` copies it into a **buffer** in memory; that is what your keys change.");
+  a.show([f1, b1]); a.show(a.link(f1, b1)); a.send(f1, b1, { color: "data", label: ":e" });
+  a.show(note); a.set(note, "edits change the buffer, not the file", { color: "ping" });
+  a.say("A **window** is a view of a buffer. Open a second file and it gets its own buffer.");
+  a.show([f2, b2]); a.show(a.link(f2, b2)); a.send(f2, b2, { color: "data", label: ":e" });
+  a.show(w1); a.show(a.link(b1, w1));
+  a.say("`:w` writes the buffer back to its file. Until then the disk is unchanged.");
+  a.set(note, ":w   buffer -> file", { color: "res" });
+  a.send(b2, f2, { color: "res", label: ":w" }); a.paint(f2, "green");
+  a.say("`:vsplit` makes another window, here showing the same buffer. Each window has its own cursor.");
+  a.show(tab); a.show(w2); a.show(a.link(b1, w2));
+  a.set(note, ":vsp   two views, one buffer", { color: "ping" });
+  a.pulse([w1, w2]);
+  a.say("Closing a window with `:close` leaves the buffer loaded. Remove the buffer with `:bd`.");
+  a.hide(w2); a.set(note, ":close   buffer stays in :ls", { color: "ping" });
+  a.pulse(b1);
+});

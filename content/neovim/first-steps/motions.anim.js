@@ -1,0 +1,23 @@
+anim("Motions", (a) => {
+  const words = ["total", "=", "price", "*", "(", "1", "+", "tax", ")"];
+  const line = a.cells(120, 160, words, { color: "slate", w: 112, h: 62, gap: 10, size: 22 });
+  const cur = a.box(120, 250, { label: "cursor", color: "orange", w: 104, h: 40, size: 18 });
+  const key = a.text(640, 360, "", { size: 34, mono: true, weight: 700 });
+  const note = a.text(640, 430, "", { size: 22, mono: true });
+  a.say("A **motion** moves the cursor. The cursor sits on `total`; each word below is one stop for `w`.");
+  a.show(line); a.show(cur); a.show(key); a.show(note);
+  a.set(key, "w", { color: "data" });
+  a.move(cur, 242, 250); a.set(note, "next word start", { color: "ping" });
+  a.say("Punctuation is a word of its own, so `w` also stops on `*` and `(`. A capital `W` skips to the next space.");
+  a.set(key, "w w w", { color: "data" });
+  a.move(cur, 364, 250); a.move(cur, 486, 250); a.move(cur, 608, 250);
+  a.say("`f{char}` finds a character on the line in one jump. `f)` lands on the closing bracket.");
+  a.set(key, "f)", { color: "res" }); a.set(note, "find a character", { color: "ping" });
+  a.move(cur, 1096, 250); a.pulse(line[8]);
+  a.say("`%` jumps from a bracket to its partner. Pressing it again comes back.");
+  a.set(key, "%", { color: "res" }); a.set(note, "matching bracket", { color: "ping" });
+  a.move(cur, 608, 250); a.pulse(line[4]);
+  a.say("A **count** repeats a motion: `3w` is three words, `5j` is five lines. Fewer keys, less thinking.");
+  a.set(key, "3w", { color: "data" }); a.set(note, "count + motion", { color: "ping" });
+  a.move(cur, 974, 250); a.pulse(line[7]);
+});
