@@ -1,0 +1,135 @@
+@neovim/lua-config/lua-for-neovim
+title: Lua for Neovim
+level: intermediate
+minutes: 45
+summary: Lua is Neovim's own scripting language. This lesson covers the vim table that connects Lua to the editor: options, variables, Vimscript functions and the API, plus the Lua habits (tables, modules, pcall) that configuration code relies on.
+goal: Run Lua with :lua and read the vim.* namespaces
+goal: Set options and variables with vim.o, vim.bo, vim.opt and vim.g
+goal: Call the API and write small, safe helper functions
+kp: `:lua` runs Lua, `:=expr` prints a value, and a file in `lua/` is a module you load with `require`. Neovim embeds LuaJIT, which is Lua 5.1 with a few extras.
+kp: Options: `vim.o` reads and writes like `:set`, `vim.bo` and `vim.wo` are buffer and window local, `vim.go` is global only, and `vim.opt` is a richer interface for list and map options (`:append`, `:remove`). Variables live in `vim.g`, `vim.b` and `vim.w`.
+kp: `vim.fn.name(...)` calls any Vimscript function, `vim.api.nvim_*` is the typed API that plugins use, and `vim.cmd` runs Ex commands. Tables you read from `vim.g` are copies, so modify and assign them back.
+qa: What is the difference between vim.o and vim.opt? || `vim.o.shiftwidth = 2` is a plain assignment that works like `:set`. `vim.opt` returns an object, so list and set options can be changed with `:append()`, `:prepend()` and `:remove()`, and a table can be assigned to `vim.opt.listchars`. Use `vim.o` for single values and `vim.opt` for lists.
+qa: Why did my change to a table in vim.g not stick? || Reading `vim.g.name` converts the Vimscript value to a new Lua table each time, so `vim.g.list[1] = 'x'` changes a copy. Read the table into a local, change it, and assign the whole thing back: `vim.g.list = list`.
+ref: Neovim reference, Lua guide | https://neovim.io/doc/user/lua-guide.html | neovim.io
+ref: Neovim reference, Lua API | https://neovim.io/doc/user/lua.html | neovim.io
+e n0 user 0.0 1.0 you
+e n1 tool 4.0 2.6 Lua chunk
+e n2 service 8.0 1.0 vim.* API
+e n3 doc 12.0 2.6 editor state
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Lua in the editor | setup | One language, two worlds
++ n0
+Neovim runs Lua natively, and the vim table is the bridge to everything the editor can do.
+> The vim table | technique | vim.o, vim.opt, vim.g, vim.fn, vim.api
++ n1 n2
+f: l1
+Options, variables, Vimscript functions and the typed API each have a home in the vim table.
+> Idioms | insight | Tables, modules and errors
++ n3
+f: l2
+Lua is small: tables for everything, require for modules, and pcall to keep one failure from stopping the rest.
+
+@neovim/lua-config/options-keymaps-and-autocmds
+title: Options, Keymaps and Autocommands
+level: intermediate
+minutes: 50
+summary: The three pieces of every configuration. Set options with vim.opt, bind keys with vim.keymap.set, react to events with autocommands and augroups, and define your own commands, all from a real init.lua that the labs load.
+goal: Write an init.lua that sets options and the leader key
+goal: Create keymaps with descriptions, modes and Lua functions
+goal: Use augroups and autocommands safely, and define user commands
+kp: Set the leader before any mapping that uses it. `vim.keymap.set(mode, lhs, rhs, opts)` takes a string or a Lua function as the right side, and `desc` makes the map show up in help and pickers.
+kp: Autocommands run a callback when an event fires. Put them in a group created with `clear = true` so that sourcing the file again does not stack duplicates.
+kp: `vim.api.nvim_create_user_command` adds a command with arguments, a range or completion. Inside a mapping or command callback, `vim.v.count1` is the count the user typed.
+qa: Why use augroups? || An autocommand added twice runs twice. A named group created with `clear = true` is emptied each time the file is sourced, so reloading your configuration stays idempotent and you can remove the group in one call.
+qa: map, noremap or keymap.set? || `vim.keymap.set` is non-recursive by default, which is almost always what you want, accepts Lua functions directly, and takes `desc`, `buffer`, `silent` and `expr` in one options table. The old `:map` family and `vim.api.nvim_set_keymap` still work but are more verbose.
+ref: Neovim reference, vim.keymap | https://neovim.io/doc/user/lua.html#vim.keymap.set() | neovim.io
+ref: Neovim reference, Autocommands | https://neovim.io/doc/user/autocmd.html | neovim.io
+e n0 user 0.0 1.0 you
+e n1 doc 4.0 2.6 init.lua
+e n2 service 8.0 1.0 event
+e n3 doc 12.0 2.6 behaviour
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Settings | setup | Options, variables and the leader key
++ n0
+Options change how the editor behaves, and the leader key is the prefix for your own mappings.
+> Keymaps | technique | vim.keymap.set
++ n1 n2
+f: l1
+One function creates a mapping for any mode, with a string or a Lua function on the right.
+> Autocommands | insight | Events, groups and user commands
++ n3
+f: l2
+Callbacks on events, grouped so they can be reloaded, plus commands you name yourself.
+
+@neovim/lua-config/lazy-nvim-plugins
+title: Plugins and lazy.nvim
+level: intermediate
+minutes: 50
+summary: How Neovim finds plugins (packages and the runtimepath), what a plugin manager adds, and how lazy.nvim specs describe plugins and load them on demand. The labs build the same lazy loading by hand with local packages so that you see exactly what a manager does.
+goal: Explain packages, start and opt directories, and packadd
+goal: Read and write a lazy.nvim plugin spec
+goal: Load a plugin on a command or a filetype, and know why
+kp: A package is a directory under `pack/*/start/` (loaded at startup) or `pack/*/opt/` (loaded by `:packadd`). Loading means adding the directory to `runtimepath` and sourcing its `plugin/` files. `require` finds Lua modules in the `lua/` folders of the runtimepath.
+kp: lazy.nvim takes a list of specs: `{ 'owner/repo', event = ..., cmd = ..., ft = ..., keys = ..., opts = ..., config = ... }`. A plugin with a trigger is loaded the first time it fires. `lazy-lock.json` records the exact commits that were installed.
+kp: Lazy loading trades a little complexity for faster startup. Do not lazy load what you need at once (colorscheme, statusline), and measure before and after.
+qa: What does lazy.nvim do that packages do not? || It downloads plugins with git, pins them in a lockfile, resolves dependencies, builds them, shows a UI to update and roll back, and loads plugins on events, commands, filetypes or keys. Packages only give you the directory layout and `:packadd`.
+qa: What is the opts field? || A table that lazy.nvim passes to the plugin's `setup()` function (`require(main).setup(opts)`), and merges with `opts` from other specs of the same plugin. It replaces a `config` function in the common case.
+ref: lazy.nvim | https://lazy.folke.io/ | lazy.folke.io
+ref: Neovim reference, packages | https://neovim.io/doc/user/pack.html | neovim.io
+e n0 user 0.0 1.0 you
+e n1 doc 4.0 2.6 plugin spec
+e n2 tool 8.0 1.0 plugin manager
+e n3 doc 12.0 2.6 runtimepath
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Packages | setup | How Neovim loads plugins
++ n0
+A plugin is a folder on the runtimepath, and packages are the built-in way to put one there.
+> lazy.nvim | technique | Specs, opts and the lockfile
++ n1 n2
+f: l1
+A plugin manager downloads, pins and loads plugins described as a table.
+> On demand | insight | Load on event, command, filetype or key
++ n3
+f: l2
+A plugin that is not needed at start can wait for the first thing that uses it.
+
+@neovim/lua-config/config-structure-and-startup
+title: Structuring a Configuration and Startup Time
+level: advanced
+minutes: 50
+summary: Split a configuration into modules, load them safely, understand the order in which Neovim sources files, and measure and cut startup time. The labs use real config directories and measure real module load times.
+goal: Organise init.lua, lua/ modules, ftplugin and after
+goal: Load modules defensively so one failure does not break the editor
+goal: Measure startup and know which tools to use
+kp: Neovim sources `init.lua`, then `plugin/` files on the runtimepath, then start packages, then `after/` files. `ftplugin/<type>.lua` runs when a buffer gets that filetype. `require` runs a module once and caches it in `package.loaded`.
+kp: Wrap optional modules in `pcall(require, name)` so that a missing or broken one is reported but does not stop the rest of the configuration.
+kp: Measure before optimising: `nvim --startuptime file`, `:scriptnames`, `vim.uv.hrtime()` around a `require`, and `:Lazy profile`. `vim.loader.enable()` caches compiled Lua.
+qa: How do I try a new configuration without breaking my own? || Set `NVIM_APPNAME=name` and Neovim uses `~/.config/name`, `~/.local/share/name` and so on, so several configurations live side by side. `nvim --clean` starts with no configuration and no plugins, which is the first step when reporting a bug.
+qa: Why is my startup slow? || Measure it. Run `nvim --startuptime out.txt` and sort by time, or time each `require`. The usual causes are plugins loaded eagerly that could be lazy, synchronous work in `init.lua` (shelling out, reading big files), and many small modules loaded without the Lua loader cache.
+ref: Neovim reference, Starting | https://neovim.io/doc/user/starting.html | neovim.io
+ref: Neovim reference, vim.loader | https://neovim.io/doc/user/lua.html#vim.loader | neovim.io
+e n0 user 0.0 1.0 you
+e n1 doc 4.0 2.6 init.lua
+e n2 doc 8.0 1.0 lua modules
+e n3 service 12.0 2.6 startup
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Layout | setup | init.lua, lua/, ftplugin and after
++ n0
+A configuration is a directory, and where a file lives decides when it runs.
+> Safety | technique | Modules, require and pcall
++ n1 n2
+f: l1
+Small modules are easier to read, and defensive loading keeps one mistake from taking the editor down.
+> Speed | insight | Measuring startup
++ n3
+f: l2
+Time each part, change one thing, measure again.

@@ -1,0 +1,164 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: you
+    n1:
+      kind: tool
+      x: 4.0
+      y: 2.6
+      label: Lua chunk
+    n2:
+      kind: service
+      x: 8.0
+      y: 1.0
+      label: vim.* API
+    n3:
+      kind: doc
+      x: 12.0
+      y: 2.6
+      label: editor state
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Lua for Neovim
+level: intermediate
+minutes: 45
+summary: 'Lua is Neovim''s own scripting language. This lesson covers the vim table that connects Lua to the editor:
+  options, variables, Vimscript functions and the API, plus the Lua habits (tables, modules, pcall) that configuration
+  code relies on.'
+key_points:
+- '`:lua` runs Lua, `:=expr` prints a value, and a file in `lua/` is a module you load with `require`. Neovim embeds
+  LuaJIT, which is Lua 5.1 with a few extras.'
+- 'Options: `vim.o` reads and writes like `:set`, `vim.bo` and `vim.wo` are buffer and window local, `vim.go` is
+  global only, and `vim.opt` is a richer interface for list and map options (`:append`, `:remove`). Variables live
+  in `vim.g`, `vim.b` and `vim.w`.'
+- '`vim.fn.name(...)` calls any Vimscript function, `vim.api.nvim_*` is the typed API that plugins use, and `vim.cmd`
+  runs Ex commands. Tables you read from `vim.g` are copies, so modify and assign them back.'
+interview:
+- q: What is the difference between vim.o and vim.opt?
+  a: '`vim.o.shiftwidth = 2` is a plain assignment that works like `:set`. `vim.opt` returns an object, so list
+    and set options can be changed with `:append()`, `:prepend()` and `:remove()`, and a table can be assigned to
+    `vim.opt.listchars`. Use `vim.o` for single values and `vim.opt` for lists.'
+  level: advanced
+- q: Why did my change to a table in vim.g not stick?
+  a: 'Reading `vim.g.name` converts the Vimscript value to a new Lua table each time, so `vim.g.list[1] = ''x''`
+    changes a copy. Read the table into a local, change it, and assign the whole thing back: `vim.g.list = list`.'
+  level: advanced
+further_reading:
+- title: Neovim reference, Lua guide
+  url: https://neovim.io/doc/user/lua-guide.html
+  source: neovim.io
+- title: Neovim reference, Lua API
+  url: https://neovim.io/doc/user/lua.html
+  source: neovim.io
+goals:
+- text: Run Lua with :lua and read the vim.* namespaces
+  step: 1
+- text: Set options and variables with vim.o, vim.bo, vim.opt and vim.g
+  step: 2
+- text: Call the API and write small, safe helper functions
+  step: 2
+steps:
+- short: Lua in the editor
+  chapter: setup
+  title: One language, two worlds
+  body:
+  - Neovim runs Lua natively, and the vim table is the bridge to everything the editor can do.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+    links: {}
+    flows: []
+- short: The vim table
+  chapter: technique
+  title: vim.o, vim.opt, vim.g, vim.fn, vim.api
+  body:
+  - Options, variables, Vimscript functions and the typed API each have a home in the vim table.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: Lua chunk
+        state: new
+      n2:
+        kind: service
+        x: 8.0
+        y: 1.0
+        label: vim.* API
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Idioms
+  chapter: insight
+  title: Tables, modules and errors
+  body:
+  - 'Lua is small: tables for everything, require for modules, and pcall to keep one failure from stopping the rest.'
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: tool
+        x: 4.0
+        y: 2.6
+        label: Lua chunk
+      n2:
+        kind: service
+        x: 8.0
+        y: 1.0
+        label: vim.* API
+      n3:
+        kind: doc
+        x: 12.0
+        y: 2.6
+        label: editor state
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

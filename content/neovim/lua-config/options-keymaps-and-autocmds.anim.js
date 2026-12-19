@@ -1,0 +1,20 @@
+anim("Options, keymaps and autocommands", (a) => {
+  const init = a.box(130, 130, { label: "init.lua", sub: "runs at startup", color: "blue", w: 200, h: 84, shape: "doc" });
+  const opts = a.box(500, 80, { label: "vim.opt", sub: "options", color: "teal", w: 200, h: 70 });
+  const maps = a.box(500, 180, { label: "vim.keymap.set", sub: "key -> action", color: "orange", w: 220, h: 70 });
+  const au = a.box(500, 280, { label: "autocommand", sub: "event -> callback", color: "violet", w: 220, h: 70 });
+  const ed = a.box(1000, 180, { label: "The editor", sub: "behaves your way", color: "green", w: 220, h: 84 });
+  const note = a.text(640, 420, "", { size: 24, mono: true });
+  a.say("`init.lua` runs first when Neovim starts. It is where your options, mappings and events live.");
+  a.show(init); a.show(note); a.show([opts, maps, au]); a.show([a.link(init, opts), a.link(init, maps), a.link(init, au)]);
+  a.say("Set the **leader first**: `<leader>` is replaced by its value when the mapping is created.");
+  a.set(note, "vim.g.mapleader = ' '", { color: "res" }); a.pulse(opts);
+  a.say("`vim.keymap.set` is non-recursive by default and accepts a string or a Lua function.");
+  a.set(note, "vim.keymap.set('n', '<leader>w', '<cmd>write<cr>', { desc = 'Save' })", { color: "res" }); a.pulse(maps);
+  a.say("An autocommand in a named group is safe to source again, because `clear = true` empties the group first.");
+  a.set(note, "nvim_create_augroup('trim', { clear = true })", { color: "res" }); a.pulse(au);
+  a.show(ed); a.show([a.link(opts, ed), a.link(maps, ed), a.link(au, ed)]);
+  a.send(maps, ed, { color: "res", label: "keys" }); a.send(au, ed, { color: "res", label: "on write" });
+  a.say("Debug with `:verbose nmap <leader>w` or `:verbose set shiftwidth?`: they say which file set a value.");
+  a.set(note, ":verbose set shiftwidth?", { color: "ping" }); a.pulse(ed);
+});

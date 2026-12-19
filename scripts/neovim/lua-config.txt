@@ -1,0 +1,505 @@
+# Neovim configuration in Lua.
+=== lua-for-neovim
+title: Lua for Neovim
+level: intermediate
+minutes: 45
+summary: Lua is Neovim's own scripting language. This lesson covers the vim table that connects Lua to the editor: options, variables, Vimscript functions and the API, plus the Lua habits (tables, modules, pcall) that configuration code relies on.
+goal: Run Lua with :lua and read the vim.* namespaces
+goal: Set options and variables with vim.o, vim.bo, vim.opt and vim.g
+goal: Call the API and write small, safe helper functions
+kp: `:lua` runs Lua, `:=expr` prints a value, and a file in `lua/` is a module you load with `require`. Neovim embeds LuaJIT, which is Lua 5.1 with a few extras.
+kp: Options: `vim.o` reads and writes like `:set`, `vim.bo` and `vim.wo` are buffer and window local, `vim.go` is global only, and `vim.opt` is a richer interface for list and map options (`:append`, `:remove`). Variables live in `vim.g`, `vim.b` and `vim.w`.
+kp: `vim.fn.name(...)` calls any Vimscript function, `vim.api.nvim_*` is the typed API that plugins use, and `vim.cmd` runs Ex commands. Tables you read from `vim.g` are copies, so modify and assign them back.
+qa: What is the difference between vim.o and vim.opt? || `vim.o.shiftwidth = 2` is a plain assignment that works like `:set`. `vim.opt` returns an object, so list and set options can be changed with `:append()`, `:prepend()` and `:remove()`, and a table can be assigned to `vim.opt.listchars`. Use `vim.o` for single values and `vim.opt` for lists.
+qa: Why did my change to a table in vim.g not stick? || Reading `vim.g.name` converts the Vimscript value to a new Lua table each time, so `vim.g.list[1] = 'x'` changes a copy. Read the table into a local, change it, and assign the whole thing back: `vim.g.list = list`.
+ref: Neovim reference, Lua guide | https://neovim.io/doc/user/lua-guide.html | neovim.io
+ref: Neovim reference, Lua API | https://neovim.io/doc/user/lua.html | neovim.io
+flow: user:you > tool:Lua chunk > service:vim.* API > doc:editor state
+> Lua in the editor | setup | One language, two worlds
+Neovim runs Lua natively, and the vim table is the bridge to everything the editor can do.
+> The vim table | technique | vim.o, vim.opt, vim.g, vim.fn, vim.api
+Options, variables, Vimscript functions and the typed API each have a home in the vim table.
+> Idioms | insight | Tables, modules and errors
+Lua is small: tables for everything, require for modules, and pcall to keep one failure from stopping the rest.
+--- md
+## Why Lua
+
+Neovim treats Lua as a first-class language. The editor embeds LuaJIT, so scripts are fast, and configuration, plugins and the built-in features of recent versions are written in it. Vimscript still works, but Lua is where new work happens.
+
+## The vim table
+
+Everything the editor exposes sits in one global table named `vim`. Options are `vim.o`, `vim.bo`, `vim.wo`, `vim.go` and `vim.opt`; variables are `vim.g`, `vim.b`, `vim.w` and `vim.v`; Vimscript functions are `vim.fn`; the stable API is `vim.api`; and Ex commands run through `vim.cmd`.
+
+## Habits
+
+Keep code in modules under `lua/`, load them with `require`, and wrap anything that may fail in `pcall`. Remember that values you read out of `vim.g` are copies.
+--- lab
+# %% [lab] 30 | Talk to Neovim in Lua
+# %%
+import nexus_lab
+
+e = nexus_lab.nvim("alpha beta\ngamma\n")
+print(e.lua("return vim.fn.toupper('shout')"))         # vim.fn calls a Vimscript function
+print(e.lua("return vim.api.nvim_buf_line_count(0)"))  # vim.api is the typed API
+print(e.lua("return vim.fn.line('$')"))                # same answer, the Vimscript way
+# %%
+# Options: vim.o works like :set, vim.bo is local to the buffer, vim.go is global only.
+e.lua("vim.o.shiftwidth = 2")
+print("o, bo, go:", e.lua("return {vim.o.shiftwidth, vim.bo.shiftwidth, vim.go.shiftwidth}"))
+e.lua("vim.bo.expandtab = true")
+print("bo vs go :", e.lua("return {vim.bo.expandtab, vim.go.expandtab}"))
+# %%
+# vim.opt is a richer interface for list-like options.
+e.lua("vim.opt.listchars = {tab = '>-', trail = '.'}")
+print("listchars:", e.lua("return vim.o.listchars"))
+e.lua("vim.opt.formatoptions:remove('t')")
+print("formatoptions:", e.lua("return vim.o.formatoptions"))
+# %%
+# Variables: g is global, b is per buffer. Tables you read from them are copies.
+e.lua("vim.g.theme = 'dark'; vim.b.note = 'mine'; vim.g.list = {1, 2}")
+print(e.eval("g:theme"), e.eval("b:note"))
+e.lua("local l = vim.g.list; l[1] = 99")              # changes a copy only
+print("after editing the copy:", e.eval("g:list"))
+e.lua("local l = vim.g.list; l[1] = 99; vim.g.list = l")
+print("after assigning back  :", e.eval("g:list"))
+# %%
+# Helpers and errors.
+print(e.lua("return vim.split('a,b,c', ',')"))
+print(e.lua("return vim.tbl_deep_extend('force', {a = {x = 1}}, {a = {y = 2}})"))
+print(e.lua("return vim.iter({1, 2, 3}):map(function(x) return x * 2 end):totable()"))
+print(e.lua("local ok, err = pcall(function() error('boom') end); return {ok, err}"))
+# %% [task] Set options for one buffer
+# Write `lua_code()` returning Lua source that, for the **current buffer only**, sets `shiftwidth` to 2 and turns `expandtab` on, and sets the
+# global variable `theme` to `'dark'`. The global option values must stay as they were.
+# %% [starter]
+def lua_code():
+    return ""
+# %% [hint]
+# `vim.bo` is buffer-local, so it leaves `vim.go` alone. `vim.o` would change the global value too. Variables go in `vim.g`.
+# %% [solution]
+def lua_code():
+    return """
+vim.bo.shiftwidth = 2
+vim.bo.expandtab = true
+vim.g.theme = 'dark'
+"""
+# %% [check]
+import nexus_lab
+t = nexus_lab.nvim("hello\n")
+t.lua(lua_code())
+assert t.lua("return vim.bo.shiftwidth") == 2, "shiftwidth in this buffer should be 2"
+assert t.lua("return vim.bo.expandtab") is True
+assert t.lua("return vim.go.shiftwidth") == 8, "the global shiftwidth must not change: use vim.bo"
+assert t.lua("return vim.go.expandtab") is False, "the global expandtab must not change"
+assert t.eval("g:theme") == "dark"
+# %% [task] Summarise a buffer
+# Write `lua_code()` returning Lua source that **returns** a table `{count = N, longest = L}`: the number of lines in the current buffer and the length
+# of the longest line. Read the lines with `vim.api.nvim_buf_get_lines`.
+# %% [starter]
+def lua_code():
+    return ""
+# %% [hint]
+# `vim.api.nvim_buf_get_lines(0, 0, -1, false)` returns all the lines of the current buffer as a Lua list. `#line` is the length of a string.
+# %% [solution]
+def lua_code():
+    return """
+local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+local longest = 0
+for _, l in ipairs(lines) do longest = math.max(longest, #l) end
+return { count = #lines, longest = longest }
+"""
+# %% [check]
+import nexus_lab
+for text, want in (("one\nthree and\nx\n", {"count": 3, "longest": 9}), ("abc\n", {"count": 1, "longest": 3})):
+    t = nexus_lab.nvim(text)
+    got = t.lua(lua_code())
+    assert got == want, f"Got {got}, expected {want}"
+=== options-keymaps-and-autocmds
+title: Options, Keymaps and Autocommands
+level: intermediate
+minutes: 50
+summary: The three pieces of every configuration. Set options with vim.opt, bind keys with vim.keymap.set, react to events with autocommands and augroups, and define your own commands, all from a real init.lua that the labs load.
+goal: Write an init.lua that sets options and the leader key
+goal: Create keymaps with descriptions, modes and Lua functions
+goal: Use augroups and autocommands safely, and define user commands
+kp: Set the leader before any mapping that uses it. `vim.keymap.set(mode, lhs, rhs, opts)` takes a string or a Lua function as the right side, and `desc` makes the map show up in help and pickers.
+kp: Autocommands run a callback when an event fires. Put them in a group created with `clear = true` so that sourcing the file again does not stack duplicates.
+kp: `vim.api.nvim_create_user_command` adds a command with arguments, a range or completion. Inside a mapping or command callback, `vim.v.count1` is the count the user typed.
+qa: Why use augroups? || An autocommand added twice runs twice. A named group created with `clear = true` is emptied each time the file is sourced, so reloading your configuration stays idempotent and you can remove the group in one call.
+qa: map, noremap or keymap.set? || `vim.keymap.set` is non-recursive by default, which is almost always what you want, accepts Lua functions directly, and takes `desc`, `buffer`, `silent` and `expr` in one options table. The old `:map` family and `vim.api.nvim_set_keymap` still work but are more verbose.
+ref: Neovim reference, vim.keymap | https://neovim.io/doc/user/lua.html#vim.keymap.set() | neovim.io
+ref: Neovim reference, Autocommands | https://neovim.io/doc/user/autocmd.html | neovim.io
+flow: user:you > doc:init.lua > service:event > doc:behaviour
+> Settings | setup | Options, variables and the leader key
+Options change how the editor behaves, and the leader key is the prefix for your own mappings.
+> Keymaps | technique | vim.keymap.set
+One function creates a mapping for any mode, with a string or a Lua function on the right.
+> Autocommands | insight | Events, groups and user commands
+Callbacks on events, grouped so they can be reloaded, plus commands you name yourself.
+--- md
+## An init.lua is a script that runs at start
+
+Neovim looks for `init.lua` in its configuration directory and runs it before anything else. Everything in this lesson goes there.
+
+## Options and the leader
+
+`vim.opt.number = true` is `:set number`. `vim.g.mapleader = ' '` sets the key that `<leader>` stands for, and must come before the mappings that use it.
+
+## Keymaps
+
+`vim.keymap.set('n', '<leader>w', '<cmd>write<cr>', { desc = 'Save' })` maps in Normal mode. The right side can also be a function.
+
+## Events
+
+`vim.api.nvim_create_autocmd('BufWritePre', { group = g, callback = fn })` runs `fn` before every write. Always create the group first with `clear = true`.
+--- lab
+# %% [lab] 35 | A real init.lua
+# %%
+import nexus_lab
+
+CONFIG = {"init.lua": """
+vim.g.mapleader = ' '
+vim.opt.number = true
+vim.opt.ignorecase = true
+vim.opt.smartcase = true
+vim.keymap.set('n', '<leader>x', 'ihello <Esc>', { desc = 'say hello' })
+vim.keymap.set('i', 'jk', '<Esc>', { desc = 'leave Insert mode' })
+vim.api.nvim_create_user_command('Shout', function(o) vim.api.nvim_set_current_line(string.upper(o.args)) end, { nargs = 1 })
+"""}
+e = nexus_lab.Nvim("world\n", config=CONFIG)
+print("options:", e.lua("return {vim.o.number, vim.o.ignorecase, vim.g.mapleader}"))
+# %%
+# <leader> is the space bar here, so <leader>x is Space then x.
+e.keys(" x"); print(e.lines)
+e.set_text("")
+e.keys("ifoojk"); print(e.lines, e.mode)           # jk left Insert mode
+print(e.lua("return vim.fn.maparg('<leader>x', 'n', false, true).desc"))
+# %%
+# A user command with an argument.
+e.cmd("Shout whisper"); print(e.lines)
+# %%
+# An autocommand in a group. Creating the group again with clear = true empties it first.
+e.set_text("alpha beta\n")
+SETUP = """
+local g = vim.api.nvim_create_augroup('demo', { clear = true })
+vim.api.nvim_create_autocmd('TextYankPost', { group = g, callback = function() vim.g.yanked = vim.fn.getreg('"') end })
+"""
+e.lua(SETUP); e.lua(SETUP)                         # run it twice on purpose
+e.keys("yw")
+print("yanked:", repr(e.eval("g:yanked")), "| autocommands in the group:", e.lua("return #vim.api.nvim_get_autocmds({ group = 'demo' })"))
+# %% [task] The first settings
+# Write `init_lua()` returning the text of an `init.lua` that: sets the leader key to a space; turns on `number` and `relativenumber`; turns on both
+# `ignorecase` and `smartcase`; and maps `<leader>w` in Normal mode to write the file, with a description.
+# %% [starter]
+def init_lua():
+    return ""
+# %% [hint]
+# `vim.g.mapleader = ' '` first. Then `vim.opt.number = true` and so on. The mapping is `vim.keymap.set('n', '<leader>w', '<cmd>write<cr>', { desc = '...' })`.
+# %% [solution]
+def init_lua():
+    return """
+vim.g.mapleader = ' '
+vim.opt.number = true
+vim.opt.relativenumber = true
+vim.opt.ignorecase = true
+vim.opt.smartcase = true
+vim.keymap.set('n', '<leader>w', '<cmd>write<cr>', { desc = 'Save file' })
+"""
+# %% [check]
+import nexus_lab
+t = nexus_lab.Nvim("hello\n", config={"init.lua": init_lua()})
+assert t.lua("return vim.g.mapleader") == " ", "the leader should be a space"
+for opt in ("number", "relativenumber", "ignorecase", "smartcase"):
+    assert t.lua(f"return vim.o.{opt}") is True, f"{opt} should be on"
+info = t.lua("return vim.fn.maparg('<leader>w', 'n', false, true)")
+assert info and info.get("desc"), "give the mapping a desc"
+t.cmd("file out.txt")
+t.keys("A!<Esc>")
+t.keys(" w")
+assert t.read("out.txt") == "hello!\n", f"The mapping should write the file, got {t.read('out.txt')!r}"
+# %% [task] Trim whitespace on save
+# Write `init_lua()` so that, whenever a file is written, trailing whitespace is removed from every line first. Use an augroup created with `clear = true`
+# named `trim`, so that running the file twice does not create two autocommands.
+# %% [starter]
+def init_lua():
+    return ""
+# %% [hint]
+# Event `BufWritePre`. In the callback run `vim.cmd([[keeppatterns %s/\s\+$//e]])`. Save and restore the cursor with `vim.fn.winsaveview()` and `winrestview()` so that it does not jump.
+# %% [solution]
+def init_lua():
+    return r"""
+local group = vim.api.nvim_create_augroup('trim', { clear = true })
+vim.api.nvim_create_autocmd('BufWritePre', {
+  group = group,
+  pattern = '*',
+  callback = function()
+    local view = vim.fn.winsaveview()
+    vim.cmd([[keeppatterns %s/\s\+$//e]])
+    vim.fn.winrestview(view)
+  end,
+})
+"""
+# %% [check]
+import nexus_lab
+t = nexus_lab.Nvim("", config={"init.lua": init_lua()}, files={"a.txt": "x  \ny \nz\n"})
+t.cmd("edit a.txt")
+t.keys("G")
+t.cmd("write")
+assert t.read("a.txt") == "x\ny\nz\n", f"Got {t.read('a.txt')!r}"
+assert t.cursor[0] == 3, "the cursor should stay where it was"
+t.lua("dofile(vim.fn.stdpath('config') .. '/init.lua')")
+n = t.lua("return #vim.api.nvim_get_autocmds({ group = 'trim', event = 'BufWritePre' })")
+assert n == 1, f"Sourcing the file again left {n} autocommands, use clear = true"
+=== lazy-nvim-plugins
+title: Plugins and lazy.nvim
+level: intermediate
+minutes: 50
+summary: How Neovim finds plugins (packages and the runtimepath), what a plugin manager adds, and how lazy.nvim specs describe plugins and load them on demand. The labs build the same lazy loading by hand with local packages so that you see exactly what a manager does.
+goal: Explain packages, start and opt directories, and packadd
+goal: Read and write a lazy.nvim plugin spec
+goal: Load a plugin on a command or a filetype, and know why
+kp: A package is a directory under `pack/*/start/` (loaded at startup) or `pack/*/opt/` (loaded by `:packadd`). Loading means adding the directory to `runtimepath` and sourcing its `plugin/` files. `require` finds Lua modules in the `lua/` folders of the runtimepath.
+kp: lazy.nvim takes a list of specs: `{ 'owner/repo', event = ..., cmd = ..., ft = ..., keys = ..., opts = ..., config = ... }`. A plugin with a trigger is loaded the first time it fires. `lazy-lock.json` records the exact commits that were installed.
+kp: Lazy loading trades a little complexity for faster startup. Do not lazy load what you need at once (colorscheme, statusline), and measure before and after.
+qa: What does lazy.nvim do that packages do not? || It downloads plugins with git, pins them in a lockfile, resolves dependencies, builds them, shows a UI to update and roll back, and loads plugins on events, commands, filetypes or keys. Packages only give you the directory layout and `:packadd`.
+qa: What is the opts field? || A table that lazy.nvim passes to the plugin's `setup()` function (`require(main).setup(opts)`), and merges with `opts` from other specs of the same plugin. It replaces a `config` function in the common case.
+ref: lazy.nvim | https://lazy.folke.io/ | lazy.folke.io
+ref: Neovim reference, packages | https://neovim.io/doc/user/pack.html | neovim.io
+flow: user:you > doc:plugin spec > tool:plugin manager > doc:runtimepath
+> Packages | setup | How Neovim loads plugins
+A plugin is a folder on the runtimepath, and packages are the built-in way to put one there.
+> lazy.nvim | technique | Specs, opts and the lockfile
+A plugin manager downloads, pins and loads plugins described as a table.
+> On demand | insight | Load on event, command, filetype or key
+A plugin that is not needed at start can wait for the first thing that uses it.
+--- md
+## What loading a plugin means
+
+A plugin is a directory with the same layout as your configuration: `plugin/`, `lua/`, `ftplugin/`, `doc/`. Neovim loads it by adding the directory to the `runtimepath`. Packages do this for you. Anything in `pack/<group>/start/<name>` is added at startup. Anything in `pack/<group>/opt/<name>` waits until you run `:packadd <name>`.
+
+## A plugin manager
+
+lazy.nvim is the common manager. You list plugins as specs. It clones them, writes `lazy-lock.json`, and loads each one when its trigger fires.
+
+## Lazy loading
+
+`event`, `cmd`, `ft` and `keys` are triggers. With one of them a plugin is skipped at startup and loaded on first use.
+--- lab
+# %% [lab] 35 | Packages and lazy loading by hand
+# %%
+import nexus_lab
+
+PLUGINS = {
+    # loaded at startup: it is under pack/<group>/start
+    "site/pack/demo/start/eager/plugin/eager.lua": "vim.g.eager_loaded = true\n",
+    # waits for :packadd: it is under pack/<group>/opt
+    "site/pack/demo/opt/lazyone/plugin/lazyone.lua": """
+vim.g.lazyone_loaded = true
+vim.api.nvim_create_user_command('LazyOne', function() vim.g.lazyone_ran = (vim.g.lazyone_ran or 0) + 1 end, {})
+""",
+    "site/pack/demo/opt/lazyone/lua/lazyone/init.lua": "return { setup = function(o) vim.g.lazyone_opts = o end }\n",
+}
+e = nexus_lab.Nvim("x\n", config={}, data=PLUGINS)
+def on_rtp(name):
+    return e.lua("local n = ...; for _, p in ipairs(vim.api.nvim_list_runtime_paths()) do if p:find(n, 1, true) then return true end end return false", name)
+print("start plugin loaded:", e.eval("get(g:, 'eager_loaded', 0)"), "| opt plugin loaded:", e.eval("get(g:, 'lazyone_loaded', 0)"))
+print("on the runtimepath: eager", on_rtp("eager"), "lazyone", on_rtp("lazyone"))
+# %%
+# :packadd puts an opt package on the runtimepath and sources its plugin/ files.
+e.cmd("packadd lazyone")
+print("after packadd:", e.eval("get(g:, 'lazyone_loaded', 0)"), on_rtp("lazyone"))
+e.cmd("LazyOne"); print("command ran:", e.eval("g:lazyone_ran"))
+# %%
+# Now the Lua module is findable, and setup(opts) is how most plugins are configured.
+e.lua("require('lazyone').setup({ name = 'demo', size = 3 })")
+print(e.eval("g:lazyone_opts"))
+# %%
+# Lazy loading by hand: a stub command that loads the package and then runs the real command.
+STUB = """
+vim.api.nvim_create_user_command('LazyOne', function(o)
+  vim.api.nvim_del_user_command('LazyOne')   -- remove the stub
+  vim.cmd.packadd('lazyone')                 -- the plugin defines the real LazyOne
+  vim.cmd('LazyOne ' .. o.args)              -- run what the user typed
+end, { nargs = '*' })
+"""
+e = nexus_lab.Nvim("x\n", config={"init.lua": STUB}, data=PLUGINS)
+print("at start :", e.eval("get(g:, 'lazyone_loaded', 0)"))
+e.cmd("LazyOne"); print("after use:", e.eval("get(g:, 'lazyone_loaded', 0)"), e.eval("g:lazyone_ran"))
+# %% [task] Load on the first command
+# Write `init_lua()` so that the opt plugin `lazyone` (which defines the command `:LazyOne`) is **not** loaded at startup, but is loaded the first time
+# the user runs `:LazyOne`, and that run still does what the command does. After that, `:LazyOne` must be the plugin's real command.
+# %% [starter]
+def init_lua():
+    return ""
+# %% [hint]
+# Define a stub `LazyOne` user command with `nargs = '*'`. In it: delete the stub with `vim.api.nvim_del_user_command`, call `vim.cmd.packadd('lazyone')`, then run the command again.
+# %% [solution]
+def init_lua():
+    return """
+vim.api.nvim_create_user_command('LazyOne', function(o)
+  vim.api.nvim_del_user_command('LazyOne')
+  vim.cmd.packadd('lazyone')
+  vim.cmd('LazyOne ' .. o.args)
+end, { nargs = '*' })
+"""
+# %% [check]
+import nexus_lab
+PLUGINS = {
+    "site/pack/demo/opt/lazyone/plugin/lazyone.lua": "vim.g.lazyone_loaded = true\nvim.api.nvim_create_user_command('LazyOne', function() vim.g.lazyone_ran = (vim.g.lazyone_ran or 0) + 1 end, {})\n",
+}
+t = nexus_lab.Nvim("x\n", config={"init.lua": init_lua()}, data=PLUGINS)
+assert t.eval("get(g:, 'lazyone_loaded', 0)") == 0, "the plugin must not load at startup"
+t.cmd("LazyOne")
+assert t.eval("g:lazyone_loaded") is True or t.eval("g:lazyone_loaded") == 1
+assert t.eval("g:lazyone_ran") == 1, "the first run must also execute the command"
+t.cmd("LazyOne")
+assert t.eval("g:lazyone_ran") == 2
+assert "LazyOne" in t.lua("return vim.tbl_keys(vim.api.nvim_get_commands({}))")
+# %% [task] Load on a filetype
+# Write `init_lua()` so that the opt plugin `lazyone` is loaded the first time a buffer gets the filetype `markdown`, and then `require('lazyone').setup({ name = 'md' })` is called.
+# It must load only once, and not for other filetypes.
+# %% [starter]
+def init_lua():
+    return ""
+# %% [hint]
+# `vim.api.nvim_create_autocmd('FileType', { pattern = 'markdown', once = true, callback = function() ... end })`. Inside, `vim.cmd.packadd('lazyone')` then the setup call.
+# %% [solution]
+def init_lua():
+    return """
+vim.api.nvim_create_autocmd('FileType', {
+  pattern = 'markdown',
+  once = true,
+  callback = function()
+    vim.cmd.packadd('lazyone')
+    require('lazyone').setup({ name = 'md' })
+  end,
+})
+"""
+# %% [check]
+import nexus_lab
+PLUGINS = {
+    "site/pack/demo/opt/lazyone/plugin/lazyone.lua": "vim.g.lazyone_loaded = true\n",
+    "site/pack/demo/opt/lazyone/lua/lazyone/init.lua": "return { setup = function(o) vim.g.lazyone_opts = o; vim.g.setups = (vim.g.setups or 0) + 1 end }\n",
+}
+t = nexus_lab.Nvim("x\n", config={"init.lua": init_lua()}, data=PLUGINS)
+t.cmd("set filetype=python")
+assert t.eval("get(g:, 'lazyone_loaded', 0)") == 0, "a python buffer must not load it"
+t.cmd("set filetype=markdown")
+assert t.eval("g:lazyone_loaded") in (True, 1)
+assert t.eval("g:lazyone_opts") == {"name": "md"}
+t.cmd("set filetype=text"); t.cmd("set filetype=markdown")
+assert t.eval("g:setups") == 1, "setup must run only once"
+=== config-structure-and-startup
+title: Structuring a Configuration and Startup Time
+level: advanced
+minutes: 50
+summary: Split a configuration into modules, load them safely, understand the order in which Neovim sources files, and measure and cut startup time. The labs use real config directories and measure real module load times.
+goal: Organise init.lua, lua/ modules, ftplugin and after
+goal: Load modules defensively so one failure does not break the editor
+goal: Measure startup and know which tools to use
+kp: Neovim sources `init.lua`, then `plugin/` files on the runtimepath, then start packages, then `after/` files. `ftplugin/<type>.lua` runs when a buffer gets that filetype. `require` runs a module once and caches it in `package.loaded`.
+kp: Wrap optional modules in `pcall(require, name)` so that a missing or broken one is reported but does not stop the rest of the configuration.
+kp: Measure before optimising: `nvim --startuptime file`, `:scriptnames`, `vim.uv.hrtime()` around a `require`, and `:Lazy profile`. `vim.loader.enable()` caches compiled Lua.
+qa: How do I try a new configuration without breaking my own? || Set `NVIM_APPNAME=name` and Neovim uses `~/.config/name`, `~/.local/share/name` and so on, so several configurations live side by side. `nvim --clean` starts with no configuration and no plugins, which is the first step when reporting a bug.
+qa: Why is my startup slow? || Measure it. Run `nvim --startuptime out.txt` and sort by time, or time each `require`. The usual causes are plugins loaded eagerly that could be lazy, synchronous work in `init.lua` (shelling out, reading big files), and many small modules loaded without the Lua loader cache.
+ref: Neovim reference, Starting | https://neovim.io/doc/user/starting.html | neovim.io
+ref: Neovim reference, vim.loader | https://neovim.io/doc/user/lua.html#vim.loader | neovim.io
+flow: user:you > doc:init.lua > doc:lua modules > service:startup
+> Layout | setup | init.lua, lua/, ftplugin and after
+A configuration is a directory, and where a file lives decides when it runs.
+> Safety | technique | Modules, require and pcall
+Small modules are easier to read, and defensive loading keeps one mistake from taking the editor down.
+> Speed | insight | Measuring startup
+Time each part, change one thing, measure again.
+--- md
+## The configuration directory
+
+`init.lua` is the entry point. Files in `lua/` are modules, `plugin/` files are sourced at startup, `ftplugin/` files per filetype, `after/` files run last, and `lua/` modules are loaded with `require('name')` or `require('dir.name')`.
+
+## Loading defensively
+
+`pcall(require, 'name')` returns `false` and the error instead of stopping. Report failures with `vim.notify`.
+
+## Startup time
+
+`nvim --startuptime file` writes a log of every file sourced and how long it took. In Lua, `vim.uv.hrtime()` gives nanoseconds for your own timings.
+--- lab
+# %% [lab] 35 | Order, caching and timing
+# %%
+import nexus_lab
+
+CONFIG = {
+    "init.lua": "vim.g.order = (vim.g.order or '') .. 'init,'\nvim.g.opts = require('opts').name\n",
+    "lua/opts.lua": "return { name = 'opts' }\n",
+    "lua/counter.lua": "vim.g.loads = (vim.g.loads or 0) + 1\nreturn {}\n",
+    "plugin/early.lua": "vim.g.order = (vim.g.order or '') .. 'plugin,'\n",
+    "after/plugin/late.lua": "vim.g.order = (vim.g.order or '') .. 'after,'\n",
+    "ftplugin/lua.lua": "vim.bo.shiftwidth = 2\n",
+}
+DATA = {"site/pack/mine/start/hello/plugin/hello.lua": "vim.g.order = (vim.g.order or '') .. 'package,'\n"}
+e = nexus_lab.Nvim("x\n", config=CONFIG, data=DATA)
+print("order:", e.eval("g:order"))
+# %%
+# require runs a module once and caches the result in package.loaded.
+e.lua("require('counter'); require('counter')")
+print("loads after two requires:", e.eval("g:loads"))
+e.lua("package.loaded.counter = nil; require('counter')")
+print("loads after clearing the cache:", e.eval("g:loads"))
+# %%
+# ftplugin files run when a buffer gets that filetype.
+print("shiftwidth before:", e.eval("&shiftwidth"))
+e.cmd("set filetype=lua"); print("shiftwidth after :", e.eval("&shiftwidth"))
+# %%
+# pcall turns an error into a value.
+print(e.lua("local ok, err = pcall(require, 'does.not.exist'); return {ok, err:sub(1, 36)}"))
+# %%
+# Timing a require with the high resolution clock.
+e.lua("package.loaded.counter = nil; local t0 = vim.uv.hrtime(); require('counter'); vim.g.ms = (vim.uv.hrtime() - t0) / 1e6")
+print("counter took less than 50 ms:", e.eval("g:ms") < 50)
+# %% [task] A modular configuration
+# Write `files()` returning a dict of config files: an `init.lua` that sets the leader to a space and then requires `config.options` and `config.keymaps`;
+# `lua/config/options.lua` which sets `shiftwidth` to 2 and `expandtab`; and `lua/config/keymaps.lua` which maps `<C-s>` in Normal mode to write the file.
+# %% [starter]
+def files():
+    return {}
+# %% [hint]
+# Keys are paths relative to the config directory: `"init.lua"`, `"lua/config/options.lua"`, `"lua/config/keymaps.lua"`. `require('config.options')` finds `lua/config/options.lua`.
+# %% [solution]
+def files():
+    return {
+        "init.lua": "vim.g.mapleader = ' '\nrequire('config.options')\nrequire('config.keymaps')\n",
+        "lua/config/options.lua": "vim.opt.shiftwidth = 2\nvim.opt.expandtab = true\n",
+        "lua/config/keymaps.lua": "vim.keymap.set('n', '<C-s>', '<cmd>write<cr>', { desc = 'Save file' })\n",
+    }
+# %% [check]
+import nexus_lab
+f = files()
+assert {"init.lua", "lua/config/options.lua", "lua/config/keymaps.lua"} <= set(f), f"Got files {sorted(f)}"
+t = nexus_lab.Nvim("x\n", config=f)
+assert t.lua("return vim.go.shiftwidth") == 2 and t.lua("return vim.go.expandtab") is True
+assert t.lua("return package.loaded['config.options'] ~= nil and package.loaded['config.keymaps'] ~= nil")
+info = t.lua("return vim.fn.maparg('<C-s>', 'n', false, true)")
+assert info and "write" in info.get("rhs", ""), "Ctrl-s should write the file"
+# %% [task] Load defensively
+# Write `init_lua()` that loads the modules `good`, `broken` and `missing` (in that order) with `pcall(require, name)`, and stores the names of the ones that failed, in order, in the
+# global variable `failed_modules`. Neovim must still start, and `good` must be loaded.
+# %% [starter]
+def init_lua():
+    return ""
+# %% [hint]
+# Build a local list, append each name whose `pcall` returned false, and assign it **once** at the end: `vim.g.failed_modules = failed`. Appending to `vim.g.failed_modules` directly changes a copy.
+# %% [solution]
+def init_lua():
+    return """
+local failed = {}
+for _, name in ipairs({ 'good', 'broken', 'missing' }) do
+  local ok = pcall(require, name)
+  if not ok then failed[#failed + 1] = name end
+end
+vim.g.failed_modules = failed
+"""
+# %% [check]
+import nexus_lab
+t = nexus_lab.Nvim("x\n", config={"init.lua": init_lua(), "lua/good.lua": "vim.g.good = true\nreturn {}\n", "lua/broken.lua": "error('this module is broken')\n"})
+assert t.eval("get(g:, 'good', 0)") in (True, 1), "good should have loaded"
+assert t.eval("g:failed_modules") == ["broken", "missing"], f"Got {t.eval('get(g:, \"failed_modules\", [])')}"

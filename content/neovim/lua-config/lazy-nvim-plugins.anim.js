@@ -1,0 +1,20 @@
+anim("Plugins and lazy loading", (a) => {
+  const spec = a.box(130, 130, { label: "Plugin spec", sub: "{ 'owner/repo', cmd = ... }", color: "blue", w: 230, h: 84, shape: "doc" });
+  const mgr = a.box(520, 130, { label: "Manager", sub: "lazy.nvim", color: "violet", w: 200, h: 84 });
+  const rtp = a.box(960, 130, { label: "runtimepath", sub: "directories Neovim searches", color: "green", w: 260, h: 84 });
+  const stub = a.box(520, 300, { label: "stub :LazyOne", sub: "waits for first use", color: "orange", w: 220, h: 70 });
+  const note = a.text(640, 430, "", { size: 24, mono: true });
+  const steps = a.cells(250, 520, ["run", "remove stub", "packadd", "re-run"], { color: "slate", w: 200, h: 50, gap: 12, size: 20 });
+  a.say("A plugin is a folder. It is **loaded** when it is on the runtimepath and its `plugin/` files have run.");
+  a.show(spec); a.show(mgr); a.show(rtp); a.show(note); a.show([a.link(spec, mgr), a.link(mgr, rtp)]);
+  a.send(spec, mgr, { color: "data", label: "read" });
+  a.say("`start` packages load at startup. `opt` packages wait for `:packadd`. The lockfile pins the exact commit of each.");
+  a.set(note, "pack/<group>/start/<name>   pack/<group>/opt/<name>", { color: "res" }); a.send(mgr, rtp, { color: "res", label: "start" });
+  a.say("A lazy plugin is not loaded yet. The manager installs a **stub** for its trigger instead.");
+  a.show(stub); a.show(a.link(mgr, stub)); a.set(note, "cmd / ft / event / keys", { color: "ping" }); a.pulse(stub);
+  a.say("On first use the stub removes itself, loads the plugin and runs your request again.");
+  a.show(steps); a.pulse(steps[0]); a.paint(steps[1], "orange"); a.pulse(steps[1]); a.paint(steps[2], "green"); a.pulse(steps[2]);
+  a.send(stub, rtp, { color: "res", label: "packadd" }); a.paint(steps[3], "green"); a.pulse(steps[3]);
+  a.say("Measure startup before and after. Lazy loading adds triggers that can fail, so use it where it helps.");
+  a.set(note, ":Lazy profile", { color: "res" }); a.pulse(rtp);
+});

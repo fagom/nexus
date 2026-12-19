@@ -1,0 +1,163 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: you
+    n1:
+      kind: doc
+      x: 4.0
+      y: 2.6
+      label: init.lua
+    n2:
+      kind: service
+      x: 8.0
+      y: 1.0
+      label: event
+    n3:
+      kind: doc
+      x: 12.0
+      y: 2.6
+      label: behaviour
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Options, Keymaps and Autocommands
+level: intermediate
+minutes: 50
+summary: The three pieces of every configuration. Set options with vim.opt, bind keys with vim.keymap.set, react
+  to events with autocommands and augroups, and define your own commands, all from a real init.lua that the labs
+  load.
+key_points:
+- Set the leader before any mapping that uses it. `vim.keymap.set(mode, lhs, rhs, opts)` takes a string or a Lua
+  function as the right side, and `desc` makes the map show up in help and pickers.
+- Autocommands run a callback when an event fires. Put them in a group created with `clear = true` so that sourcing
+  the file again does not stack duplicates.
+- '`vim.api.nvim_create_user_command` adds a command with arguments, a range or completion. Inside a mapping or
+  command callback, `vim.v.count1` is the count the user typed.'
+interview:
+- q: Why use augroups?
+  a: An autocommand added twice runs twice. A named group created with `clear = true` is emptied each time the file
+    is sourced, so reloading your configuration stays idempotent and you can remove the group in one call.
+  level: advanced
+- q: map, noremap or keymap.set?
+  a: '`vim.keymap.set` is non-recursive by default, which is almost always what you want, accepts Lua functions
+    directly, and takes `desc`, `buffer`, `silent` and `expr` in one options table. The old `:map` family and `vim.api.nvim_set_keymap`
+    still work but are more verbose.'
+  level: advanced
+further_reading:
+- title: Neovim reference, vim.keymap
+  url: https://neovim.io/doc/user/lua.html#vim.keymap.set()
+  source: neovim.io
+- title: Neovim reference, Autocommands
+  url: https://neovim.io/doc/user/autocmd.html
+  source: neovim.io
+goals:
+- text: Write an init.lua that sets options and the leader key
+  step: 1
+- text: Create keymaps with descriptions, modes and Lua functions
+  step: 2
+- text: Use augroups and autocommands safely, and define user commands
+  step: 2
+steps:
+- short: Settings
+  chapter: setup
+  title: Options, variables and the leader key
+  body:
+  - Options change how the editor behaves, and the leader key is the prefix for your own mappings.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+    links: {}
+    flows: []
+- short: Keymaps
+  chapter: technique
+  title: vim.keymap.set
+  body:
+  - One function creates a mapping for any mode, with a string or a Lua function on the right.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: init.lua
+        state: new
+      n2:
+        kind: service
+        x: 8.0
+        y: 1.0
+        label: event
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Autocommands
+  chapter: insight
+  title: Events, groups and user commands
+  body:
+  - Callbacks on events, grouped so they can be reloaded, plus commands you name yourself.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: init.lua
+      n2:
+        kind: service
+        x: 8.0
+        y: 1.0
+        label: event
+      n3:
+        kind: doc
+        x: 12.0
+        y: 2.6
+        label: behaviour
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

@@ -592,3 +592,10 @@
       level: intermediate
       summary: Ex commands and :global, visual blocks and increments, Insert-mode tools, the quickfix list, the argument list and folds.
       lessons: [ex-commands-and-global, visual-block-and-increments, insert-mode-tools, quickfix-arglist-and-folds]
+    - slug: lua-config
+      num: "04"
+      title: Lua Configuration
+      color: violet
+      level: intermediate
+      summary: Neovim's own language and a configuration you write yourself. The vim table, options, keymaps and autocommands, plugins with lazy.nvim and lazy loading, a modular layout, and measuring startup.
+      lessons: [lua-for-neovim, options-keymaps-and-autocmds, lazy-nvim-plugins, config-structure-and-startup]

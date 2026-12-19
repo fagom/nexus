@@ -1,0 +1,165 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: you
+    n1:
+      kind: doc
+      x: 4.0
+      y: 2.6
+      label: plugin spec
+    n2:
+      kind: tool
+      x: 8.0
+      y: 1.0
+      label: plugin manager
+    n3:
+      kind: doc
+      x: 12.0
+      y: 2.6
+      label: runtimepath
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Plugins and lazy.nvim
+level: intermediate
+minutes: 50
+summary: How Neovim finds plugins (packages and the runtimepath), what a plugin manager adds, and how lazy.nvim
+  specs describe plugins and load them on demand. The labs build the same lazy loading by hand with local packages
+  so that you see exactly what a manager does.
+key_points:
+- A package is a directory under `pack/*/start/` (loaded at startup) or `pack/*/opt/` (loaded by `:packadd`). Loading
+  means adding the directory to `runtimepath` and sourcing its `plugin/` files. `require` finds Lua modules in the
+  `lua/` folders of the runtimepath.
+- 'lazy.nvim takes a list of specs: `{ ''owner/repo'', event = ..., cmd = ..., ft = ..., keys = ..., opts = ...,
+  config = ... }`. A plugin with a trigger is loaded the first time it fires. `lazy-lock.json` records the exact
+  commits that were installed.'
+- Lazy loading trades a little complexity for faster startup. Do not lazy load what you need at once (colorscheme,
+  statusline), and measure before and after.
+interview:
+- q: What does lazy.nvim do that packages do not?
+  a: It downloads plugins with git, pins them in a lockfile, resolves dependencies, builds them, shows a UI to update
+    and roll back, and loads plugins on events, commands, filetypes or keys. Packages only give you the directory
+    layout and `:packadd`.
+  level: advanced
+- q: What is the opts field?
+  a: A table that lazy.nvim passes to the plugin's `setup()` function (`require(main).setup(opts)`), and merges
+    with `opts` from other specs of the same plugin. It replaces a `config` function in the common case.
+  level: advanced
+further_reading:
+- title: lazy.nvim
+  url: https://lazy.folke.io/
+  source: lazy.folke.io
+- title: Neovim reference, packages
+  url: https://neovim.io/doc/user/pack.html
+  source: neovim.io
+goals:
+- text: Explain packages, start and opt directories, and packadd
+  step: 1
+- text: Read and write a lazy.nvim plugin spec
+  step: 2
+- text: Load a plugin on a command or a filetype, and know why
+  step: 2
+steps:
+- short: Packages
+  chapter: setup
+  title: How Neovim loads plugins
+  body:
+  - A plugin is a folder on the runtimepath, and packages are the built-in way to put one there.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+    links: {}
+    flows: []
+- short: lazy.nvim
+  chapter: technique
+  title: Specs, opts and the lockfile
+  body:
+  - A plugin manager downloads, pins and loads plugins described as a table.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: plugin spec
+        state: new
+      n2:
+        kind: tool
+        x: 8.0
+        y: 1.0
+        label: plugin manager
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: On demand
+  chapter: insight
+  title: Load on event, command, filetype or key
+  body:
+  - A plugin that is not needed at start can wait for the first thing that uses it.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: plugin spec
+      n2:
+        kind: tool
+        x: 8.0
+        y: 1.0
+        label: plugin manager
+      n3:
+        kind: doc
+        x: 12.0
+        y: 2.6
+        label: runtimepath
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

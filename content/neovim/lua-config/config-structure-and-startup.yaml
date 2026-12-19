@@ -1,0 +1,163 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: you
+    n1:
+      kind: doc
+      x: 4.0
+      y: 2.6
+      label: init.lua
+    n2:
+      kind: doc
+      x: 8.0
+      y: 1.0
+      label: lua modules
+    n3:
+      kind: service
+      x: 12.0
+      y: 2.6
+      label: startup
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Structuring a Configuration and Startup Time
+level: advanced
+minutes: 50
+summary: Split a configuration into modules, load them safely, understand the order in which Neovim sources files,
+  and measure and cut startup time. The labs use real config directories and measure real module load times.
+key_points:
+- Neovim sources `init.lua`, then `plugin/` files on the runtimepath, then start packages, then `after/` files.
+  `ftplugin/<type>.lua` runs when a buffer gets that filetype. `require` runs a module once and caches it in `package.loaded`.
+- Wrap optional modules in `pcall(require, name)` so that a missing or broken one is reported but does not stop
+  the rest of the configuration.
+- 'Measure before optimising: `nvim --startuptime file`, `:scriptnames`, `vim.uv.hrtime()` around a `require`, and
+  `:Lazy profile`. `vim.loader.enable()` caches compiled Lua.'
+interview:
+- q: How do I try a new configuration without breaking my own?
+  a: Set `NVIM_APPNAME=name` and Neovim uses `~/.config/name`, `~/.local/share/name` and so on, so several configurations
+    live side by side. `nvim --clean` starts with no configuration and no plugins, which is the first step when
+    reporting a bug.
+  level: advanced
+- q: Why is my startup slow?
+  a: Measure it. Run `nvim --startuptime out.txt` and sort by time, or time each `require`. The usual causes are
+    plugins loaded eagerly that could be lazy, synchronous work in `init.lua` (shelling out, reading big files),
+    and many small modules loaded without the Lua loader cache.
+  level: advanced
+further_reading:
+- title: Neovim reference, Starting
+  url: https://neovim.io/doc/user/starting.html
+  source: neovim.io
+- title: Neovim reference, vim.loader
+  url: https://neovim.io/doc/user/lua.html#vim.loader
+  source: neovim.io
+goals:
+- text: Organise init.lua, lua/ modules, ftplugin and after
+  step: 1
+- text: Load modules defensively so one failure does not break the editor
+  step: 2
+- text: Measure startup and know which tools to use
+  step: 2
+steps:
+- short: Layout
+  chapter: setup
+  title: init.lua, lua/, ftplugin and after
+  body:
+  - A configuration is a directory, and where a file lives decides when it runs.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+    links: {}
+    flows: []
+- short: Safety
+  chapter: technique
+  title: Modules, require and pcall
+  body:
+  - Small modules are easier to read, and defensive loading keeps one mistake from taking the editor down.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: init.lua
+        state: new
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: lua modules
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Speed
+  chapter: insight
+  title: Measuring startup
+  body:
+  - Time each part, change one thing, measure again.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: init.lua
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: lua modules
+      n3:
+        kind: service
+        x: 12.0
+        y: 2.6
+        label: startup
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

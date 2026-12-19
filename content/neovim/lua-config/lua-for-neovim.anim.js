@@ -1,0 +1,21 @@
+anim("Lua and the vim table", (a) => {
+  const you = a.box(130, 130, { label: ":lua", sub: "your Lua chunk", color: "blue", w: 200, h: 84 });
+  const vimt = a.box(470, 130, { label: "vim", sub: "the bridge table", color: "violet", w: 210, h: 84 });
+  const state = a.box(1100, 130, { label: "Editor state", sub: "buffers, options, maps", color: "green", w: 250, h: 84 });
+  const lanes = a.cells(780, 290, ["vim.o / vim.opt", "vim.g / vim.b", "vim.fn", "vim.api"], { color: "slate", w: 220, h: 54, gap: 10, size: 20 });
+  const note = a.text(640, 430, "", { size: 24, mono: true });
+  const arr = a.cells(250, 520, ["1", "2", "3"], { color: "orange", w: 150, h: 50, gap: 10, size: 24 });
+  a.say("Lua code reaches the editor through one global table, `vim`.");
+  a.show(you); a.show(vimt); a.show(state); a.show(a.link(you, vimt)); a.show(a.link(vimt, state)); a.show(note);
+  a.send(you, vimt, { color: "data", label: "call" });
+  a.say("Four lanes: **options**, **variables**, **Vimscript functions** and the typed **API**.");
+  a.show(lanes); a.pulse(lanes[0]); a.set(note, "vim.bo.expandtab = true  (this buffer only)", { color: "res" });
+  a.pulse(lanes[1]); a.set(note, "vim.g.list returns a COPY: assign it back", { color: "ping" });
+  a.pulse(lanes[2]); a.set(note, "vim.fn.has(...) returns 0 or 1, and 0 is true in Lua", { color: "ping" });
+  a.pulse(lanes[3]); a.set(note, "nvim_buf_get_lines(0, 0, 2, false): zero-based, end exclusive", { color: "res" });
+  a.send(vimt, state, { color: "res", label: "change" });
+  a.say("Lua lists start at **1**, but the API counts lines from **0**. Check this first when a result is off by one.");
+  a.show(arr); a.paint(arr[0], "green"); a.pulse(arr);
+  a.say("Errors are values: `pcall` returns `false` and the message, so one failure does not stop your configuration.");
+  a.set(note, "local ok, err = pcall(require, 'maybe')", { color: "res" }); a.pulse(state);
+});
