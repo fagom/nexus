@@ -17,6 +17,9 @@ minor release may need manual upgrade steps; [UPGRADING.md](UPGRADING.md) lists 
   plugins for agents, safety review, state and context cost, marketplaces, versions and tags, debugging, and
   plugin evals with `claude plugin eval`.
 - Three learning paths: Git essentials, Claude Code engineer and Claude Code plugin developer.
+- **Neovim track:** 24 lessons in six modules, from modes, motions and operators through registers, macros, Ex commands and visual blocks, a Lua configuration with lazy.nvim, tree-sitter, LSP, completion and Git, to writing, testing and releasing a plugin. Every lab runs a real headless Neovim (and, for LSP, a real language server process) and checks the editor's state.
+- Learning path: Neovim expert (24 lessons over six weeks).
+- The Neovim lab image (`nexus-python-ds` tag 4) now includes Neovim and a Python client.
 - The three tracks appear in the sidebar, the first-run track picker and the study-plan calendar.
 
 ## [0.4.0] - 2026-12-15

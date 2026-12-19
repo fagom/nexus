@@ -1,0 +1,80 @@
+title: Neovim expert
+level: L4
+summary: Go from your first keystrokes to a Lua configuration, a modern IDE setup and your own plugins, in 24 lessons with labs that run real Neovim.
+expectations:
+- Edit fluently with motions, operators, registers, macros, Ex commands and visual blocks
+- Write and structure a Lua configuration with lazy.nvim, and set up tree-sitter, LSP, completion and Git
+- Build, test and release a plugin using the Neovim API, extmarks and headless tests
+items:
+- kind: lesson
+  ref: neovim/first-steps/modal-editing
+  week: 1
+- kind: lesson
+  ref: neovim/first-steps/motions
+  week: 1
+- kind: lesson
+  ref: neovim/first-steps/operators-and-text-objects
+  week: 1
+- kind: lesson
+  ref: neovim/first-steps/files-buffers-windows
+  week: 1
+- kind: lesson
+  ref: neovim/editing-fluency/registers
+  week: 2
+- kind: lesson
+  ref: neovim/editing-fluency/search-and-substitute
+  week: 2
+- kind: lesson
+  ref: neovim/editing-fluency/marks-jumps-and-undo
+  week: 2
+- kind: lesson
+  ref: neovim/editing-fluency/macros-and-repeat
+  week: 2
+- kind: lesson
+  ref: neovim/power-editing/ex-commands-and-global
+  week: 3
+- kind: lesson
+  ref: neovim/power-editing/visual-block-and-increments
+  week: 3
+- kind: lesson
+  ref: neovim/power-editing/insert-mode-tools
+  week: 3
+- kind: lesson
+  ref: neovim/power-editing/quickfix-arglist-and-folds
+  week: 3
+- kind: lesson
+  ref: neovim/lua-config/lua-for-neovim
+  week: 4
+- kind: lesson
+  ref: neovim/lua-config/options-keymaps-and-autocmds
+  week: 4
+- kind: lesson
+  ref: neovim/lua-config/lazy-nvim-plugins
+  week: 4
+- kind: lesson
+  ref: neovim/lua-config/config-structure-and-startup
+  week: 4
+- kind: lesson
+  ref: neovim/modern-ide/treesitter-and-queries
+  week: 5
+- kind: lesson
+  ref: neovim/modern-ide/lsp-language-servers
+  week: 5
+- kind: lesson
+  ref: neovim/modern-ide/completion-formatting-linting
+  week: 5
+- kind: lesson
+  ref: neovim/modern-ide/navigation-and-git
+  week: 5
+- kind: lesson
+  ref: neovim/writing-plugins/buffers-windows-and-the-api
+  week: 6
+- kind: lesson
+  ref: neovim/writing-plugins/extmarks-and-virtual-text
+  week: 6
+- kind: lesson
+  ref: neovim/writing-plugins/plugin-structure-and-commands
+  week: 6
+- kind: lesson
+  ref: neovim/writing-plugins/testing-and-distributing-plugins
+  week: 6
