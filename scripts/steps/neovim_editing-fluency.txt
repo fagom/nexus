@@ -1,0 +1,135 @@
+@neovim/editing-fluency/registers
+title: Registers and the Clipboard
+level: beginner
+minutes: 40
+summary: Where yanked and deleted text goes, why a paste sometimes brings back the wrong thing, and how to use named registers, the black hole and the system clipboard on purpose.
+goal: Say which register a yank, a delete and a change fill
+goal: Paste the text you meant to, not the text you deleted last
+goal: Use named registers, appending and the black hole register
+kp: Every yank, delete and change stores text in a register. The default register `""` holds the latest; register `0` holds the latest yank and is not touched by deletes.
+kp: `"{name}` before a command picks a register: `"ayy` yanks into `a`, `"ap` pastes from it, and an upper-case name (`"Ayy`) appends. `"_` is the black hole: nothing is stored.
+kp: Registers remember whether they hold characters or lines, and `p` pastes accordingly: a line goes below, characters go after the cursor.
+qa: I yanked a word, deleted another, and pasted the wrong one. Why? || A delete stores text in the default register, replacing your yank. The yank is still in register `0`, so paste it with `"0p`. Or avoid the clash by deleting into the black hole: `"_dw`.
+qa: How do I copy to the system clipboard? || The `+` register is the system clipboard and `*` is the primary selection. `"+y` yanks to it and `"+p` pastes from it. It needs a clipboard tool Neovim can find (`:checkhealth provider` tells you), and many people set `clipboard=unnamedplus` so that every yank uses it.
+ref: Neovim reference, Registers | https://neovim.io/doc/user/change.html#registers | neovim.io
+ref: Neovim user manual, Making small changes: copying text (usr_04) | https://neovim.io/doc/user/usr_04.html | neovim.io
+e n0 user 0.0 1.0 you
+e n1 note 4.0 2.6 default register
+e n2 note 8.0 1.0 numbered and named
+e n3 doc 12.0 2.6 system clipboard
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> One place | setup | Cut, copy and paste share a register
++ n0
+A delete, a change and a yank all store the text, and `p` pastes whatever is in the default register.
+> Many places | technique | Yank register, named registers, black hole
++ n1 n2
+f: l1
+Register `0` keeps the last yank, `a` to `z` are yours, and `"_` throws text away.
+> Outside the editor | insight | The system clipboard and insert mode
++ n3
+f: l2
+`"+` connects to the operating system, and `Ctrl-r` pastes a register while typing.
+
+@neovim/editing-fluency/search-and-substitute
+title: Search and Substitute
+level: beginner
+minutes: 45
+summary: Find text with / and ?, jump through matches, search for the word under the cursor, and replace text across a file with :substitute, using patterns, flags and ranges.
+goal: Search forwards and backwards, and repeat a search
+goal: Write substitute commands with flags and ranges
+goal: Use capture groups and whole-word matches
+kp: `/pattern` searches forwards, `?pattern` backwards, `n` and `N` repeat, and `*` searches for the word under the cursor.
+kp: `:[range]s/pattern/replacement/[flags]` replaces text. `%` is the whole file, `g` replaces every match on a line, `c` asks first, and `\<` `\>` mark word boundaries.
+kp: Parentheses capture, and `\1`, `\2` insert what they captured. `\v` ("very magic") makes patterns look like the regular expressions you know.
+qa: My search found nothing, but the text is there. || Check the case and the pattern. A search is a regular expression, so `.`, `*`, `[` and others are special, and `ignorecase` and `smartcase` change whether case matters. `\V` before the pattern turns all that off and matches literally.
+qa: Why does :s replace only the first match on each line? || That is the default. Add the `g` flag to replace every match on the line: `:%s/a/b/g`.
+ref: Neovim reference, Patterns and search commands | https://neovim.io/doc/user/pattern.html | neovim.io
+ref: Neovim reference, The substitute command | https://neovim.io/doc/user/change.html#:substitute | neovim.io
+e n0 user 0.0 1.0 you
+e n1 note 4.0 2.6 pattern
+e n2 doc 8.0 1.0 matches
+e n3 doc 12.0 2.6 replaced text
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Searching | setup | Slash, n and star
++ n0
+A search moves the cursor to the next match; `n` and `N` walk through the rest.
+> Substitute | technique | Range, pattern, replacement, flags
++ n1 n2
+f: l1
+`:%s/old/new/g` is the shape of nearly every replacement, and the parts can be changed one at a time.
+> Patterns | insight | Word boundaries and groups
++ n3
+f: l2
+`\<word\>` avoids partial matches, and groups let you rearrange what you matched.
+
+@neovim/editing-fluency/marks-jumps-and-undo
+title: Marks, Jumps and the Undo Tree
+level: intermediate
+minutes: 40
+summary: Name places in a file and return to them, walk back through where you have been and where you have edited, and use undo as a tree instead of a line, so that no edit is ever really lost.
+goal: Set and use marks, and know the automatic ones
+goal: Move through the jump list and the change list
+goal: Navigate the undo tree with g- and g+
+kp: `ma` sets mark `a` on this line and column; `'a` jumps to its line and `` `a `` to its exact position. Capital marks work across files.
+kp: `Ctrl-o` and `Ctrl-i` walk the jump list (where you jumped from); `g;` and `g,` walk the change list (where you edited). The marks `'.` and `` `. `` are the last change.
+kp: Undo is a tree: if you undo and then make a different edit, the first edit is not lost. `g-` and `g+` move through all text states in time order; `:undolist` and `:earlier` also work.
+qa: What is the difference between ' and `? || The apostrophe jumps to the **line** of a mark, first non-blank character. The backtick jumps to the exact line **and column**. As operators' targets they also differ: `d'a` deletes whole lines, and ``d`a`` deletes characters.
+qa: I undid something and then typed. Is the undone change gone? || No. Neovim keeps it as another branch of the undo tree. `g-` goes back through states by time, and `:undolist` shows the leaves. With `undofile` set, the tree even survives closing the editor.
+ref: Neovim reference, Marks | https://neovim.io/doc/user/motion.html#mark-motions | neovim.io
+ref: Neovim reference, Undo and redo | https://neovim.io/doc/user/undo.html | neovim.io
+e n0 user 0.0 1.0 you
+e n1 note 4.0 2.6 marks
+e n2 doc 8.0 1.0 jump list and change list
+e n3 db 12.0 2.6 undo tree
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Marks | setup | Name a place
++ n0
+`m{letter}` remembers a position, and the apostrophe and backtick keys return to it.
+> History of position | technique | Jump list and change list
++ n1 n2
+f: l1
+Big moves and edits are recorded automatically, so you can walk back through them.
+> History of text | insight | The undo tree
++ n3
+f: l2
+Every state of the text is kept, so undoing and then editing makes a branch, not a loss.
+
+@neovim/editing-fluency/macros-and-repeat
+title: Macros and Repeating Work
+level: intermediate
+minutes: 45
+summary: Record a series of keys once and replay it many times, run Normal-mode commands over a range of lines, and combine counts, the dot command and macros to remove repetitive editing.
+goal: Record, play and repeat a macro
+goal: Apply a command to many lines with :normal
+goal: Choose between dot, a count, a macro and a substitute
+kp: `q{reg}` starts recording keys into a register, `q` stops, `@{reg}` plays them and `@@` repeats the last playback. A count plays several times: `20@a`.
+kp: A good macro starts from a known position (`0`, `^`) and ends where the next run can begin (`j`), so that it can be repeated by a count or by calling itself.
+kp: `:%normal {keys}` and `:g/pattern/normal {keys}` run Normal-mode keys on each line, which is often simpler than a macro.
+qa: My macro works once but breaks on the next line. Why? || Usually it started from where the cursor happened to be. Begin by moving to a fixed place (`0` or `^`) and end by moving to the place the next run expects (such as `j`). Also check that a search inside the macro always finds something.
+qa: When should I use a macro and when :s? || Use `:s` when the change is a pattern in the text. Use a macro when the change depends on position or structure, or involves several different steps. Use `.` for a single repeatable change and a count for a fixed number of repeats.
+ref: Neovim reference, Recording keys | https://neovim.io/doc/user/repeat.html#recording | neovim.io
+ref: Neovim reference, :normal | https://neovim.io/doc/user/various.html#:normal | neovim.io
+e n0 user 0.0 1.0 you
+e n1 note 4.0 2.6 record q
+e n2 db 8.0 1.0 register
+e n3 worker 12.0 2.6 replay
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Recording | setup | q, keys, q
++ n0
+Press `qa`, do the edit once, press `q`, and the keys are saved in register `a`.
+> Replaying | technique | @a, @@ and counts
++ n1 n2
+f: l1
+`@a` plays it, `@@` plays it again, and `20@a` plays it twenty times.
+> Scaling up | insight | Recursion and :normal
++ n3
+f: l2
+A macro can call itself and stop when a command fails, and `:normal` applies keys to a range.

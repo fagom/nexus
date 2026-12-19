@@ -1,0 +1,162 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: you
+    n1:
+      kind: note
+      x: 4.0
+      y: 2.6
+      label: marks
+    n2:
+      kind: doc
+      x: 8.0
+      y: 1.0
+      label: jump list and change list
+    n3:
+      kind: db
+      x: 12.0
+      y: 2.6
+      label: undo tree
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Marks, Jumps and the Undo Tree
+level: intermediate
+minutes: 40
+summary: Name places in a file and return to them, walk back through where you have been and where you have edited,
+  and use undo as a tree instead of a line, so that no edit is ever really lost.
+key_points:
+- '`ma` sets mark `a` on this line and column; `''a` jumps to its line and `` `a `` to its exact position. Capital
+  marks work across files.'
+- '`Ctrl-o` and `Ctrl-i` walk the jump list (where you jumped from); `g;` and `g,` walk the change list (where you
+  edited). The marks `''.` and `` `. `` are the last change.'
+- 'Undo is a tree: if you undo and then make a different edit, the first edit is not lost. `g-` and `g+` move through
+  all text states in time order; `:undolist` and `:earlier` also work.'
+interview:
+- q: What is the difference between ' and `?
+  a: 'The apostrophe jumps to the **line** of a mark, first non-blank character. The backtick jumps to the exact
+    line **and column**. As operators'' targets they also differ: `d''a` deletes whole lines, and ``d`a`` deletes
+    characters.'
+  level: advanced
+- q: I undid something and then typed. Is the undone change gone?
+  a: No. Neovim keeps it as another branch of the undo tree. `g-` goes back through states by time, and `:undolist`
+    shows the leaves. With `undofile` set, the tree even survives closing the editor.
+  level: advanced
+further_reading:
+- title: Neovim reference, Marks
+  url: https://neovim.io/doc/user/motion.html#mark-motions
+  source: neovim.io
+- title: Neovim reference, Undo and redo
+  url: https://neovim.io/doc/user/undo.html
+  source: neovim.io
+goals:
+- text: Set and use marks, and know the automatic ones
+  step: 1
+- text: Move through the jump list and the change list
+  step: 2
+- text: Navigate the undo tree with g- and g+
+  step: 2
+steps:
+- short: Marks
+  chapter: setup
+  title: Name a place
+  body:
+  - '`m{letter}` remembers a position, and the apostrophe and backtick keys return to it.'
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+    links: {}
+    flows: []
+- short: History of position
+  chapter: technique
+  title: Jump list and change list
+  body:
+  - Big moves and edits are recorded automatically, so you can walk back through them.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: note
+        x: 4.0
+        y: 2.6
+        label: marks
+        state: new
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: jump list and change list
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: History of text
+  chapter: insight
+  title: The undo tree
+  body:
+  - Every state of the text is kept, so undoing and then editing makes a branch, not a loss.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: note
+        x: 4.0
+        y: 2.6
+        label: marks
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: jump list and change list
+      n3:
+        kind: db
+        x: 12.0
+        y: 2.6
+        label: undo tree
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

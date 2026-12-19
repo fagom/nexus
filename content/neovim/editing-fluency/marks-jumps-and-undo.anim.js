@@ -1,0 +1,25 @@
+anim("Marks, jumps and undo", (a) => {
+  const lines = a.cells(640, 90, ["line 1", "line 2", "line 3", "line 4", "line 5", "line 6"], { color: "slate", w: 230, h: 44, gap: 8, size: 20, vertical: true });
+  const mk = a.box(250, 140, { label: "mark a", sub: "ma", color: "orange", w: 160, h: 64 });
+  const cur = a.box(1040, 140, { label: "cursor", color: "green", w: 150, h: 54, size: 20 });
+  const t0 = a.box(210, 440, { label: "0: x", color: "slate", w: 150, h: 60 });
+  const t1 = a.box(430, 380, { label: "1: xa", color: "blue", w: 150, h: 60 });
+  const t2 = a.box(430, 500, { label: "2: xb", color: "violet", w: 150, h: 60 });
+  const note = a.text(900, 440, "", { size: 24, mono: true, weight: 700 });
+  a.say("A **mark** names a position. `ma` on line 2 remembers it; `'a` and `` `a `` come back to it from anywhere.");
+  a.show(lines); a.show([mk, cur]); a.set(note, "ma", { color: "res" }); a.show(note);
+  a.move(mk, 440, 140 + 52); a.paint(lines[1], "orange");
+  a.move(cur, 1040, 140 + 156); a.set(note, "d'a  (lines 2-4)", { color: "ping" });
+  a.paint([lines[1], lines[2], lines[3]], "rose");
+  a.say("The **jump list** records where big moves started. `Ctrl-o` goes back, `Ctrl-i` forward. `g;` visits your edits.");
+  a.set(note, "Ctrl-o  Ctrl-i  g;", { color: "res" });
+  a.move(cur, 1040, 140); a.pulse(lines[0]);
+  a.say("**Undo is a tree.** Edit `a`, undo, then edit `b`: the first edit is not lost, it is another branch.");
+  a.hide([...lines, mk, cur]);
+  a.show([t0, t1, t2]); a.show([a.link(t0, t1), a.link(t0, t2)]);
+  a.set(note, "u   then   Ab", { color: "res" });
+  a.pulse(t1); a.pulse(t2);
+  a.say("`g-` goes to the previous text state in time order, even on another branch. `:earlier 10m` goes back by time.");
+  a.set(note, "g-   ->   xa", { color: "ping" });
+  a.paint(t1, "green"); a.pulse(t1);
+});

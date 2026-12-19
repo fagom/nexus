@@ -576,3 +576,11 @@
       level: beginner
       summary: Modes, motions, operators and text objects, and files, buffers and windows.
       lessons: [modal-editing, motions, operators-and-text-objects, files-buffers-windows]
+
+    - slug: editing-fluency
+      num: "02"
+      title: Editing Fluency
+      color: blue
+      level: intermediate
+      summary: Registers, search and substitute, marks and the undo tree, and macros.
+      lessons: [registers, search-and-substitute, marks-jumps-and-undo, macros-and-repeat]

@@ -1,0 +1,163 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: you
+    n1:
+      kind: note
+      x: 4.0
+      y: 2.6
+      label: record q
+    n2:
+      kind: db
+      x: 8.0
+      y: 1.0
+      label: register
+    n3:
+      kind: worker
+      x: 12.0
+      y: 2.6
+      label: replay
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Macros and Repeating Work
+level: intermediate
+minutes: 45
+summary: Record a series of keys once and replay it many times, run Normal-mode commands over a range of lines,
+  and combine counts, the dot command and macros to remove repetitive editing.
+key_points:
+- '`q{reg}` starts recording keys into a register, `q` stops, `@{reg}` plays them and `@@` repeats the last playback.
+  A count plays several times: `20@a`.'
+- A good macro starts from a known position (`0`, `^`) and ends where the next run can begin (`j`), so that it can
+  be repeated by a count or by calling itself.
+- '`:%normal {keys}` and `:g/pattern/normal {keys}` run Normal-mode keys on each line, which is often simpler than
+  a macro.'
+interview:
+- q: My macro works once but breaks on the next line. Why?
+  a: Usually it started from where the cursor happened to be. Begin by moving to a fixed place (`0` or `^`) and
+    end by moving to the place the next run expects (such as `j`). Also check that a search inside the macro always
+    finds something.
+  level: advanced
+- q: When should I use a macro and when :s?
+  a: Use `:s` when the change is a pattern in the text. Use a macro when the change depends on position or structure,
+    or involves several different steps. Use `.` for a single repeatable change and a count for a fixed number of
+    repeats.
+  level: advanced
+further_reading:
+- title: Neovim reference, Recording keys
+  url: https://neovim.io/doc/user/repeat.html#recording
+  source: neovim.io
+- title: Neovim reference, :normal
+  url: https://neovim.io/doc/user/various.html#:normal
+  source: neovim.io
+goals:
+- text: Record, play and repeat a macro
+  step: 1
+- text: Apply a command to many lines with :normal
+  step: 2
+- text: Choose between dot, a count, a macro and a substitute
+  step: 2
+steps:
+- short: Recording
+  chapter: setup
+  title: q, keys, q
+  body:
+  - Press `qa`, do the edit once, press `q`, and the keys are saved in register `a`.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+    links: {}
+    flows: []
+- short: Replaying
+  chapter: technique
+  title: '@a, @@ and counts'
+  body:
+  - '`@a` plays it, `@@` plays it again, and `20@a` plays it twenty times.'
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: note
+        x: 4.0
+        y: 2.6
+        label: record q
+        state: new
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: register
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Scaling up
+  chapter: insight
+  title: Recursion and :normal
+  body:
+  - A macro can call itself and stop when a command fails, and `:normal` applies keys to a range.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: note
+        x: 4.0
+        y: 2.6
+        label: record q
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: register
+      n3:
+        kind: worker
+        x: 12.0
+        y: 2.6
+        label: replay
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

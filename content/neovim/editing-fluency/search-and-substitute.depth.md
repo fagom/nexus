@@ -1,0 +1,31 @@
+## Patterns in detail
+
+Vim's pattern engine is its own, and the details explain most surprises. Four **magic levels** exist, chosen with a prefix inside the pattern: `\v` (very magic), `\m` (magic, the default), `\M` (nomagic) and `\V` (very nomagic). The `magic` option sets the default, and the Neovim default is magic. A pattern is a sequence of *atoms*, each followed optionally by a *multi* (`*`, `\+`, `\=`, `\{n,m}`), grouped with `\(` `\)` or `(` `)` in very magic mode. Anchors are `^` and `$` (only special at the edges of the pattern or a branch), and `\n` in a *pattern* matches a line break, which lets a search span lines: `/foo\nbar` finds a line ending in `foo` followed by a line starting with `bar`.
+
+The **look-around** items are `\@=` (positive look-ahead), `\@!` (negative look-ahead), `\@<=` and `\@<!` (look-behind). `/foo\(bar\)\@!` finds a `foo` not followed by `bar`. They exist because `\zs` and `\ze` cannot express "only if". The regular-expression dialect is **backtracking**, so patterns with nested repetition can take a long time on large files. `redrawtime` bounds the time spent on highlighting, and `:set regexpengine=1` selects the older engine for the rare pattern where the default one misbehaves.
+
+## What `:s` does, in order
+
+The command works line by line over the range. For each line it finds the first match (or each, with `g`), builds the replacement, and splices it in, and for a multi-line match (a pattern containing `\n`) it joins lines. The cursor ends on the last substituted line. The *last search pattern* is updated, which is why `n` after a `:s` goes to the next match of the substitute pattern, and why the `hlsearch` highlight shows it. The previous *replacement* is remembered for `~` and for `&`. A `:s` is one undo step, however many lines it touched, which makes it much safer than the same number of manual edits. If the pattern matches nowhere in the range you get `E486`, unless you add the `e` flag, which is why scripts and macros use it.
+
+## Decisions and trade-offs
+
+**Substitute, `cgn`, or a macro.** `:s` is fastest when the pattern describes the change completely. `cgn` is better when each match needs a decision or you are unsure the pattern is right, since you see every change. A macro is better when the change is positional or multi-step. A fair rule: start with `:s`, preview, and if the pattern gets complicated (more than a couple of groups), consider whether a macro or a short script is easier to get right.
+
+**Very magic or default.** `\v` makes patterns look like the regular expressions you use elsewhere, and cuts backslashes. The cost is that you have to remember that many characters now need escaping to match literally (`\.` is the same, but `\(` and `\<` change meaning). Using `\v` for anything with groups is a common compromise, and plain magic for simple literal searches.
+
+**`ignorecase` with `smartcase`.** Together they give "case-insensitive unless I type a capital", which is the best default for interactive searching. The trade-off is that they also affect `:s`, `*` and some plugin searches, so a substitute for `Foo` with `ignorecase` on will also change `foo` unless you add `\C`. Check the settings before you run a case-sensitive refactor.
+
+**Project-wide changes.** `:s` works on a buffer. For many files you combine it with `:argdo`, `:bufdo` or `:cdo` and the `update` command, for example `:cdo s/old/new/g | update` after filling the quickfix list with a search. That is powerful and easy to get wrong, so it deserves a version control safety net: commit first and read the diff afterwards. Language-aware renames (the LSP rename in a later module) are safer than text substitution for code.
+
+## How it fails
+
+**Over-matching.** `/count` hits `counter`; `.` matches more than you intended; `.*` is greedy and eats to the end of the line. Fix with word boundaries, character classes and `.\{-}`. **Special characters in the replacement.** A `/` in the replacement ends it early unless escaped or a different delimiter is used; `&` inserts the whole match, which is a surprise when you wanted a literal ampersand (write `\&`); `~` inserts the previous replacement; `\n` inserts a null character instead of a newline (use `\r`). **Forgetting `g`**, so only the first match per line changes. **A wrong range**, such as running `:s` without `%` and changing one line when you meant all. **Case settings** changing what counts as a match. **Backtracking blow-ups** on very large files, visible as a hang, interruptible with `Ctrl-c`. And **multi-line surprises**: a pattern with `\n` joins lines, which is correct but unexpected the first time. The common safety measures are to preview, to use `c`, to undo at once if the first line looks wrong, and to keep the pattern specific.
+
+## In production
+
+Most refactors in a real codebase are a mix: a pattern-based `:s` for the mechanical part, an LSP rename for symbols, and a formatter to tidy afterwards. Use `:s` for configuration and prose, for log clean-up, for turning a list into code and for fixing a typo across a file. In code review, `/` and `*` are how you follow a name when you have no language server, for example when reading logs, YAML or shell scripts. When you share a substitute with a colleague, write it with explicit delimiters and flags so it can be pasted into a script. For scripts, `nvim -es -c '%s/old/new/ge' -c 'wq' file` applies a substitute to a file from a shell, and `sed` is the sibling tool when you do not need Vim's patterns. Remember that the pattern dialect is *Vim's*: a regex that works in `grep -E` or Python may need `\v` (and different escapes) before it works in a `:s` command.
+
+## Interview angles
+
+You may be asked to explain how you would rename a variable or change a format across a file. A good answer names the tool and its shape (`:%s/\<old\>/new/g`), mentions word boundaries, the preview and undo, and says when you would not use text substitution (symbols in code, where an LSP rename or a refactoring tool is safer). If asked about regular expressions, show that you know the Vim dialect differs and that `\v` brings it closer to the usual one. For a more senior conversation, mention the limits of regexes on structured data and the value of a version control safety net before any bulk change.

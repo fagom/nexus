@@ -1,0 +1,161 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: you
+    n1:
+      kind: note
+      x: 4.0
+      y: 2.6
+      label: pattern
+    n2:
+      kind: doc
+      x: 8.0
+      y: 1.0
+      label: matches
+    n3:
+      kind: doc
+      x: 12.0
+      y: 2.6
+      label: replaced text
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Search and Substitute
+level: beginner
+minutes: 45
+summary: Find text with / and ?, jump through matches, search for the word under the cursor, and replace text across
+  a file with :substitute, using patterns, flags and ranges.
+key_points:
+- '`/pattern` searches forwards, `?pattern` backwards, `n` and `N` repeat, and `*` searches for the word under the
+  cursor.'
+- '`:[range]s/pattern/replacement/[flags]` replaces text. `%` is the whole file, `g` replaces every match on a line,
+  `c` asks first, and `\<` `\>` mark word boundaries.'
+- Parentheses capture, and `\1`, `\2` insert what they captured. `\v` ("very magic") makes patterns look like the
+  regular expressions you know.
+interview:
+- q: My search found nothing, but the text is there.
+  a: Check the case and the pattern. A search is a regular expression, so `.`, `*`, `[` and others are special,
+    and `ignorecase` and `smartcase` change whether case matters. `\V` before the pattern turns all that off and
+    matches literally.
+  level: advanced
+- q: Why does :s replace only the first match on each line?
+  a: 'That is the default. Add the `g` flag to replace every match on the line: `:%s/a/b/g`.'
+  level: advanced
+further_reading:
+- title: Neovim reference, Patterns and search commands
+  url: https://neovim.io/doc/user/pattern.html
+  source: neovim.io
+- title: Neovim reference, The substitute command
+  url: https://neovim.io/doc/user/change.html#:substitute
+  source: neovim.io
+goals:
+- text: Search forwards and backwards, and repeat a search
+  step: 1
+- text: Write substitute commands with flags and ranges
+  step: 2
+- text: Use capture groups and whole-word matches
+  step: 2
+steps:
+- short: Searching
+  chapter: setup
+  title: Slash, n and star
+  body:
+  - A search moves the cursor to the next match; `n` and `N` walk through the rest.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+    links: {}
+    flows: []
+- short: Substitute
+  chapter: technique
+  title: Range, pattern, replacement, flags
+  body:
+  - '`:%s/old/new/g` is the shape of nearly every replacement, and the parts can be changed one at a time.'
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: note
+        x: 4.0
+        y: 2.6
+        label: pattern
+        state: new
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: matches
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Patterns
+  chapter: insight
+  title: Word boundaries and groups
+  body:
+  - '`\<word\>` avoids partial matches, and groups let you rearrange what you matched.'
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: note
+        x: 4.0
+        y: 2.6
+        label: pattern
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: matches
+      n3:
+        kind: doc
+        x: 12.0
+        y: 2.6
+        label: replaced text
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

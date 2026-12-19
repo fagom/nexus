@@ -1,0 +1,22 @@
+anim("Search and substitute", (a) => {
+  const cmd = a.box(640, 90, { label: ":%s/\\<count\\>/total/g", color: "orange", w: 440, h: 70, size: 26 });
+  const rng = a.box(240, 220, { label: "range", sub: "% = every line", color: "blue", w: 190, h: 80 });
+  const pat = a.box(520, 220, { label: "pattern", sub: "\\<count\\>", color: "violet", w: 190, h: 80 });
+  const rep = a.box(800, 220, { label: "replacement", sub: "total", color: "teal", w: 200, h: 80 });
+  const flg = a.box(1060, 220, { label: "flags", sub: "g = all matches", color: "green", w: 190, h: 80 });
+  const lines = a.cells(190, 410, ["count counter", "recount count", "count is 3"], { color: "slate", w: 300, h: 62, gap: 14, size: 22 });
+  a.say("`:substitute` has four parts: a **range**, a **pattern**, a **replacement** and **flags**.");
+  a.show(cmd); a.show([rng, pat, rep, flg]);
+  a.pulse(rng);
+  a.say("The range `%` means every line. Without a range, only the current line is changed.");
+  a.show(lines); a.paint(lines, "blue");
+  a.say("The pattern `\\<count\\>` matches `count` only as a whole word, so `counter` and `recount` are left alone.");
+  a.pulse(pat); a.paint([lines[0], lines[1], lines[2]], "violet"); a.pulse(lines);
+  a.say("The replacement is the text to put in. `\\1`, `&` and `\\u` can reuse what matched.");
+  a.pulse(rep); a.set(lines[0], "total counter"); a.set(lines[1], "recount total"); a.set(lines[2], "total is 3");
+  a.paint(lines, "green");
+  a.say("Without the `g` flag only the first match on each line changes. Add `c` to confirm each one, or `n` to only count.");
+  a.pulse(flg);
+  a.say("`*` and `/` search, `n` repeats, and `cgn` followed by `.` changes matches one at a time.");
+  a.dim([rng, pat, rep, flg]);
+});

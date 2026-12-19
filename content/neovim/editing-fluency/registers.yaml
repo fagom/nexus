@@ -1,0 +1,162 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: you
+    n1:
+      kind: note
+      x: 4.0
+      y: 2.6
+      label: default register
+    n2:
+      kind: note
+      x: 8.0
+      y: 1.0
+      label: numbered and named
+    n3:
+      kind: doc
+      x: 12.0
+      y: 2.6
+      label: system clipboard
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Registers and the Clipboard
+level: beginner
+minutes: 40
+summary: Where yanked and deleted text goes, why a paste sometimes brings back the wrong thing, and how to use named
+  registers, the black hole and the system clipboard on purpose.
+key_points:
+- Every yank, delete and change stores text in a register. The default register `""` holds the latest; register
+  `0` holds the latest yank and is not touched by deletes.
+- '`"{name}` before a command picks a register: `"ayy` yanks into `a`, `"ap` pastes from it, and an upper-case name
+  (`"Ayy`) appends. `"_` is the black hole: nothing is stored.'
+- 'Registers remember whether they hold characters or lines, and `p` pastes accordingly: a line goes below, characters
+  go after the cursor.'
+interview:
+- q: I yanked a word, deleted another, and pasted the wrong one. Why?
+  a: 'A delete stores text in the default register, replacing your yank. The yank is still in register `0`, so paste
+    it with `"0p`. Or avoid the clash by deleting into the black hole: `"_dw`.'
+  level: advanced
+- q: How do I copy to the system clipboard?
+  a: The `+` register is the system clipboard and `*` is the primary selection. `"+y` yanks to it and `"+p` pastes
+    from it. It needs a clipboard tool Neovim can find (`:checkhealth provider` tells you), and many people set
+    `clipboard=unnamedplus` so that every yank uses it.
+  level: advanced
+further_reading:
+- title: Neovim reference, Registers
+  url: https://neovim.io/doc/user/change.html#registers
+  source: neovim.io
+- title: 'Neovim user manual, Making small changes: copying text (usr_04)'
+  url: https://neovim.io/doc/user/usr_04.html
+  source: neovim.io
+goals:
+- text: Say which register a yank, a delete and a change fill
+  step: 1
+- text: Paste the text you meant to, not the text you deleted last
+  step: 2
+- text: Use named registers, appending and the black hole register
+  step: 2
+steps:
+- short: One place
+  chapter: setup
+  title: Cut, copy and paste share a register
+  body:
+  - A delete, a change and a yank all store the text, and `p` pastes whatever is in the default register.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+    links: {}
+    flows: []
+- short: Many places
+  chapter: technique
+  title: Yank register, named registers, black hole
+  body:
+  - Register `0` keeps the last yank, `a` to `z` are yours, and `"_` throws text away.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: note
+        x: 4.0
+        y: 2.6
+        label: default register
+        state: new
+      n2:
+        kind: note
+        x: 8.0
+        y: 1.0
+        label: numbered and named
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Outside the editor
+  chapter: insight
+  title: The system clipboard and insert mode
+  body:
+  - '`"+` connects to the operating system, and `Ctrl-r` pastes a register while typing.'
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: note
+        x: 4.0
+        y: 2.6
+        label: default register
+      n2:
+        kind: note
+        x: 8.0
+        y: 1.0
+        label: numbered and named
+      n3:
+        kind: doc
+        x: 12.0
+        y: 2.6
+        label: system clipboard
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

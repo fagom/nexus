@@ -1,0 +1,399 @@
+# Neovim editing fluency.
+=== registers
+title: Registers and the Clipboard
+level: beginner
+minutes: 40
+summary: Where yanked and deleted text goes, why a paste sometimes brings back the wrong thing, and how to use named registers, the black hole and the system clipboard on purpose.
+goal: Say which register a yank, a delete and a change fill
+goal: Paste the text you meant to, not the text you deleted last
+goal: Use named registers, appending and the black hole register
+kp: Every yank, delete and change stores text in a register. The default register `""` holds the latest; register `0` holds the latest yank and is not touched by deletes.
+kp: `"{name}` before a command picks a register: `"ayy` yanks into `a`, `"ap` pastes from it, and an upper-case name (`"Ayy`) appends. `"_` is the black hole: nothing is stored.
+kp: Registers remember whether they hold characters or lines, and `p` pastes accordingly: a line goes below, characters go after the cursor.
+qa: I yanked a word, deleted another, and pasted the wrong one. Why? || A delete stores text in the default register, replacing your yank. The yank is still in register `0`, so paste it with `"0p`. Or avoid the clash by deleting into the black hole: `"_dw`.
+qa: How do I copy to the system clipboard? || The `+` register is the system clipboard and `*` is the primary selection. `"+y` yanks to it and `"+p` pastes from it. It needs a clipboard tool Neovim can find (`:checkhealth provider` tells you), and many people set `clipboard=unnamedplus` so that every yank uses it.
+ref: Neovim reference, Registers | https://neovim.io/doc/user/change.html#registers | neovim.io
+ref: Neovim user manual, Making small changes: copying text (usr_04) | https://neovim.io/doc/user/usr_04.html | neovim.io
+flow: user:you > note:default register > note:numbered and named > doc:system clipboard
+> One place | setup | Cut, copy and paste share a register
+A delete, a change and a yank all store the text, and `p` pastes whatever is in the default register.
+> Many places | technique | Yank register, named registers, black hole
+Register `0` keeps the last yank, `a` to `z` are yours, and `"_` throws text away.
+> Outside the editor | insight | The system clipboard and insert mode
+`"+` connects to the operating system, and `Ctrl-r` pastes a register while typing.
+--- md
+## Cut, copy and paste in one idea
+
+In Neovim there is no separate clipboard for each command. A **register** is a named place that holds text. Yanking copies text into a register; deleting and changing also copy the removed text there; `p` pastes from one.
+
+## Which register
+
+- `""` is the default: the latest yank, delete or change.
+- `"0` is the latest **yank**. Deletes do not touch it.
+- `"1` to `"9` hold recent large deletes; `"-` holds small ones.
+- `"a` to `"z` are named registers that you choose. A capital letter appends.
+- `"_` is the black hole: text sent there is gone and no other register changes.
+- `"+` and `"*` are the system clipboard and the selection.
+
+## Characters or lines
+
+A register remembers how its text was captured. `yiw` stores characters, `yy` stores a whole line. `p` puts characters after the cursor and puts a line on a new line below.
+--- lab
+# %% [lab] 30 | What each command stores
+# %%
+import nexus_lab
+
+e = nexus_lab.nvim("alpha beta gamma\nsecond line\n")
+e.keys("yiw")
+print('after yiw   "" =', repr(e.reg('"')), ' 0 =', repr(e.reg("0")))
+e.keys("wdiw")
+print('after diw   "" =', repr(e.reg('"')), ' 0 =', repr(e.reg("0")), ' - =', repr(e.reg("-")))
+# %%
+# :registers lists them all (the exact text of the first lines).
+print(e.cmd("registers")[:400])
+# %%
+# Characters and lines paste differently.
+e.set_text("one two\nthree\n")
+e.keys("yiwjp")
+print("charwise p:", e.lines)
+e.set_text("one two\nthree\n")
+e.keys("yyjp")
+print("linewise p:", e.lines)
+# %%
+# Named registers keep text safe; a capital letter appends.
+e.set_text("red\ngreen\nblue\n")
+e.keys('"ayyj"Ayyj"Ayy')
+print(repr(e.reg("a")))
+e.keys('G"ap')
+print(e.lines)
+# %% [task] Paste over a word, twice
+# Write `keys()` for the lines `old`, `new`, `old` with the cursor on line 1. Replace **both** `old` words with
+# `new`. Yank `new` once. Selecting a word and pasting over it puts the replaced word in the default register,
+# so the second paste must read register `0`. Use at most 20 keys.
+# %% [starter]
+def keys():
+    return ""
+# %% [hint]
+# `viwp` replaces the selected word with the default register, but now the default register holds the old text. `"0p` pastes the last yank.
+# %% [solution]
+def keys():
+    return 'jyiwggviwpGviw"0p'
+# %% [check]
+import nexus_lab
+t = nexus_lab.nvim("old\nnew\nold\n")
+t.keys(keys())
+assert t.lines == ["new", "new", "new"], f"Got {t.lines}"
+assert nexus_lab.keycount(keys()) <= 20, "Use at most 20 keys"
+# %% [task] Collect lines
+# Write `keys()` for the lines `a`, `b`, `c` with the cursor on line 1. Without changing the text, collect line 1
+# and line 3 into register `a` (in that order), so that register `a` holds `a` then `c`, each as a line.
+# %% [starter]
+def keys():
+    return ""
+# %% [hint]
+# `"ayy` yanks the line into `a`, and `"Ayy` appends the line to `a`.
+# %% [solution]
+def keys():
+    return '"ayyG"Ayy'
+# %% [check]
+import nexus_lab
+t = nexus_lab.nvim("a\nb\nc\n")
+t.keys(keys())
+assert t.lines == ["a", "b", "c"], f"The text must not change, got {t.lines}"
+assert t.reg("a") == "a\nc\n", f"Register a holds {t.reg('a')!r}, expected 'a\\nc\\n'"
+
+=== search-and-substitute
+title: Search and Substitute
+level: beginner
+minutes: 45
+summary: Find text with / and ?, jump through matches, search for the word under the cursor, and replace text across a file with :substitute, using patterns, flags and ranges.
+goal: Search forwards and backwards, and repeat a search
+goal: Write substitute commands with flags and ranges
+goal: Use capture groups and whole-word matches
+kp: `/pattern` searches forwards, `?pattern` backwards, `n` and `N` repeat, and `*` searches for the word under the cursor.
+kp: `:[range]s/pattern/replacement/[flags]` replaces text. `%` is the whole file, `g` replaces every match on a line, `c` asks first, and `\<` `\>` mark word boundaries.
+kp: Parentheses capture, and `\1`, `\2` insert what they captured. `\v` ("very magic") makes patterns look like the regular expressions you know.
+qa: My search found nothing, but the text is there. || Check the case and the pattern. A search is a regular expression, so `.`, `*`, `[` and others are special, and `ignorecase` and `smartcase` change whether case matters. `\V` before the pattern turns all that off and matches literally.
+qa: Why does :s replace only the first match on each line? || That is the default. Add the `g` flag to replace every match on the line: `:%s/a/b/g`.
+ref: Neovim reference, Patterns and search commands | https://neovim.io/doc/user/pattern.html | neovim.io
+ref: Neovim reference, The substitute command | https://neovim.io/doc/user/change.html#:substitute | neovim.io
+flow: user:you > note:pattern > doc:matches > doc:replaced text
+> Searching | setup | Slash, n and star
+A search moves the cursor to the next match; `n` and `N` walk through the rest.
+> Substitute | technique | Range, pattern, replacement, flags
+`:%s/old/new/g` is the shape of nearly every replacement, and the parts can be changed one at a time.
+> Patterns | insight | Word boundaries and groups
+`\<word\>` avoids partial matches, and groups let you rearrange what you matched.
+--- md
+## Search is a motion
+
+`/foo` followed by Enter moves the cursor to the next `foo`. Because it moves the cursor, it works as the target of an operator: `d/foo` deletes up to the next `foo`. `n` repeats in the same direction, `N` in the other, `*` searches for the word under the cursor and `#` searches backwards for it.
+
+## Replace
+
+`:s/old/new/` changes the first match on the current line. A **range** in front chooses the lines (`%` is all of them, `2,5` is lines two to five), and **flags** at the end change how it works: `g` all matches on a line, `i` ignore case, `c` confirm each one.
+
+## Patterns
+
+Patterns are regular expressions with Vim's own syntax. With `\v` at the start, `( ) + | ?` mean what they mean in most languages. `\<` and `\>` match the start and end of a word.
+--- lab
+# %% [lab] 30 | Search and replace in a real buffer
+# %%
+import nexus_lab
+
+TEXT = "count counter recount count\nthe count is 3\nCount again\n"
+e = nexus_lab.nvim(TEXT)
+e.keys("/count<CR>")
+print("first /count ->", e.cursor)
+e.keys("n"); print("n ->", e.cursor)
+e.keys("N"); print("N ->", e.cursor)
+# %%
+# * searches for the word under the cursor, as a whole word.
+e.keys("gg0*"); print("* ->", e.cursor)
+# %%
+# Case: ignorecase and smartcase together are the usual setting.
+e.cmd("set ignorecase smartcase")
+e.keys("gg0/count<CR>"); print("lower-case pattern, any case:", e.cursor)
+e.keys("gg0/Count<CR>"); print("capital in the pattern, exact:", e.cursor)
+e.cmd("set noignorecase nosmartcase")
+# %%
+# :s with a range and flags. Without g only the first match per line changes.
+e.set_text(TEXT)
+e.cmd("%s/count/N/")
+print(e.lines)
+e.set_text(TEXT)
+e.cmd("%s/count/N/g")
+print(e.lines)
+e.set_text(TEXT)
+print(e.cmd("%s/count/N/gn"), "<- the n flag only counts")
+# %% [task] Rename a variable
+# Write `keys()` that renames the variable `count` to `total` on **every line**, but not `counter` or `recount`. The
+# text is `count counter recount count` on the first line and `the count is 3` on the second. Return an Ex
+# command, ending with `<CR>`.
+# %% [starter]
+def keys():
+    return ""
+# %% [hint]
+# `\<` and `\>` match the start and end of a word. Do not forget `%` for all lines and `g` for every match per line.
+# %% [solution]
+def keys():
+    return r":%s/\<count\>/total/g<CR>"
+# %% [check]
+import nexus_lab
+t = nexus_lab.nvim("count counter recount count\nthe count is 3\ncounting\n")
+t.keys(keys())
+assert t.lines == ["total counter recount total", "the total is 3", "counting"], f"Got {t.lines}"
+# %% [task] Swap with groups
+# Write `keys()` that changes every line of the form `Rao, Asha` into `Asha Rao`. Return an Ex command, ending with
+# `<CR>`. Use `\v` so that the groups can be written with plain parentheses.
+# %% [starter]
+def keys():
+    return ""
+# %% [hint]
+# `\v(\w+), (\w+)` captures two words, and `\2 \1` writes them back in the opposite order.
+# %% [solution]
+def keys():
+    return r":%s/\v(\w+), (\w+)/\2 \1/<CR>"
+# %% [check]
+import nexus_lab
+t = nexus_lab.nvim("Rao, Asha\nIyer, Dev\nno comma here\n")
+t.keys(keys())
+assert t.lines == ["Asha Rao", "Dev Iyer", "no comma here"], f"Got {t.lines}"
+
+=== marks-jumps-and-undo
+title: Marks, Jumps and the Undo Tree
+level: intermediate
+minutes: 40
+summary: Name places in a file and return to them, walk back through where you have been and where you have edited, and use undo as a tree instead of a line, so that no edit is ever really lost.
+goal: Set and use marks, and know the automatic ones
+goal: Move through the jump list and the change list
+goal: Navigate the undo tree with g- and g+
+kp: `ma` sets mark `a` on this line and column; `'a` jumps to its line and `` `a `` to its exact position. Capital marks work across files.
+kp: `Ctrl-o` and `Ctrl-i` walk the jump list (where you jumped from); `g;` and `g,` walk the change list (where you edited). The marks `'.` and `` `. `` are the last change.
+kp: Undo is a tree: if you undo and then make a different edit, the first edit is not lost. `g-` and `g+` move through all text states in time order; `:undolist` and `:earlier` also work.
+qa: What is the difference between ' and `? || The apostrophe jumps to the **line** of a mark, first non-blank character. The backtick jumps to the exact line **and column**. As operators' targets they also differ: `d'a` deletes whole lines, and ``d`a`` deletes characters.
+qa: I undid something and then typed. Is the undone change gone? || No. Neovim keeps it as another branch of the undo tree. `g-` goes back through states by time, and `:undolist` shows the leaves. With `undofile` set, the tree even survives closing the editor.
+ref: Neovim reference, Marks | https://neovim.io/doc/user/motion.html#mark-motions | neovim.io
+ref: Neovim reference, Undo and redo | https://neovim.io/doc/user/undo.html | neovim.io
+flow: user:you > note:marks > doc:jump list and change list > db:undo tree
+> Marks | setup | Name a place
+`m{letter}` remembers a position, and the apostrophe and backtick keys return to it.
+> History of position | technique | Jump list and change list
+Big moves and edits are recorded automatically, so you can walk back through them.
+> History of text | insight | The undo tree
+Every state of the text is kept, so undoing and then editing makes a branch, not a loss.
+--- md
+## Marks
+
+`m{a-z}` sets a mark in the current buffer. `'{a-z}` jumps to the start of its line and `` `{a-z} `` to the exact spot. `m{A-Z}` sets a **file mark** that jumps to the file as well. Marks are also operator targets: `d'a` deletes from here to the marked line.
+
+## Automatic marks
+
+Neovim sets some for you: `''` is where you were before the last jump, `'.` is the last change, `'^` is where Insert mode last stopped, and `'[` and `']` surround the last yanked or changed text.
+
+## Undo as a tree
+
+`u` and `Ctrl-r` move along one line of history. If you undo and then make a new change, the old future becomes another branch. `g-` and `g+` move to the previous and next text state **in time order**, wherever it is in the tree.
+--- lab
+# %% [lab] 30 | Marks, jumps and undo states
+# %%
+import nexus_lab
+
+e = nexus_lab.nvim("".join(f"line {i}\n" for i in range(1, 9)))
+e.keys("3Gwma")      # w moves onto the 3, so the mark is not in column 1
+e.keys("6G")
+print("mark a:", e.mark("a"), " cursor:", e.cursor)
+e.keys("'a"); print("'a ->", e.cursor)
+e.keys("6G`a"); print("`a ->", e.cursor)
+# %%
+# The jump list records big moves. Ctrl-o goes back, Ctrl-i forward.
+e.keys("gg"); e.keys("G"); e.keys("4G")
+print("at", e.cursor)
+e.keys("<C-o>"); print("Ctrl-o ->", e.cursor)
+e.keys("<C-o>"); print("Ctrl-o ->", e.cursor)
+e.keys("<C-i>"); print("Ctrl-i ->", e.cursor)
+# %%
+# The change list remembers where you edited.
+e.set_text("alpha\nbeta\ngamma\ndelta\n")
+e.keys("A!<Esc>")          # change on line 1
+e.keys("3GA?<Esc>")        # change on line 3
+e.keys("G")
+e.keys("g;"); print("g; ->", e.cursor)
+e.keys("g;"); print("g; ->", e.cursor)
+# %%
+# The undo tree: u/Ctrl-r follow one branch, g-/g+ follow time.
+e.set_text("x\n")
+e.keys("Aa<Esc>")
+e.keys("u")
+e.keys("Ab<Esc>")
+tree = e.eval("undotree()")
+print("text now:", e.lines, " seq_cur:", tree["seq_cur"], " seq_last:", tree["seq_last"])
+e.keys("g-"); print("g- ->", e.lines)
+# %% [task] Delete between a mark and here
+# Write `keys()` for six lines, `1` to `6`, with the cursor on **line 2**. Delete lines 2, 3 and 4 by setting a mark
+# on line 2, moving down two lines, and deleting up to the mark. At most 8 keys.
+# %% [starter]
+def keys():
+    return ""
+# %% [hint]
+# `ma` sets mark a. `d'a` deletes from the cursor line to the marked line, whole lines.
+# %% [solution]
+def keys():
+    return "ma2jd'a"
+# %% [check]
+import nexus_lab
+t = nexus_lab.nvim("1\n2\n3\n4\n5\n6\n")
+t.keys("j")
+t.keys(keys())
+assert t.lines == ["1", "5", "6"], f"Got {t.lines}"
+assert nexus_lab.keycount(keys()) <= 8
+# %% [task] Bring back an undone edit
+# Write `keys()` for a buffer holding `x`. Append `a`, undo it, then append `b` (so the `a` edit is now on another
+# branch of the undo tree). Finally return to the text `xa` using the undo tree, without typing `a` a second time.
+# %% [starter]
+def keys():
+    return ""
+# %% [hint]
+# After the second edit, `g-` goes to the previous text state in time order, which is the one with `a`.
+# %% [solution]
+def keys():
+    return "Aa<Esc>uAb<Esc>g-"
+# %% [check]
+import nexus_lab
+t = nexus_lab.nvim("x\n")
+t.keys(keys())
+assert t.lines == ["xa"], f"Got {t.lines}"
+assert keys().count("Aa") == 1, "Type the `a` edit only once"
+
+=== macros-and-repeat
+title: Macros and Repeating Work
+level: intermediate
+minutes: 45
+summary: Record a series of keys once and replay it many times, run Normal-mode commands over a range of lines, and combine counts, the dot command and macros to remove repetitive editing.
+goal: Record, play and repeat a macro
+goal: Apply a command to many lines with :normal
+goal: Choose between dot, a count, a macro and a substitute
+kp: `q{reg}` starts recording keys into a register, `q` stops, `@{reg}` plays them and `@@` repeats the last playback. A count plays several times: `20@a`.
+kp: A good macro starts from a known position (`0`, `^`) and ends where the next run can begin (`j`), so that it can be repeated by a count or by calling itself.
+kp: `:%normal {keys}` and `:g/pattern/normal {keys}` run Normal-mode keys on each line, which is often simpler than a macro.
+qa: My macro works once but breaks on the next line. Why? || Usually it started from where the cursor happened to be. Begin by moving to a fixed place (`0` or `^`) and end by moving to the place the next run expects (such as `j`). Also check that a search inside the macro always finds something.
+qa: When should I use a macro and when :s? || Use `:s` when the change is a pattern in the text. Use a macro when the change depends on position or structure, or involves several different steps. Use `.` for a single repeatable change and a count for a fixed number of repeats.
+ref: Neovim reference, Recording keys | https://neovim.io/doc/user/repeat.html#recording | neovim.io
+ref: Neovim reference, :normal | https://neovim.io/doc/user/various.html#:normal | neovim.io
+flow: user:you > note:record q > db:register > worker:replay
+> Recording | setup | q, keys, q
+Press `qa`, do the edit once, press `q`, and the keys are saved in register `a`.
+> Replaying | technique | @a, @@ and counts
+`@a` plays it, `@@` plays it again, and `20@a` plays it twenty times.
+> Scaling up | insight | Recursion and :normal
+A macro can call itself and stop when a command fails, and `:normal` applies keys to a range.
+--- md
+## Record once, play many times
+
+A macro is just keys stored in a register. `qa` starts recording into register `a`, you do the edit once as you normally would, and `q` stops. `@a` replays those keys exactly. Because a macro is text in a register, you can paste it into a buffer, fix it and yank it back.
+
+## Making a macro repeatable
+
+Every run begins wherever the previous one ended. So the first key sequence should reach a fixed position (`0`, `^`) and the last should move to where the next run starts (`j`, `n`). If a command inside the macro fails, such as a search with no match, the macro stops, which makes the self-repeating form possible: end the macro by calling itself.
+
+## Other ways to repeat
+
+`.` repeats the last change. A count repeats a command. `:%normal A;` runs Normal-mode keys on every line. `:s` rewrites by pattern. Picking the simplest is part of the skill.
+--- lab
+# %% [lab] 30 | Record and replay
+# %%
+import nexus_lab
+
+e = nexus_lab.nvim("apple\nbanana\ncherry\ndate\n")
+e.keys('qa0i- <Esc>jq')        # record: prefix this line, then move down
+print("register a:", repr(e.reg("a")))
+print(e.lines)
+# %%
+e.keys("@a"); print("@a  ->", e.lines)
+e.keys("@@"); print("@@  ->", e.lines)
+# %%
+# A count plays it several times. The last run's j fails on the last line, which just stops it.
+e.set_text("one\ntwo\nthree\nfour\nfive\n")
+e.keys('qa0i- <Esc>jq')
+e.keys("3@a")
+print(e.lines)
+# %%
+# :normal runs keys on each line of a range.
+e.set_text("a\nb\nc\n")
+e.cmd("%normal A;")
+print(e.lines)
+e.cmd("2,3normal I> ")
+print(e.lines)
+# %% [task] Quote every line
+# Write `keys()` for the lines `apple`, `banana`, `cherry` with the cursor on line 1. Turn each into `"apple",` (wrapped in
+# double quotes, with a comma after). Record a macro for line 1 and replay it for the other lines. At most 24 keys.
+# %% [starter]
+def keys():
+    return ""
+# %% [hint]
+# Start the macro with `0`, insert the opening quote, append the closing quote and comma with `A`, and end with `j`. Then replay with `2@a`.
+# %% [solution]
+def keys():
+    return 'qa0i"<Esc>A",<Esc>jq2@a'
+# %% [check]
+import nexus_lab
+t = nexus_lab.nvim("apple\nbanana\ncherry\n")
+t.keys(keys())
+assert t.lines == ['"apple",', '"banana",', '"cherry",'], f"Got {t.lines}"
+assert nexus_lab.keycount(keys()) <= 24
+# %% [task] Indent a range without a macro
+# Write `keys()` that adds the text `// ` at the start of **lines 2 to 4** of a five-line buffer, without recording
+# a macro or using a count. Return an Ex command, ending with `<CR>`. `:normal` is the tool.
+# %% [starter]
+def keys():
+    return ""
+# %% [hint]
+# `:2,4normal I// ` runs `I// ` (insert at the start of the line) on each line of the range.
+# %% [solution]
+def keys():
+    return ":2,4normal I// <CR>"
+# %% [check]
+import nexus_lab
+t = nexus_lab.nvim("a\nb\nc\nd\ne\n")
+t.keys(keys())
+assert t.lines == ["a", "// b", "// c", "// d", "e"], f"Got {t.lines}"

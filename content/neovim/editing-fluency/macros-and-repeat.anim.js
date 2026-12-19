@@ -1,0 +1,24 @@
+anim("Macros", (a) => {
+  const rec = a.box(190, 150, { label: "qa ... q", sub: "record", color: "rose", w: 220, h: 90 });
+  const reg = a.box(560, 150, { label: "register a", sub: "0i\"<Esc>A\",<Esc>j", shape: "db", color: "violet", w: 330, h: 110 });
+  const play = a.box(980, 150, { label: "@a   @@   5@a", sub: "replay", color: "green", w: 270, h: 90 });
+  const rows = a.cells(250, 340, ["apple", "banana", "cherry"], { color: "slate", w: 230, h: 56, gap: 10, size: 22 });
+  const out = a.cells(750, 340, ["", "", ""], { color: "slate", w: 330, h: 56, gap: 10, size: 22 });
+  const note = a.text(640, 520, "", { size: 24, mono: true, weight: 700 });
+  a.say("`qa` records every key you press into register `a`, until you press `q` again.");
+  a.show([rec, reg]); a.show(a.link(rec, reg)); a.send(rec, reg, { color: "data", label: "keys" });
+  a.show(rows); a.show(note); a.set(note, "do the edit once, on line 1", { color: "ping" });
+  a.say("The edit is done once by hand: a quote at the start, a quote and comma at the end, then `j` for the next line.");
+  a.show(out[0]); a.set(out[0], "\"apple\",", { color: "res" }); a.paint(out[0], "green");
+  a.say("`@a` replays the stored keys. A count plays it repeatedly, and `@@` repeats the last one.");
+  a.show(play); a.show(a.link(reg, play));
+  a.set(note, "2@a", { color: "res" });
+  a.show([out[1], out[2]]); a.send(reg, play, { color: "res", label: "@a" });
+  a.set(out[1], "\"banana\",", { color: "res" }); a.set(out[2], "\"cherry\",", { color: "res" });
+  a.paint([out[1], out[2]], "green"); a.pulse([out[1], out[2]]);
+  a.say("If a command fails, such as `j` on the last line, the playback stops. That is why a large count is safe.");
+  a.set(note, "j fails on the last line: stop", { color: "err" });
+  a.pulse(rows[2]);
+  a.say("A macro is text in a register: `:reg a` shows it, `\"ap` pastes it, and you can edit and save it back.");
+  a.pulse(reg);
+});
