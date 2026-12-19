@@ -1,0 +1,163 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: you
+    n1:
+      kind: note
+      x: 4.0
+      y: 2.6
+      label: Insert mode
+    n2:
+      kind: doc
+      x: 8.0
+      y: 1.0
+      label: completion
+    n3:
+      kind: doc
+      x: 12.0
+      y: 2.6
+      label: abbreviation
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Insert Mode Tools
+level: intermediate
+minutes: 35
+summary: 'Keys that make typing faster without leaving Insert mode: completion, deleting by word, a single Normal-mode
+  command with Ctrl-o, digraphs for special characters, and abbreviations that expand as you type.'
+key_points:
+- '`Ctrl-n` and `Ctrl-p` complete the word before the cursor from words in open buffers. `Ctrl-x` starts specialised
+  completion: `Ctrl-x Ctrl-f` for file names, `Ctrl-x Ctrl-l` for whole lines, `Ctrl-x Ctrl-o` for omni (language-aware)
+  completion.'
+- '`Ctrl-w` deletes the previous word, `Ctrl-u` deletes to the start of the line, and `Ctrl-o` runs one Normal-mode
+  command and returns to Insert mode.'
+- '`Ctrl-k` plus two characters inserts a digraph (`Ctrl-k e :` gives ë). `:iabbrev` expands a short word into longer
+  text when you type a non-word character after it.'
+interview:
+- q: What does Ctrl-o do and when is it useful?
+  a: It lets you run a single Normal-mode command without pressing Esc, then drops you back in Insert mode. It is
+    useful for a jump while typing (`Ctrl-o 0` to start of line, `Ctrl-o D`). It ends the current insert and starts
+    a new one, so `u` and `.` apply only to what you typed after it.
+  level: advanced
+- q: Should I use the built-in completion or a plugin?
+  a: The built-in `Ctrl-n` works everywhere with no setup and is a good habit to learn first. Plugins add automatic
+    popups, snippets and language-server suggestions, which the later IDE module covers.
+  level: advanced
+further_reading:
+- title: Neovim reference, Insert mode
+  url: https://neovim.io/doc/user/insert.html
+  source: neovim.io
+- title: Neovim reference, Completion
+  url: https://neovim.io/doc/user/insert.html#ins-completion
+  source: neovim.io
+goals:
+- text: Complete words, lines and file names from Insert mode
+  step: 1
+- text: Edit while typing with Ctrl-w, Ctrl-u and Ctrl-o
+  step: 2
+- text: Insert special characters and define abbreviations
+  step: 2
+steps:
+- short: Typing faster
+  chapter: setup
+  title: What Insert mode already gives you
+  body:
+  - Deleting by word, line or character is available without leaving Insert mode.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+    links: {}
+    flows: []
+- short: Completion
+  chapter: technique
+  title: Ctrl-n, Ctrl-p and Ctrl-x
+  body:
+  - Neovim completes from words, lines and files that it already knows.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: note
+        x: 4.0
+        y: 2.6
+        label: Insert mode
+        state: new
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: completion
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Staying in Insert
+  chapter: insight
+  title: Ctrl-o, digraphs, abbreviations
+  body:
+  - A one-off command, a special character or a longer phrase can all be typed without a trip to Normal mode.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: note
+        x: 4.0
+        y: 2.6
+        label: Insert mode
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: completion
+      n3:
+        kind: doc
+        x: 12.0
+        y: 2.6
+        label: abbreviation
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

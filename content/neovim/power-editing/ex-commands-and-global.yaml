@@ -1,0 +1,162 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: you
+    n1:
+      kind: note
+      x: 4.0
+      y: 2.6
+      label: range
+    n2:
+      kind: doc
+      x: 8.0
+      y: 1.0
+      label: command
+    n3:
+      kind: doc
+      x: 12.0
+      y: 2.6
+      label: matching lines
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Ex Commands and :global
+level: intermediate
+minutes: 45
+summary: 'The command line is a second language inside Neovim: ranges, line commands such as :d, :m, :t and :normal,
+  and the :global command that runs any of them on every line matching a pattern.'
+key_points:
+- An Ex command is `:[range]command [args]`. Ranges use line numbers, `.`, `$`, `%`, marks, patterns and offsets,
+  and apply to a whole span of lines at once.
+- '`:g/pattern/command` runs a command on every line that matches. `:v/pattern/command` runs it on every line that
+  does not. The default command is `p`, print.'
+- '`:m` moves lines, `:t` copies them, `:d` deletes, `:j` joins, `:sort` sorts, `:normal` runs keys, and `:%!cmd`
+  filters lines through a shell command.'
+interview:
+- q: Why does :g/import/m0 reverse the lines?
+  a: '`:g` first marks every matching line, then runs the command on each in order. Moving each one to line 0 puts
+    the next one above it, so the last match ends up first. To keep the order, move the **non**-matching lines to
+    the end instead: `:v/import/m$`.'
+  level: advanced
+- q: What does the pattern in :g look like?
+  a: 'The same as a search pattern: `:g/^$/d` deletes empty lines, `:g/TODO/normal A!` appends to lines containing
+    TODO. An empty pattern reuses the last search.'
+  level: advanced
+further_reading:
+- title: Neovim reference, Ex ranges
+  url: https://neovim.io/doc/user/cmdline.html#cmdline-ranges
+  source: neovim.io
+- title: Neovim reference, :global
+  url: https://neovim.io/doc/user/repeat.html#:global
+  source: neovim.io
+goals:
+- text: Write Ex commands with ranges and addresses
+  step: 1
+- text: Move, copy, delete and sort lines from the command line
+  step: 2
+- text: Use :global and :vglobal to act on matching lines
+  step: 2
+steps:
+- short: The command line
+  chapter: setup
+  title: A second language
+  body:
+  - '`:` opens a line editor with its own commands, and each can act on many lines at once.'
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+    links: {}
+    flows: []
+- short: Line commands
+  chapter: technique
+  title: Move, copy, delete, sort, filter
+  body:
+  - '`:m`, `:t`, `:d`, `:sort` and `:!` reorganise lines without moving the cursor.'
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: note
+        x: 4.0
+        y: 2.6
+        label: range
+        state: new
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: command
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Global
+  chapter: insight
+  title: Run it where the pattern matches
+  body:
+  - '`:g/pattern/command` finds the lines first, then runs the command on each.'
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: note
+        x: 4.0
+        y: 2.6
+        label: range
+      n2:
+        kind: doc
+        x: 8.0
+        y: 1.0
+        label: command
+      n3:
+        kind: doc
+        x: 12.0
+        y: 2.6
+        label: matching lines
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

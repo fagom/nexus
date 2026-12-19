@@ -1,0 +1,163 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: you
+    n1:
+      kind: doc
+      x: 4.0
+      y: 2.6
+      label: search
+    n2:
+      kind: db
+      x: 8.0
+      y: 1.0
+      label: quickfix list
+    n3:
+      kind: doc
+      x: 12.0
+      y: 2.6
+      label: each file
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Quickfix, the Argument List and Folds
+level: intermediate
+minutes: 45
+summary: Run one command over many files with the argument list and the quickfix list, search a project and walk
+  through the results, and hide parts of a file with folds so that you can see its shape.
+key_points:
+- The quickfix list is a list of file positions (from a search, a compiler or a linter). `:cnext`, `:cprev`, `:cfirst`,
+  `:copen` move through and show it, and `:cdo {cmd}` runs a command at each entry.
+- The argument list is the set of files you named. `:args *.py` sets it, `:argdo {cmd}` runs a command in each file,
+  and `:update` writes a file only if it changed.
+- A fold hides lines under one line. `zc` closes, `zo` opens, `za` toggles, `zM` closes all and `zR` opens all.
+  `foldmethod=indent` folds by indentation, measured in `shiftwidth` units.
+interview:
+- q: What is the difference between the quickfix list and the location list?
+  a: 'The quickfix list is global, one per Neovim session. A location list belongs to a window, so each window can
+    have its own results (commands start with `l`: `:lvimgrep`, `:lnext`, `:lopen`). Use the location list when
+    you want several searches at once.'
+  level: advanced
+- q: Why do my indent folds not appear?
+  a: Indent folding counts levels in units of `shiftwidth`. If your code is indented by four spaces but `shiftwidth`
+    is 8 (the default), every line is level 0. Set `shiftwidth` to match your indentation, or use `foldmethod=syntax`
+    or `expr` with a parser.
+  level: advanced
+further_reading:
+- title: Neovim reference, Quickfix
+  url: https://neovim.io/doc/user/quickfix.html
+  source: neovim.io
+- title: Neovim reference, Folding
+  url: https://neovim.io/doc/user/fold.html
+  source: neovim.io
+goals:
+- text: Fill the quickfix list with :vimgrep or :grep and move through it
+  step: 1
+- text: Run a command over many files with :argdo and :cdo
+  step: 2
+- text: Fold code by indentation, markers or syntax
+  step: 2
+steps:
+- short: Collect
+  chapter: setup
+  title: Search puts places in a list
+  body:
+  - '`:vimgrep` and `:grep` fill the quickfix list with file, line and text.'
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+    links: {}
+    flows: []
+- short: Visit and change
+  chapter: technique
+  title: Walk the list or run a command over it
+  body:
+  - '`:cnext` goes to the next result, and `:cdo` or `:argdo` run a command on each one.'
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: search
+        state: new
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: quickfix list
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Fold
+  chapter: insight
+  title: See the shape of a file
+  body:
+  - Folds hide detail, and their rules come from indentation, markers or syntax.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: search
+      n2:
+        kind: db
+        x: 8.0
+        y: 1.0
+        label: quickfix list
+      n3:
+        kind: doc
+        x: 12.0
+        y: 2.6
+        label: each file
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req

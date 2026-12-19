@@ -1,0 +1,135 @@
+@neovim/power-editing/ex-commands-and-global
+title: Ex Commands and :global
+level: intermediate
+minutes: 45
+summary: The command line is a second language inside Neovim: ranges, line commands such as :d, :m, :t and :normal, and the :global command that runs any of them on every line matching a pattern.
+goal: Write Ex commands with ranges and addresses
+goal: Move, copy, delete and sort lines from the command line
+goal: Use :global and :vglobal to act on matching lines
+kp: An Ex command is `:[range]command [args]`. Ranges use line numbers, `.`, `$`, `%`, marks, patterns and offsets, and apply to a whole span of lines at once.
+kp: `:g/pattern/command` runs a command on every line that matches. `:v/pattern/command` runs it on every line that does not. The default command is `p`, print.
+kp: `:m` moves lines, `:t` copies them, `:d` deletes, `:j` joins, `:sort` sorts, `:normal` runs keys, and `:%!cmd` filters lines through a shell command.
+qa: Why does :g/import/m0 reverse the lines? || `:g` first marks every matching line, then runs the command on each in order. Moving each one to line 0 puts the next one above it, so the last match ends up first. To keep the order, move the **non**-matching lines to the end instead: `:v/import/m$`.
+qa: What does the pattern in :g look like? || The same as a search pattern: `:g/^$/d` deletes empty lines, `:g/TODO/normal A!` appends to lines containing TODO. An empty pattern reuses the last search.
+ref: Neovim reference, Ex ranges | https://neovim.io/doc/user/cmdline.html#cmdline-ranges | neovim.io
+ref: Neovim reference, :global | https://neovim.io/doc/user/repeat.html#:global | neovim.io
+e n0 user 0.0 1.0 you
+e n1 note 4.0 2.6 range
+e n2 doc 8.0 1.0 command
+e n3 doc 12.0 2.6 matching lines
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> The command line | setup | A second language
++ n0
+`:` opens a line editor with its own commands, and each can act on many lines at once.
+> Line commands | technique | Move, copy, delete, sort, filter
++ n1 n2
+f: l1
+`:m`, `:t`, `:d`, `:sort` and `:!` reorganise lines without moving the cursor.
+> Global | insight | Run it where the pattern matches
++ n3
+f: l2
+`:g/pattern/command` finds the lines first, then runs the command on each.
+
+@neovim/power-editing/visual-block-and-increments
+title: Visual Mode, Blocks and Increments
+level: intermediate
+minutes: 40
+summary: Select by character, line or column, extend and reselect a selection, edit a rectangle of text on many lines at once, and add numbers up with Ctrl-a, including whole sequences.
+goal: Choose between v, V and Ctrl-v
+goal: Insert, append and delete in a block across ragged lines
+goal: Increment numbers and make number sequences
+kp: `v` selects characters, `V` lines, `Ctrl-v` a rectangle. `o` jumps to the other end of the selection, `gv` reselects the last one, and text objects extend it.
+kp: In block mode, `I` inserts before the block on every line, `A` appends after it, and `$A` appends at the end of each line even when the lines have different lengths. `c`, `r` and `d` act on the whole rectangle.
+kp: `Ctrl-a` and `Ctrl-x` add and subtract one from the number at or after the cursor. In Visual mode `g Ctrl-a` adds an increasing amount to each line, which numbers a column.
+qa: Why did my block insert only change the first line? || The text is copied to the other lines only when you leave Insert mode with `Esc`. If you press `Ctrl-c` instead, the other lines are not updated.
+qa: How do I append to the end of lines of different lengths? || Select the lines in block mode, press `$` to extend the block to the end of every line, then `A`. Without `$`, the block is a rectangle with straight edges and the text goes after the column where the shortest line ends.
+ref: Neovim user manual, Visual mode (usr_04) | https://neovim.io/doc/user/usr_04.html#04.4 | neovim.io
+ref: Neovim reference, Visual mode and blockwise operators | https://neovim.io/doc/user/visual.html | neovim.io
+e n0 user 0.0 1.0 you
+e n1 doc 4.0 2.6 selection
+e n2 note 8.0 1.0 operator
+e n3 doc 12.0 2.6 edited block
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Three shapes | setup | Characters, lines, blocks
++ n0
+`v`, `V` and `Ctrl-v` select text, and any motion or text object stretches the selection.
+> Editing blocks | technique | I, A, c, r and $
++ n1 n2
+f: l1
+A rectangle edit changes the same columns on many lines in one go.
+> Numbers | insight | Ctrl-a and g Ctrl-a
++ n3
+f: l2
+Adding to numbers under the cursor, or numbering a column, are one command each.
+
+@neovim/power-editing/insert-mode-tools
+title: Insert Mode Tools
+level: intermediate
+minutes: 35
+summary: Keys that make typing faster without leaving Insert mode: completion, deleting by word, a single Normal-mode command with Ctrl-o, digraphs for special characters, and abbreviations that expand as you type.
+goal: Complete words, lines and file names from Insert mode
+goal: Edit while typing with Ctrl-w, Ctrl-u and Ctrl-o
+goal: Insert special characters and define abbreviations
+kp: `Ctrl-n` and `Ctrl-p` complete the word before the cursor from words in open buffers. `Ctrl-x` starts specialised completion: `Ctrl-x Ctrl-f` for file names, `Ctrl-x Ctrl-l` for whole lines, `Ctrl-x Ctrl-o` for omni (language-aware) completion.
+kp: `Ctrl-w` deletes the previous word, `Ctrl-u` deletes to the start of the line, and `Ctrl-o` runs one Normal-mode command and returns to Insert mode.
+kp: `Ctrl-k` plus two characters inserts a digraph (`Ctrl-k e :` gives ë). `:iabbrev` expands a short word into longer text when you type a non-word character after it.
+qa: What does Ctrl-o do and when is it useful? || It lets you run a single Normal-mode command without pressing Esc, then drops you back in Insert mode. It is useful for a jump while typing (`Ctrl-o 0` to start of line, `Ctrl-o D`). It ends the current insert and starts a new one, so `u` and `.` apply only to what you typed after it.
+qa: Should I use the built-in completion or a plugin? || The built-in `Ctrl-n` works everywhere with no setup and is a good habit to learn first. Plugins add automatic popups, snippets and language-server suggestions, which the later IDE module covers.
+ref: Neovim reference, Insert mode | https://neovim.io/doc/user/insert.html | neovim.io
+ref: Neovim reference, Completion | https://neovim.io/doc/user/insert.html#ins-completion | neovim.io
+e n0 user 0.0 1.0 you
+e n1 note 4.0 2.6 Insert mode
+e n2 doc 8.0 1.0 completion
+e n3 doc 12.0 2.6 abbreviation
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Typing faster | setup | What Insert mode already gives you
++ n0
+Deleting by word, line or character is available without leaving Insert mode.
+> Completion | technique | Ctrl-n, Ctrl-p and Ctrl-x
++ n1 n2
+f: l1
+Neovim completes from words, lines and files that it already knows.
+> Staying in Insert | insight | Ctrl-o, digraphs, abbreviations
++ n3
+f: l2
+A one-off command, a special character or a longer phrase can all be typed without a trip to Normal mode.
+
+@neovim/power-editing/quickfix-arglist-and-folds
+title: Quickfix, the Argument List and Folds
+level: intermediate
+minutes: 45
+summary: Run one command over many files with the argument list and the quickfix list, search a project and walk through the results, and hide parts of a file with folds so that you can see its shape.
+goal: Fill the quickfix list with :vimgrep or :grep and move through it
+goal: Run a command over many files with :argdo and :cdo
+goal: Fold code by indentation, markers or syntax
+kp: The quickfix list is a list of file positions (from a search, a compiler or a linter). `:cnext`, `:cprev`, `:cfirst`, `:copen` move through and show it, and `:cdo {cmd}` runs a command at each entry.
+kp: The argument list is the set of files you named. `:args *.py` sets it, `:argdo {cmd}` runs a command in each file, and `:update` writes a file only if it changed.
+kp: A fold hides lines under one line. `zc` closes, `zo` opens, `za` toggles, `zM` closes all and `zR` opens all. `foldmethod=indent` folds by indentation, measured in `shiftwidth` units.
+qa: What is the difference between the quickfix list and the location list? || The quickfix list is global, one per Neovim session. A location list belongs to a window, so each window can have its own results (commands start with `l`: `:lvimgrep`, `:lnext`, `:lopen`). Use the location list when you want several searches at once.
+qa: Why do my indent folds not appear? || Indent folding counts levels in units of `shiftwidth`. If your code is indented by four spaces but `shiftwidth` is 8 (the default), every line is level 0. Set `shiftwidth` to match your indentation, or use `foldmethod=syntax` or `expr` with a parser.
+ref: Neovim reference, Quickfix | https://neovim.io/doc/user/quickfix.html | neovim.io
+ref: Neovim reference, Folding | https://neovim.io/doc/user/fold.html | neovim.io
+e n0 user 0.0 1.0 you
+e n1 doc 4.0 2.6 search
+e n2 db 8.0 1.0 quickfix list
+e n3 doc 12.0 2.6 each file
+l l0 n0 n1
+l l1 n1 n2
+l l2 n2 n3
+> Collect | setup | Search puts places in a list
++ n0
+`:vimgrep` and `:grep` fill the quickfix list with file, line and text.
+> Visit and change | technique | Walk the list or run a command over it
++ n1 n2
+f: l1
+`:cnext` goes to the next result, and `:cdo` or `:argdo` run a command on each one.
+> Fold | insight | See the shape of a file
++ n3
+f: l2
+Folds hide detail, and their rules come from indentation, markers or syntax.

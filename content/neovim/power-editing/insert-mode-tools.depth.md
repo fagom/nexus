@@ -1,0 +1,31 @@
+## How Insert mode is put together
+
+Insert mode is a small editor with its own key table. The keys in this lesson are defined in the Insert-mode part of the manual (`:help insert-index` lists every one), and each can be remapped with `:inoremap` independently of Normal mode. Typed text goes through several filters in order: abbreviations expand when a non-word character arrives; `textwidth` breaks the line when it gets too long; `autoindent` and filetype indent rules decide indentation when you press Enter; and `formatoptions` controls whether comment leaders are continued on a new line. If a plugin or a configuration has changed any of these, the same keystrokes produce different text, which is the usual reason for "it indents oddly on my machine".
+
+Insert mode also records what you typed in the **dot register** `".` and replays it with `.`, `Ctrl-a` (insert the last inserted text) and the Normal-mode `gi`. Those facts explain two behaviours from this lesson: `Ctrl-o` splits an insert in two, because the typed text is recorded in pieces, and a count before `i` or `a` (`3ihello<Esc>`) repeats the whole typed text.
+
+## Completion internals
+
+Completion is a three-part system. A **source** produces candidates for the text before the cursor: keyword scanning, line scanning, file names, an omni function, a user function. The **menu** displays them. And an **action** inserts the chosen item, which happens as soon as a source returns when `noselect` is not set. Sources are scanned lazily, so keyword completion in a very large buffer can pause, and `Ctrl-c` interrupts it. The built-in menu is a plain list; plugins can render richer ones (documentation windows, icons, snippet expansion) using the `complete()` function and the `CompleteDone` event. The option `completefunc` lets you write your own source in Lua or Vimscript, and a language server provides `omnifunc` when it attaches. A well-known limit is that the built-in system does not run automatically as you type: you request it. Making it automatic is what completion plugins add.
+
+## Decisions and trade-offs
+
+**Built-in completion or a plugin.** The built-in keys cost nothing, behave the same on every machine and work in any file. A completion plugin gives automatic popups, fuzzy matching, snippets and server results, at the price of configuration, extra startup work and some latency. A sensible order is to learn the built-in keys first, so that you understand what the plugin is improving, and to keep them working when you add a plugin.
+
+**Abbreviation, mapping or snippet.** An abbreviation expands text after a word. A mapping binds a key sequence to an action. A snippet is a template with fields. Use an abbreviation for typo correction and fixed phrases, a mapping for editor commands, and a snippet when the text has structure. Abbreviations are global to the buffer type you define them for and can surprise you when they expand inside strings or comments, which a snippet engine can distinguish from code.
+
+**`Ctrl-o` or `Esc` and back.** `Ctrl-o` is shorter and keeps your place, but it splits undo and repeat. If you plan to repeat the whole insert with `.`, prefer `Esc`, the Normal-mode motion, and then `a` or `i`, or restructure the edit as an operator and text object.
+
+**Digraphs, `Ctrl-v` or the system's input method.** For occasional symbols, a digraph is quickest. For a lot of writing in another language, a proper keyboard layout or input method is better, and Neovim works with it. Use `Ctrl-v u` for codepoints you know numerically.
+
+## How it fails
+
+**Completion sources that surprise**: words from a long-forgotten buffer, or from a file that is not relevant. Check which buffers are loaded with `:ls` and wipe the stale ones, or narrow `complete`. **The menu eating a key**: with a menu open, `Enter` may accept the current item instead of inserting a newline, depending on settings; learn `Ctrl-y` and `Ctrl-e` so that the behaviour is predictable. **`Ctrl-w` deleting more than you expect**: it deletes back to the start of a *word*, and in a path or an identifier with punctuation that may be a short step. `Ctrl-u` can remove text you typed before the insert started on newer versions, depending on `backspace` settings (Neovim's default allows deleting indent, line breaks and the start of the insert). **Abbreviations expanding where they should not**, for instance inside a string; `:iabbrev <buffer>` limits them to one buffer, and a leading `Ctrl-v` stops one expansion. **`Ctrl-o` at the end of a line**, where the cursor appears to jump one character; `Ctrl-o` then `a` or using the motion-based edit avoids the confusion. **Terminal keys**: some terminals intercept `Ctrl-o`, `Ctrl-y` and `Ctrl-e` or send `Ctrl-v` as paste, so a key that works in one terminal can be dead in another, in which case look at the terminal's keybinding settings.
+
+## In production
+
+Most real-world benefit comes from a short list: `Ctrl-w` for typos, `Ctrl-n` for identifiers, `Ctrl-x Ctrl-f` for paths in configuration and scripts, `Ctrl-r` for inserting a register or a calculation, `Ctrl-o` for the occasional jump, and a handful of abbreviations for the words you mistype. In writing-heavy work (commit messages, documentation) spelling completion and abbreviations earn more than in code. On remote machines with no plugins, these keys are what you have, which is a good reason to know them. In a team, abbreviations and mappings live in personal configuration, so they do not affect anyone else, but remember that a recorded macro or a shared script that depends on an abbreviation will behave differently on a colleague's machine, and use `:normal!` and `:noreabbrev`-style forms in anything meant to be portable.
+
+## Interview angles
+
+Questions on this topic tend to be about productivity: "what do you do in Vim to type less?" A good answer lists completion (and its sources), `Ctrl-w` and `Ctrl-u`, `Ctrl-o`, registers with `Ctrl-r`, abbreviations and snippets, and says when you reach for a plugin. A deeper question might be why Vim's completion is not automatic: because it was designed for a terminal where a popup on every keystroke was costly and intrusive, and because explicit requests are predictable. That kind of historical, design-aware answer shows that you understand your tools beyond the key list.

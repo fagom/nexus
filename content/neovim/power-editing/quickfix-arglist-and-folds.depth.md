@@ -1,0 +1,31 @@
+## What a quickfix entry is
+
+A quickfix list is a list of dictionaries, and each entry can hold a file (`bufnr` or `filename`), `lnum`, `col`, `text`, a `type` (error, warning, info, note), and a few more. Tools write to it through `setqflist()`, and the editor does not care where the entries came from: a grep, a compiler, a test runner or a language server. The lists are kept in a **stack** of up to ten (`:colder` and `:cnewer` move through it), so a new search does not destroy the previous one. The `errorformat` option describes how to turn text output into entries (it is a set of `scanf`-like patterns), and `makeprg` says what `:make` runs. With the right `errorformat` for your tool you can run any command that prints `file:line:message` lines and get a navigable list: `:set makeprg=pytest\ -x\ -q` plus a suitable format, or simply `:cexpr system('...')` and a `:cgetexpr` on a list of lines. That makes quickfix the integration point for command-line tools.
+
+Entries are tied to **buffers**, not just paths. When you jump to an entry, the buffer is loaded if needed. `:cdo` and `:cfdo` use that jump, so with `nohidden` they would refuse to move away from a modified buffer; Neovim's default `hidden` makes them smooth, and the `| update` in the recipes writes files as it goes so that the changes are on disk.
+
+## Argument list or quickfix list
+
+They solve different problems. The **argument list** is a set of *files* you choose by name or glob, and a command runs on each whole file. The **quickfix list** is a set of *places* chosen by a search, and a command runs at each place. If you want "every file that matches *.txt", use `:args`. If you want "every line where `foo` occurs", use `:vimgrep` and `:cdo`. A third way, `:bufdo`, depends on what is loaded and is therefore the most fragile. Choose the list whose contents you can inspect (`:args`, `:copen`) before you run a command on it.
+
+## Decisions and trade-offs
+
+**`:vimgrep` or an external grep.** `:vimgrep` uses Vim's regular expressions (the same you use in `/` and `:s`), works with no external tool and loads files into buffers, which makes it slow on large trees and leaves buffers loaded. An external grep or ripgrep is much faster, respects `.gitignore` (ripgrep), and its regex dialect is the standard one rather than Vim's. For a quick search in a small project, `:vimgrep` is fine. For a real codebase, set `grepprg` to ripgrep or use a fuzzy-finder plugin, which later modules cover.
+
+**Text substitution or a language-aware rename.** `:cdo s/old/new/` treats code as text, so it also changes comments and strings and similarly named things. It is right for configuration, documentation, and mechanical renames with unique names. For a symbol in code, a language server's rename is safer because it knows what refers to what.
+
+**Folds or other outline tools.** Folding is cheap and built in, but it hides code, which can cause problems in edits and diffs. A symbol outline window or a picker over symbols (plugins, later) shows structure without hiding anything. Many people use folds for reading and for particular filetypes (markdown, config files), and an outline for navigation in code.
+
+**Fold method.** `indent` needs no setup, but depends on consistent indentation and the `shiftwidth` setting. `marker` is explicit and stable but pollutes the text. `expr` with a parser is the most accurate and moderately expensive on large files. `syntax` is fast where it exists and absent where it does not.
+
+## How it fails
+
+**A `:cdo` that fails midway**: like `:argdo`, it stops at the first error, so a command that errors on one entry leaves the rest untouched. Use the `e` flag on substitutes or prefix the command with `silent!` if you want to continue. **A `:cdo` applied twice to the same line** when several entries are on one line; the second run may fail or change nothing. **A modified buffer that cannot be left** when `hidden` is off: Neovim refuses with `E37`. **An empty list**: if `:vimgrep` finds nothing it reports `E480: No match` and the previous list stays, so `:cdo` runs against the *old* list. Always check `:copen` first. **Unexpected files**: `**` follows symbolic links in some setups and includes build output and dependency folders; restrict the glob. **Folds that never appear** because of `shiftwidth`, or that hide the change you are looking for because `foldlevelstart` is 0. **`dd` on a closed fold** deleting far more than a line. **Slow folding** on very large files with `foldmethod=expr` or `syntax`; switch to `manual` or `indent` for those files. And the underlying trap with all bulk commands: they apply the same change everywhere, including the places where it is wrong.
+
+## In production
+
+In day-to-day development, these are the tools for impact analysis ("where is this called?"), for bulk mechanical edits, for reviewing build and test failures one by one (`:make` or a test runner into quickfix, then `:cnext`), and for reading long files. Language server references and diagnostics also arrive in the quickfix list, which is why knowing it pays back once you add the IDE features. For refactors that touch many files, the routine is: commit, search, inspect the list, run the command on one file, run on the rest, review `git diff`, run the tests. In code review, ripgrep into quickfix is a quick way to check every caller of a changed function. On remote machines, `:grep` with the system `grep` works with no setup. When pairing, leaving the quickfix window open is a handy shared to-do list.
+
+## Interview angles
+
+A common question is "how would you change a name in 40 files?" A thorough answer compares the tools: a language server rename for symbols, `:cdo` or `:argdo` with a substitute for text, `sed` or a codemod for something scripted, and a note on how you would check the result (tests, `git diff`). Another is "how do you navigate a big codebase with only vanilla Vim?": `:vimgrep` or `:grep` into quickfix, `:cnext`, the jump list for returning, tags with `Ctrl-]`, and folds for reading. For depth, know that the quickfix list is the general mechanism behind compilers, linters and language servers, and that it is a plain list your own scripts can fill.

@@ -1,0 +1,23 @@
+anim("Quickfix, arguments and folds", (a) => {
+  const s = a.box(140, 130, { label: ":vimgrep", sub: "/TODO/ **/*.py", color: "orange", w: 230, h: 84 });
+  const q = a.cells(520, 90, ["a.py:2  TODO one", "b.py:1  TODO two", "d.py:7  TODO three"], { color: "violet", w: 330, h: 50, gap: 8, size: 19, vertical: true });
+  const ql = a.text(520, 60, "quickfix list", { size: 20, mono: true });
+  const f1 = a.box(1000, 100, { label: "a.py", shape: "doc", color: "slate", w: 160, h: 56 });
+  const f2 = a.box(1000, 190, { label: "b.py", shape: "doc", color: "slate", w: 160, h: 56 });
+  const f3 = a.box(1000, 280, { label: "d.py", shape: "doc", color: "slate", w: 160, h: 56 });
+  const key = a.text(640, 400, "", { size: 28, mono: true, weight: 700 });
+  const fold = a.cells(300, 500, ["def f():", "  a = 1", "  b = 2", "def g():"], { color: "blue", w: 200, h: 48, gap: 8, size: 20 });
+  a.say("A search fills the **quickfix list** with places: a file, a line and the matching text.");
+  a.show(s); a.show(ql); a.show(q); a.show(a.link(s, q[0])); a.send(s, q[0], { color: "data", label: "matches" });
+  a.say("`:cnext` visits each place in turn. `:cdo` runs a command at every entry, then `update` saves the file.");
+  a.show([f1, f2, f3]); a.show(key); a.set(key, ":cdo s/TODO/DONE/ | update", { color: "res" });
+  a.send(q[0], f1, { color: "res" }); a.paint(f1, "green"); a.send(q[1], f2, { color: "res" }); a.paint(f2, "green");
+  a.send(q[2], f3, { color: "res" }); a.paint(f3, "green");
+  a.say("The **argument list** is a set of files, not places: `:args *.txt` and then `:argdo %s/a/b/ge | update`.");
+  a.set(key, ":args *.txt | argdo %s/a/b/ge | update", { color: "res" });
+  a.pulse([f1, f2, f3]);
+  a.say("A **fold** hides lines under one. `zc` closes, `zo` opens, `zM` closes all, and `foldmethod=indent` counts levels in `shiftwidth`s.");
+  a.show(fold); a.set(key, "zM", { color: "res" });
+  a.dim([fold[1], fold[2]]); a.set(fold[0], "def f():  ... 2 lines");
+  a.pulse(fold[0]);
+});

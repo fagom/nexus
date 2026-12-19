@@ -1,0 +1,420 @@
+# Neovim power editing.
+=== ex-commands-and-global
+title: Ex Commands and :global
+level: intermediate
+minutes: 45
+summary: The command line is a second language inside Neovim: ranges, line commands such as :d, :m, :t and :normal, and the :global command that runs any of them on every line matching a pattern.
+goal: Write Ex commands with ranges and addresses
+goal: Move, copy, delete and sort lines from the command line
+goal: Use :global and :vglobal to act on matching lines
+kp: An Ex command is `:[range]command [args]`. Ranges use line numbers, `.`, `$`, `%`, marks, patterns and offsets, and apply to a whole span of lines at once.
+kp: `:g/pattern/command` runs a command on every line that matches. `:v/pattern/command` runs it on every line that does not. The default command is `p`, print.
+kp: `:m` moves lines, `:t` copies them, `:d` deletes, `:j` joins, `:sort` sorts, `:normal` runs keys, and `:%!cmd` filters lines through a shell command.
+qa: Why does :g/import/m0 reverse the lines? || `:g` first marks every matching line, then runs the command on each in order. Moving each one to line 0 puts the next one above it, so the last match ends up first. To keep the order, move the **non**-matching lines to the end instead: `:v/import/m$`.
+qa: What does the pattern in :g look like? || The same as a search pattern: `:g/^$/d` deletes empty lines, `:g/TODO/normal A!` appends to lines containing TODO. An empty pattern reuses the last search.
+ref: Neovim reference, Ex ranges | https://neovim.io/doc/user/cmdline.html#cmdline-ranges | neovim.io
+ref: Neovim reference, :global | https://neovim.io/doc/user/repeat.html#:global | neovim.io
+flow: user:you > note:range > doc:command > doc:matching lines
+> The command line | setup | A second language
+`:` opens a line editor with its own commands, and each can act on many lines at once.
+> Line commands | technique | Move, copy, delete, sort, filter
+`:m`, `:t`, `:d`, `:sort` and `:!` reorganise lines without moving the cursor.
+> Global | insight | Run it where the pattern matches
+`:g/pattern/command` finds the lines first, then runs the command on each.
+--- md
+## Ex is a language
+
+Before Vim there was `ex`, a line editor. Its commands are still the way to do things that are about *lines* and *files* rather than the cursor. They share one shape: `:[range]command [arguments]`.
+
+## Ranges
+
+`%` is every line, `.` the current line, `$` the last. `5,10` is lines five to ten, `.,+3` the current line and three more, `'a,'b` from mark `a` to mark `b`, and `/foo/,/bar/` from the next `foo` line to the next `bar` line. A command without a range acts on the current line.
+
+## Line commands
+
+`:d` delete, `:y` yank, `:m {address}` move, `:t {address}` copy, `:j` join, `:>` and `:<` indent, `:sort` sort, `:normal {keys}` run Normal-mode keys, and `:[range]!cmd` pipe the lines through a shell command and replace them with its output.
+
+## Global
+
+`:g/pattern/command` first marks all lines matching the pattern, then runs the command on each. It is the way to say "everywhere this appears, do that".
+--- lab
+# %% [lab] 30 | Line commands and :global
+# %%
+import nexus_lab
+
+e = nexus_lab.nvim("pear\napple\n\nfig\n\nbanana\n")
+e.cmd("2,3d")
+print("after :2,3d  ->", e.lines)
+e.set_text("one\ntwo\nthree\nfour\n")
+e.cmd("1m$"); print(":1m$       ->", e.lines)
+e.cmd("$t0"); print(":$t0       ->", e.lines)
+# %%
+e.set_text("pear\napple\nfig\nbanana\n")
+e.cmd("sort"); print(":sort      ->", e.lines)
+e.cmd("sort!"); print(":sort!     ->", e.lines)
+e.cmd("%!sort -r"); print(":%!sort -r ->", e.lines)
+# %%
+# :global marks the matching lines first, then runs the command on each.
+e.set_text("TODO one\nok\nTODO two\nok\n")
+print(e.cmd("g/TODO/p"))
+e.cmd("g/TODO/s/TODO/DONE/")
+print(e.lines)
+e.cmd("v/DONE/d")
+print("after :v/DONE/d ->", e.lines)
+# %%
+# Moving every match to line 0 reverses their order.
+e.set_text("x\nimport b\ny\nimport a\nz\n")
+e.cmd("g/import/m0")
+print(e.lines)
+# %% [task] Remove blank lines
+# Write `keys()` returning an Ex command (ending with `<CR>`) that deletes every line that is empty **or contains only
+# spaces and tabs**.
+# %% [starter]
+def keys():
+    return ""
+# %% [hint]
+# `:g/pattern/d` deletes the lines matching a pattern. `^\s*$` matches a line with only white space.
+# %% [solution]
+def keys():
+    return r":g/^\s*$/d<CR>"
+# %% [check]
+import nexus_lab
+t = nexus_lab.nvim("a\n\nb\n   \n\t\nc\n\n")
+t.keys(keys())
+assert t.lines == ["a", "b", "c"], f"Got {t.lines}"
+# %% [task] Reverse the lines
+# Write `keys()` returning one Ex command (ending with `<CR>`) that reverses the order of all lines in the buffer.
+# %% [starter]
+def keys():
+    return ""
+# %% [hint]
+# `:g/^/m0` runs `:m0` on every line (every line matches `^`). Each line is put above the previous one.
+# %% [solution]
+def keys():
+    return ":g/^/m0<CR>"
+# %% [check]
+import nexus_lab
+t = nexus_lab.nvim("1\n2\n3\n4\n5\n")
+t.keys(keys())
+assert t.lines == ["5", "4", "3", "2", "1"], f"Got {t.lines}"
+
+=== visual-block-and-increments
+title: Visual Mode, Blocks and Increments
+level: intermediate
+minutes: 40
+summary: Select by character, line or column, extend and reselect a selection, edit a rectangle of text on many lines at once, and add numbers up with Ctrl-a, including whole sequences.
+goal: Choose between v, V and Ctrl-v
+goal: Insert, append and delete in a block across ragged lines
+goal: Increment numbers and make number sequences
+kp: `v` selects characters, `V` lines, `Ctrl-v` a rectangle. `o` jumps to the other end of the selection, `gv` reselects the last one, and text objects extend it.
+kp: In block mode, `I` inserts before the block on every line, `A` appends after it, and `$A` appends at the end of each line even when the lines have different lengths. `c`, `r` and `d` act on the whole rectangle.
+kp: `Ctrl-a` and `Ctrl-x` add and subtract one from the number at or after the cursor. In Visual mode `g Ctrl-a` adds an increasing amount to each line, which numbers a column.
+qa: Why did my block insert only change the first line? || The text is copied to the other lines only when you leave Insert mode with `Esc`. If you press `Ctrl-c` instead, the other lines are not updated.
+qa: How do I append to the end of lines of different lengths? || Select the lines in block mode, press `$` to extend the block to the end of every line, then `A`. Without `$`, the block is a rectangle with straight edges and the text goes after the column where the shortest line ends.
+ref: Neovim user manual, Visual mode (usr_04) | https://neovim.io/doc/user/usr_04.html#04.4 | neovim.io
+ref: Neovim reference, Visual mode and blockwise operators | https://neovim.io/doc/user/visual.html | neovim.io
+flow: user:you > doc:selection > note:operator > doc:edited block
+> Three shapes | setup | Characters, lines, blocks
+`v`, `V` and `Ctrl-v` select text, and any motion or text object stretches the selection.
+> Editing blocks | technique | I, A, c, r and $
+A rectangle edit changes the same columns on many lines in one go.
+> Numbers | insight | Ctrl-a and g Ctrl-a
+Adding to numbers under the cursor, or numbering a column, are one command each.
+--- md
+## Select, then act
+
+In Visual mode you choose the text first and then press an operator. The shape is the choice you make with the first key: `v` for characters, `V` for lines and `Ctrl-v` for a rectangle. Everything you know about motions and text objects works to stretch the selection.
+
+## Moving around a selection
+
+`o` moves the cursor to the other end of the selection so that you can adjust the start. `gv` selects the previous selection again, which is the way back after you press `Esc` too soon. `Esc` leaves Visual mode.
+
+## Blocks
+
+A block treats text as a grid. `I` types before the left edge on every line, `A` after the right edge, `c` replaces the block, `r` fills it with one character and `d` removes it. Press `$` while selecting and the block extends to the end of each line.
+
+## Numbers
+
+`Ctrl-a` adds one to the number under or after the cursor, `Ctrl-x` subtracts one, and a count changes the amount. In Visual mode, `g Ctrl-a` adds 1 to the first line, 2 to the second, and so on.
+--- lab
+# %% [lab] 30 | Blocks and numbers
+# %%
+import nexus_lab
+
+e = nexus_lab.nvim("alpha\nbeta\ngamma\n")
+e.press("<C-v>jj")
+print("mode:", e.mode, "(ctrl-v is shown as \\x16)")
+e.press("<Esc>")
+e.keys("<C-v>jjIX<Esc>")
+print(e.lines)
+# %%
+# A rectangle edit with ragged lines: $ extends to the end of each line.
+e.set_text("short\nlonger line\nmid\n")
+e.keys("<C-v>jjA!<Esc>"); print("A only:", e.lines)
+e.set_text("short\nlonger line\nmid\n")
+e.keys("<C-v>jj$A!<Esc>"); print("$A    :", e.lines)
+# %%
+# gv reselects, o flips the cursor to the other end, c replaces the block.
+e.set_text("abcdef\nabcdef\nabcdef\n")
+e.keys("l<C-v>jjlc__<Esc>")
+print(e.lines)
+# %%
+# Numbers.
+e.set_text("item 9\nitem 9\nitem 9\n")
+e.keys("<C-a>"); print(e.lines[0])
+e.keys("5<C-x>"); print(e.lines[0])
+e.keys("jVG<C-a>"); print("V G Ctrl-a:", e.lines)
+e.set_text("0\n0\n0\n0\n")
+e.keys("VGg<C-a>"); print("g Ctrl-a :", e.lines)
+# %% [task] Append to ragged lines
+# Write `keys()` for the lines `short`, `longer line`, `mid` (cursor on line 1). Add a semicolon at the **end of each** line,
+# using Visual block mode. At most 8 keys.
+# %% [starter]
+def keys():
+    return ""
+# %% [hint]
+# After `Ctrl-v` and `jj`, press `$` so that the block reaches the end of every line, then `A`.
+# %% [solution]
+def keys():
+    return "<C-v>jj$A;<Esc>"
+# %% [check]
+import nexus_lab
+t = nexus_lab.nvim("short\nlonger line\nmid\nother\n")
+t.keys(keys())
+assert t.lines == ["short;", "longer line;", "mid;", "other"], f"Got {t.lines}"
+assert nexus_lab.keycount(keys()) <= 8
+# %% [task] Delete a column
+# Write `keys()` for the lines `name: Asha`, `name: Dev`, `name: Meera` (cursor on line 1, column 1). Remove the `name: `
+# prefix (six characters) from all three lines using a block. At most 8 keys.
+# %% [starter]
+def keys():
+    return ""
+# %% [hint]
+# Select three lines in block mode, extend the block five characters to the right, then delete it.
+# %% [solution]
+def keys():
+    return "<C-v>jj5ld"
+# %% [check]
+import nexus_lab
+t = nexus_lab.nvim("name: Asha\nname: Dev\nname: Meera\nname: keep\n")
+t.keys(keys())
+assert t.lines == ["Asha", "Dev", "Meera", "name: keep"], f"Got {t.lines}"
+assert nexus_lab.keycount(keys()) <= 8
+
+=== insert-mode-tools
+title: Insert Mode Tools
+level: intermediate
+minutes: 35
+summary: Keys that make typing faster without leaving Insert mode: completion, deleting by word, a single Normal-mode command with Ctrl-o, digraphs for special characters, and abbreviations that expand as you type.
+goal: Complete words, lines and file names from Insert mode
+goal: Edit while typing with Ctrl-w, Ctrl-u and Ctrl-o
+goal: Insert special characters and define abbreviations
+kp: `Ctrl-n` and `Ctrl-p` complete the word before the cursor from words in open buffers. `Ctrl-x` starts specialised completion: `Ctrl-x Ctrl-f` for file names, `Ctrl-x Ctrl-l` for whole lines, `Ctrl-x Ctrl-o` for omni (language-aware) completion.
+kp: `Ctrl-w` deletes the previous word, `Ctrl-u` deletes to the start of the line, and `Ctrl-o` runs one Normal-mode command and returns to Insert mode.
+kp: `Ctrl-k` plus two characters inserts a digraph (`Ctrl-k e :` gives ë). `:iabbrev` expands a short word into longer text when you type a non-word character after it.
+qa: What does Ctrl-o do and when is it useful? || It lets you run a single Normal-mode command without pressing Esc, then drops you back in Insert mode. It is useful for a jump while typing (`Ctrl-o 0` to start of line, `Ctrl-o D`). It ends the current insert and starts a new one, so `u` and `.` apply only to what you typed after it.
+qa: Should I use the built-in completion or a plugin? || The built-in `Ctrl-n` works everywhere with no setup and is a good habit to learn first. Plugins add automatic popups, snippets and language-server suggestions, which the later IDE module covers.
+ref: Neovim reference, Insert mode | https://neovim.io/doc/user/insert.html | neovim.io
+ref: Neovim reference, Completion | https://neovim.io/doc/user/insert.html#ins-completion | neovim.io
+flow: user:you > note:Insert mode > doc:completion > doc:abbreviation
+> Typing faster | setup | What Insert mode already gives you
+Deleting by word, line or character is available without leaving Insert mode.
+> Completion | technique | Ctrl-n, Ctrl-p and Ctrl-x
+Neovim completes from words, lines and files that it already knows.
+> Staying in Insert | insight | Ctrl-o, digraphs, abbreviations
+A one-off command, a special character or a longer phrase can all be typed without a trip to Normal mode.
+--- md
+## Insert mode is not only typing
+
+Earlier lessons said: keep Insert sessions short. These keys are the exceptions that make a short session even shorter.
+
+## Editing as you type
+
+`Ctrl-w` removes the word before the cursor, `Ctrl-u` the text before the cursor on the line, `Ctrl-h` one character. `Ctrl-t` and `Ctrl-d` indent and unindent the line. `Ctrl-r {reg}` inserts a register.
+
+## Completion
+
+`Ctrl-n` completes with the next matching word from the files you have open and `Ctrl-p` with the previous one. Press it again to cycle. `Ctrl-x` is a prefix for particular kinds: `Ctrl-x Ctrl-f` file names, `Ctrl-x Ctrl-l` lines, `Ctrl-x Ctrl-o` language-aware, `Ctrl-x Ctrl-k` dictionary.
+
+## One command without leaving
+
+`Ctrl-o` runs one Normal-mode command and returns to Insert mode. Digraphs (`Ctrl-k`) and `Ctrl-v` with a number insert characters that are not on the keyboard.
+--- lab
+# %% [lab] 25 | Insert mode without leaving it
+# %%
+import nexus_lab
+
+e = nexus_lab.nvim("internationalization\ninterface\n\n")
+e.keys("Gi" + "inter<C-n><Esc>")
+print("Ctrl-n  :", e.lines[2])
+e.set_text("internationalization\ninterface\n\n")
+e.keys("Gi" + "inter<C-p><Esc>")
+print("Ctrl-p  :", e.lines[2])
+# %%
+# Deleting while typing.
+e.set_text("")
+e.keys("ione two three<C-w><Esc>"); print("Ctrl-w:", e.lines)
+e.set_text("")
+e.keys("ione two three<C-u>x<Esc>"); print("Ctrl-u:", e.lines)
+# %%
+# Ctrl-o runs one Normal-mode command.
+e.set_text("")
+e.keys("ihello world<C-o>0>> <Esc>"); print(e.lines)
+# %%
+# Digraphs and abbreviations.
+e.set_text("")
+e.keys("ie<C-k>e:<Esc>"); print(e.lines)
+e.set_text("")
+e.cmd("iabbrev teh the")
+e.keys("iteh quick teh <Esc>"); print(e.lines)
+# %% [task] Complete a word
+# Write `keys()` for the buffer `internationalization`, `interface`, and an empty third line. The cursor is on line 1. Go to the third
+# line and type `interface` by typing only `inter` and completing it. Use at most 12 keys.
+# %% [starter]
+def keys():
+    return ""
+# %% [hint]
+# `G` goes to the empty line, `i` starts Insert mode. `Ctrl-p` completes with the previous match, which is `interface` (the nearest one above), and `Ctrl-n` with the next one, which here wraps to the first line.
+# %% [solution]
+def keys():
+    return "Giinter<C-p><Esc>"
+# %% [check]
+import nexus_lab
+t = nexus_lab.nvim("internationalization\ninterface\n\n")
+t.keys(keys())
+assert t.lines == ["internationalization", "interface", "interface"], f"Got {t.lines}"
+assert nexus_lab.keycount(keys()) <= 12
+# %% [task] Replace the last word
+# Write `keys()` for the line `hello wrold`. Without moving the cursor to the middle of the word, fix the typo by going to the end
+# of the line, deleting the last word **in Insert mode** and typing it again, so that the line is `hello world`.
+# %% [starter]
+def keys():
+    return ""
+# %% [hint]
+# `A` appends at the end. `Ctrl-w` deletes the word before the cursor.
+# %% [solution]
+def keys():
+    return "A<C-w>world<Esc>"
+# %% [check]
+import nexus_lab
+t = nexus_lab.nvim("hello wrold\nsecond\n")
+t.keys(keys())
+assert t.lines == ["hello world", "second"], f"Got {t.lines}"
+assert "<C-w>" in keys(), "Use Ctrl-w inside Insert mode"
+
+=== quickfix-arglist-and-folds
+title: Quickfix, the Argument List and Folds
+level: intermediate
+minutes: 45
+summary: Run one command over many files with the argument list and the quickfix list, search a project and walk through the results, and hide parts of a file with folds so that you can see its shape.
+goal: Fill the quickfix list with :vimgrep or :grep and move through it
+goal: Run a command over many files with :argdo and :cdo
+goal: Fold code by indentation, markers or syntax
+kp: The quickfix list is a list of file positions (from a search, a compiler or a linter). `:cnext`, `:cprev`, `:cfirst`, `:copen` move through and show it, and `:cdo {cmd}` runs a command at each entry.
+kp: The argument list is the set of files you named. `:args *.py` sets it, `:argdo {cmd}` runs a command in each file, and `:update` writes a file only if it changed.
+kp: A fold hides lines under one line. `zc` closes, `zo` opens, `za` toggles, `zM` closes all and `zR` opens all. `foldmethod=indent` folds by indentation, measured in `shiftwidth` units.
+qa: What is the difference between the quickfix list and the location list? || The quickfix list is global, one per Neovim session. A location list belongs to a window, so each window can have its own results (commands start with `l`: `:lvimgrep`, `:lnext`, `:lopen`). Use the location list when you want several searches at once.
+qa: Why do my indent folds not appear? || Indent folding counts levels in units of `shiftwidth`. If your code is indented by four spaces but `shiftwidth` is 8 (the default), every line is level 0. Set `shiftwidth` to match your indentation, or use `foldmethod=syntax` or `expr` with a parser.
+ref: Neovim reference, Quickfix | https://neovim.io/doc/user/quickfix.html | neovim.io
+ref: Neovim reference, Folding | https://neovim.io/doc/user/fold.html | neovim.io
+flow: user:you > doc:search > db:quickfix list > doc:each file
+> Collect | setup | Search puts places in a list
+`:vimgrep` and `:grep` fill the quickfix list with file, line and text.
+> Visit and change | technique | Walk the list or run a command over it
+`:cnext` goes to the next result, and `:cdo` or `:argdo` run a command on each one.
+> Fold | insight | See the shape of a file
+Folds hide detail, and their rules come from indentation, markers or syntax.
+--- md
+## Many files, one command
+
+A search that finds lines in many files gives you a **list of places**. Neovim keeps that list as the **quickfix list**. `:vimgrep /pattern/ **/*.py` searches files with Neovim's own pattern engine, and `:grep` uses an external program. You then walk the list with `:cnext` and `:cprev`, or look at it all with `:copen`.
+
+## Running a command across files
+
+The **argument list** is the set of file names you give Neovim. `:args src/*.py` sets it. `:argdo %s/old/new/ge | update` replaces in every file and saves each that changed. `:cdo` does the same over the quickfix entries (each line), and `:cfdo` once per file.
+
+## Folds
+
+A fold collapses a range of lines. `foldmethod` says where folds come from: `indent` from indentation, `marker` from `{{{` and `}}}`, `syntax` from the language rules, `expr` from your own function, and `manual` from `zf`.
+--- lab
+# %% [lab] 35 | Search, list and change many files
+# %%
+import nexus_lab
+
+files = {
+    "a.py": "x = 1\n# TODO one\ny = 2\n",
+    "b.py": "# TODO two\n",
+    "c.py": "nothing\n",
+    "notes.txt": "TODO not python\n",
+}
+e = nexus_lab.nvim("", files=files)
+e.cmd("vimgrep /TODO/ *.py")
+items = e.lua("""
+    local out = {}
+    for _, q in ipairs(vim.fn.getqflist()) do
+      out[#out + 1] = vim.fn.bufname(q.bufnr) .. ":" .. q.lnum .. ": " .. q.text
+    end
+    return out""")
+print(items)
+# %%
+# Walk the list.
+e.cmd("cfirst"); print("first:", e.lua("return vim.fn.bufname() .. ':' .. vim.fn.line('.')"))
+e.cmd("cnext");  print("next :", e.lua("return vim.fn.bufname() .. ':' .. vim.fn.line('.')"))
+# %%
+# Run a command at every entry, then at every file in the argument list.
+e.cmd("cdo s/TODO/DONE/ | update")
+print(e.read("a.py"), e.read("b.py"), sep="")
+e.cmd("args *.py")
+e.cmd("argdo %s/nothing/something/ge | update")
+print(e.read("c.py"), end="")
+# %%
+# Folds. Indent folding counts levels in units of shiftwidth.
+CODE = "def f():\n    a = 1\n    b = 2\ndef g():\n    c = 3\n    d = 4\n"
+e.set_text(CODE)
+e.cmd("set foldmethod=indent")
+print("shiftwidth 8:", e.lua("return vim.fn.foldlevel(2)"))
+e.cmd("set shiftwidth=4")
+print("shiftwidth 4:", e.lua("return vim.fn.foldlevel(2)"))
+e.keys("zM")
+print("closed at line 2:", e.lua("return {vim.fn.foldclosed(2), vim.fn.foldclosedend(2)}"))
+# %% [task] Find the TODOs
+# Write `todo_locations(e)`. The editor's working folder has some `.py` files. Search them for the word `TODO` with Neovim and **return**
+# the list of `"file:line"` strings, sorted, e.g. `["a.py:2", "b.py:1"]`. Files that are not `.py` must be ignored.
+# %% [starter]
+def todo_locations(e):
+    return []
+# %% [hint]
+# `:vimgrep /TODO/ *.py` fills the quickfix list. `vim.fn.getqflist()` returns entries with `bufnr` and `lnum`; `vim.fn.bufname(bufnr)` gives the file name.
+# %% [solution]
+def todo_locations(e):
+    e.cmd("vimgrep /TODO/ *.py")
+    return sorted(e.lua("""
+        local out = {}
+        for _, q in ipairs(vim.fn.getqflist()) do
+          out[#out + 1] = vim.fn.bufname(q.bufnr) .. ":" .. q.lnum
+        end
+        return out"""))
+# %% [check]
+import nexus_lab
+t = nexus_lab.nvim("", files={"a.py": "x\n# TODO one\ny\n", "b.py": "# TODO two\n", "n.txt": "TODO nope\n", "c.py": "none\n"})
+assert todo_locations(t) == ["a.py:2", "b.py:1"], todo_locations(t)
+# %% [task] Replace in every file
+# Write `replace_everywhere(e, old, new)`. The working folder has some `.txt` files. In **every** `.txt` file, replace each occurrence of the
+# word `old` with `new` (plain text, all occurrences on each line) and save the files that changed. Files with no match must not be touched.
+# %% [starter]
+def replace_everywhere(e, old, new):
+    pass
+# %% [hint]
+# `:args *.txt` sets the argument list. `:argdo %s/old/new/ge | update` changes each file and writes only if it changed.
+# %% [solution]
+def replace_everywhere(e, old, new):
+    e.cmd("args *.txt")
+    e.cmd(f"argdo %s/\\V{old}/{new}/ge | update")
+# %% [check]
+import nexus_lab, os
+t = nexus_lab.nvim("", files={"a.txt": "red red\nblue\n", "b.txt": "no match\n", "c.txt": "a red door\n"})
+before = os.stat(os.path.join(t.dir, "b.txt")).st_mtime_ns
+replace_everywhere(t, "red", "green")
+assert t.read("a.txt") == "green green\nblue\n", t.read("a.txt")
+assert t.read("c.txt") == "a green door\n", t.read("c.txt")
+assert os.stat(os.path.join(t.dir, "b.txt")).st_mtime_ns == before, "b.txt had no match and must not be rewritten"

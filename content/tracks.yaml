@@ -584,3 +584,11 @@
       level: intermediate
       summary: Registers, search and substitute, marks and the undo tree, and macros.
       lessons: [registers, search-and-substitute, marks-jumps-and-undo, macros-and-repeat]
+
+    - slug: power-editing
+      num: "03"
+      title: Power Editing
+      color: orange
+      level: intermediate
+      summary: Ex commands and :global, visual blocks and increments, Insert-mode tools, the quickfix list, the argument list and folds.
+      lessons: [ex-commands-and-global, visual-block-and-increments, insert-mode-tools, quickfix-arglist-and-folds]

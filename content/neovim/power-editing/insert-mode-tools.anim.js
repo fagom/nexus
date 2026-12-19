@@ -1,0 +1,21 @@
+anim("Insert mode tools", (a) => {
+  const typed = a.box(260, 150, { label: "inter", sub: "what you typed", color: "blue", w: 250, h: 90 });
+  const pop = a.cells(640, 150, ["internationalization", "interface", "interval"], { color: "slate", w: 330, h: 54, gap: 10, size: 20, vertical: true });
+  const done = a.box(1030, 150, { label: "interface", sub: "inserted", color: "green", w: 250, h: 90 });
+  const key = a.text(640, 450, "", { size: 30, mono: true, weight: 700 });
+  const note = a.text(640, 510, "", { size: 22, mono: true });
+  a.say("Neovim completes from words in your open buffers. Type a few letters, then press `Ctrl-n` or `Ctrl-p`.");
+  a.show(typed); a.show(key); a.show(note); a.set(key, "inter  Ctrl-p", { color: "res" });
+  a.show(pop); a.show(a.link(typed, pop[0]));
+  a.say("The menu lists matches. `Ctrl-n` and `Ctrl-p` move through it; `Ctrl-y` accepts and `Ctrl-e` cancels.");
+  a.paint(pop[1], "orange"); a.pulse(pop[1]); a.set(note, "Ctrl-y accepts, Ctrl-e cancels", { color: "ping" });
+  a.show(done); a.show(a.link(pop[1], done)); a.send(pop[1], done, { color: "res", label: "accept" });
+  a.say("`Ctrl-x` opens a family: `Ctrl-x Ctrl-f` completes file names, `Ctrl-x Ctrl-l` whole lines, `Ctrl-x Ctrl-o` is language-aware.");
+  a.set(key, "Ctrl-x Ctrl-f", { color: "res" }); a.set(note, "paths, lines, omni, spelling", { color: "ping" });
+  a.say("`Ctrl-w` deletes a word, and `Ctrl-o` runs one Normal-mode command, so you can jump without pressing `Esc`.");
+  a.set(key, "Ctrl-w   Ctrl-o 0", { color: "res" }); a.set(note, "stay in the same insert", { color: "ping" });
+  a.pulse(typed);
+  a.say("An **abbreviation** expands as you type: `:iabbrev teh the` turns `teh ` into `the `.");
+  a.set(key, ":iabbrev teh the", { color: "res" }); a.set(note, "teh <space>  ->  the", { color: "ping" });
+  a.pulse(done);
+});

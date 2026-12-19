@@ -1,0 +1,161 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    n0:
+      kind: user
+      x: 0.0
+      y: 1.0
+      label: you
+    n1:
+      kind: doc
+      x: 4.0
+      y: 2.6
+      label: selection
+    n2:
+      kind: note
+      x: 8.0
+      y: 1.0
+      label: operator
+    n3:
+      kind: doc
+      x: 12.0
+      y: 2.6
+      label: edited block
+  links:
+    l0:
+      from: n0
+      to: n1
+    l1:
+      from: n1
+      to: n2
+    l2:
+      from: n2
+      to: n3
+  flows: []
+title: Visual Mode, Blocks and Increments
+level: intermediate
+minutes: 40
+summary: Select by character, line or column, extend and reselect a selection, edit a rectangle of text on many
+  lines at once, and add numbers up with Ctrl-a, including whole sequences.
+key_points:
+- '`v` selects characters, `V` lines, `Ctrl-v` a rectangle. `o` jumps to the other end of the selection, `gv` reselects
+  the last one, and text objects extend it.'
+- In block mode, `I` inserts before the block on every line, `A` appends after it, and `$A` appends at the end of
+  each line even when the lines have different lengths. `c`, `r` and `d` act on the whole rectangle.
+- '`Ctrl-a` and `Ctrl-x` add and subtract one from the number at or after the cursor. In Visual mode `g Ctrl-a`
+  adds an increasing amount to each line, which numbers a column.'
+interview:
+- q: Why did my block insert only change the first line?
+  a: The text is copied to the other lines only when you leave Insert mode with `Esc`. If you press `Ctrl-c` instead,
+    the other lines are not updated.
+  level: advanced
+- q: How do I append to the end of lines of different lengths?
+  a: Select the lines in block mode, press `$` to extend the block to the end of every line, then `A`. Without `$`,
+    the block is a rectangle with straight edges and the text goes after the column where the shortest line ends.
+  level: advanced
+further_reading:
+- title: Neovim user manual, Visual mode (usr_04)
+  url: https://neovim.io/doc/user/usr_04.html#04.4
+  source: neovim.io
+- title: Neovim reference, Visual mode and blockwise operators
+  url: https://neovim.io/doc/user/visual.html
+  source: neovim.io
+goals:
+- text: Choose between v, V and Ctrl-v
+  step: 1
+- text: Insert, append and delete in a block across ragged lines
+  step: 2
+- text: Increment numbers and make number sequences
+  step: 2
+steps:
+- short: Three shapes
+  chapter: setup
+  title: Characters, lines, blocks
+  body:
+  - '`v`, `V` and `Ctrl-v` select text, and any motion or text object stretches the selection.'
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+    links: {}
+    flows: []
+- short: Editing blocks
+  chapter: technique
+  title: I, A, c, r and $
+  body:
+  - A rectangle edit changes the same columns on many lines in one go.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: selection
+        state: new
+      n2:
+        kind: note
+        x: 8.0
+        y: 1.0
+        label: operator
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+    flows:
+    - route:
+      - l1
+      kind: req
+- short: Numbers
+  chapter: insight
+  title: Ctrl-a and g Ctrl-a
+  body:
+  - Adding to numbers under the cursor, or numbering a column, are one command each.
+  scene:
+    entities:
+      n0:
+        kind: user
+        x: 0.0
+        y: 1.0
+        label: you
+      n1:
+        kind: doc
+        x: 4.0
+        y: 2.6
+        label: selection
+      n2:
+        kind: note
+        x: 8.0
+        y: 1.0
+        label: operator
+      n3:
+        kind: doc
+        x: 12.0
+        y: 2.6
+        label: edited block
+        state: new
+    links:
+      l0:
+        from: n0
+        to: n1
+      l1:
+        from: n1
+        to: n2
+      l2:
+        from: n2
+        to: n3
+    flows:
+    - route:
+      - l2
+      kind: req
