@@ -24,7 +24,7 @@ phases:
   - dsa/sliding-window
   - system-design/reliability
   - dsa/trees
-  - ai-system-design/rag
+  - ai-system-design/retrieval
   - dsa/graphs
   problem_lists:
   - core-75
@@ -47,7 +47,7 @@ optional:
 - dsa/dynamic-programming
 - system-design/case-studies
 - dsa/graphs
-- ai-system-design/rag
+- ai-system-design/retrieval
 - dsa/trees
 - system-design/reliability
 - dsa/sliding-window

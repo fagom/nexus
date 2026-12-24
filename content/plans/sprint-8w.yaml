@@ -26,9 +26,10 @@ phases:
   - dsa/binary-search
   - system-design/reliability
   - dsa/linked-lists
-  - ai-system-design/llms
+  - ai-system-design/how-models-work
+  - ai-system-design/building-on-an-api
   - dsa/trees
-  - ai-system-design/rag
+  - ai-system-design/retrieval
   - dsa/graphs
   problem_lists:
   - core-75
@@ -59,9 +60,10 @@ optional:
 - dsa/heaps
 - system-design/interview-craft
 - dsa/graphs
-- ai-system-design/rag
+- ai-system-design/retrieval
 - dsa/trees
-- ai-system-design/llms
+- ai-system-design/how-models-work
+- ai-system-design/building-on-an-api
 - dsa/linked-lists
 - system-design/reliability
 - dsa/binary-search

@@ -353,7 +353,10 @@ items:
   ref: system-design/case-studies/search-engine
   week: 12
 - kind: lesson
-  ref: ai-system-design/llms/pretraining
+  ref: ai-system-design/thinking-in-ai/probabilistic-components
+  week: 12
+- kind: lesson
+  ref: ai-system-design/thinking-in-ai/choosing-an-approach
   week: 12
 - kind: milestone
   ref: week-12
@@ -369,7 +372,10 @@ items:
   ref: low-level-design/concurrency/condition-variables
   week: 12
 - kind: lesson
-  ref: ai-system-design/llms/post-training
+  ref: ai-system-design/thinking-in-ai/design-framework
+  week: 13
+- kind: lesson
+  ref: ai-system-design/thinking-in-ai/estimating
   week: 13
 - kind: lesson
   ref: dsa/stacks-queues/stacks
@@ -378,19 +384,28 @@ items:
   ref: valid-parentheses
   week: 13
 - kind: lesson
-  ref: ai-system-design/llms/scaling-laws
+  ref: ai-system-design/how-models-work/tokens-and-embeddings
   week: 13
 - kind: lesson
-  ref: ai-system-design/llms/sampling-decoding
+  ref: ai-system-design/how-models-work/attention-and-transformers
   week: 13
 - kind: lesson
-  ref: ai-system-design/llms/context-windows
+  ref: ai-system-design/how-models-work/how-models-are-trained
+  week: 13
+- kind: lesson
+  ref: ai-system-design/how-models-work/sampling
+  week: 13
+- kind: lesson
+  ref: ai-system-design/how-models-work/reasoning-and-effort
+  week: 13
+- kind: lesson
+  ref: ai-system-design/building-on-an-api/prompts-as-code
   week: 13
 - kind: problem
   ref: min-stack
   week: 13
 - kind: lesson
-  ref: ai-system-design/llms/reasoning-models
+  ref: ai-system-design/building-on-an-api/structured-output
   week: 13
 - kind: milestone
   ref: week-13
@@ -400,28 +415,46 @@ items:
   ref: system-design/product-scale/live-comments
   week: 13
 - kind: lesson
-  ref: ai-system-design/llm-platform/inference-platform
+  ref: ai-system-design/building-on-an-api/streaming
+  week: 13
+- kind: lesson
+  ref: ai-system-design/building-on-an-api/prompt-caching
   week: 13
 - kind: lesson
   ref: low-level-design/concurrency/semaphores-barriers
   week: 13
 - kind: lesson
-  ref: ai-system-design/rag/why-rag
+  ref: ai-system-design/building-on-an-api/model-routing
   week: 14
 - kind: lesson
-  ref: ai-system-design/rag/chunking
+  ref: ai-system-design/retrieval/why-retrieval
+  week: 14
+- kind: lesson
+  ref: ai-system-design/retrieval/parsing-and-chunking
+  week: 14
+- kind: lesson
+  ref: ai-system-design/retrieval/vector-search
   week: 14
 - kind: problem
   ref: evaluate-rpn
   week: 14
 - kind: lesson
-  ref: ai-system-design/rag/vector-search
+  ref: ai-system-design/retrieval/hybrid-and-reranking
   week: 14
 - kind: lesson
-  ref: ai-system-design/rag/hybrid-search
+  ref: ai-system-design/retrieval/agentic-search
   week: 14
 - kind: lesson
-  ref: ai-system-design/rag/reranking
+  ref: ai-system-design/retrieval/permissions-and-freshness
+  week: 14
+- kind: lesson
+  ref: ai-system-design/retrieval/measuring-retrieval
+  week: 14
+- kind: lesson
+  ref: ai-system-design/building-agents/workflow-or-agent
+  week: 14
+- kind: lesson
+  ref: ai-system-design/building-agents/tools-and-mcp
   week: 14
 - kind: lesson
   ref: dsa/backtracking/permutations
@@ -434,7 +467,10 @@ items:
   week: 14
   note: End of week 14 — review anything marked shaky.
 - kind: lesson
-  ref: ai-system-design/llm-platform/eval-platform
+  ref: ai-system-design/building-agents/context-engineering
+  week: 14
+- kind: lesson
+  ref: ai-system-design/building-agents/agent-memory
   week: 14
 - kind: lesson
   ref: low-level-design/concurrency/deadlocks
@@ -443,13 +479,19 @@ items:
   ref: low-level-design/concurrency/producer-consumer
   week: 14
 - kind: lesson
-  ref: ai-system-design/rag/rag-evals
+  ref: ai-system-design/building-agents/several-agents
   week: 15
 - kind: lesson
-  ref: ai-system-design/inference/inference-basics
+  ref: ai-system-design/building-agents/durable-agents
   week: 15
 - kind: lesson
-  ref: ai-system-design/agents/tool-calling
+  ref: ai-system-design/evals-and-observability/error-analysis
+  week: 15
+- kind: lesson
+  ref: ai-system-design/evals-and-observability/models-as-judges
+  week: 15
+- kind: lesson
+  ref: ai-system-design/evals-and-observability/evaluating-agents
   week: 15
 - kind: lesson
   ref: dsa/stacks-queues/monotonic-stack
@@ -458,17 +500,26 @@ items:
   ref: daily-temperatures
   week: 15
 - kind: lesson
-  ref: ai-system-design/agents/agent-loops
+  ref: ai-system-design/evals-and-observability/observability
   week: 15
 - kind: lesson
-  ref: ai-system-design/evals-safety/llm-evals
+  ref: ai-system-design/evals-and-observability/online-experiments
+  week: 15
+- kind: lesson
+  ref: ai-system-design/safety-and-security/hallucination-and-grounding
+  week: 15
+- kind: lesson
+  ref: ai-system-design/safety-and-security/prompt-injection
   week: 15
 - kind: milestone
   ref: week-15
   week: 15
   note: End of week 15 — review anything marked shaky.
 - kind: lesson
-  ref: ai-system-design/ranking-scale/two-tower-retrieval
+  ref: ai-system-design/serving-models/prefill-decode-and-kv-cache
+  week: 15
+- kind: lesson
+  ref: ai-system-design/serving-models/continuous-batching
   week: 15
 - kind: lesson
   ref: low-level-design/concurrency/thread-pools
@@ -477,7 +528,10 @@ items:
   ref: low-level-design/concurrency/async-io
   week: 15
 - kind: lesson
-  ref: ai-system-design/ai-case-studies/enterprise-rag
+  ref: ai-system-design/ai-designs/support-assistant
+  week: 16
+- kind: lesson
+  ref: ai-system-design/ai-designs/enterprise-search
   week: 16
 - kind: problem
   ref: largest-rectangle-histogram
@@ -487,7 +541,10 @@ items:
   week: 16
   note: Path complete — run a full mock interview loop.
 - kind: lesson
-  ref: ai-system-design/ranking-scale/search-ranking
+  ref: machine-learning/ranking-scale/two-tower-retrieval
+  week: 16
+- kind: lesson
+  ref: machine-learning/ranking-scale/search-ranking
   week: 16
 - kind: lesson
   ref: low-level-design/concurrency/lock-free

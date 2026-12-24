@@ -1,7 +1,7 @@
 kind: ai-system-design
 title: Design a durable agent platform
 level: L5–L7
-lesson: ai-system-design/llm-platform/agent-platform
+lesson: ai-system-design/building-agents/durable-agents
 prompt: Design a platform where AI agents run long tasks with tools, for many customers.
 scope_notes:
 - Tasks take minutes to days.

@@ -14,6 +14,7 @@ import type { Entity, Flow, Link, Scene as SceneT, Tag } from "@/api/client";
 
 export const U = 78; // px per grid unit
 const CARD_W = 66;
+const LANE = 11;  // how far each of two opposite links moves aside
 const CARD_H = 58;
 const SPEED = 170; // px per second for flows
 
@@ -48,7 +49,7 @@ function center(e: Entity): [number, number] {
   return [e.x * U, e.y * U];
 }
 
-function bounds(scene: SceneT) {
+function bounds(scene: SceneT, compact = false) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const e of Object.values(scene.entities)) {
     if (isBox(e)) {
@@ -65,7 +66,7 @@ function bounds(scene: SceneT) {
   }
   if (!isFinite(x0)) return { x: -200, y: -150, w: 400, h: 300 };
   // Never zoom in past the size of a typical 4–5 node scene, so a single box doesn't fill the canvas.
-  const pad = 24, minW = 620, minH = 340;
+  const pad = 24, minW = 620, minH = compact ? 150 : 340;
   const w = Math.max(minW, x1 - x0 + 2 * pad), h = Math.max(minH, y1 - y0 + 2 * pad);
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   return { x: cx - w / 2, y: cy - h / 2, w, h };
@@ -83,13 +84,32 @@ function clip(from: [number, number], to: [number, number], e: Entity | undefine
   return [to[0] - (dx / len) * back, to[1] - (dy / len) * back];
 }
 
-export function linkPoints(l: Link, ents: Record<string, Entity>): [number, number][] {
+/** Two straight links that run in opposite directions between the same entities, so they need a lane each. */
+const paired = (l: Link, links: Record<string, Link>) =>
+  !l.via.length && Object.values(links).some((o) => o.from === l.to && o.to === l.from && !o.via.length);
+
+export function linkPoints(l: Link, ents: Record<string, Entity>, links: Record<string, Link> = {}): [number, number][] {
   const a = ents[l.from]!, b = ents[l.to]!;
   const pts: [number, number][] = [center(a), ...l.via.map(([x, y]) => [x * U, y * U] as [number, number]), center(b)];
   pts[0] = clip(pts[1]!, pts[0]!, a);
   pts[pts.length - 1] = clip(pts[pts.length - 2]!, pts[pts.length - 1]!, b);
+  if (paired(l, links)) {
+    const [p, q] = [pts[0]!, pts[1]!], len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+    const n = [((q[1] - p[1]) / len) * LANE, (-(q[0] - p[0]) / len) * LANE];
+    return pts.map(([x, y]) => [x + n[0]!, y + n[1]!]);
+  }
   return pts;
 }
+
+/** Where a link's label sits. Steep pairs move theirs apart along the line, because a lane is narrower than a label. */
+export function labelAt(l: Link, ents: Record<string, Entity>, links: Record<string, Link> = {}): [number, number] {
+  const pts = linkPoints(l, ents, links);
+  if (pts.length > 2) return pts[Math.floor(pts.length / 2)]!;
+  const [p, q] = [pts[0]!, pts[1]!];
+  const t = paired(l, links) && Math.abs(q[1] - p[1]) > Math.abs(q[0] - p[0]) * 0.3 ? 0.3 : 0.5;
+  return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+}
+export const labelWidth = (label: string) => Math.max(40, label.length * 6.2 + 14);
 
 const toPath = (pts: [number, number][]) => pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
 
@@ -106,7 +126,7 @@ export function flowPoints(f: Flow, scene: SceneT): [number, number][] {
   for (const id of f.route) {
     const l = scene.links[id];
     if (!l) continue;
-    let pts = linkPoints(l, scene.entities);
+    let pts = linkPoints(l, scene.entities, scene.links);
     let end = l.to;
     if (at !== null && l.to === at) { pts = [...pts].reverse(); end = l.from; }
     else if (at === null && f.route.length > 1) {
@@ -218,12 +238,11 @@ function BoxEntity({ e, fresh }: { e: Entity; fresh: boolean }) {
   );
 }
 
-function LinkView({ id, l, ents }: { id: string; l: Link; ents: Record<string, Entity> }) {
-  const pts = linkPoints(l, ents);
-  const d = toPath(pts);
-  const mid = pts.length === 2 ? [(pts[0]![0] + pts[1]![0]) / 2, (pts[0]![1] + pts[1]![1]) / 2] : pts[Math.floor(pts.length / 2)]!;
+function LinkView({ id, l, scene }: { id: string; l: Link; scene: SceneT }) {
+  const d = toPath(linkPoints(l, scene.entities, scene.links));
+  const mid = labelAt(l, scene.entities, scene.links);
   const op = l.style === "faint" ? 0.22 : 0.85;
-  const lw = l.label ? Math.max(40, l.label.length * 6.2 + 14) : 0;
+  const lw = l.label ? labelWidth(l.label) : 0;
   return (
     <g opacity={op} style={{ transition: "opacity .4s" }}>
       <path d={d} fill="none" stroke="var(--scene-ink)" strokeWidth={1.7} strokeDasharray={l.style === "dashed" ? "6 5" : undefined}
@@ -269,10 +288,10 @@ export function frameOf(scenes: SceneT[]): SceneT {
   return { entities: all((s) => s.entities), links: all((s) => s.links), flows: [] };
 }
 
-export function SceneView({ scene, frame, className, label }: { scene: SceneT; frame?: SceneT; className?: string; label?: string }) {
+export function SceneView({ scene, frame, className, label, compact }: { scene: SceneT; frame?: SceneT; className?: string; label?: string; compact?: boolean }) {
   const seen = useRef<Set<string>>(new Set());
   // With a frame, parts appear in place instead of the whole picture rescaling on every step.
-  const b = useMemo(() => bounds(frame ?? scene), [frame, scene]);
+  const b = useMemo(() => bounds(frame ?? scene, compact), [frame, scene, compact]);
   // Entities not on screen before this render animate in.
   const fresh = new Set(Object.keys(scene.entities).filter((id) => !seen.current.has(id)));
   queueMicrotask(() => { seen.current = new Set(Object.keys(scene.entities)); });
@@ -296,7 +315,7 @@ export function SceneView({ scene, frame, className, label }: { scene: SceneT; f
       </defs>
       <rect x={b.x - 2000} y={b.y - 2000} width={b.w + 4000} height={b.h + 4000} fill="url(#nx-grid)" />
       {boxes.map(([id, e]) => <BoxEntity key={id} e={e} fresh={fresh.has(id)} />)}
-      {Object.entries(scene.links).map(([id, l]) => <LinkView key={id} id={id} l={l} ents={scene.entities} />)}
+      {Object.entries(scene.links).map(([id, l]) => <LinkView key={id} id={id} l={l} scene={scene} />)}
       <g key={flowKey}>{scene.flows.map((f, i) => <FlowView key={i} f={f} scene={scene} i={i} />)}</g>
       {nodes.map(([id, e]) => <Node key={id} id={id} e={e} fresh={fresh.has(id)} />)}
       {panels.map(([id, e]) => <BoxEntity key={id} e={e} fresh={fresh.has(id)} />)}

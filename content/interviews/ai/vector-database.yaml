@@ -1,7 +1,7 @@
 kind: ai-system-design
 title: Design a billion-scale vector database
 level: L5–L7
-lesson: ai-system-design/llm-platform/vector-db-at-scale
+lesson: ai-system-design/retrieval/vector-search
 prompt: Design a service for similarity search over a billion embeddings with metadata filters and live updates.
 scope_notes:
 - Recall above 95%.

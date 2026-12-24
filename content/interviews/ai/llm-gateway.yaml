@@ -1,7 +1,7 @@
 kind: ai-system-design
 title: Design an internal LLM gateway
 level: L6–L7
-lesson: ai-system-design/ai-case-studies/llm-gateway
+lesson: ai-system-design/ai-designs/llm-gateway
 prompt: Design a platform that all teams in a company use to call LLMs from multiple providers.
 scope_notes:
 - 50 internal teams, multiple providers (hosted APIs and self-hosted models).

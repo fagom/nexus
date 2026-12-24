@@ -1,7 +1,7 @@
 kind: ai-system-design
 title: Design an autonomous coding agent
 level: L6–L7
-lesson: ai-system-design/ai-case-studies/coding-agent
+lesson: ai-system-design/ai-designs/coding-agent
 prompt: Design a service where developers assign a GitHub issue to an AI agent that writes the code and opens a pull request.
 scope_notes:
 - Thousands of tasks per day across many repositories.

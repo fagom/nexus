@@ -1,14 +1,14 @@
 import {
-  ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, CheckCircle2, ChevronLeft, ChevronRight, Clock, ExternalLink, Lightbulb, Loader2,
+  ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, CheckCircle2, ChevronLeft, ChevronRight, Clock, ExternalLink, Lightbulb,
   Play, Workflow,
   Maximize2, MessagesSquare, Minimize2, Sparkles, Target, TriangleAlert, GraduationCap, Crown,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
-import { type Chapter, type Lesson as LessonT, type QA, type Step, useBookmark, useAnimations, useCheckAnswer, useLabs, useLesson, useNoteMutations, useProblems, useSaveProgress, useStartInterview } from "@/api/client";
+import { type Chapter, type Lesson as LessonT, type Step, useBookmark, useAnimations, useLesson, useProblems, useSaveProgress, useStartInterview } from "@/api/client";
 import { CodeRunner } from "@/components/code/CodeRunner";
-import { Lab } from "@/components/lab/Lab";
+import { Notes, QACard } from "@/components/lesson/Extras";
 import { LevelBadge } from "@/components/common/Badges";
 import { Markdown } from "@/components/common/Markdown";
 import { YouTube } from "@/components/common/YouTube";
@@ -17,7 +17,9 @@ import { Animation } from "@/components/scene/Animation";
 import { frameOf, SceneView } from "@/components/scene/Scene";
 import { Viz } from "@/components/viz/Viz";
 import { Button } from "@/components/ui/button";
-import { cn, timeAgo } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+
+import { Reader } from "./Reader";
 
 const CHAPTER: Record<Chapter, string> = {
   setup: "Setup", problem: "Problem", technique: "Technique", solution: "Solution", tradeoff: "Trade-off", insight: "Insight", recap: "Recap",
@@ -140,63 +142,6 @@ function Stage({ lesson, step, setStep }: { lesson: LessonT; step: number; setSt
   );
 }
 
-function QACard({ qa, index, lessonId }: { qa: QA; index: number; lessonId: string }) {
-  const [show, setShow] = useState(false);
-  const [mine, setMine] = useState("");
-  const check = useCheckAnswer();
-  const r = check.data;
-  return (
-    <div className="rounded-lg border border-border p-4">
-      <div className="mb-2 flex items-start gap-2">
-        <p className="flex-1 text-sm font-medium">{qa.q}</p>
-        <LevelBadge level={qa.level} />
-      </div>
-      <textarea value={mine} onChange={(e) => setMine(e.target.value)} rows={4} placeholder="Answer as you would out loud in the interview…"
-                className="w-full resize-y rounded-md border border-input bg-transparent p-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/30" />
-      <div className="mt-2 flex flex-wrap gap-2">
-        <Button size="sm" onClick={() => check.mutate({ lesson_id: lessonId, index, answer: mine })} disabled={mine.trim().length < 3 || check.isPending}>
-          {check.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />} Check my answer with AI
-        </Button>
-        <Button size="sm" variant="outline" onClick={() => setShow((s) => !s)}>{show ? "Hide" : "Show"} reference answer</Button>
-      </div>
-      {check.error && <p className="mt-2 text-sm text-destructive">{check.error.message}</p>}
-      {r && (
-        <div className="mt-3 rounded-md border border-border bg-muted/30 p-3 text-sm">
-          <p className="mb-1 font-medium">
-            <span className={cn(r.verdict === "correct" ? "text-ok" : r.verdict === "incorrect" ? "text-bad" : "text-medium")}>{r.verdict.replace("_", " ")}</span>
-            <span className="ml-2 font-mono text-xs text-muted-foreground">{r.score}/4</span>
-          </p>
-          <Markdown>{r.feedback}</Markdown>
-          {r.missing.length > 0 && <ul className="mt-2 list-disc pl-5 text-xs text-muted-foreground">{r.missing.map((m, i) => <li key={i}>{m}</li>)}</ul>}
-        </div>
-      )}
-      {show && <div className="mt-3 border-t border-border pt-3"><Markdown>{qa.a}</Markdown></div>}
-    </div>
-  );
-}
-
-function Notes({ lesson }: { lesson: LessonT }) {
-  const { add, remove } = useNoteMutations();
-  const [text, setText] = useState("");
-  return (
-    <div className="flex flex-col gap-2">
-      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder="Your notes on this lesson (markdown)…"
-                className="w-full resize-y rounded-md border border-input bg-transparent p-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/30" />
-      <div><Button size="sm" variant="outline" disabled={!text.trim() || add.isPending}
-                   onClick={() => add.mutate({ body: text, lesson_id: lesson.id }, { onSuccess: () => setText("") })}>Save note</Button></div>
-      {lesson.notes.map((n) => (
-        <div key={n.id} className="group rounded-md border border-border p-3">
-          <Markdown>{n.body}</Markdown>
-          <div className="mt-1 flex gap-3 text-[11px] text-muted-foreground">
-            <span>{timeAgo(n.updated_at)}</span>
-            <button type="button" className="opacity-0 group-hover:opacity-100 hover:text-destructive" onClick={() => remove.mutate(n.id)}>delete</button>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function Finish({ lesson }: { lesson: LessonT }) {
   const save = useSaveProgress(lesson.id);
   const done = lesson.progress?.status === "completed";
@@ -255,6 +200,14 @@ export function LessonPage() {
   const params = useParams();
   const id = params["*"] ? `${params.track}/${params["*"]}` : "";
   const lesson = useLesson(id);
+  if (lesson.isLoading) return <Loading />;
+  if (lesson.error || !lesson.data) return <ErrorBox error={lesson.error ?? "Not found"} />;
+  return lesson.data.body.article?.length ? <Reader key={id} lesson={lesson.data} /> : <StepLesson id={id} />;
+}
+
+/** The older format: a step-through diagram, then the write-up. */
+function StepLesson({ id }: { id: string }) {
+  const lesson = useLesson(id);
   const navigate = useNavigate();
   const save = useSaveProgress(id);
   const bookmark = useBookmark(id);
@@ -262,8 +215,6 @@ export function LessonPage() {
   const [step, setStepRaw] = useState(0);
   const loadedFor = useRef<string | null>(null);
   const l = lesson.data;
-  const labs = useLabs();
-  const lab = labs.data?.find((x) => x.lesson_id === id);
   const steps = l?.body.steps ?? [];
 
   useEffect(() => {
@@ -295,9 +246,9 @@ export function LessonPage() {
   }, [step, setStep]);
 
   const sections = useMemo(() => l ? [
-    l.body.explanation && "Explanation", l.body.key_points.length > 0 && "Key points", lab && "Practical", l.body.practice.length > 0 && "Practice", l.body.code.length > 0 && "Code", l.body.videos.length > 0 && "Videos",
+    l.body.explanation && "Explanation", l.body.key_points.length > 0 && "Key points", l.body.practice.length > 0 && "Practice", l.body.code.length > 0 && "Code", l.body.videos.length > 0 && "Videos",
     l.body.interview.length > 0 && "Interview questions", l.body.further_reading.length > 0 && "Further reading", "Notes",
-  ].filter(Boolean) as string[] : [], [l, lab]);
+  ].filter(Boolean) as string[] : [], [l]);
 
   if (lesson.isLoading) return <Loading />;
   if (lesson.error || !l) return <ErrorBox error={lesson.error ?? "Not found"} />;
@@ -365,13 +316,6 @@ export function LessonPage() {
                 <li key={i} className="flex gap-3 text-sm"><span className="font-mono text-xs text-muted-foreground">{String(i + 1).padStart(2, "0")}</span><Markdown className="flex-1 [&_p]:my-0">{k}</Markdown></li>
               ))}
             </ul>
-          </section>
-        )}
-
-        {lab && (
-          <section id="practical" className="flex flex-col gap-3">
-            <SectionTitle>Practical — {lab.title} · {lab.minutes} min</SectionTitle>
-            <Lab id={lab.id} />
           </section>
         )}
 

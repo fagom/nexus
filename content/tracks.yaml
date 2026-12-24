@@ -1,6 +1,318 @@
-# The curriculum map: tracks → modules → lessons (in teaching order).
-# Each lesson lives in <track>/<module>/<slug>.yaml (a full step-through lesson) or, until it has
-# one, as an outline entry in <track>/<module>/_outline.yaml.
+# The curriculum map: tracks → modules → lessons (in teaching order). The order here is the order of the catalogue.
+# A track with a `course:` block is made of reading lessons, <track>/<module>/<slug>.lesson.md.
+# Other tracks hold step-through lessons, <track>/<module>/<slug>.yaml, or, until a lesson has one,
+# an outline entry in <track>/<module>/_outline.yaml.
+
+- id: claude
+  title: Claude, from First Prompt to Production
+  summary: Use Claude well, make Claude Code your own, and build agents you can trust.
+  course:
+    tagline: Learn how Claude works, get real work done with Claude Code, then build and test agents of your own.
+    audience:
+      - Developers who want to use Claude Code for real work and not only for demos
+      - Engineers who are adding Claude to a product
+      - Tech leads who decide how a team works with AI
+    outcomes:
+      - Brief Claude so that the first answer is usually the right one
+      - Run longer tasks safely, with checks that prove the result
+      - Extend Claude Code with skills, hooks, subagents and MCP servers
+      - Call the API with tools, structured output and caching
+      - Decide when an agent is worth building, and keep it safe
+      - Measure quality with evals and catch steps backwards before users do
+    before:
+      - You can read a little code. The examples use Python and the shell.
+      - You know the basics of git, such as commits and branches.
+      - No knowledge of AI or machine learning is needed.
+    updated: December 2026
+  modules:
+    - slug: foundations
+      num: "01"
+      title: How Claude Works
+      color: orange
+      level: beginner
+      summary: What a model does with your words, which one to pick, and how to brief it.
+      lessons: [meet-claude, prompting-that-works]
+
+    - slug: basics
+      num: "02"
+      title: Claude Code Essentials
+      color: olive
+      level: beginner
+      summary: Your first sessions, planning, permissions, memory, and undoing mistakes.
+      lessons: [first-session, prompting-and-plan-mode, permissions-and-safety, claude-md-and-memory, sessions-and-checkpoints]
+
+    - slug: working-well
+      num: "03"
+      title: Working Well
+      color: teal
+      level: intermediate
+      summary: The habits that separate good results from lucky ones.
+      lessons: [context-window, verification, models-effort-and-cost, parallel-work]
+
+    - slug: extending
+      num: "04"
+      title: Extending Claude Code
+      color: violet
+      level: intermediate
+      summary: Teach it your procedures, enforce your rules, and connect your tools.
+      lessons: [choosing-an-extension, skills, hooks, subagents, mcp-servers]
+
+    - slug: automation
+      num: "05"
+      title: Automation and Teams
+      color: slate
+      level: intermediate
+      summary: Runs without you, on a schedule or in CI, and one setup the whole team can trust.
+      lessons: [headless-and-ci, loops-and-schedules, settings-and-scopes]
+
+    - slug: api
+      num: "06"
+      title: Building with the API
+      color: blue
+      level: intermediate
+      summary: Messages, tools, reliable data, caching and thinking, for your own products.
+      lessons: [messages-and-models, tool-use, structured-output, prompt-caching, thinking-and-effort]
+
+    - slug: agents-and-evals
+      num: "07"
+      title: Agents and Evals
+      color: rose
+      level: advanced
+      summary: Design agents that hold up in production, and prove that they work.
+      lessons: [agents-and-workflows, agent-loop-design, context-management, multi-agent-systems, securing-agents, eval-datasets-and-graders, regression-gates]
+
+- id: plugins
+  title: Claude Code Plugins
+  summary: Package the way your team works, share it safely, and prove that it helps.
+  course:
+    tagline: Turn a good setup into something others can install, trust and rely on.
+    audience:
+      - Developers whose colleagues ask for a copy of their Claude Code setup
+      - Platform teams that want one shared way of working
+      - Anyone who has to decide which plugins a company may install
+    outcomes:
+      - Decide when a plugin is worth making, and lay it out correctly
+      - Write skills, agents and hooks that behave well in projects you've never seen
+      - Keep the cost of a plugin small for the people who enable it
+      - Review a stranger's plugin in two minutes
+      - Release through a marketplace, with updates that really arrive
+      - Measure what a plugin adds, and stop steps backwards in CI
+    before:
+      - You use Claude Code and have written a skill or a hook, or finished the "Extending Claude Code" module of the Claude course.
+      - You can read a little JSON and shell script.
+    updated: December 2026
+  modules:
+    - slug: plugin-basics
+      num: "01"
+      title: Plugin Basics
+      color: green
+      level: beginner
+      summary: What a plugin is, how its folder is laid out, and how to make and install one.
+      lessons: [what-a-plugin-is, anatomy-and-manifest, first-plugin, install-and-test]
+
+    - slug: components
+      num: "02"
+      title: The Components
+      color: violet
+      level: intermediate
+      summary: Skills, agents, hooks, servers, monitors and mods, and the right job for each.
+      lessons: [skills-and-commands, plugin-agents, plugin-hooks, mcp-bin-and-config, lsp-and-monitors, mods]
+
+    - slug: designing-for-agents
+      num: "03"
+      title: Designing for a Model
+      color: orange
+      level: intermediate
+      summary: Descriptions that trigger, a small footprint, and memory in the right place.
+      lessons: [descriptions-for-agents, context-cost, plugin-state]
+
+    - slug: safety
+      num: "04"
+      title: Safety and Trust
+      color: rose
+      level: intermediate
+      summary: What a plugin can do to a machine, and how to review one before you install it.
+      lessons: [plugin-safety, reviewing-a-plugin]
+
+    - slug: shipping
+      num: "05"
+      title: Shipping
+      color: teal
+      level: advanced
+      summary: Marketplaces, versions, dependencies, and finding out why it fails for others.
+      lessons: [marketplaces, versions-and-updates, debugging-plugins]
+
+    - slug: evals
+      num: "06"
+      title: Proving It Works
+      color: blue
+      level: advanced
+      summary: Cases, graders and a baseline, and a gate that people respect.
+      lessons: [eval-cases, graders-and-baseline, eval-gates-in-ci]
+
+- id: ai-system-design
+  title: AI System Design
+  summary: Design products around language models, from the first idea to operation at scale.
+  course:
+    tagline: Learn to design AI systems that are useful, safe and affordable, and to explain why.
+    audience:
+      - Developers who are asked to “add AI” to a product and want to do it properly
+      - Engineers preparing for an AI system design interview
+      - Tech leads who decide between prompts, retrieval, agents and training
+    outcomes:
+      - Turn a vague AI idea into a design with goals, limits and numbers
+      - Explain how language models work, well enough to predict where they fail
+      - Build retrieval that finds the right passage and respects permissions
+      - Decide when an agent is worth it, and keep it within safe limits
+      - Measure quality with evals people trust, before and after release
+      - Work out what serving a model costs, on an API or on your own GPUs
+      - Present six complete designs, with their weak points
+    before:
+      - You know roughly how a web application works. No maths or machine learning is needed.
+      - Classic models for ranking, fraud and recommendations have a track of their own, Machine Learning System Design.
+    updated: December 2026
+  modules:
+    - slug: thinking-in-ai
+      num: "01"
+      title: Thinking in AI Systems
+      color: sand
+      level: beginner
+      summary: Why building with models is different, and a method for designing any AI feature.
+      lessons: [probabilistic-components, choosing-an-approach, design-framework, estimating]
+
+    - slug: how-models-work
+      num: "02"
+      title: How Models Work
+      color: violet
+      level: beginner
+      summary: Tokens, attention, training, sampling and reasoning, as far as a designer needs them.
+      lessons: [tokens-and-embeddings, attention-and-transformers, how-models-are-trained, sampling,
+                reasoning-and-effort]
+
+    - slug: building-on-an-api
+      num: "03"
+      title: Building on an API
+      color: blue
+      level: intermediate
+      summary: Prompts you can maintain, answers your code can use, and a bill that stays small.
+      lessons: [prompts-as-code, structured-output, streaming, prompt-caching, model-routing]
+
+    - slug: retrieval
+      num: "04"
+      title: Retrieval
+      color: green
+      level: intermediate
+      summary: Give a model the right facts at the right moment, with rights, sources and measurements.
+      lessons: [why-retrieval, parsing-and-chunking, vector-search, hybrid-and-reranking,
+                agentic-search, permissions-and-freshness, measuring-retrieval]
+
+    - slug: building-agents
+      num: "05"
+      title: Agents
+      color: teal
+      level: intermediate
+      summary: "Models that act: tools, context, memory, teamwork, and runs that survive a crash."
+      lessons: [workflow-or-agent, tools-and-mcp, context-engineering, agent-memory, several-agents,
+                durable-agents]
+
+    - slug: evals-and-observability
+      num: "06"
+      title: Evals and Observability
+      color: olive
+      level: advanced
+      summary: Find out what really goes wrong, measure it, and notice when it changes.
+      lessons: [error-analysis, models-as-judges, evaluating-agents, observability, online-experiments]
+
+    - slug: safety-and-security
+      num: "07"
+      title: Safety and Security
+      color: rose
+      level: advanced
+      summary: Fewer inventions, no leaks, and limits that hold even when the model is fooled.
+      lessons: [hallucination-and-grounding, prompt-injection, sandboxes-and-privilege,
+                guardrails-and-privacy]
+
+    - slug: serving-models
+      num: "08"
+      title: Serving Models
+      color: orange
+      level: advanced
+      summary: What happens on the GPU, and how to serve many people quickly at a fair price.
+      lessons: [prefill-decode-and-kv-cache, continuous-batching, quantization, speculative-decoding,
+                prefix-aware-routing, disaggregated-serving, gpu-sizing-and-cost]
+
+    - slug: adapting-models
+      num: "09"
+      title: Adapting Models
+      color: slate
+      level: advanced
+      summary: When training your own variant is worth it, and how it is done today.
+      lessons: [when-to-fine-tune, lora-and-distillation, rl-from-graders]
+
+    - slug: ai-designs
+      num: "10"
+      title: Whole Designs
+      color: blue
+      level: staff
+      summary: Six complete systems, from the goal to the launch, the way you would present them.
+      lessons: [support-assistant, enterprise-search, coding-agent, deep-research-agent, voice-agent,
+                llm-gateway]
+
+- id: machine-learning
+  title: Machine Learning System Design
+  summary: Classic ML from first principles to production — training, features, ranking, fraud and training large models.
+  modules:
+    - slug: ml-foundations
+      num: "01"
+      title: ML Foundations
+      color: sand
+      level: beginner
+      summary: What learning from data means, how models are trained, and how we know they work.
+      lessons: [what-is-ml, training-loop, generalization, eval-metrics]
+
+    - slug: deep-learning
+      num: "02"
+      title: Deep Learning & Transformers
+      color: violet
+      level: intermediate
+      summary: Neural networks, embeddings, attention and the transformer that powers modern AI.
+      lessons: [neural-networks, embeddings, attention, transformers, tokenization]
+
+    - slug: ml-systems
+      num: "03"
+      title: ML Systems
+      color: olive
+      level: advanced
+      summary: The ML system design interview — features, training pipelines, ranking, experiments and drift.
+      lessons: [ml-design-framework, feature-stores, training-pipelines, recommenders-ranking,
+                ab-testing, drift-monitoring]
+
+    - slug: training-at-scale
+      num: "04"
+      title: Training Large Models
+      color: orange
+      level: staff
+      summary: How large language models are pre-trained, post-trained and scaled across thousands of GPUs.
+      lessons: [pretraining, post-training, scaling-laws, distributed-training, moe-long-context,
+                gpu-cluster-scheduling, post-training-pipeline]
+
+    - slug: ranking-scale
+      num: "05"
+      title: Ranking & Integrity at Scale
+      color: rose
+      level: staff
+      summary: The ML systems behind feeds and search — retrieval, multi-task ranking, features, abuse and experiments.
+      lessons: [two-tower-retrieval, multi-task-ranking, sequential-recommenders, realtime-features,
+                search-ranking, spam-bot-detection, people-you-may-know, large-embedding-training,
+                experimentation-platform]
+
+    - slug: ml-case-studies
+      num: "06"
+      title: ML Case Studies
+      color: blue
+      level: staff
+      summary: End-to-end designs — a feed, ad ranking, fraud detection and content moderation.
+      lessons: [recommendation-feed, ad-click-prediction, fraud-detection, content-moderation]
 
 - id: system-design
   title: System Design
@@ -108,111 +420,6 @@
       level: beginner
       summary: How to run the 45 minutes — structure, estimation, trade-off talk, and what staff+ interviewers look for.
       lessons: [sd-framework, estimation-drill, communicating-tradeoffs, staff-signals]
-
-- id: ai-system-design
-  title: AI System Design
-  summary: From what a model is to serving LLMs, RAG, agents, evals and full ML systems in production.
-  modules:
-    - slug: ml-foundations
-      num: "01"
-      title: ML Foundations
-      color: sand
-      level: beginner
-      summary: What learning from data means, how models are trained, and how we know they work.
-      lessons: [what-is-ml, training-loop, generalization, eval-metrics]
-
-    - slug: deep-learning
-      num: "02"
-      title: Deep Learning & Transformers
-      color: violet
-      level: intermediate
-      summary: Neural networks, embeddings, attention and the transformer that powers modern AI.
-      lessons: [neural-networks, embeddings, attention, transformers, tokenization]
-
-    - slug: llms
-      num: "03"
-      title: Large Language Models
-      color: blue
-      level: intermediate
-      summary: How LLMs are pre-trained, post-trained, scaled and sampled — and how reasoning models differ.
-      lessons: [pretraining, post-training, scaling-laws, sampling-decoding, context-windows, reasoning-models]
-
-    - slug: inference
-      num: "04"
-      title: Inference & Serving
-      color: orange
-      level: advanced
-      summary: Making LLMs fast and affordable — prefill/decode, KV cache, batching, quantization, speculation.
-      lessons: [inference-basics, kv-cache, batching, quantization, speculative-decoding, gpu-memory-cost]
-
-    - slug: rag
-      num: "05"
-      title: Retrieval & RAG
-      color: green
-      level: intermediate
-      summary: Grounding models in your data — chunking, vector search, hybrid retrieval, reranking and RAG evals.
-      lessons: [why-rag, chunking, vector-search, hybrid-search, reranking, rag-evals]
-
-    - slug: agents
-      num: "06"
-      title: Agents & Tools
-      color: teal
-      level: advanced
-      summary: Models that act — tool calling, agent loops, MCP, memory, multi-agent systems and sandboxes.
-      lessons: [tool-calling, agent-loops, mcp, memory, multi-agent, sandboxing]
-
-    - slug: fine-tuning
-      num: "07"
-      title: Fine-tuning & Adaptation
-      color: rose
-      level: advanced
-      summary: When prompting and RAG aren't enough — fine-tuning, LoRA and distillation.
-      lessons: [when-to-fine-tune, lora-peft, distillation]
-
-    - slug: evals-safety
-      num: "08"
-      title: Evals, Safety & Guardrails
-      color: slate
-      level: advanced
-      summary: Measuring quality you can't unit-test, and keeping systems safe from misuse and injection.
-      lessons: [llm-evals, llm-as-judge, hallucination, prompt-injection, guardrails-monitoring]
-
-    - slug: ml-systems
-      num: "09"
-      title: Classical ML Systems
-      color: olive
-      level: advanced
-      summary: The ML system design interview — features, training pipelines, ranking, experiments and drift.
-      lessons: [ml-design-framework, feature-stores, training-pipelines, recommenders-ranking, ab-testing,
-                drift-monitoring]
-
-    - slug: ai-case-studies
-      num: "10"
-      title: AI Whole Systems
-      color: blue
-      level: staff
-      summary: End-to-end AI system designs — assistants, enterprise search, feeds, fraud, coding agents, gateways.
-      lessons: [chatgpt-assistant, enterprise-rag, recommendation-feed, ad-click-prediction, fraud-detection,
-                code-assistant, coding-agent, content-moderation, llm-gateway]
-
-    - slug: llm-platform
-      num: "11"
-      title: LLM Platform
-      color: violet
-      level: staff
-      summary: The infrastructure AI companies run — serving, scheduling, training, GPU clusters, evals and agent platforms.
-      lessons: [inference-platform, request-scheduling, moe-long-context, distributed-training, gpu-cluster-scheduling,
-                post-training-pipeline, eval-platform, agent-platform, context-engineering, vector-db-at-scale,
-                ai-answer-search]
-
-    - slug: ranking-scale
-      num: "12"
-      title: Ranking & Integrity at Scale
-      color: rose
-      level: staff
-      summary: The ML systems behind feeds and search — retrieval, multi-task ranking, features, abuse and experiments.
-      lessons: [two-tower-retrieval, multi-task-ranking, sequential-recommenders, realtime-features, search-ranking,
-                spam-bot-detection, people-you-may-know, large-embedding-training, experimentation-platform]
 
 - id: low-level-design
   title: Low-Level Design
@@ -476,94 +683,6 @@
       level: advanced
       summary: Branching strategies, hooks and signing, worktrees and submodules, and large repositories and leaked secrets.
       lessons: [branching-strategies, hooks-and-signing, worktrees-and-submodules, large-repos-and-leaked-secrets]
-
-- id: claude
-  title: Claude Code and the Claude API
-  summary: Use Claude Code well, extend and automate it, build on the Claude API, and evaluate what you build.
-  modules:
-    - slug: basics
-      num: "01"
-      title: Claude Code Basics
-      color: orange
-      level: beginner
-      summary: Sessions and the agent loop, prompting and plan mode, permissions, and CLAUDE.md and memory.
-      lessons: [first-session, prompting-and-plan-mode, permissions-and-safety, claude-md-and-memory]
-
-    - slug: extending
-      num: "02"
-      title: Extending Claude Code
-      color: violet
-      level: intermediate
-      summary: Skills, hooks, subagents and MCP servers.
-      lessons: [skills, hooks, subagents, mcp-servers]
-
-    - slug: automation
-      num: "03"
-      title: Automation
-      color: teal
-      level: intermediate
-      summary: Headless runs, CI, and the settings that govern them.
-      lessons: [headless-and-ci, settings-and-scopes]
-
-    - slug: api
-      num: "04"
-      title: The Claude API
-      color: blue
-      level: intermediate
-      summary: Messages, tools, structured output, caching and thinking.
-      lessons: [messages-and-models, tool-use, structured-output, prompt-caching, thinking-and-effort]
-
-    - slug: agents-and-evals
-      num: "05"
-      title: Agents and Evals
-      color: rose
-      level: advanced
-      summary: Agent loops, context, and evals that gate releases.
-      lessons: [agent-loop-design, context-management, eval-datasets-and-graders, regression-gates]
-
-- id: plugins
-  title: Claude Code Plugins
-  summary: Build, test, ship and evaluate Claude Code plugins.
-  modules:
-    - slug: plugin-basics
-      num: "01"
-      title: Plugin Basics
-      color: green
-      level: beginner
-      summary: What a plugin is, a first plugin, installing and testing.
-      lessons: [what-a-plugin-is, first-plugin, install-and-test]
-
-    - slug: components
-      num: "02"
-      title: Components
-      color: violet
-      level: intermediate
-      summary: Skills and commands, agents, hooks, and servers, executables and options.
-      lessons: [skills-and-commands, plugin-agents, plugin-hooks, mcp-bin-and-config]
-
-    - slug: designing-for-agents
-      num: "03"
-      title: Designing for Agents
-      color: orange
-      level: intermediate
-      summary: Descriptions a model can route on, safety and review, and state and context cost.
-      lessons: [descriptions-for-agents, plugin-safety, state-and-context-cost]
-
-    - slug: shipping
-      num: "04"
-      title: Shipping
-      color: teal
-      level: advanced
-      summary: Marketplaces, versions, tags and updates, and debugging.
-      lessons: [marketplaces, versions-and-updates, debugging-plugins]
-
-    - slug: evals
-      num: "05"
-      title: Evals for Plugins
-      color: rose
-      level: advanced
-      summary: Trigger evals, graders, scores and the baseline arm, and gates in CI.
-      lessons: [skill-trigger-evals, grader-types, scoring-and-ablation, eval-gates-in-ci]
 
 - id: neovim
   title: Neovim

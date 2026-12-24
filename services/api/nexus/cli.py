@@ -32,8 +32,8 @@ def _content(allow_missing: bool = False) -> Content:
 
 def cmd_check(_: argparse.Namespace) -> None:
     c = _content()
-    ready = sum(1 for l in c.lessons.values() if l.steps)
-    print(f"✓ {len(c.lessons)} lessons ({ready} step-through, {len(c.lessons) - ready} outlines), "
+    ready = sum(1 for l in c.lessons.values() if l.steps or l.article)
+    print(f"✓ {len(c.lessons)} lessons ({ready} full, {len(c.lessons) - ready} outlines), "
           f"{len(c.problems)} problems, {len(c.lists)} lists, {len(c.paths)} paths, {len(c.plans)} plan templates, "
           f"{len(c.interviews)} interview prompts")
     thin = c.thin_lessons()

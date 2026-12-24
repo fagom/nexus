@@ -1,7 +1,7 @@
 kind: ai-system-design
 title: Design spam and bot detection
 level: L5–L7
-lesson: ai-system-design/ranking-scale/spam-bot-detection
+lesson: machine-learning/ranking-scale/spam-bot-detection
 prompt: Design a system that detects and acts on spam and fake accounts.
 scope_notes:
 - Hundreds of millions of actions a day.

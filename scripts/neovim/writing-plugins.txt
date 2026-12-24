@@ -287,7 +287,7 @@ kp: `setup(opts)` should merge over defaults with `vim.tbl_deep_extend('force', 
 kp: `nvim_create_user_command(name, fn, { nargs, complete, range, bang, desc })` defines a command. A `complete` function receives the text typed so far and returns candidates. Prefer `<Plug>(name-action)` mappings for actions so that users choose their own keys.
 qa: Why keep plugin/ files tiny? || Everything in `plugin/` runs at every startup. If it only defines a command whose callback does `require('name')`, loading the real code is deferred until first use, which keeps startup fast for every user and works well with lazy loaders.
 qa: Should a plugin call setup() on its own? || No. Define defaults and work without `setup`, or require the user to call it. Calling it for them hides configuration errors and makes the plugin impossible to configure differently, and a plugin that does work at load time slows every start.
-ref: Neovim reference, plugins | https://neovim.io/doc/user/usr_51.html | neovim.io
+ref: Neovim reference, plugins | https://neovim.io/doc/user/lua-plugin.html | neovim.io
 ref: Neovim reference, user commands | https://neovim.io/doc/user/api.html#nvim_create_user_command() | neovim.io
 flow: user:you > doc:plugin layout > tool:setup and commands > doc:help and health
 > Layout | setup | Where each piece goes

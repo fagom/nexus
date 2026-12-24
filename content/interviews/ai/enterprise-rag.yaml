@@ -1,7 +1,7 @@
 kind: ai-system-design
 title: Design a question-answering assistant over company documents
 level: L5–L7
-lesson: ai-system-design/ai-case-studies/enterprise-rag
+lesson: ai-system-design/ai-designs/enterprise-search
 prompt: Design an assistant that answers employees' questions using the company's internal documents (wikis, tickets, PDFs, chat).
 scope_notes:
   - 50,000 employees, about 20 million documents, a few thousand updated each hour.

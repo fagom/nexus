@@ -1,6 +1,6 @@
 title: Claude Code plugin developer
 level: L5
-summary: Build, secure, ship and evaluate Claude Code plugins, from the manifest to regression gates in CI.
+summary: Build, secure, ship and evaluate Claude Code plugins, from the manifest to a regression gate in CI.
 expectations:
 - Package skills, agents, hooks and servers as a plugin with a valid manifest
 - Review plugins for safety and keep their context cost down
@@ -10,6 +10,9 @@ items:
   ref: plugins/plugin-basics/what-a-plugin-is
   week: 1
 - kind: lesson
+  ref: plugins/plugin-basics/anatomy-and-manifest
+  week: 1
+- kind: lesson
   ref: plugins/plugin-basics/first-plugin
   week: 1
 - kind: lesson
@@ -17,7 +20,7 @@ items:
   week: 1
 - kind: lesson
   ref: plugins/components/skills-and-commands
-  week: 1
+  week: 2
 - kind: lesson
   ref: plugins/components/plugin-agents
   week: 2
@@ -28,32 +31,41 @@ items:
   ref: plugins/components/mcp-bin-and-config
   week: 2
 - kind: lesson
-  ref: plugins/designing-for-agents/descriptions-for-agents
+  ref: plugins/components/lsp-and-monitors
   week: 2
 - kind: lesson
-  ref: plugins/designing-for-agents/plugin-safety
+  ref: plugins/components/mods
+  week: 2
+- kind: lesson
+  ref: plugins/designing-for-agents/descriptions-for-agents
   week: 3
 - kind: lesson
-  ref: plugins/designing-for-agents/state-and-context-cost
+  ref: plugins/designing-for-agents/context-cost
+  week: 3
+- kind: lesson
+  ref: plugins/designing-for-agents/plugin-state
+  week: 3
+- kind: lesson
+  ref: plugins/safety/plugin-safety
+  week: 3
+- kind: lesson
+  ref: plugins/safety/reviewing-a-plugin
   week: 3
 - kind: lesson
   ref: plugins/shipping/marketplaces
-  week: 3
+  week: 4
 - kind: lesson
   ref: plugins/shipping/versions-and-updates
-  week: 3
+  week: 4
 - kind: lesson
   ref: plugins/shipping/debugging-plugins
   week: 4
 - kind: lesson
-  ref: plugins/evals/skill-trigger-evals
-  week: 4
+  ref: plugins/evals/eval-cases
+  week: 5
 - kind: lesson
-  ref: plugins/evals/grader-types
-  week: 4
-- kind: lesson
-  ref: plugins/evals/scoring-and-ablation
-  week: 4
+  ref: plugins/evals/graders-and-baseline
+  week: 5
 - kind: lesson
   ref: plugins/evals/eval-gates-in-ci
   week: 5

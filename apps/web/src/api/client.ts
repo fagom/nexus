@@ -81,7 +81,27 @@ export type LessonBody = {
   steps: Step[]; code: CodeSample[]; videos: Video[]; further_reading: { title: string; url: string; source?: string | null }[];
   interview: QA[]; key_points: string[]; prerequisites: string[];
   explanation: string; diagram?: Scene | null; practice: string[];
+  article: Block[]; references: Reference[];
 };
+
+// A reading lesson is a list of blocks; services/api/nexus/article.py defines and checks them.
+export type Reference = { kind: "docs" | "article" | "video" | "paper" | "course" | "code"; title: string; url: string; source: string; minutes?: number | null; why: string };
+export type Question = { q: string; options: string[]; answer: number | number[]; why: string };
+export type Block =
+  | { type: "prose"; text: string }
+  | { type: "quiz"; title: string; questions: Question[] }
+  | { type: "video"; youtube_id: string; title: string; channel: string; minutes: number; start?: number | null; why: string }
+  | { type: "read"; title: string; url: string; source: string; minutes?: number | null; why: string }
+  | { type: "note"; kind: "tip" | "insight" | "warning" | "example" | "definition"; title?: string | null; text: string }
+  | { type: "slides"; title: string; frames: { title: string; text: string; scene: Scene }[] }
+  | { type: "diagram"; title: string; caption?: string | null; scene: Scene }
+  | { type: "compare"; title?: string | null; tabs: { label: string; text: string }[] }
+  | { type: "cards"; title: string; items: { front: string; back: string }[] }
+  | { type: "think"; prompt: string; answer: string }
+  | { type: "order"; prompt: string; items: string[]; why: string }
+  | { type: "sort"; prompt: string; buckets: string[]; items: { text: string; into: string; why: string }[] }
+  | { type: "bars"; title: string; unit: string; caption?: string | null; items: { label: string; value: number; note?: string | null }[] };
+export type Course = { tagline: string; audience: string[]; outcomes: string[]; before: string[]; updated: string };
 
 export type Progress = { status: "started" | "completed"; step: number; confidence: number | null; completed_at?: string | null };
 
@@ -90,11 +110,11 @@ export type LessonRow = {
   status: "stub" | "ready"; progress: Progress["status"] | null; step: number | null; confidence: number | null; bookmarked: boolean;
 };
 export type ModuleRow = { id: string; track_id: string; slug: string; num: string; title: string; summary: string; color: string; level: Level; lessons: LessonRow[] };
-export type Track = { id: string; title: string; summary: string; modules: ModuleRow[] };
+export type Track = { id: string; title: string; summary: string; course: Course | null; modules: ModuleRow[] };
 
 export type Lesson = {
   id: string; module_id: string; slug: string; title: string; summary: string; level: Level; minutes: number; status: "stub" | "ready";
-  body: LessonBody; module_title: string; module_num: string; module_color: string; track_id: string; track_title: string;
+  body: LessonBody; module_title: string; module_num: string; module_color: string; track_id: string; track_title: string; course: boolean;
   progress: Progress | null; bookmarked: boolean; notes: Note[]; interview_prompts: { id: string; title: string; level: string }[];
   prev: { id: string; title: string } | null; next: { id: string; title: string } | null; position: number; of: number;
 };

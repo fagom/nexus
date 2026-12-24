@@ -1,7 +1,7 @@
 kind: ai-system-design
 title: Design search ranking
 level: L5–L7
-lesson: ai-system-design/ranking-scale/search-ranking
+lesson: machine-learning/ranking-scale/search-ranking
 prompt: Design the ranking system for search in a large marketplace.
 scope_notes:
 - Queries range from very common to never seen.

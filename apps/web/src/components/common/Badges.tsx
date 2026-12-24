@@ -1,3 +1,5 @@
+import { CheckCircle2, Circle, CircleDot } from "lucide-react";
+
 import type { Difficulty, Level, Verdict } from "@/api/client";
 import { cn, LEVEL_LABEL } from "@/lib/utils";
 
@@ -22,4 +24,10 @@ const V: Record<Verdict, [string, string]> = {
 export function VerdictText({ v, className }: { v: Verdict; className?: string }) {
   const [label, tone] = V[v];
   return <span className={cn("font-medium", tone, className)}>{label}</span>;
+}
+
+export function ProgressDot({ status, className }: { status: string | null; className?: string }) {
+  if (status === "completed") return <CheckCircle2 className={cn("size-4 shrink-0 text-ok", className)} aria-label="Completed" />;
+  if (status === "started") return <CircleDot className={cn("size-4 shrink-0 text-medium", className)} aria-label="Started" />;
+  return <Circle className={cn("size-4 shrink-0 text-muted-foreground/40", className)} aria-label="Not started" />;
 }

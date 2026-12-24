@@ -2,7 +2,8 @@
 
 content/
   tracks.yaml                              tracks → modules → ordered lesson slugs
-  <track>/<module>/<lesson>.yaml           one lesson (steps, diagram, code …)
+  <track>/<module>/<lesson>.lesson.md      a reading lesson: prose with interactive blocks (see article.py)
+  <track>/<module>/<lesson>.yaml           a step-through lesson (steps, diagram, code …)
   <track>/<module>/<lesson>.md             its written deep-dive (markdown)
   <track>/<module>/<lesson>.depth.md       engineering depth, appended to the deep-dive
   <track>/<module>/<lesson>.steps.md       the longer explanation beside each step, under `## <number>` headings
@@ -25,6 +26,7 @@ import yaml
 from pydantic import BaseModel, Field, ValidationError, model_validator
 from sqlalchemy import Engine, text
 
+from nexus import article as reading
 from nexus import labs
 from nexus.judge import Signature, starters
 
@@ -290,12 +292,18 @@ class Lesson(Strict):
     diagram: Scene | None = None
     #: Problem slugs to practise this lesson's pattern.
     practice: list[str] = []
+    #: A reading lesson (`<slug>.lesson.md`): prose and interactive blocks in order. Replaces steps.
+    article: list[reading.Block] = []
+    references: list[reading.Reference] = []
 
     @model_validator(mode="after")
     def _goals(self):
         for g in self.goals:
             if self.steps and g.step >= len(self.steps):
                 raise ValueError(f"goal {g.text!r} points at step {g.step}, lesson has {len(self.steps)}")
+        for b in self.article:
+            for s in [f.scene for f in b.frames] if b.type == "slides" else [b.scene] if b.type == "diagram" else []:
+                Scene.model_validate(s)
         return self
 
 
@@ -309,10 +317,20 @@ class ModuleDef(Strict):
     lessons: list[str]
 
 
+class Course(Strict):
+    """What the course page says beyond the syllabus. Tracks that have it are the redesigned ones."""
+    tagline: str
+    audience: list[str]
+    outcomes: list[str]
+    before: list[str] = []                # what to know first
+    updated: str                          # when the facts were last checked, e.g. "December 2026"
+
+
 class TrackDef(Strict):
     id: str
     title: str
     summary: str = ""
+    course: Course | None = None
     modules: list[ModuleDef]
 
 
@@ -447,6 +465,14 @@ def _model(cls, data, where: Path | str):
         raise ContentError(f"{where}: {e}") from e
 
 
+def _filled(data: dict, where) -> dict:
+    """Fill the defaults of the diagrams in a reading lesson, so the web app gets complete scenes."""
+    for b in data["article"]:
+        for holder in b["frames"] if b["type"] == "slides" else [b] if b["type"] == "diagram" else []:
+            holder["scene"] = _model(Scene, holder["scene"], where).model_dump(mode="json", by_alias=True)
+    return data
+
+
 def _with_depth(data: dict, md: Path) -> dict:
     """Append `<lesson>.depth.md`, the hand-written engineering depth, to the lesson's write-up.
     It is a separate file so that regenerating `<lesson>.md` from scripts/ does not overwrite it."""
@@ -486,6 +512,16 @@ class Content:
                 outline = (_load(op) or {}) if op.exists() else {}
                 for slug in m.lessons:
                     p = root / t.id / m.slug / f"{slug}.yaml"
+                    source = p.with_name(f"{slug}.lesson.md")
+                    if source.exists():
+                        if p.exists() or slug in outline:
+                            raise ContentError(f"{source}: the lesson also has a .yaml file or outline entry; keep one")
+                        try:
+                            data = reading.parse(source.read_text(encoding="utf-8"), str(source))
+                        except ValueError as e:
+                            raise ContentError(str(e)) from e
+                        self.lessons[f"{t.id}/{m.slug}/{slug}"] = _model(Lesson, _filled(data, source), source)
+                        continue
                     md = root / t.id / m.slug / f"{slug}.md"   # the written deep-dive, kept as plain markdown
                     extra_md = {"explanation": md.read_text(encoding="utf-8").strip()} if md.exists() else {}
                     if p.exists():
@@ -524,7 +560,7 @@ class Content:
     def thin_lessons(self, min_words: int = 500) -> list[str]:
         """Lessons that would leave a learner without a real explanation: no steps and a short write-up."""
         return [lid for lid, l in self.lessons.items()
-                if not l.steps and len(l.explanation.split()) < min_words]
+                if not l.steps and len(l.explanation.split()) + reading.words([b.model_dump() for b in l.article]) < min_words]
 
     def module_ids(self) -> list[str]:
         return [f"{t.id}/{m.slug}" for t in self.tracks for m in t.modules]
@@ -557,7 +593,9 @@ class Content:
             raise ContentError("\n".join(errors))
 
     def videos(self) -> list[tuple[str, Video]]:
-        return [(lid, v) for lid, l in self.lessons.items() for v in l.videos]
+        """Every video, wherever it is shown; the title and channel are checked by `verify-videos`."""
+        return [(lid, v) for lid, l in self.lessons.items()
+                for v in [*l.videos, *(b for b in l.article if b.type == "video")]]
 
 
 # -------------------------------------------------------------- seeding ---
@@ -572,9 +610,12 @@ def seed(engine: Engine, content: Content) -> dict[str, int]:
         lesson_ids = list(content.lessons)
         # Upsert (not delete+insert) so progress/submissions referencing ids that still exist survive.
         for ti, t in enumerate(content.tracks):
-            c.execute(text("insert into tracks (id, title, summary, sort) values (:i, :t, :s, :o) "
+            c.execute(text("insert into tracks (id, title, summary, sort, course) "
+                           "values (:i, :t, :s, :o, cast(:c as jsonb)) "
                            "on conflict (id) do update set title = excluded.title, summary = excluded.summary, "
-                           "sort = excluded.sort"), {"i": t.id, "t": t.title, "s": t.summary, "o": ti})
+                           "sort = excluded.sort, course = excluded.course"),
+                      {"i": t.id, "t": t.title, "s": t.summary, "o": ti,
+                       "c": j(t.course.model_dump()) if t.course else None})
             for mi, m in enumerate(t.modules):
                 mid = f"{t.id}/{m.slug}"
                 c.execute(text(
@@ -595,7 +636,7 @@ def seed(engine: Engine, content: Content) -> dict[str, int]:
                         "minutes = excluded.minutes, status = excluded.status, sort = excluded.sort, "
                         "body = excluded.body, updated_at = now()"),
                         {"i": lid, "m": mid, "s": slug, "t": lesson.title, "su": lesson.summary, "l": lesson.level,
-                         "mi": lesson.minutes, "st": "ready" if lesson.steps else "stub", "o": li, "b": j(body)})
+                         "mi": lesson.minutes, "st": "ready" if lesson.steps or lesson.article else "stub", "o": li, "b": j(body)})
         c.execute(text("delete from lessons where not (id = any(:ids))"), {"ids": lesson_ids})
         for n, (lab_id, lab) in enumerate(content.labs.items()):
             c.execute(text(

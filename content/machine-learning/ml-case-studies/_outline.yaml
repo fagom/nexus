@@ -1,0 +1,77 @@
+recommendation-feed:
+  title: Design a Recommendation Feed
+  level: advanced
+  minutes: 35
+  summary: Personalised video or content feed — multi-stage retrieval and ranking, real-time signals, multi-objective optimisation and exploration.
+  goals:
+    - text: Design candidate generation and ranking at scale
+    - text: Choose objectives and handle cold start
+  key_points:
+    - Candidates from several sources — two-tower ANN, followed creators, trending, similar-to-recent.
+    - Ranking model predicts multiple engagement signals; a value model combines them (watch time, likes, shares, negative feedback).
+    - Real-time features — what the user just watched/skipped — via streaming into the feature store.
+    - Re-ranking for diversity, freshness and policy; exploration for new content and creators.
+    - Evaluate offline (NDCG, AUC) and online (A/B on long-term retention).
+  further_reading:
+    - {title: "How does Twitter recommend tweets?", url: "https://bytebytego.com/guides/how-does-twitter-recommend-tweets", source: ByteByteGo}
+  interview:
+    - q: New uploads never get recommended because they have no engagement data. Fix?
+      a: Use content-based features (embeddings of video, text, creator), reserve an exploration budget to show new items to small audiences, and boost based on early engagement rates rather than absolute counts.
+      level: advanced
+
+ad-click-prediction:
+  title: Design Ad Click Prediction
+  level: advanced
+  minutes: 30
+  summary: Predict click probability for ad auctions in milliseconds — features, calibration, online learning and the auction that consumes the predictions.
+  goals:
+    - text: Design features and models for CTR prediction
+    - text: Explain why calibration matters in auctions
+  key_points:
+    - Label — click within a window after impression; heavy class imbalance (CTR ~1%).
+    - Features — user, ad, context, and crosses; hashed sparse IDs with embeddings.
+    - Models — logistic regression → GBDT → deep models (wide & deep, DCN); frequent retraining or online updates.
+    - Calibration is critical — auctions rank by bid × pCTR, so systematic over-prediction costs money.
+    - Latency budget tens of ms for thousands of ads per request.
+  interview:
+    - q: Why does calibration matter more here than in a ranking feed?
+      a: The predicted probability is multiplied by bids to set prices and winners; mis-calibrated scores distort auctions and advertiser spend, even if the ranking (AUC) is good.
+      level: advanced
+
+fraud-detection:
+  title: Design Real-time Fraud Detection
+  level: advanced
+  minutes: 30
+  summary: Score transactions in real time — streaming features, rules plus models, delayed labels, adversaries, and human review.
+  goals:
+    - text: Design the real-time scoring path
+    - text: Handle delayed labels and adversarial drift
+  key_points:
+    - Score in the payment path with a strict latency budget (<100 ms); decisions approve, challenge (step-up auth) or decline.
+    - Streaming velocity features (transactions per card in the last 10 minutes) and graph features (shared devices).
+    - Rules for known patterns plus a model for the rest; thresholds tuned to cost of fraud vs cost of false declines.
+    - Labels arrive late (chargebacks); use review outcomes as faster labels.
+    - Fraudsters adapt — monitor drift and retrain often.
+  interview:
+    - q: How do you set the decline threshold?
+      a: From expected cost — decline when P(fraud) × fraud loss > (1 − P(fraud)) × value lost by declining a good customer (margin, churn). Use a middle band for step-up challenges or manual review.
+      level: advanced
+
+content-moderation:
+  title: Design Content Moderation
+  level: advanced
+  minutes: 30
+  summary: Detect harmful content across text, images and video at scale — classifiers, LLM policy reasoning, human review queues and appeals.
+  goals:
+    - text: Design a tiered moderation pipeline
+    - text: Balance precision, recall and reviewer capacity
+  key_points:
+    - Hash matching for known bad content (perceptual hashes), fast classifiers for the bulk, LLMs for nuanced policy cases.
+    - Thresholds — auto-remove at high confidence, queue the uncertain middle for humans, allow the rest.
+    - Prioritise review by severity and reach (viral content first).
+    - Feedback from review decisions and appeals becomes training data.
+    - Policies change — LLM-based classifiers with policy text in the prompt adapt faster than retraining.
+  interview:
+    - q: Reviewers can handle 50k items a day but the classifier flags 400k. What do you do?
+      a: Raise auto-action thresholds where precision is high, prioritise the queue by severity × expected reach, dedupe near-identical items, use an LLM tier to resolve clear cases, and measure the risk of what goes unreviewed.
+      level: advanced

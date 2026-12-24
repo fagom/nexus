@@ -79,7 +79,7 @@ def test_every_lab_says_what_it_is_about_and_what_to_write(content):
 
 @pytest.mark.docker
 def test_run_check_and_progress(test_engine, content):  # noqa: F811
-    lab_id = "ai-system-design/agents/agent-loops"
+    lab_id = "machine-learning/ml-foundations/training-loop"
     client = TestClient(create_app(test_engine, checkpointer=object()))
     r = client.get(f"/api/labs/{lab_id}/detail")
     assert r.status_code == 200, r.text
@@ -92,7 +92,7 @@ def test_run_check_and_progress(test_engine, content):  # noqa: F811
     good = client.get(f"/api/labs/{lab_id}/solution/{task}").json()["solution"]
     right = client.post(f"/api/labs/{lab_id}/check", json={"item": task, "code": {task: good}}).json()
     assert right["result"] == {"passed": True, "message": "All checks passed."}
-    assert "delayed" in right["stdout"]
+    assert "-2.50" in right["stdout"]
     assert next(x for x in client.get("/api/labs").json() if x["id"] == lab_id)["passed"] == 1
 
     client.post("/api/reset", json={"scopes": ["submissions"], "confirm": "RESET"})

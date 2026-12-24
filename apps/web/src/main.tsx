@@ -10,7 +10,7 @@ import { bootTheme } from "@/lib/theme";
 import { AuthGate } from "@/pages/Auth";
 import { WelcomePage } from "@/pages/Welcome";
 import { Dashboard } from "@/pages/Dashboard";
-import { PathPage, PathsPage, TrackPage } from "@/pages/Learn";
+import { CoursesPage, PathPage, PathsPage, TrackPage } from "@/pages/Learn";
 import { CalendarPage, PlanNewPage } from "@/pages/Calendar";
 import { InterviewSessionPage, InterviewsPage } from "@/pages/Interviews";
 
@@ -44,6 +44,7 @@ const router = createBrowserRouter([
     children: [
       { path: "/", element: <Dashboard /> },
       { path: "/welcome", element: <WelcomePage /> },
+      { path: "/courses", element: <CoursesPage /> },
       { path: "/learn/:track", element: <TrackPage /> },
       { path: "/learn/:track/*", element: S(<LessonPage />) },
       { path: "/labs", element: S(<LabsPage />) },

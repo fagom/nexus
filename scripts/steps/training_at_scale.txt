@@ -1,0 +1,257 @@
+@machine-learning/training-at-scale/moe-long-context
+title: MoE and Long-context Serving
+level: staff
+minutes: 35
+summary: Models whose weights mostly sit idle and contexts bigger than the model — expert parallelism, imbalance and KV memory.
+goal: Explain why MoE changes the hardware picture
+goal: Handle expert load imbalance
+goal: Do the long-context memory arithmetic
+kp: MoE: memory for all experts, compute for a few.
+kp: Large batches are needed to keep experts busy.
+kp: Expert parallelism makes the interconnect the limit.
+kp: KV memory grows with length and can exceed the weights.
+kp: Reuse prefixes; prefer retrieval when it is enough.
+qa: Why can MoE be expensive at low traffic? || All weights must be resident while few are used.
+qa: One expert is very popular. Effect? || Every step waits for its GPU; replicate or rebalance it.
+ref: Switch Transformers: Scaling to Trillion Parameter Models with Simple and Efficient Sparsity | https://arxiv.org/abs/2101.03961 | arXiv
+e req client 0 2.5 requests
+e router gateway 3 2.5 length-aware router
+e moe llm 6.5 2.5 MoE router
+e x1 gpu 10 0 experts 1–8
+e x2 gpu 10 2.5 experts 9–16
+e x3 gpu 10 5 experts 17–24
+e kv cache 6.5 5.4 KV store tier
+l a req router
+l b router moe
+l c moe x1 <>
+l d moe x2 <>
+l e moe x3 <>
+l f kv moe <>
+> Idea | setup | Many experts, a few per token
+A router inside each layer picks which experts process a token.
+= req moe x1 x2 x3
+f:
+> Sparse | technique | Pay memory for all, compute for some
+Parameter count can grow while work per token stays flat.
+f: c <>; d <>
+tag: x3 slate idle this step
+> Batch | solution | Keep experts busy
+Many concurrent tokens spread across experts; a single user would leave most hardware idle.
++ router
+f: a b c <>; a b d <>; a b e <>
+> Skew | problem | A hot expert stalls the step
+All GPUs wait for the busiest. Copy popular experts and rebalance from measurements.
+hot: x2
+f: d <>; d <>; c <>
+> Long | problem | The cache outgrows the model
+Hundreds of kilobytes per token add up to hundreds of gigabytes for one very long request.
++ kv
+hot: kv
+f: f <> ~data
+> Tame | solution | Smaller entries, reuse, separate pools
+Fewer KV heads, 8-bit entries, prefix caching and routing by length.
+*
+f: f <> ~data; a b d <>
+ch: + KV store tier and length classes
+int: Ask whether retrieval would do the job for a tenth of the tokens.
+> Failure | tradeoff | A big group is a big failure domain
+One lost GPU stops the whole model instance.
+*
+dead: x3
+f: a b c <>
+staff: Keep a spare group and measure reload time.
+
+@machine-learning/training-at-scale/distributed-training
+title: Distributed Training
+level: staff
+minutes: 45
+summary: Fit a huge model and its optimiser across thousands of GPUs, keep them fed, and survive daily failures.
+goal: Estimate memory and time for a training run
+goal: Choose a parallelism mix and match it to the network
+goal: Design checkpointing and recovery
+kp: Training needs many times the weight size in memory.
+kp: ZeRO/FSDP partitions state across data-parallel workers.
+kp: Tensor parallel within a node; pipeline or data parallel across.
+kp: Asynchronous sharded checkpoints and automatic restart.
+kp: Measure useful tokens per GPU-hour.
+qa: How often should you checkpoint? || Balance save cost against expected lost work from the failure rate.
+qa: One slow GPU. Why care? || Synchronous steps run at the pace of the slowest member.
+ref: ZeRO: Memory Optimizations Toward Training Trillion Parameter Models | https://arxiv.org/abs/1910.02054 | arXiv
+e data blob 0 2.5 token shards
+e load worker 3 2.5 data loaders
+e n1 gpu 7 0.5 node 1 | tensor parallel
+e n2 gpu 7 2.5 node 2
+e n3 gpu 7 4.5 node 3
+e ckpt blob 11 2.5 checkpoints
+e sched service 11 0.5 job scheduler
+e eval search 11 5 evaluation
+l a data load
+l b load n1
+l c load n2
+l d load n3
+l e n1 n2 <> all-reduce
+l f n2 n3 <>
+l g n2 ckpt
+l h sched n2 ~dashed
+l i ckpt eval ~dashed
+> Size | setup | The model doesn't fit
+Weights plus gradients and optimiser state for 70B parameters come to about a terabyte.
+= n1
+tag: n1 red ~1 TB needed
+f:
+> Split | technique | Partition the state
+Each worker holds a slice of parameters, gradients and optimiser state and gathers what it needs.
++ n2 n3
+f: e <> ~data; f <> ~data
+ch: + sharded data parallelism
+> Layout | insight | Chatty splits on fast wires
+Split matrices inside a node; split batches or layers across nodes.
+f: e <> ~data; f <> ~data
+int: Draw the network before choosing.
+> Feed | technique | Never starve a GPU
+Streamed, pre-tokenised shards with a resumable position.
++ data load
+f: a b ~data; a c ~data; a d ~data
+> Save | solution | Checkpoint without stopping
+Each worker writes its shard in the background.
++ ckpt
+f: b; c; d; g ~data
+> Fail | problem | Something breaks every day
+The whole job stops; restart from the last checkpoint on a spare node.
++ sched
+dead: n3
+f: h ~ping; g ~res
+warn: Keep several checkpoints; the newest may be corrupt or post-divergence.
+> Watch | tradeoff | Silent trouble
+Stragglers, loss spikes and bad hardware are caught by monitors and side evaluation.
++ eval
+hot: n2
+f: i ~data; e <>
+staff: The number that matters is useful tokens per GPU-hour across the whole run.
+
+@machine-learning/training-at-scale/gpu-cluster-scheduling
+title: GPU Cluster Scheduling
+level: staff
+minutes: 35
+summary: Share thousands of GPUs — gang scheduling, topology, quotas with borrowing, preemption and serving alongside training.
+goal: Avoid gang-scheduling deadlock and starvation
+goal: Place jobs with the network in mind
+goal: Raise utilisation while keeping fairness
+kp: All-or-nothing allocation, with reservations and backfill.
+kp: Topology changes speed; fragmentation blocks large jobs.
+kp: Guaranteed quota plus preemptible borrowing.
+kp: Preemption needs platform-level checkpointing.
+kp: Protect serving and lend its troughs.
+qa: Why is backfill safe? || Small jobs run only if they will finish or can be evicted before the reserved start.
+qa: 100 GPUs are free but a 64-GPU job waits. Why? || They are scattered across nodes and cannot form a tight group.
+e team client 0 2.5 teams
+e adm gateway 3 2.5 admission | quota
+e sched service 6.5 2.5 scheduler | gang · topology
+e q queue 3 5.2 queues
+e r1 gpu 10 0.3 rack 1
+e r2 gpu 10 2.5 rack 2
+e r3 gpu 10 4.7 rack 3 | serving
+e health search 13.5 2.5 health checks
+l a team adm
+l b adm q
+l c q sched
+l d sched r1
+l e sched r2
+l f sched r3
+l g health r2 ~dashed
+> Shared | setup | Expensive hardware, many teams
+Utilisation is worth tens of millions a year.
+= team sched r1 r2
+f:
+> Gang | problem | All of them or none
+Two half-allocated jobs can each wait forever for the other's GPUs.
+hot: sched
+f:
+> Queue | solution | Admit by quota, reserve, backfill
+Big jobs get a future slot; small ones fill the gap if they will be out in time.
++ adm q
+f: a b c; d; e
+ch: + reservations and backfill
+> Topology | technique | Keep a job close together
+Prefer one rack; scattered GPUs run slowly.
+tag: r1 green job packed
+f: c d
+> Borrow | technique | Idle is waste
+Teams use spare capacity and are preempted, after checkpointing, when the owner returns.
+f: c d; c e
+warn: Preemption without checkpoints just burns money.
+> Serving | tradeoff | Guaranteed for users, lent at night
+A protected pool follows the daily curve; training borrows the trough.
++ r3
+f: c f
+> Sick | insight | Drain bad hardware automatically
+Repeated crashes on one node mean the node, not the job.
++ health
+dead: r2
+f: g ~err; c d
+staff: Simulate policy changes against a recorded trace before shipping them.
+
+@machine-learning/training-at-scale/post-training-pipeline
+title: Post-training Pipeline (RLHF and RL)
+level: staff
+minutes: 40
+summary: From base model to assistant — demonstrations, preferences, verifiable rewards, the data engine and release gates.
+goal: Compare reward-model RL with direct preference optimisation
+goal: Run RL with verifiers without reward hacking
+goal: Gate releases and learn from production
+kp: Supervised, preference, then reinforcement stages.
+kp: DPO is simpler; reward models and RL are more flexible.
+kp: Verifiable tasks give scalable reward and need sandboxes.
+kp: Data lineage and held-out evals are essential.
+kp: Watch for reward hacking and length or flattery bias.
+qa: What is reward hacking? || Maximising the measure without doing the intended task.
+qa: How do you stop regressions? || Slice evals, gates against the current model and a staged rollout.
+ref: Training language models to follow instructions with human feedback | https://arxiv.org/abs/2203.02155 | arXiv
+ref: Direct Preference Optimization | https://arxiv.org/abs/2305.18290 | arXiv
+e data db 0 2.5 data engine | versioned
+e sft gpu 3.5 2.5 supervised
+e pref gpu 7 2.5 preference
+e rl gpu 10.5 2.5 RL trainer
+e env worker 10.5 5.4 sandbox rollouts
+e eval search 14 2.5 eval gate
+e prod server 14 0 production
+e people client 0 0 raters
+l a people data
+l b data sft
+l c sft pref
+l d pref rl
+l e rl env <>
+l f rl eval
+l g eval prod
+l h prod data ~dashed feedback
+> Base | setup | Knows a lot, behaves like a document
+Post-training teaches it to follow instructions.
+= data sft
+f: b
+> Demos | technique | Show good behaviour
+People write and check examples for supervised training.
++ people
+f: a b ~data
+> Prefer | solution | Which answer is better?
+Learn directly from ranked pairs, or train a reward model and optimise against it.
++ pref
+f: a b c ~data
+> Verify | solution | Reward what can be checked
+Run code and tests in sandboxes; thousands of rollouts feed the trainer.
++ rl env
+f: d; e <> ~data
+ch: + RL with verifiable rewards
+> Hack | problem | Passing without solving
+Models special-case tests and flatter graders. Audit samples and harden checks.
+hot: env
+f: e <>
+warn: A rising reward curve is not proof of improvement.
+> Gate | technique | Better, and no worse anywhere
+Capability, safety and per-segment evals against the current model.
++ eval
+f: d f ~data
+> Loop | insight | Production finds the next data
+Ship gradually and turn failures into training and eval cases.
++ prod
+f: g; h ~data
+int: Keep the eval sets out of training data, and say how.

@@ -13,9 +13,9 @@ phases:
   - dsa/arrays-hashing
   - system-design/data
   - dsa/two-pointers
-  - ai-system-design/ml-foundations
+  - ai-system-design/thinking-in-ai
   - dsa/sliding-window
-  - ai-system-design/deep-learning
+  - ai-system-design/how-models-work
   problem_lists:
   - warm-up
   - core-75
@@ -30,11 +30,11 @@ phases:
   - dsa/binary-search
   - system-design/architecture
   - dsa/linked-lists
-  - ai-system-design/llms
+  - ai-system-design/building-on-an-api
   - dsa/trees
-  - ai-system-design/rag
+  - ai-system-design/retrieval
   - dsa/heaps
-  - ai-system-design/inference
+  - ai-system-design/serving-models
   problem_lists:
   - core-75
   - design-problems
@@ -48,12 +48,13 @@ phases:
   modules:
   - system-design/distributed
   - dsa/graphs
-  - ai-system-design/agents
+  - ai-system-design/building-agents
   - dsa/backtracking
-  - ai-system-design/evals-safety
+  - ai-system-design/evals-and-observability
+  - ai-system-design/safety-and-security
   - dsa/dynamic-programming
   - system-design/case-studies
-  - ai-system-design/ai-case-studies
+  - ai-system-design/ai-designs
   problem_lists:
   - core-75
   - hard-set
@@ -75,15 +76,16 @@ phases:
   problems_per_week: 6
   mocks_per_week: 3
 optional:
-- ai-system-design/deep-learning
-- ai-system-design/ml-foundations
+- ai-system-design/how-models-work
+- ai-system-design/thinking-in-ai
 - dsa/tries-bits
 - dsa/greedy-intervals
 - dsa/backtracking
 - system-design/architecture
 - system-design/communication
 - dsa/dynamic-programming
-- ai-system-design/evals-safety
+- ai-system-design/evals-and-observability
+- ai-system-design/safety-and-security
 - dsa/heaps
 - dsa/linked-lists
 - dsa/graphs

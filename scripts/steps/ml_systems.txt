@@ -1,0 +1,145 @@
+@machine-learning/ml-systems/ml-design-framework
+> Frame | setup | From business goal to ML task
+What decision is made, what is predicted, and what is the label?
+= f
+f:
+> Metrics | technique | Offline and online
+Pick a model metric and the business metric it should move, plus guardrails.
++ m
+f: a
+> Data | technique | Labels and features
+Where labels come from, their delay and bias, and what is known at prediction time.
++ d fe
+f: a b c
+> Model | solution | Start simple
+A baseline first, then justify each step up.
++ mo
+f: a b c g
+> Serve | technique | Batch or online, within a budget
++ s
+f: a b c g h
+Latency, throughput and feature freshness decide the design.
+> Loop | insight | Evaluate, launch, monitor, retrain
+Test offline, launch behind an experiment, watch for drift, and feed what you learn back into the framing.
++ e
+f: i j
+int: The data and the label are where senior answers differ.
+
+@machine-learning/ml-systems/feature-stores
+> Skew | problem | Training and serving compute features differently
+The model then sees different inputs in production than it learned from.
+= train serve
+f:
+> Online | technique | Fast lookups for serving
+Recent values by key in milliseconds.
++ online events stream
+f: a c ~data; g
+> Offline | technique | History for training
+Every value with its timestamp.
++ offline wh batch
+f: b e ~data; h
+> One | solution | One definition feeds both
+Streaming and batch jobs write both stores from the same feature logic.
+*
+ch: + shared feature definitions
+> Time | tradeoff | Point-in-time joins
+Training must use only values known at that moment, or the model learns from the future.
+*
+warn: Log the features actually served and train from them.
+int: A store is worth it when many models share features; one model may not need it.
+
+@machine-learning/ml-systems/training-pipelines
+> Manual | problem | A notebook on someone's laptop
+Nobody can reproduce it, and the model goes stale.
+= wh train
+f:
+> Validate | technique | Check the data first
+Schema, ranges, missing values and label rates.
++ val
+f: a b ~data
+> Evaluate | technique | Beat the current model
+On a fixed set and on important slices.
++ ev
+f: a b c ~data
+> Register | solution | Version everything
+Model, data snapshot and code, so you can roll back.
++ reg
+f: c d ~data
+ch: + model registry
+> Release | technique | Shadow, canary, then all
++ shadow
+f: d e
+Compare on live traffic before trusting it.
+> Watch | tradeoff | Monitor and retrain
+Retrain on a schedule or on drift, with the same gates.
++ mon
+f: f g ~data
+int: An automatic pipeline without gates ships bad models automatically.
+
+@machine-learning/ml-systems/recommenders-ranking
+> Catalogue | problem | Millions of items, 100 ms
+A heavy model can't score everything.
+= user rank
+f:
+> Retrieve | solution | A thousand candidates
+Embedding search and simple sources, tuned for recall.
++ ret
+f: a
+> Narrow | technique | A light model cuts the list
++ pre
+f: a b
+A few hundred survive.
+> Rank | technique | The expensive model, well fed
+It uses fresh features and predicts several outcomes.
++ fs
+f: a b c; d ~data
+> Rerank | tradeoff | Business rules and variety
+Diversity, freshness, policy and exploration.
++ rer feed
+f: a b c e f
+int: Give each stage a candidate count and a latency budget.
+
+@machine-learning/ml-systems/ab-testing
+> Claim | setup | "The new ranker is better"
+Offline gains don't always show up with real users.
+= users
+f:
+> Split | technique | Randomise by user
+Assignment is stable and independent of behaviour.
++ assign ctrl trt
+f: a b; a c
+> Log | technique | Record exposure and outcome
++ log
+f: a b d ~data; a c e ~data
+Only count people who actually saw the variant.
+> Analyse | solution | Difference with a confidence interval
+Decide sample size and metrics before you start.
++ res
+f: f ~data
+> Traps | tradeoff | Peeking and interference
+Stopping early inflates false wins; shared inventory or social effects leak between groups.
+*
+int: Check the split ratio first: a mismatch means the experiment is broken.
+
+@machine-learning/ml-systems/drift-monitoring
+> Silent | problem | Models degrade without errors
+The world changes and the service still returns 200.
+= traffic model
+f: a
+> Inputs | technique | Watch the data
+Compare feature distributions with training.
++ in
+f: a; b ~data
+> Outputs | technique | Watch the scores
+A shift in predictions is an early signal before labels arrive.
++ pred
+f: a; c ~data
+> Labels | tradeoff | Truth arrives late
+Fraud labels can take weeks, so use proxies meanwhile.
++ lab
+f: d ~data
+> Act | solution | Triage, then fix
+A broken pipeline, a real change or an attack need different responses.
++ oncall
+f: e ~ping
+int: Alert on things someone can act on.

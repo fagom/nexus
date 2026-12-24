@@ -1,11 +1,18 @@
 title: Claude Code engineer
 level: L5
-summary: Use Claude Code well, extend it with skills, hooks, subagents and servers, automate it, and build on the Claude API.
+summary: Use Claude Code well, extend and automate it, and build agents on the Claude API that you can trust.
 expectations:
-- Work in Claude Code safely, with permissions, memory and plan mode
+- Work in Claude Code safely, with planning, permissions, memory and real checks
 - Extend it with skills, hooks, subagents and MCP servers
-- Call the API with tools, structured output and caching, and evaluate the result
+- Call the API with tools, structured output and caching
+- Design agents that are safe, and evaluate the result
 items:
+- kind: lesson
+  ref: claude/foundations/meet-claude
+  week: 1
+- kind: lesson
+  ref: claude/foundations/prompting-that-works
+  week: 1
 - kind: lesson
   ref: claude/basics/first-session
   week: 1
@@ -19,47 +26,77 @@ items:
   ref: claude/basics/claude-md-and-memory
   week: 1
 - kind: lesson
-  ref: claude/extending/skills
+  ref: claude/basics/sessions-and-checkpoints
+  week: 1
+- kind: lesson
+  ref: claude/working-well/context-window
   week: 2
+- kind: lesson
+  ref: claude/working-well/verification
+  week: 2
+- kind: lesson
+  ref: claude/working-well/models-effort-and-cost
+  week: 2
+- kind: lesson
+  ref: claude/working-well/parallel-work
+  week: 2
+- kind: lesson
+  ref: claude/extending/choosing-an-extension
+  week: 3
+- kind: lesson
+  ref: claude/extending/skills
+  week: 3
 - kind: lesson
   ref: claude/extending/hooks
-  week: 2
+  week: 3
 - kind: lesson
   ref: claude/extending/subagents
-  week: 2
+  week: 3
 - kind: lesson
   ref: claude/extending/mcp-servers
-  week: 2
+  week: 3
 - kind: lesson
   ref: claude/automation/headless-and-ci
-  week: 3
+  week: 4
+- kind: lesson
+  ref: claude/automation/loops-and-schedules
+  week: 4
 - kind: lesson
   ref: claude/automation/settings-and-scopes
-  week: 3
+  week: 4
 - kind: lesson
   ref: claude/api/messages-and-models
-  week: 3
+  week: 5
 - kind: lesson
   ref: claude/api/tool-use
-  week: 3
+  week: 5
 - kind: lesson
   ref: claude/api/structured-output
-  week: 4
+  week: 5
 - kind: lesson
   ref: claude/api/prompt-caching
-  week: 4
+  week: 5
 - kind: lesson
   ref: claude/api/thinking-and-effort
-  week: 4
+  week: 5
+- kind: lesson
+  ref: claude/agents-and-evals/agents-and-workflows
+  week: 6
 - kind: lesson
   ref: claude/agents-and-evals/agent-loop-design
-  week: 4
+  week: 6
 - kind: lesson
   ref: claude/agents-and-evals/context-management
-  week: 5
+  week: 6
+- kind: lesson
+  ref: claude/agents-and-evals/multi-agent-systems
+  week: 6
+- kind: lesson
+  ref: claude/agents-and-evals/securing-agents
+  week: 6
 - kind: lesson
   ref: claude/agents-and-evals/eval-datasets-and-graders
-  week: 5
+  week: 6
 - kind: lesson
   ref: claude/agents-and-evals/regression-gates
-  week: 5
+  week: 6

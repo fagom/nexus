@@ -102,7 +102,10 @@ items:
   ref: system-design/case-studies/url-shortener
   week: 5
 - kind: lesson
-  ref: ai-system-design/ml-foundations/what-is-ml
+  ref: machine-learning/ml-foundations/what-is-ml
+  week: 5
+- kind: lesson
+  ref: ai-system-design/thinking-in-ai/probabilistic-components
   week: 5
 - kind: lesson
   ref: dsa/sliding-window/variable-window
@@ -111,17 +114,23 @@ items:
   ref: best-time-to-buy-sell
   week: 5
 - kind: lesson
-  ref: ai-system-design/ml-foundations/training-loop
+  ref: ai-system-design/thinking-in-ai/choosing-an-approach
+  week: 5
+- kind: lesson
+  ref: ai-system-design/how-models-work/tokens-and-embeddings
   week: 5
 - kind: milestone
   ref: week-5
   week: 5
   note: End of week 5 — review anything marked shaky.
 - kind: lesson
-  ref: ai-system-design/ml-foundations/generalization
+  ref: machine-learning/ml-foundations/training-loop
   week: 6
 - kind: lesson
-  ref: ai-system-design/ml-foundations/eval-metrics
+  ref: machine-learning/ml-foundations/generalization
+  week: 6
+- kind: lesson
+  ref: machine-learning/ml-foundations/eval-metrics
   week: 6
 - kind: lesson
   ref: dsa/stacks-queues/stacks

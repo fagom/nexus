@@ -1,7 +1,7 @@
 kind: ai-system-design
 title: Design a real-time feature platform
 level: L5–L7
-lesson: ai-system-design/ranking-scale/realtime-features
+lesson: machine-learning/ranking-scale/realtime-features
 prompt: Design the platform that serves features to ranking models and produces their training data.
 scope_notes:
 - Some features must reflect the last minute.

@@ -61,7 +61,7 @@ interview:
   level: advanced
 further_reading:
 - title: Neovim reference, plugins
-  url: https://neovim.io/doc/user/usr_51.html
+  url: https://neovim.io/doc/user/lua-plugin.html
   source: neovim.io
 - title: Neovim reference, user commands
   url: https://neovim.io/doc/user/api.html#nvim_create_user_command()

@@ -13,8 +13,10 @@ phases:
   - dsa/arrays-hashing
   - system-design/communication
   - dsa/two-pointers
-  - ai-system-design/ml-foundations
-  - ai-system-design/deep-learning
+  - machine-learning/ml-foundations
+  - ai-system-design/thinking-in-ai
+  - ai-system-design/how-models-work
+  - machine-learning/deep-learning
   problem_lists:
   - warm-up
   - core-75
@@ -32,11 +34,11 @@ phases:
   - dsa/stacks-queues
   - system-design/architecture
   - dsa/binary-search
-  - ai-system-design/llms
+  - ai-system-design/building-on-an-api
   - dsa/linked-lists
-  - ai-system-design/rag
+  - ai-system-design/retrieval
   - dsa/trees
-  - ai-system-design/inference
+  - ai-system-design/serving-models
   - low-level-design/object-design
   problem_lists:
   - core-75
@@ -53,13 +55,14 @@ phases:
   - dsa/heaps
   - system-design/distributed
   - dsa/graphs
-  - ai-system-design/agents
+  - ai-system-design/building-agents
   - dsa/backtracking
-  - ai-system-design/fine-tuning
-  - ai-system-design/evals-safety
-  - ai-system-design/ml-systems
+  - ai-system-design/adapting-models
+  - ai-system-design/evals-and-observability
+  - ai-system-design/safety-and-security
+  - machine-learning/ml-systems
   - system-design/infrastructure-scale
-  - ai-system-design/llm-platform
+  - machine-learning/training-at-scale
   - low-level-design/concurrency
   problem_lists:
   - core-75
@@ -76,12 +79,13 @@ phases:
   modules:
   - system-design/case-studies
   - dsa/dynamic-programming
-  - ai-system-design/ai-case-studies
+  - ai-system-design/ai-designs
+  - machine-learning/ml-case-studies
   - dsa/greedy-intervals
   - system-design/interview-craft
   - dsa/tries-bits
   - system-design/product-scale
-  - ai-system-design/ranking-scale
+  - machine-learning/ranking-scale
   difficulties:
   - medium
   - hard
@@ -98,16 +102,18 @@ phases:
   problems_per_week: 6
   mocks_per_week: 3
 optional:
-- ai-system-design/ml-foundations
-- ai-system-design/deep-learning
-- ai-system-design/fine-tuning
+- machine-learning/ml-foundations
+- ai-system-design/thinking-in-ai
+- ai-system-design/how-models-work
+- machine-learning/deep-learning
+- ai-system-design/adapting-models
 - dsa/tries-bits
 - system-design/security
 - dsa/greedy-intervals
 - dsa/backtracking
-- ai-system-design/ml-systems
-- ai-system-design/ranking-scale
-- ai-system-design/llm-platform
+- machine-learning/ml-systems
+- machine-learning/ranking-scale
+- machine-learning/training-at-scale
 - system-design/product-scale
 - system-design/infrastructure-scale
 - dsa/dynamic-programming

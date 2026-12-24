@@ -53,15 +53,21 @@ def test_dsa_lessons_are_complete(content):
         assert l.practice, f"{lid}: needs practice problems"
 
 
-def test_every_lesson_is_step_through(content):
-    for lid, l in content.lessons.items():
+def _step_through(content):
+    return {lid: l for lid, l in content.lessons.items() if not l.article}
+
+
+def test_every_older_lesson_is_step_through(content):
+    for lid, l in _step_through(content).items():
         assert len(l.steps) >= 3, f"{lid} has {len(l.steps)} steps"
 
 
 def test_at_scale_lessons_keep_their_depth(content):
     """A floor, not a target: the at-scale modules and the case studies must not slide back to sketches."""
-    deep = ("system-design/infrastructure-scale/", "system-design/product-scale/", "ai-system-design/llm-platform/",
-            "ai-system-design/ranking-scale/", "system-design/case-studies/", "ai-system-design/ai-case-studies/")
+    training = ("distributed-training", "moe-long-context", "gpu-cluster-scheduling", "post-training-pipeline")
+    deep = ("system-design/infrastructure-scale/", "system-design/product-scale/", "system-design/case-studies/",
+            "machine-learning/ranking-scale/", "machine-learning/ml-case-studies/",
+            *(f"machine-learning/training-at-scale/{s}" for s in training))
     thin = {}
     for lid, lesson in content.lessons.items():
         if lid.startswith(deep):
@@ -75,7 +81,7 @@ def test_at_scale_lessons_keep_their_depth(content):
 
 def test_every_step_is_explained(content):
     """Each diagram step has its own longer explanation in `<lesson>.steps.md`."""
-    for lid, l in content.lessons.items():
+    for lid, l in _step_through(content).items():
         extra = content.root / f"{lid}.steps.md"
         assert extra.exists(), f"{lid} has no .steps.md"
         sections = re.split(r"^## +(\d+)[^\S\n]*$", extra.read_text(encoding="utf-8"), flags=re.MULTILINE)

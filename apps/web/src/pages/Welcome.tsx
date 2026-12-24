@@ -15,7 +15,7 @@ const LEVELS: [string, string, string][] = [
   ["L5", "Senior", "Own a design end to end"], ["L6", "Staff", "Ambiguous, large-scope designs"],
   ["L7", "Senior Staff / Principal", "Org-level judgment and depth"],
 ];
-const TRACKS: [string, string][] = [["system-design", "System design"], ["ai-system-design", "AI system design"], ["low-level-design", "Low-level design"], ["coding", "Coding (DSA + problems)"], ["python", "Python"], ["java", "Java"], ["git", "Git"], ["claude", "Claude"], ["plugins", "Plugins"], ["neovim", "Neovim"]];
+const TRACKS: [string, string][] = [["system-design", "System design"], ["ai-system-design", "AI system design"], ["machine-learning", "Machine learning"], ["low-level-design", "Low-level design"], ["coding", "Coding (DSA + problems)"], ["python", "Python"], ["java", "Java"], ["git", "Git"], ["claude", "Claude"], ["plugins", "Plugins"], ["neovim", "Neovim"]];
 const STEPS = ["Level", "Interview date", "Your week", "Focus", "Your plan"];
 
 const weeksUntil = (start: string, end: string) => Math.max(2, Math.min(104, Math.round((parseDay(end).getTime() - parseDay(start).getTime()) / 6048e5)));

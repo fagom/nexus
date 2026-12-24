@@ -1,32 +1,27 @@
 import { useEffect, useState } from "react";
-import { Menu, Search, X } from "lucide-react";
-import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { X } from "lucide-react";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 
-import { useProblems, useTracks } from "@/api/client";
+import { useTracks } from "@/api/client";
 import { BoardPanel } from "@/components/board/BoardPanel";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { NexusMark } from "@/components/brand/Logo";
 
-import { Sidebar, useSidebarCollapsed } from "./Sidebar";
+import { CourseOutline, useOutlineClosed } from "./CourseOutline";
+import { MINE, NAV, TopNav } from "./TopNav";
 
-const PAGES: [string, string][] = [
-  ["Dashboard", "/"], ["Study plan", "/calendar"], ["New study plan", "/plan/new"], ["Learning paths", "/paths"],
-  ["Problems", "/problems"], ["Submissions", "/submissions"], ["Mock interviews", "/interviews"], ["Playground", "/playground"],
-  ["Notes", "/notes"], ["Snippets", "/snippets"], ["Bookmarks", "/bookmarks"], ["Settings", "/settings"],
-];
+const PAGES: [string, string][] = [["Home", "/"], ...NAV, ["New study plan", "/plan/new"], ...MINE.map(([label, to]): [string, string] => [label, to])];
 
 function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const navigate = useNavigate();
   const tracks = useTracks();
-  const problems = useProblems();
   const go = (to: string) => {
     onOpenChange(false);
     navigate(to);
   };
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange}>
-      <CommandInput placeholder="Jump to a lesson, problem or page…" />
+      <CommandInput placeholder="Jump to a lesson or page…" />
       <CommandList>
         <CommandEmpty>No matches.</CommandEmpty>
         <CommandGroup heading="Pages">
@@ -42,13 +37,6 @@ function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (
             )))}
           </CommandGroup>
         ))}
-        <CommandGroup heading="Problems">
-          {problems.data?.map((p) => (
-            <CommandItem key={p.slug} value={`problem ${p.title} ${p.topics.join(" ")}`} onSelect={() => go(`/problems/${p.slug}`)}>
-              {p.title}<span className="ml-auto text-[10px] text-muted-foreground">{p.difficulty}</span>
-            </CommandItem>
-          ))}
-        </CommandGroup>
       </CommandList>
     </CommandDialog>
   );
@@ -57,8 +45,9 @@ function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (
 export function Layout() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [collapsed, toggleSidebar] = useSidebarCollapsed();
+  const [outlineClosed, toggleOutline] = useOutlineClosed();
   const location = useLocation();
+  const lessonId = /^\/learn\/([^/]+\/.+)$/.exec(location.pathname)?.[1];
   useEffect(() => setMenuOpen(false), [location.pathname]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -75,35 +64,29 @@ export function Layout() {
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground md:flex-row">
-        <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-sidebar px-2 pt-[env(safe-area-inset-top)] md:hidden">
-          <button type="button" onClick={() => setMenuOpen(true)} className="grid size-10 place-items-center rounded-md text-muted-foreground hover:text-foreground" aria-label="Open menu">
-            <Menu className="size-5" />
-          </button>
-          <NexusMark className="size-6" />
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold">Nexus</span>
-          <button type="button" onClick={() => setPaletteOpen(true)} className="grid size-10 place-items-center rounded-md text-muted-foreground hover:text-foreground" aria-label="Search">
-            <Search className="size-5" />
-          </button>
-        </header>
-        <div className="hidden md:flex">
-          <Sidebar onSearch={() => setPaletteOpen(true)} collapsed={collapsed} onToggle={toggleSidebar} />
-        </div>
+      <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
+        <TopNav onSearch={() => setPaletteOpen(true)} onMenu={() => setMenuOpen(true)} />
         {menuOpen && (
           <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
             <div className="absolute inset-0 bg-black/50" onClick={() => setMenuOpen(false)} />
-            <div className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] shadow-xl">
-              <Sidebar onSearch={() => { setMenuOpen(false); setPaletteOpen(true); }} />
+            <div className="absolute inset-y-0 left-0 flex w-80 max-w-[85vw] flex-col bg-sidebar shadow-xl">
+              <nav className="flex shrink-0 flex-wrap gap-1 border-b border-border p-3" aria-label="Main">
+                {NAV.map(([label, to]) => <Link key={to} to={to} className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-sidebar-accent">{label}</Link>)}
+              </nav>
+              {lessonId && <div className="min-h-0 flex-1"><CourseOutline lessonId={lessonId} /></div>}
               <button type="button" onClick={() => setMenuOpen(false)} className="absolute top-3 -right-11 grid size-9 place-items-center rounded-full bg-sidebar text-foreground" aria-label="Close menu">
                 <X className="size-4" />
               </button>
             </div>
           </div>
         )}
-        <main id="main-content" className="min-h-0 min-w-0 flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom)] scrollbar-auto-hide">
-          <Outlet />
-        </main>
-        <BoardPanel />
+        <div className="flex min-h-0 flex-1">
+          {lessonId && <div className="hidden md:flex"><CourseOutline lessonId={lessonId} closed={outlineClosed} onToggle={toggleOutline} /></div>}
+          <main id="main-content" className="min-h-0 min-w-0 flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom)] scrollbar-auto-hide">
+            <Outlet />
+          </main>
+          <BoardPanel />
+        </div>
       </div>
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
     </TooltipProvider>
@@ -112,7 +95,7 @@ export function Layout() {
 
 export function PageHeader({ title, actions, crumbs }: { title: string; actions?: React.ReactNode; crumbs?: React.ReactNode }) {
   useEffect(() => {
-    document.title = title === "Dashboard" ? "Nexus" : `${title} · Nexus`;
+    document.title = title === "Home" ? "Nexus" : `${title} · Nexus`;
   }, [title]);
   return (
     <header className="sticky top-0 z-10 flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-background/95 px-4 py-2 backdrop-blur md:px-6">

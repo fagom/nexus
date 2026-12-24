@@ -154,10 +154,13 @@ items:
   ref: system-design/case-studies/news-feed
   week: 5
 - kind: lesson
-  ref: ai-system-design/inference/inference-basics
+  ref: ai-system-design/thinking-in-ai/probabilistic-components
   week: 5
 - kind: lesson
-  ref: ai-system-design/inference/kv-cache
+  ref: ai-system-design/thinking-in-ai/choosing-an-approach
+  week: 5
+- kind: lesson
+  ref: ai-system-design/thinking-in-ai/design-framework
   week: 5
 - kind: problem
   ref: move-zeroes
@@ -173,13 +176,16 @@ items:
   ref: low-level-design/object-design/elevator-system
   week: 5
 - kind: lesson
-  ref: ai-system-design/inference/batching
+  ref: ai-system-design/thinking-in-ai/estimating
   week: 6
 - kind: lesson
-  ref: ai-system-design/inference/quantization
+  ref: ai-system-design/how-models-work/tokens-and-embeddings
   week: 6
 - kind: lesson
-  ref: ai-system-design/inference/speculative-decoding
+  ref: ai-system-design/how-models-work/attention-and-transformers
+  week: 6
+- kind: lesson
+  ref: ai-system-design/how-models-work/how-models-are-trained
   week: 6
 - kind: lesson
   ref: dsa/two-pointers/k-sum
@@ -188,13 +194,16 @@ items:
   ref: three-sum
   week: 6
 - kind: lesson
-  ref: ai-system-design/inference/gpu-memory-cost
+  ref: ai-system-design/how-models-work/sampling
   week: 6
 - kind: lesson
-  ref: ai-system-design/agents/tool-calling
+  ref: ai-system-design/how-models-work/reasoning-and-effort
   week: 6
 - kind: lesson
-  ref: ai-system-design/agents/agent-loops
+  ref: ai-system-design/building-on-an-api/prompts-as-code
+  week: 6
+- kind: lesson
+  ref: ai-system-design/building-on-an-api/structured-output
   week: 6
 - kind: problem
   ref: container-with-most-water
@@ -210,25 +219,34 @@ items:
   ref: low-level-design/object-design/splitwise-design
   week: 6
 - kind: lesson
-  ref: ai-system-design/agents/mcp
+  ref: ai-system-design/building-on-an-api/streaming
   week: 7
 - kind: lesson
-  ref: ai-system-design/agents/memory
+  ref: ai-system-design/building-on-an-api/prompt-caching
   week: 7
 - kind: lesson
-  ref: ai-system-design/agents/multi-agent
+  ref: ai-system-design/building-on-an-api/model-routing
+  week: 7
+- kind: lesson
+  ref: ai-system-design/retrieval/why-retrieval
+  week: 7
+- kind: lesson
+  ref: ai-system-design/retrieval/parsing-and-chunking
   week: 7
 - kind: problem
   ref: trapping-rain-water
   week: 7
 - kind: lesson
-  ref: ai-system-design/agents/sandboxing
+  ref: ai-system-design/retrieval/vector-search
   week: 7
 - kind: lesson
-  ref: ai-system-design/evals-safety/llm-evals
+  ref: ai-system-design/retrieval/hybrid-and-reranking
   week: 7
 - kind: lesson
-  ref: ai-system-design/evals-safety/llm-as-judge
+  ref: ai-system-design/retrieval/agentic-search
+  week: 7
+- kind: lesson
+  ref: ai-system-design/retrieval/permissions-and-freshness
   week: 7
 - kind: lesson
   ref: dsa/sliding-window/variable-window
@@ -268,25 +286,31 @@ items:
   ref: low-level-design/object-design/cache-library
   week: 7
 - kind: lesson
-  ref: ai-system-design/evals-safety/hallucination
+  ref: ai-system-design/retrieval/measuring-retrieval
   week: 8
 - kind: lesson
-  ref: ai-system-design/evals-safety/prompt-injection
+  ref: ai-system-design/building-agents/workflow-or-agent
   week: 8
 - kind: lesson
-  ref: ai-system-design/evals-safety/guardrails-monitoring
+  ref: ai-system-design/building-agents/tools-and-mcp
+  week: 8
+- kind: lesson
+  ref: ai-system-design/building-agents/context-engineering
   week: 8
 - kind: problem
   ref: longest-unique-substring
   week: 8
 - kind: lesson
-  ref: ai-system-design/fine-tuning/when-to-fine-tune
+  ref: ai-system-design/building-agents/agent-memory
   week: 8
 - kind: lesson
-  ref: ai-system-design/fine-tuning/lora-peft
+  ref: ai-system-design/building-agents/several-agents
   week: 8
 - kind: lesson
-  ref: ai-system-design/fine-tuning/distillation
+  ref: ai-system-design/building-agents/durable-agents
+  week: 8
+- kind: lesson
+  ref: ai-system-design/evals-and-observability/error-analysis
   week: 8
 - kind: problem
   ref: character-replacement
@@ -326,13 +350,19 @@ items:
   ref: low-level-design/concurrency/race-conditions
   week: 8
 - kind: lesson
-  ref: ai-system-design/ml-systems/ml-design-framework
+  ref: ai-system-design/evals-and-observability/models-as-judges
   week: 9
 - kind: lesson
-  ref: ai-system-design/ml-systems/feature-stores
+  ref: ai-system-design/evals-and-observability/evaluating-agents
   week: 9
 - kind: lesson
-  ref: ai-system-design/ml-systems/training-pipelines
+  ref: ai-system-design/evals-and-observability/observability
+  week: 9
+- kind: lesson
+  ref: ai-system-design/evals-and-observability/online-experiments
+  week: 9
+- kind: lesson
+  ref: ai-system-design/safety-and-security/hallucination-and-grounding
   week: 9
 - kind: lesson
   ref: dsa/sliding-window/fixed-window
@@ -341,13 +371,16 @@ items:
   ref: permutation-in-string
   week: 9
 - kind: lesson
-  ref: ai-system-design/ml-systems/recommenders-ranking
+  ref: ai-system-design/safety-and-security/prompt-injection
   week: 9
 - kind: lesson
-  ref: ai-system-design/ml-systems/ab-testing
+  ref: ai-system-design/safety-and-security/sandboxes-and-privilege
   week: 9
 - kind: lesson
-  ref: ai-system-design/ml-systems/drift-monitoring
+  ref: ai-system-design/safety-and-security/guardrails-and-privacy
+  week: 9
+- kind: lesson
+  ref: ai-system-design/serving-models/prefill-decode-and-kv-cache
   week: 9
 - kind: lesson
   ref: dsa/sliding-window/window-counts
@@ -387,19 +420,25 @@ items:
   ref: low-level-design/concurrency/condition-variables
   week: 9
 - kind: lesson
-  ref: ai-system-design/ai-case-studies/chatgpt-assistant
+  ref: ai-system-design/serving-models/continuous-batching
   week: 10
 - kind: lesson
-  ref: ai-system-design/ai-case-studies/enterprise-rag
+  ref: ai-system-design/serving-models/quantization
   week: 10
 - kind: lesson
-  ref: ai-system-design/ai-case-studies/recommendation-feed
+  ref: ai-system-design/serving-models/speculative-decoding
+  week: 10
+- kind: lesson
+  ref: ai-system-design/serving-models/prefix-aware-routing
   week: 10
 - kind: problem
   ref: sliding-window-maximum
   week: 10
 - kind: lesson
-  ref: ai-system-design/ai-case-studies/ad-click-prediction
+  ref: ai-system-design/serving-models/disaggregated-serving
+  week: 10
+- kind: lesson
+  ref: ai-system-design/serving-models/gpu-sizing-and-cost
   week: 10
 - kind: milestone
   ref: week-10
@@ -409,22 +448,28 @@ items:
   ref: system-design/product-scale/stock-exchange
   week: 10
 - kind: lesson
-  ref: ai-system-design/llm-platform/inference-platform
+  ref: ai-system-design/adapting-models/when-to-fine-tune
   week: 10
 - kind: lesson
-  ref: ai-system-design/llm-platform/request-scheduling
+  ref: ai-system-design/adapting-models/lora-and-distillation
   week: 10
 - kind: lesson
-  ref: ai-system-design/llm-platform/moe-long-context
+  ref: ai-system-design/adapting-models/rl-from-graders
   week: 10
 - kind: lesson
-  ref: ai-system-design/llm-platform/distributed-training
+  ref: ai-system-design/ai-designs/support-assistant
   week: 10
 - kind: lesson
-  ref: ai-system-design/llm-platform/gpu-cluster-scheduling
+  ref: ai-system-design/ai-designs/enterprise-search
   week: 10
 - kind: lesson
-  ref: ai-system-design/llm-platform/post-training-pipeline
+  ref: ai-system-design/ai-designs/coding-agent
+  week: 10
+- kind: lesson
+  ref: ai-system-design/ai-designs/deep-research-agent
+  week: 10
+- kind: lesson
+  ref: ai-system-design/ai-designs/voice-agent
   week: 10
 - kind: lesson
   ref: low-level-design/concurrency/semaphores-barriers
@@ -433,10 +478,13 @@ items:
   ref: low-level-design/concurrency/deadlocks
   week: 10
 - kind: lesson
-  ref: ai-system-design/ai-case-studies/fraud-detection
+  ref: ai-system-design/ai-designs/llm-gateway
   week: 11
 - kind: lesson
-  ref: ai-system-design/ai-case-studies/code-assistant
+  ref: machine-learning/ml-systems/ml-design-framework
+  week: 11
+- kind: lesson
+  ref: machine-learning/ml-systems/feature-stores
   week: 11
 - kind: lesson
   ref: dsa/stacks-queues/stacks
@@ -445,35 +493,47 @@ items:
   ref: valid-parentheses
   week: 11
 - kind: lesson
-  ref: ai-system-design/ai-case-studies/coding-agent
+  ref: machine-learning/ml-systems/training-pipelines
   week: 11
 - kind: lesson
-  ref: ai-system-design/ai-case-studies/content-moderation
+  ref: machine-learning/ml-systems/recommenders-ranking
+  week: 11
+- kind: lesson
+  ref: machine-learning/ml-systems/ab-testing
   week: 11
 - kind: milestone
   ref: week-11
   week: 11
   note: End of week 11 — review anything marked shaky.
 - kind: lesson
-  ref: ai-system-design/llm-platform/eval-platform
+  ref: machine-learning/ml-systems/drift-monitoring
   week: 11
 - kind: lesson
-  ref: ai-system-design/llm-platform/agent-platform
+  ref: machine-learning/training-at-scale/pretraining
   week: 11
 - kind: lesson
-  ref: ai-system-design/llm-platform/context-engineering
+  ref: machine-learning/training-at-scale/post-training
   week: 11
 - kind: lesson
-  ref: ai-system-design/llm-platform/vector-db-at-scale
+  ref: machine-learning/training-at-scale/scaling-laws
   week: 11
 - kind: lesson
-  ref: ai-system-design/llm-platform/ai-answer-search
+  ref: machine-learning/training-at-scale/distributed-training
   week: 11
 - kind: lesson
-  ref: ai-system-design/ranking-scale/two-tower-retrieval
+  ref: machine-learning/training-at-scale/moe-long-context
   week: 11
 - kind: lesson
-  ref: ai-system-design/ranking-scale/multi-task-ranking
+  ref: machine-learning/training-at-scale/gpu-cluster-scheduling
+  week: 11
+- kind: lesson
+  ref: machine-learning/training-at-scale/post-training-pipeline
+  week: 11
+- kind: lesson
+  ref: machine-learning/ranking-scale/two-tower-retrieval
+  week: 11
+- kind: lesson
+  ref: machine-learning/ranking-scale/multi-task-ranking
   week: 11
 - kind: lesson
   ref: low-level-design/concurrency/producer-consumer
@@ -482,7 +542,7 @@ items:
   ref: low-level-design/concurrency/thread-pools
   week: 11
 - kind: lesson
-  ref: ai-system-design/ai-case-studies/llm-gateway
+  ref: machine-learning/ranking-scale/sequential-recommenders
   week: 12
 - kind: problem
   ref: min-stack
@@ -492,25 +552,34 @@ items:
   week: 12
   note: Path complete — run a full mock interview loop.
 - kind: lesson
-  ref: ai-system-design/ranking-scale/sequential-recommenders
+  ref: machine-learning/ranking-scale/realtime-features
   week: 12
 - kind: lesson
-  ref: ai-system-design/ranking-scale/realtime-features
+  ref: machine-learning/ranking-scale/search-ranking
   week: 12
 - kind: lesson
-  ref: ai-system-design/ranking-scale/search-ranking
+  ref: machine-learning/ranking-scale/spam-bot-detection
   week: 12
 - kind: lesson
-  ref: ai-system-design/ranking-scale/spam-bot-detection
+  ref: machine-learning/ranking-scale/people-you-may-know
   week: 12
 - kind: lesson
-  ref: ai-system-design/ranking-scale/people-you-may-know
+  ref: machine-learning/ranking-scale/large-embedding-training
   week: 12
 - kind: lesson
-  ref: ai-system-design/ranking-scale/large-embedding-training
+  ref: machine-learning/ranking-scale/experimentation-platform
   week: 12
 - kind: lesson
-  ref: ai-system-design/ranking-scale/experimentation-platform
+  ref: machine-learning/ml-case-studies/recommendation-feed
+  week: 12
+- kind: lesson
+  ref: machine-learning/ml-case-studies/ad-click-prediction
+  week: 12
+- kind: lesson
+  ref: machine-learning/ml-case-studies/fraud-detection
+  week: 12
+- kind: lesson
+  ref: machine-learning/ml-case-studies/content-moderation
   week: 12
 - kind: lesson
   ref: low-level-design/concurrency/async-io

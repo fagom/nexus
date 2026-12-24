@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Scene } from "@/api/client";
 
-import { flowPoints, frameOf, linkPoints, SceneView, U } from "./Scene";
+import { flowPoints, frameOf, labelAt, linkPoints, SceneView, U } from "./Scene";
 
 const ent = (x: number, y: number, extra: object = {}) => ({ kind: "server", x, y, tags: [], state: "normal", lines: [], ...extra });
 
@@ -36,6 +36,16 @@ describe("scene geometry", () => {
     const pts = flowPoints(scene.flows[0]!, scene);
     expect(pts[0]![0]).toBeLessThan(U);
     expect(pts[pts.length - 1]![0]).toBeGreaterThan(7 * U);
+  });
+});
+
+describe("opposite links", () => {
+  it("gives each direction a lane of its own", () => {
+    const ab = twoBoxes.links.ab!, ba = { ...ab, from: "b", to: "a" };
+    const links = { ab, ba };
+    const [, y1] = labelAt(ab, twoBoxes.entities, links), [, y2] = labelAt(ba, twoBoxes.entities, links);
+    expect(Math.abs(y1 - y2)).toBeGreaterThan(19);
+    expect(labelAt(ab, twoBoxes.entities)[1]).toBe(0);
   });
 });
 
@@ -83,7 +93,7 @@ function lessonFiles(dir: string): string[] {
   });
 }
 
-const lessons = ["system-design", "ai-system-design"]
+const lessons = ["system-design", "machine-learning"]
   .flatMap((t) => lessonFiles(path.join(CONTENT, t)))
   .map((f) => ({ file: path.relative(CONTENT, f), doc: parse(readFileSync(f, "utf8")) as { steps?: { scene?: Scene }[] } }))
   .filter((l) => l.doc?.steps?.length);

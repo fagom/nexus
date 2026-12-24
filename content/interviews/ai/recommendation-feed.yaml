@@ -1,7 +1,7 @@
 kind: ai-system-design
 title: Design a short-video recommendation feed
 level: L5–L7
-lesson: ai-system-design/ai-case-studies/recommendation-feed
+lesson: machine-learning/ml-case-studies/recommendation-feed
 prompt: Design the recommendation system for an endless short-video feed.
 scope_notes:
 - 100 million DAU; 50 million videos, 1 million new per day.

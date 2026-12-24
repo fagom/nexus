@@ -223,19 +223,34 @@ items:
   ref: low-level-design/concurrency/threads-and-memory
   week: 8
 - kind: lesson
-  ref: ai-system-design/ml-foundations/what-is-ml
+  ref: machine-learning/ml-foundations/what-is-ml
+  week: 9
+- kind: lesson
+  ref: machine-learning/ml-foundations/training-loop
   week: 9
 - kind: problem
   ref: trapping-rain-water
   week: 9
 - kind: lesson
-  ref: ai-system-design/ml-foundations/training-loop
+  ref: machine-learning/ml-foundations/generalization
   week: 9
 - kind: lesson
-  ref: ai-system-design/ml-foundations/generalization
+  ref: machine-learning/ml-foundations/eval-metrics
   week: 9
 - kind: lesson
-  ref: ai-system-design/ml-foundations/eval-metrics
+  ref: machine-learning/deep-learning/neural-networks
+  week: 9
+- kind: lesson
+  ref: machine-learning/deep-learning/embeddings
+  week: 9
+- kind: lesson
+  ref: machine-learning/deep-learning/attention
+  week: 9
+- kind: lesson
+  ref: machine-learning/deep-learning/transformers
+  week: 9
+- kind: lesson
+  ref: ai-system-design/thinking-in-ai/probabilistic-components
   week: 9
 - kind: lesson
   ref: dsa/sliding-window/variable-window
@@ -251,22 +266,40 @@ items:
   ref: low-level-design/concurrency/race-conditions
   week: 9
 - kind: lesson
-  ref: ai-system-design/deep-learning/neural-networks
+  ref: ai-system-design/thinking-in-ai/choosing-an-approach
   week: 10
 - kind: lesson
-  ref: ai-system-design/deep-learning/embeddings
+  ref: ai-system-design/thinking-in-ai/design-framework
   week: 10
 - kind: lesson
-  ref: ai-system-design/deep-learning/attention
+  ref: ai-system-design/thinking-in-ai/estimating
+  week: 10
+- kind: lesson
+  ref: ai-system-design/how-models-work/tokens-and-embeddings
+  week: 10
+- kind: lesson
+  ref: ai-system-design/how-models-work/attention-and-transformers
+  week: 10
+- kind: lesson
+  ref: ai-system-design/how-models-work/how-models-are-trained
+  week: 10
+- kind: lesson
+  ref: ai-system-design/how-models-work/sampling
   week: 10
 - kind: problem
   ref: longest-unique-substring
   week: 10
 - kind: lesson
-  ref: ai-system-design/deep-learning/transformers
+  ref: ai-system-design/how-models-work/reasoning-and-effort
   week: 10
 - kind: lesson
-  ref: ai-system-design/deep-learning/tokenization
+  ref: ai-system-design/building-on-an-api/prompts-as-code
+  week: 10
+- kind: lesson
+  ref: ai-system-design/building-on-an-api/structured-output
+  week: 10
+- kind: lesson
+  ref: ai-system-design/building-on-an-api/streaming
   week: 10
 - kind: milestone
   ref: week-10
@@ -276,13 +309,22 @@ items:
   ref: low-level-design/concurrency/mutexes
   week: 10
 - kind: lesson
-  ref: ai-system-design/rag/why-rag
+  ref: ai-system-design/building-on-an-api/prompt-caching
+  week: 11
+- kind: lesson
+  ref: ai-system-design/building-on-an-api/model-routing
+  week: 11
+- kind: lesson
+  ref: ai-system-design/retrieval/why-retrieval
   week: 11
 - kind: problem
   ref: character-replacement
   week: 11
 - kind: lesson
-  ref: ai-system-design/rag/vector-search
+  ref: ai-system-design/retrieval/vector-search
+  week: 11
+- kind: lesson
+  ref: ai-system-design/building-agents/workflow-or-agent
   week: 11
 - kind: milestone
   ref: week-11

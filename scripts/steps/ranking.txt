@@ -1,4 +1,4 @@
-@ai-system-design/ranking-scale/two-tower-retrieval
+@machine-learning/ranking-scale/two-tower-retrieval
 title: Candidate Retrieval with Two Towers
 level: staff
 minutes: 40
@@ -62,7 +62,7 @@ Offline recall favours what the old system showed.
 *
 staff: Measure each source's unique contribution and delete the ones that add none.
 
-@ai-system-design/ranking-scale/multi-task-ranking
+@machine-learning/ranking-scale/multi-task-ranking
 title: Multi-task Ranking and Value Models
 level: staff
 minutes: 40
@@ -129,7 +129,7 @@ Explicit rules re-rank; experiments watch guardrails.
 *
 staff: Reuse the user-side computation across candidates; it is often the biggest saving.
 
-@ai-system-design/ranking-scale/sequential-recommenders
+@machine-learning/ranking-scale/sequential-recommenders
 title: Sequential and Generative Recommenders
 level: staff
 minutes: 35
@@ -193,7 +193,7 @@ hot: enc
 f: a b c d; a b c e
 int: Say what a skip tells you.
 
-@ai-system-design/ranking-scale/realtime-features
+@machine-learning/ranking-scale/realtime-features
 title: Real-time Feature Platform
 level: staff
 minutes: 40
@@ -261,7 +261,7 @@ dead: str
 f: c f g ~data
 staff: Know which models use a feature before anyone changes it.
 
-@ai-system-design/ranking-scale/search-ranking
+@machine-learning/ranking-scale/search-ranking
 title: Search Ranking (Learning to Rank)
 level: staff
 minutes: 40
@@ -329,7 +329,7 @@ dead: l2
 f: a b d; g
 staff: Fixing query understanding often beats a better ranker.
 
-@ai-system-design/ranking-scale/spam-bot-detection
+@machine-learning/ranking-scale/spam-bot-detection
 title: Spam and Bot Detection
 level: staff
 minutes: 40
@@ -402,7 +402,7 @@ dead: feat
 f: a b d
 staff: Report prevalence users see, alongside appeal overturns.
 
-@ai-system-design/ranking-scale/people-you-may-know
+@machine-learning/ranking-scale/people-you-may-know
 title: People You May Know
 level: staff
 minutes: 35
@@ -470,7 +470,7 @@ Randomise clusters and watch ignored requests and reports.
 *
 staff: Optimise for interaction after connecting, not for requests sent.
 
-@ai-system-design/ranking-scale/large-embedding-training
+@machine-learning/ranking-scale/large-embedding-training
 title: Training Huge Embedding Models
 level: staff
 minutes: 35
@@ -535,7 +535,7 @@ dead: proc
 f: e ~data
 warn: Check calibration as well as accuracy before every push.
 
-@ai-system-design/ranking-scale/experimentation-platform
+@machine-learning/ranking-scale/experimentation-platform
 title: Experimentation Platform
 level: staff
 minutes: 40

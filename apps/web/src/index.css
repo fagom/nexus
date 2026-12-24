@@ -1532,6 +1532,11 @@ html:has(.paperclip-app-shell[data-keyboard-open="true"] [data-classic-task-shel
 
 :root {
   --nexus-accent: #7c9cff;
+  --nexus-ink: #3b5bdb;                  /* the accent, dark enough for text and icons */
+  --code-string: #0a7d55;
+  --code-number: #b45309;
+  --code-keyword: #7c3aed;
+  --code-key: #1d4ed8;
   --sidebar-primary: var(--nexus-accent);
 
   /* Lesson chapter tones (step tags). */
@@ -1570,6 +1575,11 @@ html:has(.paperclip-app-shell[data-keyboard-open="true"] [data-classic-task-shel
 
 .dark {
   --sidebar-primary: var(--nexus-accent);
+  --nexus-ink: #9db4ff;
+  --code-string: #6ee7b7;
+  --code-number: #fbbf24;
+  --code-keyword: #c4b5fd;
+  --code-key: #93c5fd;
   --scene-ink: #e7e5e4;
   --scene-bg: oklch(0.2 0.01 260);
   --scene-grid: oklch(1 0 0 / 6%);
@@ -1589,6 +1599,7 @@ html:has(.paperclip-app-shell[data-keyboard-open="true"] [data-classic-task-shel
 
 @theme inline {
   --color-nexus-accent: var(--nexus-accent);
+  --color-nexus-ink: var(--nexus-ink);
   --color-easy: var(--diff-easy);
   --color-medium: var(--diff-medium);
   --color-hard: var(--diff-hard);
@@ -1616,3 +1627,11 @@ html:has(.paperclip-app-shell[data-keyboard-open="true"] [data-classic-task-shel
 .lesson-prose blockquote > :first-child { margin-top: 0; }
 .lesson-prose blockquote > :last-child { margin-bottom: 0; }
 .lesson-prose .term { font-weight: 600; text-decoration: underline dotted; text-underline-offset: 3px; }
+
+/* Reading lessons. */
+.article-prose h2 { margin-top: 2.75rem; margin-bottom: 0.9rem; font-size: 1.6rem; line-height: 1.25; letter-spacing: -0.015em; }
+.article-prose h3 { margin-top: 2rem; font-size: 1.2rem; }
+.article-prose a { color: var(--nexus-ink); text-underline-offset: 3px; }
+.article-prose table { font-size: 0.92rem; line-height: 1.5; }
+.article-prose :is(th, td) { padding: 0.65rem 0.9rem; vertical-align: top; }
+.article-prose thead { background: color-mix(in oklab, var(--muted) 60%, transparent); }

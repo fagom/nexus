@@ -1,0 +1,150 @@
+@machine-learning/ml-case-studies/recommendation-feed
+> Scope | setup | A personalised video feed
+Ten videos in 200 ms, optimising long-term satisfaction.
+= app
+f:
+> Retrieve | technique | Several candidate sources
++ ret
+f: a
+Embeddings, follows, trends and a fresh pool give about 1,500.
+> Rank | solution | A funnel
+A light model, then a multi-task model with a value function.
++ pre rank fs
+f: a b c; e ~data
+> Rerank | technique | Variety and exploration
+New creators get guaranteed exposure.
++ re
+f: a b c d
+> Signals | technique | Learn from this session
+Watch events update features within seconds.
++ log
+f: f g ~data
+> Train | tradeoff | Feedback loops
+The model learns from what it showed. Correct for position and keep some exploration.
++ train
+f: h ~data
+int: Say which long-term metric the A/B test holds.
+> Session | insight | Three skips should change the next page
+Events update the user sequence in seconds and the next request reads it.
+*
+f: a b c; e ~data
+int: Say how many videos you prefetch, and why not more.
+> Explore | tradeoff | Don't narrow the world
+Cap repeats by creator and topic and spend a little on new things.
+*
+f: a b c d
+staff: Name the metric that would tell you the feed is harming people.
+
+@machine-learning/ml-case-studies/ad-click-prediction
+> Scope | setup | Predict clicks for an auction
+20 ms for scoring, and probabilities must be accurate because money multiplies them.
+= req auction
+f:
+> Narrow | technique | Targeting first
++ target
+f: a
+Millions of ads become thousands, then hundreds.
+> Score | solution | A calibrated model
+Ranked by bid × probability of click.
++ ctr fs
+f: a b c; d ~data
+> Labels | technique | Join clicks to impressions
++ events join
+f: e f ~data
+No click within the window is a negative.
+> Retrain | technique | Keep up with change
+Down-sample negatives, then recalibrate.
++ train
+f: e f g h ~data
+ch: + incremental training
+> Watch | tradeoff | Calibration and revenue
+Monitor predicted against observed by segment, and roll back automatically.
+*
+int: AUC can stay flat while calibration breaks the auction.
+> Delay | problem | The click has not arrived yet
+Wait a window, or train now and correct when the positive lands.
+*
+f: e f ~data
+warn: A stalled click stream looks exactly like a bad ad.
+> Calibrate | technique | Undo the sampling
+Correct the probability and watch predicted against observed by segment.
+*
+hot: ctr
+f: a b c; d ~data
+staff: Tie calibration error to money in the interview.
+
+@machine-learning/ml-case-studies/fraud-detection
+> Scope | setup | Decide within 100 ms
+Approve, challenge or block each payment, with very few fraud examples.
+= pay score
+f: a <>
+> Features | technique | Velocity and history
+A stream aggregator keeps counts per card, device and account.
++ fs stream agg
+f: h i j ~data; b ~data
+> Two | solution | Rules and a model
+Rules catch known patterns at once; the model generalises.
++ rules model
+f: a c; a d
+> Decide | technique | Thresholds by expected cost
++ decide
+f: a c e; a d f
+A false block loses a customer; a miss loses money.
+> Review | tradeoff | People for the unsure
+Their verdicts become labels.
++ review
+f: g
+> Fail | insight | If scoring times out
+Fall back to rules with conservative limits.
+*
+dead: model
+f: a c e
+int: Blocked payments never get a true label. Say how you measure that bias.
+> Threshold | technique | Price both mistakes
+Compare expected fraud loss with the cost of friction, by amount.
+*
+f: a c e; a d f
+int: "Accuracy" is the wrong metric here, and say why.
+> Shadow | insight | Try before you decline
+Score live traffic without acting and review the disagreements.
+*
+f: a c; a d
+staff: A small random holdout is what keeps the labels honest.
+
+@machine-learning/ml-case-studies/content-moderation
+> Scope | setup | 500 million posts a day
+People can review only a tiny share, so automation decides most.
+= post
+f:
+> Cheap | technique | Hashes first
+Known bad media is matched instantly.
++ hash
+f: a
+> Classify | solution | Fast models per type
+Text, images and video, with per-category thresholds.
++ fast act
+f: a b e
+> Escalate | technique | An LLM reads the policy
+Only the ambiguous few percent.
++ llm
+f: c
+> Humans | technique | Priority by severity and reach
++ human
+f: c d f
+Their decisions are the ground truth.
+> Loop | tradeoff | Appeals and retraining
+Wrong removals are restored, and labels improve the models.
++ appeal train
+f: g h ~data
+int: Report prevalence: how much violating content people actually see.
+> Media | technique | Images, video and audio
+Hashes catch known files; frames and transcripts go through the cascade.
+*
+f: a b e
+tip: Sample live streams and act quickly.
+> Priority | insight | Review what people are seeing
+Sort by severity and predicted views, and protect the reviewers.
+*
+hot: human
+f: c d f
+staff: Turn thresholds into a headcount.

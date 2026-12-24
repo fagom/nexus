@@ -19,7 +19,7 @@ router = APIRouter()
 def tracks(request: Request):
     u = uid(request)
     with engine(request).connect() as c:
-        ts = rows(c, "select id, title, summary from tracks order by sort")
+        ts = rows(c, "select id, title, summary, course from tracks order by sort")
         ms = rows(c, "select id, track_id, slug, num, title, summary, color, level from modules order by sort")
         ls = rows(c, "select l.id, l.module_id, l.slug, l.title, l.summary, l.level, l.minutes, l.status, "
                      "p.status as progress, p.step, p.confidence, (b.lesson_id is not null) as bookmarked "
@@ -43,7 +43,7 @@ def lesson(lesson_id: str, request: Request):
     u = uid(request)
     with engine(request).connect() as c:
         l = row(c, "select l.*, m.title as module_title, m.num as module_num, m.color as module_color, "
-                   "m.track_id, t.title as track_title from lessons l join modules m on m.id = l.module_id "
+                   "m.track_id, t.title as track_title, t.course is not null as course from lessons l join modules m on m.id = l.module_id "
                    "join tracks t on t.id = m.track_id where l.id = :i", i=lesson_id)
         if l is None:
             raise HTTPException(404, "No such lesson")

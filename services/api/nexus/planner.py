@@ -25,7 +25,7 @@ MOCK_MINUTES = 60
 REVIEW_MINUTES = 15
 REVIEW_SPILL_MINUTES = 30   # how far an overdue review may push a day past its budget
 LESSON_REVIEW_DAYS = (3, 10, 30)
-TRACKS = ("system-design", "ai-system-design", "low-level-design", "coding")
+TRACKS = ("system-design", "ai-system-design", "machine-learning", "low-level-design", "coding")
 OPEN_MOCK_EVERY = 2          # weeks between mock interviews in an open-ended plan
 OPEN_MOCK_FROM_WEEK = 4      # … starting once there is something to be asked about
 OPEN_MAX_WEEKS = 520
@@ -233,7 +233,7 @@ def phase_work(template: dict, cat: Catalog, s: Settings, done: set[str]) -> lis
 def _mock_rotation(ids: list[str], cat: "Catalog", tracks: list[str], done: set[str]) -> list[str]:
     """Prompts in the plan's tracks, alternating system design and AI, ones not yet done first."""
     ok = [p for p in ids if p in cat.interviews and
-          (("ai-system-design" in tracks) if p.startswith("ai/") else ("system-design" in tracks))]
+          (bool({"ai-system-design", "machine-learning"} & set(tracks)) if p.startswith("ai/") else ("system-design" in tracks))]
     fresh, seen = [p for p in ok if f"mock:{p}" not in done], [p for p in ok if f"mock:{p}" in done]
     out: list[str] = []
     for group in (fresh, seen):
