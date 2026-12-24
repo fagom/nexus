@@ -61,9 +61,12 @@ release. It fails if that tag already exists.
 
 - Write in your own words. Do not copy text, diagrams or problem statements from books, courses, sites
   such as LeetCode, or repositories whose licence does not allow it. Link to them instead.
-- Every lesson needs at least three steps, learning goals, a summary and interview questions.
+- Every step-through lesson needs at least three steps, learning goals, a summary and interview questions.
 - **Problems:** one YAML file in `content/problems/` with tests and a reference solution per language.
-- **Lessons:** `content/<track>/<module>/<slug>.yaml` and `.md`, listed in `content/tracks.yaml`.
+- **Reading lessons** (the format for new courses): one `content/<track>/<module>/<slug>.lesson.md` file, listed in
+  `content/tracks.yaml`. The blocks are described at the top of `services/api/nexus/article.py`; any Claude
+  lesson is an example. State only facts you checked, and link the source.
+- **Step-through lessons:** `content/<track>/<module>/<slug>.yaml` and `.md`, listed in `content/tracks.yaml`.
 - **Labs:** `<slug>.lab.py` or `<slug>.lab.java` next to the lesson. The formats are described at the top of
   `services/api/nexus/labs.py`. Every task needs a starter that fails its check and a solution that passes.
   Extra tasks can go in `<slug>.harder.py`, which is appended to the lab and survives regeneration.

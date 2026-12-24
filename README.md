@@ -18,10 +18,10 @@ AI labs, a study planner and AI mock interviews in one app that runs on your own
 
 | | |
 |---|---|
-| **399 lessons** | System design (84), AI system design (76), Java (53), data structures and algorithms (45), Python (41), low-level design (22), Neovim (24), Claude (19), Git (18), Claude Code plugins (17). Each is a step-through diagram, explained step by step, with a written explanation (trade-offs, failure modes, production concerns) and interview questions. |
-| **125 animations** | Short captioned animations with pause, scrub and speed controls, beside the diagrams where movement helps: consistent hashing, the KV cache, two pointers, garbage collection. |
+| **426 lessons** | System design (84), Java (53), AI system design (52), data structures and algorithms (45), Python (41), machine learning system design (35), Claude (31), Neovim (24), low-level design (22), Claude Code plugins (21), Git (18). AI system design, Claude and Claude Code plugins are [reading courses](docs/curriculum.md): written lessons with walkthroughs, quizzes, videos and article links. Each of the others is a step-through diagram, explained step by step, with a written explanation (trade-offs, failure modes, production concerns) and interview questions. |
+| **180 animations** | Short captioned animations with pause, scrub and speed controls, beside the diagrams where movement helps: consistent hashing, the KV cache, two pointers, garbage collection. |
 | **164 coding problems** | Solve in Python, Go or Java. Tests run in throwaway Docker containers with no network. |
-| **260 hands-on labs** | Runnable cells and 568 auto-checked tasks: Java up to Spring Boot, NumPy, pandas, scikit-learn, LangChain, LangGraph, Deep Agents, a practical for every AI system design lesson, and a lab in every Git, Claude, plugin and Neovim lesson (the Neovim labs drive a real headless editor). |
+| **175 hands-on labs** | Runnable cells and 351 auto-checked tasks: Java up to Spring Boot, NumPy, pandas, scikit-learn, LangChain, LangGraph, Deep Agents, and a lab in every machine learning, Git and Neovim lesson (the Neovim labs drive a real headless editor). |
 | **Study planner** | Your dates and hours become a day-by-day calendar with spaced reviews, `.ics` export and rebalancing. Or make an open-ended plan: no end date, so many days a week, until you have covered what you chose. |
 | **Whiteboard** | An Excalidraw board beside any lesson, lab or problem (Alt+W), saved to your account, for jotting down a design as you go. |
 | **Mock interviews** | An AI interviewer for system design and AI system design, graded against a rubric (needs an Anthropic or OpenAI API key). |

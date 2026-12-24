@@ -42,6 +42,14 @@ docker exec -i supabase_db_nexus pg_restore -U postgres -d postgres --clean --if
 
 ## Version notes
 
+### Unreleased
+
+- Two database migrations. `./nexus start` or `./nexus restart` applies them before it loads the new lessons.
+- The AI system design track is now a reading course. Its lessons on classic machine learning moved to a track of
+  their own, and your progress and lab work on them move along. 41 lessons were replaced: notes, bookmarks and
+  study plans point at the new ones, but progress on the old ones and the code in their labs are not kept. If you
+  want that code, copy it before you upgrade.
+
 ### 0.4.0
 
 - One database migration (the whiteboard) and a new web dependency. Do not skip steps 3 and 4.

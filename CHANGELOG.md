@@ -10,17 +10,40 @@ minor release may need manual upgrade steps; [UPGRADING.md](UPGRADING.md) lists 
 
 - **Git track:** 18 lessons from how Git stores history to branching strategies, hooks, worktrees and
   recovering from leaked secrets. Each lab runs real `git` in a throwaway repository and checks the result.
-- **Claude track:** 19 lessons on Claude Code (sessions, permissions, memory, skills, hooks, subagents, MCP
-  servers, headless runs and settings) and the Claude API (messages, tool use, structured output, prompt
-  caching, thinking), ending with agent loops, context management, eval datasets and regression gates.
-- **Claude Code plugins track:** 17 lessons on the manifest, skills, agents, hooks and servers, designing
-  plugins for agents, safety review, state and context cost, marketplaces, versions and tags, debugging, and
-  plugin evals with `claude plugin eval`.
+- **Reading courses:** a new lesson format, one `<slug>.lesson.md` file, with walkthroughs, quizzes, sorting and
+  ordering exercises, comparisons, videos and article links inside the text.
+- **Claude course:** 31 reading lessons in seven modules, from how a model works to Claude Code, the API,
+  agents and evals. It replaces the 19 step-through Claude lessons and their labs, which were never released.
+- **AI system design course:** rewritten as 52 reading lessons in ten modules, from how language models work to
+  retrieval, agents, evals, safety, serving, fine-tuning and six whole designs.
+- **Machine Learning System Design track:** the 35 lessons on classic ML, ranking, training large models and
+  their case studies, moved out of AI system design with their labs.
+- `docs/curriculum.md`: the syllabuses of the three reading courses.
+- **Claude Code plugins course:** 21 reading lessons on the manifest, skills, agents, hooks, servers and mods,
+  designing plugins for agents, safety review, state and context cost, marketplaces, versions and tags,
+  debugging, and plugin evals with `claude plugin eval`.
 - Three learning paths: Git essentials, Claude Code engineer and Claude Code plugin developer.
 - **Neovim track:** 24 lessons in six modules, from modes, motions and operators through registers, macros, Ex commands and visual blocks, a Lua configuration with lazy.nvim, tree-sitter, LSP, completion and Git, to writing, testing and releasing a plugin. Every lab runs a real headless Neovim (and, for LSP, a real language server process) and checks the editor's state.
 - Learning path: Neovim expert (24 lessons over six weeks).
 - The Neovim lab image (`nexus-python-ds` tag 4) now includes Neovim and a Python client.
-- The three tracks appear in the sidebar, the first-run track picker and the study-plan calendar.
+- The three tracks appear in the catalogue, the first-run track picker and the study-plan calendar.
+
+### Changed
+
+- **The app is laid out as a course reader:** a course catalogue on the home page, a page per course with its
+  outcomes and contents, and a reader with the course outline beside the lesson. A top bar replaces the sidebar.
+- In diagrams, two arrows in opposite directions between the same boxes no longer cover each other.
+- There are two database migrations. The second moves your progress, notes and lab work to the machine learning
+  track, and points notes, bookmarks and study plans at the lessons that replace the old ones. Progress on the
+  41 replaced AI lessons, and the code saved in their labs, is not kept. Upgrade as in [UPGRADING.md](UPGRADING.md).
+
+### Removed
+
+- 41 step-through AI system design lessons and their labs, replaced by the reading course.
+
+### Fixed
+
+- Study plans can include the Git, Claude, plugins and Neovim tracks. The API used to reject them.
 
 ## [0.4.0] - 2026-12-15
 
