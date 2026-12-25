@@ -474,6 +474,14 @@
                 bank-ledger, flash-sale, fraud-checks, git-and-ci-hosting,
                 live-sports-streaming, multiplayer-game, live-database-migration, losing-a-region]
 
+    - slug: how-to-stand-out
+      num: "14"
+      title: How to Stand Out
+      color: sand
+      level: staff
+      summary: Leading the conversation, handling pushback, the numbers to know by heart, and two complete interviews with commentary.
+      lessons: [driving-the-interview, handling-pushback, numbers-by-heart, two-mock-interviews]
+
 - id: low-level-design
   title: Low-Level Design
   summary: Object design and concurrency, from one vague sentence to classes that hold, and threads that don't trip over each other.

@@ -8,7 +8,7 @@ best articles. Building happens outside the app.
 | Claude, from First Prompt to Production | Written | 31 lessons, 7 modules |
 | Claude Code Plugins | Written | 21 lessons, 6 modules |
 | AI System Design | Written | 64 lessons, 11 modules |
-| System Design | Written | 96 lessons, 13 modules |
+| System Design | Written | 100 lessons, 14 modules |
 | Machine Learning System Design | Written | 35 lessons, 6 modules |
 | Low-Level Design | Written | 22 lessons, 2 modules |
 | Data Structures & Algorithms | Written | 45 lessons, 14 modules |
@@ -87,6 +87,7 @@ is longer: about 30 minutes per design, with real numbers, an outage, and the in
 | 11 | Infrastructure at Scale | Staff | A cache for a billion reads a second · A store for the social graph · SQL around the globe · Permissions for billions of things · Configuration for the whole world in ten seconds · A scheduler for millions of jobs · Who runs where? The cluster manager · Locks that expire · Building the log yourself · A store that loses nothing · Releasing without fear, and when it burns |
 | 12 | Product Systems at Scale | Staff | The For You timeline · Searching for what was written ten seconds ago · What's trending · Counting views and likes · Clicks that cost money · Live comments for millions · Writing together in one document · Video calls · Maps, routes and arrival times · A leaderboard in real time · Inside a stock exchange |
 | 13 | Designs at Full Scale | Staff | A serverless platform · A cloud data warehouse · A stream processor with exactly-once results · A CDN and edge network · A bank's ledger across regions · A flash sale · Fraud checks inside a payment · Hosting for Git and CI · Live sport for 50 million viewers · The backend of a multiplayer game · Moving a huge database while it's running · Surviving the loss of a region |
+| 14 | How to Stand Out | Staff | Driving the interview · Handling pushback · Numbers to know by heart · Two complete mock interviews, with commentary |
 
 ## Machine Learning System Design
 

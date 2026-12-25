@@ -103,8 +103,9 @@ def test_dsa_and_java_write_ups_are_full(content):
 
 def test_go_deeper_is_kept(content):
     """System Design keeps an in-depth version under every earlier lesson; AI System Design where there was one."""
-    # Designs at Full Scale was written long from the start, so it has no earlier version to keep.
+    # These two modules were written as reading lessons from the start, so there is no earlier version to keep.
+    new = ("system-design/designs-at-scale/", "system-design/how-to-stand-out/")
     without = [lid for lid, l in content.lessons.items() if lid.startswith("system-design/")
-               and not lid.startswith("system-design/designs-at-scale/") and not l.deeper]
+               and not lid.startswith(new) and not l.deeper]
     assert not without, without
     assert sum(len(l.deeper) for lid, l in content.lessons.items() if lid.startswith("ai-system-design/")) == 48
