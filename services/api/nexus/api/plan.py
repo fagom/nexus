@@ -44,7 +44,7 @@ class SettingsBody(BaseModel):
     problems_per_week: int = Field(3, ge=0, le=14)  # open-ended plans only
     minutes: dict[str, int]
     tracks: list[Literal["system-design", "ai-system-design", "machine-learning", "low-level-design", "coding", "python",
-                         "java", "git", "claude", "plugins", "neovim"]] = list(TRACKS)
+                         "java", "git", "claude", "plugins", "neovim", "behavioral", "sql", "cloud-native", "computer-systems", "go", "frontend"]] = list(TRACKS)
     skip_modules: list[str] = []
     skim_modules: list[str] = []
     reviews: bool = True

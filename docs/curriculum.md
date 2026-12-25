@@ -1,6 +1,6 @@
 # Reading courses: curriculum
 
-All eleven tracks are reading courses: written lessons with walkthroughs, quizzes, videos and links to the
+All seventeen tracks are reading courses: written lessons with walkthroughs, quizzes, videos and links to the
 best articles. Building happens outside the app.
 
 | Course | Status | Size |
@@ -16,6 +16,12 @@ best articles. Building happens outside the app.
 | Java | Written | 53 lessons, 10 modules |
 | Git | Written | 18 lessons, 5 modules |
 | Neovim | Written | 24 lessons, 6 modules |
+| Behavioural Interviews | Written | 17 lessons, 5 modules |
+| SQL & Databases | Written | 23 lessons, 5 modules |
+| Cloud & Kubernetes | Written | 25 lessons, 5 modules |
+| Networking & Operating Systems | Written | 19 lessons, 5 modules |
+| Go | Written | 24 lessons, 5 modules |
+| Frontend Engineering | Written | 31 lessons, 5 modules |
 
 The eight courses from System Design to Neovim keep their earlier, longer lessons under **Go deeper**, below the
 new text, and so do 36 lessons of AI System Design. Their labs are at `/labs`, and coding problems that
@@ -176,3 +182,75 @@ From your first keystrokes to an editor you've furnished yourself, up to date wi
 | 4 | Lua Configuration | Intermediate | The control room behind the editor · Furnishing your workshop · Bought tools, and who keeps the list · A drawer for everything, and quick in the morning |
 | 5 | The Modern IDE | Advanced | Seeing sentences instead of letters · The expert on the phone · Suggest, tidy up, warn · Finding your way round a strange town |
 | 6 | Writing Plugins | Advanced | A small window of your own · Sticky notes that move along · From a drawer trick to a product · Before others rely on it |
+
+## Behavioural Interviews
+
+Find the stories you already have, tell them so that they count, and handle the offer at the end.
+
+| # | Module | Level | Lessons |
+|---|---|---|---|
+| 1 | How It Works | Beginner | What they listen for · Finding your stories · Shaping a story |
+| 2 | The Questions Everyone Asks | Beginner | Tell me about yourself · A project you're proud of · Conflict and disagreement · Failure and mistakes |
+| 3 | Harder Questions | Intermediate | When nobody knows exactly · Getting others on board without being the boss · Giving feedback, taking it, and helping others grow · Too much work, too little time |
+| 4 | At Your Level | Advanced | The same story, one level up · When a company has principles · When you lead people |
+| 5 | The Day and After | Advanced | Follow-up questions, and when it goes wrong · The questions you ask · Offers and negotiation |
+
+## SQL & Databases
+
+Ask a database good questions, understand its answers, and keep it healthy when real people depend on it.
+
+| # | Module | Level | Lessons |
+|---|---|---|---|
+| 1 | Asking Questions | Beginner | Tables, and the question you ask them · Filters, and the unknown · Joins · Counting and adding up · Which tables do you need? |
+| 2 | Going Further | Intermediate | Queries inside queries · Window functions · Changing data · Dates, text and JSON · SQL in the interview |
+| 3 | Making It Fast | Intermediate | What happens when you press Enter · Indexes in practice · Reading EXPLAIN · The slow query clinic |
+| 4 | Keeping It Right | Advanced | Rules the database enforces · All or nothing · Locks and deadlocks |
+| 5 | In Production | Advanced | SQL from your code · Connection pools · Changing tables while the shop is open · The rows that are still there · Partitioning · Backups and replicas |
+
+## Cloud & Kubernetes
+
+Pack a program, run it on a cluster, and look after it in the cloud without losing sleep or money.
+
+| # | Module | Level | Lessons |
+|---|---|---|---|
+| 1 | Containers | Beginner | What a container really is · Images and their layers · A good Dockerfile · Data, networks and Compose |
+| 2 | Kubernetes, the Basics | Beginner | Why Kubernetes? · Pods and Deployments · Services and gateways · Configuration and secrets |
+| 3 | Running It Well | Intermediate | Requests and limits · Coming and going without a gap · Growing and shrinking by itself · Jobs, schedules and things with a memory · Too much YAML · Why isn't my pod running? |
+| 4 | The Cloud Underneath | Intermediate | The cloud in building blocks · Networks in the cloud · Who may do what? · Infrastructure as code · Terraform's memory |
+| 5 | Delivering and Operating | Advanced | From commit to image · GitOps · Other people's code · Seeing what's going on · What it all costs · When it's burning |
+
+## Networking & Operating Systems
+
+Understand the network and the operating system well enough to know, when something's slow or broken, where to look.
+
+| # | Module | Level | Lessons |
+|---|---|---|---|
+| 1 | The Network | Beginner | Envelopes within envelopes · Addresses and the way there · The Internet's phone book · How TCP keeps its promises |
+| 2 | On Top of It, the Web | Intermediate | What the padlock means · Three versions of HTTP · When the server has something to say · "It isn't working" |
+| 3 | The Operating System | Intermediate | Your program has to ask · Who gets the processor? · Every process gets its own world · Has it really been saved? · One waiter for ten thousand guests |
+| 4 | Linux under Load | Advanced | How processes talk to each other · When memory runs short · Looking inside the box · The first sixty seconds on a slow server · Seeing where the time goes |
+| 5 | The Whole Picture | Advanced | What happens when you type in a URL? |
+
+## Go
+
+Learn Go the way its community writes it, and build services that start quickly, stop cleanly and never leak.
+
+| # | Module | Level | Lessons |
+|---|---|---|---|
+| 1 | The Language | Beginner | Your first program in Go · Types and useful zeros · Slices and maps · Functions that say what went wrong · Structs, methods and pointers |
+| 2 | Building with It | Intermediate | Small interfaces · Packages and modules · Errors that somebody can use · Generics, in moderation · Tests without a framework |
+| 3 | Many Things at Once | Intermediate | Goroutines · Channels · Waiting for several things, and stopping · Locks and atomic values · Patterns that prove themselves · Finding races and leaks |
+| 4 | Services for Real Life | Intermediate | A web server from the standard library · JSON without surprises · Talking to the database · Starting, reporting, stopping · Making it faster, with proof · Memory and the garbage collector |
+| 5 | Style and Interviews | Advanced | Go like a local · Go in the interview |
+
+## Frontend Engineering
+
+Understand what happens between a click and the next picture, and design frontends that stay fast and pleasant to use.
+
+| # | Module | Level | Lessons |
+|---|---|---|---|
+| 1 | JavaScript | Beginner | Values, copies and where names live · Functions with a rucksack · Promises and async/await · Modules and what a bundler does · The event loop |
+| 2 | TypeScript | Intermediate | Types that help instead of nagging · Either or · Generics · Making types out of types · Types from the border inwards |
+| 3 | The Browser | Intermediate | From HTML to pixels · Loading and not loading again · Strangers in your page · Pages that everyone can use · CSS layout without fighting |
+| 4 | React | Advanced | Components and props · State · Effects, and why you rarely need them · When React renders, and when it's too much · Data from the server · Forms · Server components and rendering · Testing a frontend |
+| 5 | Frontend System Design | Staff | How a frontend design interview works · Design: search with suggestions · Design: a news feed · Design: a chat, with people and with AI · Design: a table with 100,000 rows · Design: a design system · Fast, and staying fast · Many teams, one frontend |

@@ -491,6 +491,363 @@
       lessons: [threads-and-memory, race-conditions, mutexes, condition-variables, semaphores-barriers, deadlocks,
                 producer-consumer, thread-pools, async-io, lock-free]
 
+- id: behavioral
+  title: Behavioural Interviews
+  summary: Find your stories, tell them well, and leave with an offer you've understood.
+  course:
+    tagline: Find the stories you already have, tell them so that they count, and handle the offer at the end.
+    audience:
+      - Engineers who prepare hard for the coding rounds and improvise this one
+      - Senior engineers who keep being offered a level below their experience
+      - Anyone who finds it hard to talk about their own work
+    outcomes:
+      - Recognise the signal behind a question
+      - Build a small set of true stories that covers almost everything
+      - Tell of conflict, mistakes and unclear tasks without squirming
+      - Tell a story at the size it really had
+      - Ask questions that show you what the job is like
+      - Compare offers and ask for more in a friendly way
+    before:
+      - Nothing. A list of what you've worked on in the past two years helps.
+    updated: December 2026
+  modules:
+    - slug: how-it-works
+      num: "01"
+      title: How It Works
+      color: orange
+      level: beginner
+      summary: What interviewers write down, where your stories are hiding, and how to tell one.
+      lessons: [what-they-listen-for, finding-your-stories, shaping-a-story]
+
+    - slug: core-questions
+      num: "02"
+      title: The Questions Everyone Asks
+      color: olive
+      level: beginner
+      summary: Your introduction, your best project, a conflict and a mistake.
+      lessons: [tell-me-about-yourself, proud-project, conflict, failure]
+
+    - slug: harder-questions
+      num: "03"
+      title: Harder Questions
+      color: teal
+      level: intermediate
+      summary: Unclear tasks, influence, feedback, and too much work in too little time.
+      lessons: [ambiguity, influence, feedback-and-mentoring, deadlines-and-tradeoffs]
+
+    - slug: your-level
+      num: "04"
+      title: At Your Level
+      color: violet
+      level: advanced
+      summary: Senior and staff answers, companies with principles, and leading people.
+      lessons: [senior-and-staff, company-values, leading-people]
+
+    - slug: the-day-and-after
+      num: "05"
+      title: The Day and After
+      color: blue
+      level: advanced
+      summary: Follow-up questions, the questions you ask, and the offer.
+      lessons: [follow-ups, questions-you-ask, offers-and-negotiation]
+
+- id: sql
+  title: SQL & Databases
+  summary: From your first query to a production Postgres that stays fast, correct and recoverable.
+  course:
+    tagline: Ask a database good questions, understand its answers, and keep it healthy when real people depend on it.
+    audience:
+      - Developers who get by with an ORM and want to know what's underneath
+      - Anyone preparing for SQL questions in an interview
+      - Engineers who look after a Postgres in production, or soon will
+    outcomes:
+      - Write joins, groupings and window functions with confidence
+      - Design tables that don't contradict themselves
+      - Read an execution plan and find the cause of a slow query
+      - Choose indexes, and know what they cost
+      - Handle transactions, locks and deadlocks safely
+      - Change, back up and restore a database while people are using it
+    before:
+      - Nothing for the first module. From the third on, a little programming helps.
+    updated: December 2026
+  modules:
+    - slug: basics
+      num: "01"
+      title: Asking Questions
+      color: green
+      level: beginner
+      summary: Tables, filters, joins and groups, and how to design tables of your own.
+      lessons: [tables-and-select, filtering-and-null, joins, grouping, modelling-tables]
+
+    - slug: deeper
+      num: "02"
+      title: Going Further
+      color: teal
+      level: intermediate
+      summary: Queries in steps, window functions, changing data safely, dates and JSON, and interview patterns.
+      lessons: [subqueries-and-ctes, window-functions, changing-data, dates-text-json, interview-patterns]
+
+    - slug: performance
+      num: "03"
+      title: Making It Fast
+      color: orange
+      level: intermediate
+      summary: How the planner decides, which index fits, how to read a plan, and five typical patients.
+      lessons: [how-a-query-runs, indexes-in-practice, reading-explain, slow-query-clinic]
+
+    - slug: correctness
+      num: "04"
+      title: Keeping It Right
+      color: rose
+      level: advanced
+      summary: Constraints, transactions, isolation levels, locks and deadlocks.
+      lessons: [constraints, transactions, locks-and-deadlocks]
+
+    - slug: production
+      num: "05"
+      title: In Production
+      color: blue
+      level: advanced
+      summary: SQL from code, connection pools, safe migrations, VACUUM, partitions, backups and replicas.
+      lessons: [sql-from-code, connection-pools, safe-migrations, vacuum-and-bloat, partitioning, backups-and-replicas]
+
+- id: cloud-native
+  title: Cloud & Kubernetes
+  summary: From a first container to a service that updates itself, scales, and tells you when something's wrong.
+  course:
+    tagline: Pack a program, run it on a cluster, and look after it in the cloud without losing sleep or money.
+    audience:
+      - Developers whose code runs in containers that somebody else set up
+      - Engineers moving towards platform, DevOps or site reliability work
+      - Anyone asked about Kubernetes, Terraform or CI in an interview
+    outcomes:
+      - Explain what a container is and write a lean, quick Dockerfile
+      - Run a service on Kubernetes that loses no request during an update
+      - Work out why a pod isn't running
+      - Design a cloud network and permissions that let in only what's needed
+      - Manage infrastructure as code without destroying a database
+      - Deliver safely, notice trouble early and handle an incident calmly
+    before:
+      - Being able to use a terminal, and having written a small web service in any language.
+    updated: December 2026
+  modules:
+    - slug: containers
+      num: "01"
+      title: Containers
+      color: blue
+      level: beginner
+      summary: What a container is, how images are built up, a good Dockerfile, and several services with Compose.
+      lessons: [what-a-container-is, images-and-layers, dockerfiles, volumes-networks-compose]
+
+    - slug: kubernetes
+      num: "02"
+      title: Kubernetes, the Basics
+      color: teal
+      level: beginner
+      summary: The idea behind it, pods and Deployments, Services and gateways, configuration and secrets.
+      lessons: [why-kubernetes, pods-and-deployments, services-and-gateways, config-and-secrets]
+
+    - slug: workloads
+      num: "03"
+      title: Running It Well
+      color: green
+      level: intermediate
+      summary: Resources, probes, scaling, jobs, packaging, and finding out what's wrong.
+      lessons: [requests-and-limits, probes-and-shutdown, autoscaling, jobs-and-stateful, helm-and-kustomize, debugging-a-pod]
+
+    - slug: cloud
+      num: "04"
+      title: The Cloud Underneath
+      color: violet
+      level: intermediate
+      summary: Building blocks, networks, permissions, and infrastructure as code with Terraform.
+      lessons: [building-blocks, cloud-networking, identity-and-iam, infrastructure-as-code, terraform-state]
+
+    - slug: delivery
+      num: "05"
+      title: Delivering and Operating
+      color: orange
+      level: advanced
+      summary: Pipelines, GitOps, supply chain security, observability, costs and incidents.
+      lessons: [ci-pipelines, gitops, supply-chain, observability, cost, incidents]
+
+- id: computer-systems
+  title: Networking & Operating Systems
+  summary: What happens beneath your code, from the packet on the wire to the thread on the processor.
+  course:
+    tagline: Understand the network and the operating system well enough to know, when something's slow or broken, where to look.
+    audience:
+      - Developers who never studied computer science, or have forgotten it
+      - Backend engineers who look for the cause of slow or failing services
+      - Anyone preparing for questions on networks, processes and memory
+    outcomes:
+      - Follow a request from the browser to the disk and back
+      - Find out in minutes at which layer a connection is failing
+      - Explain processes, threads, memory and files without a textbook
+      - Judge how many threads, connections and buffers make sense
+      - Find the short resource on a slow Linux server
+    before:
+      - Being able to use a terminal and having written small programs in any language.
+    updated: December 2026
+  modules:
+    - slug: networking
+      num: "01"
+      title: The Network
+      color: blue
+      level: beginner
+      summary: Packets and layers, addresses and routes, DNS, and how TCP makes something reliable of it.
+      lessons: [layers-and-packets, ip-and-routing, dns, tcp]
+
+    - slug: web
+      num: "02"
+      title: On Top of It, the Web
+      color: teal
+      level: intermediate
+      summary: TLS, three versions of HTTP, long-lived connections, and finding faults.
+      lessons: [tls, http-versions, sockets, network-debugging]
+
+    - slug: operating-system
+      num: "03"
+      title: The Operating System
+      color: green
+      level: intermediate
+      summary: Processes, threads, memory, files and event loops, with measured numbers.
+      lessons: [processes-and-syscalls, threads-and-scheduling, virtual-memory, files, io-and-event-loops]
+
+    - slug: linux
+      num: "04"
+      title: Linux under Load
+      color: orange
+      level: advanced
+      summary: Signals, a shortage of memory, cgroups, the first minute on a slow server, and tracing.
+      lessons: [signals-and-pipes, memory-pressure, cgroups-and-namespaces, first-sixty-seconds, tracing]
+
+    - slug: whole-picture
+      num: "05"
+      title: The Whole Picture
+      color: violet
+      level: advanced
+      summary: The most famous interview question, answered with everything from this course.
+      lessons: [type-a-url]
+
+- id: go
+  title: Go
+  summary: A small language for services that do many things at once, from the first line to a service in production.
+  course:
+    tagline: Learn Go the way its community writes it, and build services that start quickly, stop cleanly and never leak.
+    audience:
+      - Developers who already know another language and want to work in Go
+      - Backend engineers who write services, tools or anything for Kubernetes
+      - Anyone preparing for an interview with Go in it
+    outcomes:
+      - Read and write everyday Go without looking things up
+      - Handle errors so that both programs and people can use them
+      - Use goroutines, channels and context without races or leaks
+      - Build, test and shut down an HTTP service with a database
+      - Find out with profiles where time and memory go
+    before:
+      - Programming experience in any language. Pointers and concurrency are explained from the beginning.
+    updated: December 2026
+  modules:
+    - slug: basics
+      num: "01"
+      title: The Language
+      color: blue
+      level: beginner
+      summary: The first program, types with useful zeros, slices and maps, functions, structs.
+      lessons: [first-program, types-and-zero-values, slices-and-maps, functions-and-errors, structs-and-methods]
+
+    - slug: design
+      num: "02"
+      title: Building with It
+      color: teal
+      level: intermediate
+      summary: Interfaces, packages, errors, generics and tests.
+      lessons: [interfaces, packages-and-modules, error-handling, generics, testing]
+
+    - slug: concurrency
+      num: "03"
+      title: Many Things at Once
+      color: violet
+      level: intermediate
+      summary: Goroutines, channels, context and locks, the patterns, and finding races and leaks.
+      lessons: [goroutines, channels, select-and-context, sync-and-atomics, patterns, races-and-leaks]
+
+    - slug: services
+      num: "04"
+      title: Services for Real Life
+      color: orange
+      level: intermediate
+      summary: HTTP, JSON, databases, logs and shutdown, profiling and memory.
+      lessons: [http-server, json, database, logging-config-shutdown, profiling, memory-and-gc]
+
+    - slug: idioms
+      num: "05"
+      title: Style and Interviews
+      color: rose
+      level: advanced
+      summary: Write Go that other people like to read, and explain it well in an interview.
+      lessons: [idiomatic-go, go-interview]
+
+- id: frontend
+  title: Frontend Engineering
+  summary: JavaScript, TypeScript, the browser and React, up to designing whole frontends in an interview.
+  course:
+    tagline: Understand what happens between a click and the next picture, and design frontends that stay fast and pleasant to use.
+    audience:
+      - Backend engineers who want to be able to build the other half as well
+      - Frontend developers who want to know why, and not only how
+      - Anyone preparing for a frontend or full-stack interview
+    outcomes:
+      - Explain closures, promises and the event loop, and predict what's printed
+      - Write types that make wrong states impossible
+      - Find out why a page is slow, jumps or can't be operated with a keyboard
+      - Build React components with little state and few effects
+      - Lead through a frontend system design interview with a plan
+    before:
+      - Some programming in any language, and having seen HTML and CSS before.
+    updated: December 2026
+  modules:
+    - slug: javascript
+      num: "01"
+      title: JavaScript
+      color: blue
+      level: beginner
+      summary: Values and copies, closures, promises, modules and the event loop.
+      lessons: [values-and-scope, closures-and-this, promises, modules, event-loop]
+
+    - slug: typescript
+      num: "02"
+      title: TypeScript
+      color: teal
+      level: intermediate
+      summary: Types that help, unions, generics, derived types and safe borders.
+      lessons: [types, unions-and-narrowing, generics, utility-and-mapped-types, typing-an-app]
+
+    - slug: browser
+      num: "03"
+      title: The Browser
+      color: orange
+      level: intermediate
+      summary: From HTML to pixels, caching, security, accessibility and layout.
+      lessons: [rendering-pipeline, network-and-caching, storage-and-security, accessibility, css-layout]
+
+    - slug: react
+      num: "04"
+      title: React
+      color: violet
+      level: advanced
+      summary: Components, state, effects, performance, data, forms, server components and tests.
+      lessons: [components, state, effects, rendering-and-memo, data-fetching, forms, server-components, testing]
+
+    - slug: frontend-design
+      num: "05"
+      title: Frontend System Design
+      color: rose
+      level: staff
+      summary: A plan for the interview, five classic tasks, and performance and teams at scale.
+      lessons: [framework, autocomplete, news-feed, chat-ui, data-table, design-system, performance-budget, micro-frontends-and-scale]
+
 - id: python
   title: Python
   summary: Python from the basics to data work and AI agents, each idea from an everyday story to code you can use.

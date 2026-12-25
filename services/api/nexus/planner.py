@@ -147,8 +147,8 @@ def _track_of(module_id: str) -> str:
     return "coding" if track == "dsa" else track
 
 
-# Tracks no template lists (languages and tools). When one is chosen, its modules are spread over the template's phases.
-LANGUAGE_TRACKS = ("python", "java", "git", "claude", "plugins", "neovim")
+# Tracks no template lists (languages, tools and behavioural interviews). When one is chosen, its modules are spread over the template's phases.
+LANGUAGE_TRACKS = ("python", "java", "git", "claude", "plugins", "neovim", "behavioral", "sql", "cloud-native", "computer-systems", "go", "frontend")
 
 
 def _with_languages(template: dict, cat: Catalog, s: Settings) -> list[list[str]]:
