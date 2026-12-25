@@ -1,0 +1,80 @@
+kind: system-design
+title: Design a stream processing platform
+level: L6–L7
+lesson: system-design/designs-at-scale/stream-processor
+prompt: Design a platform that computes results over event streams continuously and stays correct when machines fail.
+scope_notes:
+- 10 million events a second over 2,000 jobs.
+- The largest job keeps 10 TB of state.
+- Results within seconds; some feed billing.
+- Input comes from a partitioned, replayable log.
+rubric:
+- id: requirements
+  title: Requirements and sizing
+  weight: 1.0
+  must_mention:
+  - asks what the results are used for
+  - throughput and state size
+  - catch-up time after an outage
+  staff_signals:
+  - plans headroom from recovery time
+- id: model
+  title: Processing model
+  weight: 1.0
+  must_mention:
+  - partitioning by key
+  - local state
+  - windows
+- id: checkpoints
+  title: Checkpoints and recovery
+  weight: 1.5
+  must_mention:
+  - state and input positions saved together
+  - barriers through the stream
+  - replay after a failure
+  staff_signals:
+  - incremental or remote state for large jobs
+- id: output
+  title: Output guarantees
+  weight: 1.5
+  must_mention:
+  - processing repeats but effects should not
+  - idempotent writes by key
+  - transactions tied to the checkpoint
+  staff_signals:
+  - transaction timeout versus outage length
+- id: time
+  title: Event time
+  weight: 1.0
+  must_mention:
+  - event time versus arrival time
+  - watermarks
+  - late events
+  staff_signals:
+  - idle partitions blocking the watermark
+- id: operations
+  title: Skew and change
+  weight: 1.0
+  must_mention:
+  - hot keys with partial sums
+  - upgrading a job from a savepoint
+  - independent reconciliation
+reference_answer: '10 million events a second at 1 KB is 10 GB/s: a few dozen large machines. The hard part is state and recovery.
+  With 25 percent headroom a ten-minute outage needs 40 minutes to catch up, so headroom follows from the recovery promise.
+
+
+  Events are partitioned by key, so each worker keeps the state for its keys locally. A coordinator injects numbered markers
+  into the input. When a worker has seen a marker on all inputs, it saves its state; readers save their positions. When everyone
+  reports, the checkpoint is valid. After a crash, state and positions return to the same moment and events are replayed.
+
+
+  Exactly once applies to the effect. Results with a fixed key are overwritten, so repetition is harmless. For append-only
+  output, a transaction is prepared with the checkpoint and committed once it is valid; its timeout must exceed the longest
+  outage or data is lost. External calls carry an ID.
+
+
+  Windows use event time with watermarks; late events go to a side output, and idle partitions are excluded.
+
+
+  Large state is saved incrementally or kept in remote storage with a local cache. Hot keys are pre-aggregated in random sub-groups.
+  New versions start from a savepoint beside the old job, and a batch count checks the totals every night.'

@@ -1,0 +1,81 @@
+kind: system-design
+title: Design the backend of a multiplayer game
+level: L6–L7
+lesson: system-design/designs-at-scale/multiplayer-game
+prompt: Design the backend for a competitive five-against-five shooter with 3 million players online at once.
+scope_notes:
+- Matches last about 40 minutes.
+- 128 ticks a second, most players under 35 ms from a server.
+- A fair match in under a minute.
+- Cheating should be hard.
+rubric:
+- id: requirements
+  title: Requirements and sizing
+  weight: 1.25
+  must_mention:
+  - time budget per tick
+  - matches per machine and number of machines
+  staff_signals:
+  - separates matches from the platform
+- id: netcode
+  title: Handling delay
+  weight: 1.5
+  must_mention:
+  - server decides
+  - client-side prediction
+  - rewinding for hits with a limit
+  - UDP
+  staff_signals:
+  - says who bears the disadvantage
+- id: matchmaking
+  title: Matchmaking
+  weight: 1.25
+  must_mention:
+  - delay, skill and waiting time
+  - loosening criteria over time
+  - in-memory searches
+  staff_signals:
+  - more modes divide the crowd
+- id: fleet
+  title: Server fleet
+  weight: 1.0
+  must_mention:
+  - reserving a slot
+  - updating by draining
+  - a running match depends on nothing
+- id: security
+  title: Cheating and attacks
+  weight: 0.75
+  must_mention:
+  - client sends only intentions
+  - not sending hidden opponents
+  - protection against floods
+- id: recovery
+  title: Results and recovery
+  weight: 1.25
+  must_mention:
+  - results written exactly once
+  - cold caches after an outage
+  - letting players back in steps
+  staff_signals:
+  - monitoring that does not depend on what failed
+reference_answer: 'At 128 ticks a second a tick has 7.8 ms. With three matches per core and some overhead, each has about
+  2.3 ms. A 36-core machine runs 108 matches or 1,080 players, so 3 million players need about 2,800 machines in many regions.
+
+
+  Two systems: an ordinary platform (login, friends, items) and the game servers. A running match depends on nothing else,
+  so it survives an outage of the platform.
+
+
+  The client sends intentions over UDP and shows its own movement at once; the server calculates the truth and corrects. Opponents
+  are drawn slightly in the past. For a shot, the server rewinds to what the shooter saw, up to a fixed limit, so bad connections
+  do not become an advantage. Hidden opponents are not sent, which defeats seeing through walls.
+
+
+  Matchmaking per region runs in memory, weighing delay, skill and waiting time, and widens the search while someone waits.
+  If it crashes, players press again. The fleet service reserves a slot and returns an address and one-time key; traffic passes
+  through relays that drop everything without a key. Updates start new matches on new servers and let old ones empty.
+
+
+  Results are delivered with a match ID until confirmed and counted once. After a long outage the caches are cold, so they
+  are filled first and players are admitted in steps of about ten percent, using a limit that existed beforehand.'

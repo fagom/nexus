@@ -1,0 +1,88 @@
+kind: ai-system-design
+title: Design an image and video generation service
+level: L6–L7
+lesson: ai-system-design/designs-at-scale/image-video-generation
+prompt: Design a consumer service that generates images and short videos from text.
+scope_notes:
+- 700 million images a week and 1 million 8-second videos a day.
+- Images in under 20 seconds, videos within minutes.
+- Free and paying users.
+- Demand can jump tenfold after a launch.
+rubric:
+- id: requirements
+  title: Requirements and content rules
+  weight: 1.0
+  must_mention:
+  - latency per type
+  - free and paid tiers
+  - what must not be generated
+- id: capacity
+  title: Capacity
+  weight: 1.25
+  must_mention:
+  - images per second
+  - GPU estimate for images and videos separately
+  - storage growth
+  staff_signals:
+  - notices the share taken by few videos
+- id: jobs
+  title: Asynchronous jobs
+  weight: 1.5
+  must_mention:
+  - job with a status in a queue
+  - retries after a worker fails
+  - progress and notification
+  staff_signals:
+  - promises a time, since the duration is predictable
+- id: scheduling
+  title: Scheduling on GPUs
+  weight: 1.5
+  must_mention:
+  - short and long jobs interfere
+  - batching equal sizes
+  - priorities or deadlines
+  staff_signals:
+  - interrupts between denoising steps
+- id: storage
+  title: Storage and delivery
+  weight: 1.0
+  must_mention:
+  - object storage and CDN
+  - previews and originals
+  - retention and deletion
+- id: safety
+  title: Safety and origin
+  weight: 1.0
+  must_mention:
+  - checks before and after generation
+  - watermark or signed origin
+  - complaints and takedown
+- id: overload
+  title: Overload
+  weight: 1.0
+  must_mention:
+  - delays free users first
+  - isolates shared systems such as login and database
+  - rate limits
+reference_answer: '700 million images a week are about 1,160 per second. At an assumed 10 GPU-seconds each and a peak of 2.5
+  times the average, that is about 29,000 GPUs. A million videos at 400 GPU-seconds are another 4,600 on average: one percent
+  of the jobs takes almost a third of the average load. Images alone add about 1 PB a week.
+
+
+  A request becomes a job: check text and uploads, take the budget, write the job down and return an ID with an estimated
+  time. A scheduler hands it to GPUs, workers report progress, results go to object storage, and the user is notified. If
+  a worker dies, the job is retried, and videos resume from a saved step.
+
+
+  Unlike text, the running time is known from the number of steps, size and length. So jobs get deadlines and the scheduler
+  picks the one getting tight. Between two steps, a video can be paused to let images through. A few fixed sizes make batching
+  possible, and drafts use fewer steps.
+
+
+  Previews and originals are separate, served through a CDN with expiring addresses, and move to cold storage. Checks happen
+  on the text, on an early preview and on the finished image. Origin is signed and watermarked, and there is a complaints
+  process.
+
+
+  At ten times the load, free jobs wait longer with an honest estimate, variants and size are reduced, and login, chat and
+  databases are kept separate so they do not go down as well.'

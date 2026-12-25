@@ -1,0 +1,77 @@
+kind: ai-system-design
+title: Design vector search for millions of small customers
+level: L6–L7
+lesson: ai-system-design/designs-at-scale/vector-database
+prompt: Design a vector search service that stores 100 billion vectors for millions of customer namespaces.
+scope_notes:
+- 100 billion vectors of 1,024 dimensions in about 5 million namespaces.
+- Most namespaces are under 10,000 vectors, and few are queried on a given day.
+- 10,000 queries per second at peak, p99 under 200 ms for recently used data.
+- New writes must be searchable at once, and queries carry metadata filters.
+rubric:
+- id: requirements
+  title: Requirements and distribution
+  weight: 1.0
+  must_mention:
+  - asks how vectors are spread over namespaces
+  - latency target for warm and cold data
+  - recall target
+  staff_signals:
+  - notices that most namespaces are tiny and idle
+- id: sizing
+  title: Size and cost
+  weight: 1.25
+  must_mention:
+  - raw storage estimate in TB
+  - RAM versus SSD versus object storage cost
+  staff_signals:
+  - derives the tiered design from the numbers
+- id: index
+  title: Index and search
+  weight: 1.5
+  must_mention:
+  - approximate index (clusters or graph)
+  - quantisation with exact re-ranking
+  - brute force for small namespaces
+  staff_signals:
+  - trades recall against data read
+- id: writes
+  title: Writes and freshness
+  weight: 1.25
+  must_mention:
+  - write-ahead log
+  - background index building
+  - searching unindexed data as well
+  staff_signals:
+  - deletes and index drift
+- id: filters
+  title: Filters and isolation
+  weight: 1.0
+  must_mention:
+  - problem of filtering after the search
+  - filter during the search
+  - isolation between tenants
+- id: operations
+  title: Measuring and failure
+  weight: 1.0
+  must_mention:
+  - measuring recall against exact search
+  - node loss and cache warm-up
+  - noisy neighbours
+reference_answer: '100 billion x 1,024 dimensions x 2 bytes is about 205 TB. In RAM with replicas that costs far more than
+  the business allows, and about 95 percent of it is idle, so object storage holds the truth, and SSD and memory are caches.
+
+
+  Writes go to a log per namespace in object storage and are confirmed once they are durable. A background builder groups
+  vectors into clusters and writes index files. A query searches the index and also scans the newest entries in the log, so
+  new data is found at once. Namespaces below roughly 10,000 vectors get no index, because comparing them all takes milliseconds.
+
+
+  Large namespaces: find the nearest cluster centres, scan one-bit versions of their vectors, and fetch full precision only
+  for the candidates that remain. Filters are evaluated during the scan, using small per-cluster summaries, because filtering
+  afterwards can leave almost no results. Very large namespaces are split into shards.
+
+
+  A router sends a namespace to the same node so its cache stays warm. If a node dies, another reads from object storage:
+  slower for a while, but nothing is lost. Limits per customer prevent noisy neighbours. Recall is measured continuously by
+  running a sample of real queries exactly, because an approximate index never reports that it is wrong.'

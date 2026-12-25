@@ -1,0 +1,81 @@
+kind: system-design
+title: Design a flash sale
+level: L6–L7
+lesson: system-design/designs-at-scale/flash-sale
+prompt: Design the sale of 100,000 items to 5 million people who all arrive at noon.
+scope_notes:
+- 5 million people within seconds, up to 1.5 million requests a second.
+- Never sell more than exists.
+- Ten minutes to pay after reserving, two items per person.
+- The normal shop must not be affected.
+rubric:
+- id: requirements
+  title: Requirements
+  weight: 1.0
+  must_mention:
+  - overselling versus underselling
+  - meaning of fairness
+  - separates crowd from stock
+  staff_signals:
+  - questions the fixed start time
+- id: queue
+  title: Waiting room
+  weight: 1.5
+  must_mention:
+  - static page at the edge
+  - signed ticket
+  - admission at the tested checkout rate
+  staff_signals:
+  - one public threshold instead of a central list
+- id: inventory
+  title: Reserving stock
+  weight: 1.5
+  must_mention:
+  - single counter as a hot row
+  - row per unit with skip locked, or atomic decrement
+  - reservation expiry
+  staff_signals:
+  - stock and order in one transaction
+- id: payment
+  title: Payment
+  weight: 1.0
+  must_mention:
+  - idempotent payment
+  - authorise first, capture later
+  - payment after the reservation expired
+- id: bots
+  title: Fairness and bots
+  weight: 0.75
+  must_mention:
+  - random draw for early arrivals
+  - limits tied to account or card
+  staff_signals:
+  - checks after the sale
+- id: operations
+  title: Isolation and failure
+  weight: 1.0
+  must_mention:
+  - separate from the normal shop
+  - telling everyone when sold out
+  - load test and continuous stock check
+reference_answer: 'Two problems hide here. The crowd is huge but simple; the stock is small but delicate. A waiting room separates
+  them.
+
+
+  Everyone gets a static page from the CDN and a signed ticket with arrival time and a random number, stored in the browser.
+  People there before noon draw a random place, later ones follow in order. The door publishes a single threshold and admits
+  as many a second as the checkout has been tested for, say 2,000. When stock is gone, the page tells everyone at once.
+
+
+  One counter row allows perhaps 200 reservations a second. Instead, a bounded pool of rows, each one unit, is claimed with
+  skip locked, so nobody waits for another transaction. The reservation and the open order are created in the same transaction
+  with an expiry of about ten minutes.
+
+
+  Payment is authorised with the order number as idempotency key, the reservation is turned into a sale, and only then is
+  money captured. If payment arrives late, take another unit or cancel the authorisation. Expired units go to waiting people.
+
+
+  Against bots: a random draw removes the advantage of speed, limits are tied to verified accounts and cards, and suspicious
+  orders are cancelled after the sale. The sale has its own servers and database. Reserved, sold and free units are checked
+  against the total every minute.'

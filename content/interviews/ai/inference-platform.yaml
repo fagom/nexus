@@ -1,7 +1,7 @@
 kind: ai-system-design
 title: Design an LLM inference platform
 level: L5–L7
-lesson: ai-system-design/serving-models/gpu-sizing-and-cost
+lesson: ai-system-design/designs-at-scale/inference-platform
 prompt: Design an internal platform serving several LLMs to many product teams.
 scope_notes:
 - Interactive and batch traffic.

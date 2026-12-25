@@ -1,0 +1,81 @@
+kind: ai-system-design
+title: Design memory for an AI assistant
+level: L6–L7
+lesson: ai-system-design/designs-at-scale/memory-at-scale
+prompt: Design long-term memory for a chat assistant with 100 million users.
+scope_notes:
+- Learns from conversations and on request.
+- 30 million active users a day with about five conversations each.
+- Users can see, correct and delete everything.
+- No noticeable extra waiting time.
+rubric:
+- id: requirements
+  title: Requirements and boundaries
+  weight: 1.0
+  must_mention:
+  - what is worth remembering
+  - sensitive subjects
+  - temporary chats and switching off
+- id: sizing
+  title: Size and cost
+  weight: 1.25
+  must_mention:
+  - memory per person is small
+  - extraction costs more than storage
+  staff_signals:
+  - no global vector index is needed
+- id: write
+  title: Learning
+  weight: 1.5
+  must_mention:
+  - asynchronous extraction
+  - deduplication and replacing old facts
+  - date and source per fact
+  staff_signals:
+  - a question is not a trait
+- id: read
+  title: Using it
+  weight: 1.25
+  must_mention:
+  - profile plus relevant facts
+  - position in the prompt and caching
+  - old facts lose weight
+  staff_signals:
+  - uses knowledge without reciting it
+- id: security
+  title: Security and privacy
+  weight: 1.5
+  must_mention:
+  - memory poisoning through foreign text
+  - isolation by user
+  - deletion reaches derived data
+- id: evaluation
+  title: Evaluation
+  weight: 1.0
+  must_mention:
+  - updates and contradictions tested
+  - says when it does not know
+  - rate of corrections by users
+reference_answer: 'About 200 facts of 1 KB per person: 200 KB each and 20 TB in total. One question concerns one person, so
+  load that person''s facts by key and compare them all. No global vector index is needed, and the key keeps users apart.
+  The cost is in learning: reading 150 million conversations a day with a small model is about 450 billion tokens, so a cheap
+  filter first removes those with nothing worth keeping.
+
+
+  Reading: at the start, fetch the facts. A short profile goes after the shared system prompt so the common prefix stays cached,
+  and a few relevant facts go near the question. Writing: once a conversation goes quiet it enters a queue, processed one
+  at a time per user. The extractor sees the user''s own messages and similar existing facts and proposes new, changed or
+  nothing. Explicit requests are stored at once.
+
+
+  Each fact has a date, an end and its sources. New statements end old ones instead of erasing them, and unconfirmed facts
+  fade. Questions are not turned into traits, and sensitive subjects need express permission.
+
+
+  Only what the user wrote may become a memory. Text from pages, files and tools is excluded, otherwise one malicious page
+  controls all future chats. Entries are statements and never instructions, are shown to the user, and can be traced and removed
+  by source. Deleting covers facts, profile, vectors, caches and, after a deadline, backups.
+
+
+  Test with invented people over two years: recall, several conversations, time, updates and admitting ignorance. In operation,
+  watch how often users correct or delete something after it was used.'

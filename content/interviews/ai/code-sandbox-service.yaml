@@ -1,0 +1,83 @@
+kind: ai-system-design
+title: Design a sandbox service for AI-written code
+level: L6–L7
+lesson: ai-system-design/designs-at-scale/code-sandboxes
+prompt: Design a service that runs untrusted, model-written code in millions of short-lived sandboxes a day.
+scope_notes:
+- 20 million sandboxes a day, about 700 starts per second at peak.
+- Ready in under 200 ms, lifetimes from seconds to days with pauses.
+- Any language, any program, internet access optional.
+- Customers must be protected from each other and from their own code.
+rubric:
+- id: requirements
+  title: Requirements and threat model
+  weight: 1.25
+  must_mention:
+  - treats all code as hostile
+  - start-up latency
+  - lifetime and pause
+  staff_signals:
+  - names what an attacker would want
+- id: isolation
+  title: Isolation boundary
+  weight: 1.5
+  must_mention:
+  - containers share the kernel
+  - microVM or user-space kernel
+  - trade-off between isolation and overhead
+  staff_signals:
+  - defence in depth behind the first wall
+- id: startup
+  title: Fast start
+  weight: 1.25
+  must_mention:
+  - snapshots or a warm pool
+  - loading memory lazily
+  staff_signals:
+  - uniqueness problem after restoring a snapshot (random seeds, IDs)
+- id: capacity
+  title: Capacity and placement
+  weight: 1.25
+  must_mention:
+  - concurrent sandboxes estimate
+  - overcommitting memory and CPU
+  - scheduling across hosts
+  staff_signals:
+  - uses real usage instead of the promised size
+- id: network
+  title: Network and secrets
+  weight: 1.25
+  must_mention:
+  - egress control with an allowlist
+  - no secrets inside the sandbox
+  - blocks the metadata endpoint
+  staff_signals:
+  - credentials added by a proxy outside
+- id: operations
+  title: Abuse, limits and incidents
+  weight: 1.0
+  must_mention:
+  - limits on time, CPU, disk and output
+  - abuse such as mining
+  - patching and draining hosts
+reference_answer: '230 starts per second on average, about 700 at peak. With five minutes of life, around 210,000 run at once.
+  Promised memory is 2 GB each, but the private memory really touched is nearer 300 MB, so with copy-on-write sharing the
+  fleet needs about 63 TB rather than 420 TB.
+
+
+  Isolation: containers share one kernel, so strangers'' code gets a microVM each, and the process managing it is itself locked
+  down with few privileges. Behind that wall the host holds no customer data and no long-lived keys, so an escape finds little.
+
+
+  Start-up: boot a template once, snapshot it just before the first command, and spread popular snapshots to host SSDs. Restoring
+  maps the memory and loads pages when touched, which takes tens of milliseconds. After restoring, refresh random seeds, clocks
+  and identities.
+
+
+  A scheduler places a sandbox on a host that already has the snapshot and has room, and avoids putting one customer''s whole
+  load on one host. Idle sandboxes are paused to disk.
+
+
+  Network: everything leaves through a proxy with an allowlist, internal and metadata addresses are blocked, and the proxy
+  adds credentials so the sandbox never sees them. Limits apply to time, CPU, disk, processes and output. Watch start-up p99,
+  failed starts, density and abuse, and be able to drain and patch the fleet within a day.'

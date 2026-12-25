@@ -1,7 +1,7 @@
 kind: ai-system-design
 title: Design an AI answer engine
 level: L5–L7
-lesson: ai-system-design/ai-designs/deep-research-agent
+lesson: ai-system-design/designs-at-scale/ai-search-engine
 prompt: Design a product that answers questions from the web with citations.
 scope_notes:
 - First words within about a second.

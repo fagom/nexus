@@ -1,0 +1,82 @@
+kind: system-design
+title: Design hosting for Git and CI
+level: L6–L7
+lesson: system-design/designs-at-scale/git-and-ci-hosting
+prompt: Design a service that hosts Git repositories and runs builds and tests on every push.
+scope_notes:
+- 70 million jobs a day, five minutes each on average.
+- A confirmed push is never lost; pushes take under a second.
+- Jobs start within 10 seconds and run untrusted code.
+- Some repositories receive hundreds of requests a second.
+rubric:
+- id: requirements
+  title: Requirements and sizing
+  weight: 1.0
+  must_mention:
+  - concurrent jobs estimate
+  - reads per push
+  staff_signals:
+  - many identical reads after each write
+- id: storage
+  title: Repository storage
+  weight: 1.5
+  must_mention:
+  - immutable objects and mutable refs
+  - objects first, then the ref
+  - replication with a majority for refs
+  staff_signals:
+  - more replicas slow down writes
+- id: reads
+  title: Serving reads
+  weight: 1.0
+  must_mention:
+  - caching packs per commit
+  - shallow or partial clones
+  - read after push
+- id: jobs
+  title: Job scheduling
+  weight: 1.25
+  must_mention:
+  - queue and fair share per customer
+  - warm pool
+  - heartbeats and lost machines
+  staff_signals:
+  - no automatic retry for deployments
+- id: security
+  title: Isolation and secrets
+  weight: 1.5
+  must_mention:
+  - fresh VM per job
+  - short-lived identity instead of stored secrets
+  - no secrets for untrusted pull requests
+  staff_signals:
+  - mutable tags as a supply chain risk
+- id: operations
+  title: Operations
+  weight: 0.75
+  must_mention:
+  - package cache
+  - cancelling superseded runs
+  - p95 waiting time per customer
+reference_answer: '70 million jobs a day at five minutes is about 243,000 running on average. One push causes dozens of identical
+  reads and hundreds of package downloads.
+
+
+  Git objects are immutable and named by content; only refs change. A push sends objects to three replicas in any order, then
+  moves the ref with a compare-and-set agreed by a majority, so an interrupted push leaves nothing visible. A replica that
+  missed it is marked stale and repaired, with checksums over all refs. Every full replica takes part in every write, so read
+  capacity comes from caches and read-only copies, not more voters. After a push, readers pass the expected commit and wait
+  for it.
+
+
+  Finished packs per commit are built once and served many times. CI uses shallow clones and images that already contain a
+  recent state.
+
+
+  A push event becomes a plan of jobs in a queue per customer; the free machine goes to the customer with the smallest share.
+  Each job gets a fresh VM from a warm pool, destroyed afterwards. Missing heartbeats mark a job as failed; deployments are
+  never repeated automatically.
+
+
+  Builds are the most dangerous place: jobs for strangers'' pull requests get no secrets, others receive a short-lived identity
+  instead of stored keys, third-party steps are pinned by commit hash or immutable tags, and outgoing traffic is recorded.'

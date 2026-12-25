@@ -1,7 +1,7 @@
 kind: ai-system-design
 title: Design a ChatGPT-style assistant
 level: L6–L7
-lesson: ai-system-design/ai-designs/support-assistant
+lesson: ai-system-design/designs-at-scale/chat-assistant
 prompt: Design the backend of a consumer AI chat assistant used by tens of millions of people.
 scope_notes:
 - 20 million DAU, ~15 messages each per day, average reply 400 tokens.

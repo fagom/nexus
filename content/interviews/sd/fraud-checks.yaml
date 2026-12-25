@@ -1,0 +1,81 @@
+kind: system-design
+title: Design real-time fraud checks for payments
+level: L6–L7
+lesson: system-design/designs-at-scale/fraud-checks
+prompt: Design the system that decides within 100 ms whether a card payment is let through, blocked or has to be confirmed.
+scope_notes:
+- 5,000 payments a second, 20,000 at peak.
+- About 1 in 1,000 payments is fraud.
+- Labels arrive weeks later through complaints.
+- Decisions must be explainable; shops can add rules.
+rubric:
+- id: requirements
+  title: Requirements and base rate
+  weight: 1.25
+  must_mention:
+  - fraud is rare, so most blocks may be false
+  - cost of both kinds of mistake
+  staff_signals:
+  - threshold from expected cost per payment
+- id: path
+  title: Decision path
+  weight: 1.25
+  must_mention:
+  - time budget per step
+  - features, model and rules
+  - third option of asking for confirmation
+  staff_signals:
+  - reconsidering after the payment
+- id: features
+  title: Features
+  weight: 1.5
+  must_mention:
+  - fresh counters by card and device
+  - avoiding training on future data
+  - logging features at decision time
+- id: labels
+  title: Labels and feedback
+  weight: 1.25
+  must_mention:
+  - late labels
+  - unknown truth of blocked payments
+  staff_signals:
+  - small random sample let through
+- id: attacks
+  title: Adapting to attackers
+  weight: 0.75
+  must_mention:
+  - card testing patterns
+  - fast rules and slower models
+  - telling the attacker little
+- id: failure
+  title: Failure of the check
+  weight: 1.25
+  must_mention:
+  - staged fallback by amount
+  - neither fully open nor fully closed
+  - alarm on the block rate in both directions
+reference_answer: 'Per million payments, 1,000 are fraud. With 80 percent recall and 0.1 percent false blocks, 800 fraudsters
+  and 999 honest customers are blocked. So the threshold comes from cost: block if probability of fraud times its damage exceeds
+  the damage of insulting an honest customer. In between, ask for confirmation.
+
+
+  In 100 ms: fetch features in one call, score with a model, evaluate rules in parallel, decide by score, amount and rules,
+  and log everything known at that moment. Counters such as attempts per card in ten minutes are updated in the payment path;
+  long averages come from a stream.
+
+
+  Training uses the logged feature values, never today''s database, or the model learns from the future. New features are
+  recalculated from raw events as of that time.
+
+
+  Labels arrive weeks late, so recent data looks too good. Blocked payments never get a label, so a tiny random share, limited
+  in amount, is let through to measure the threshold.
+
+
+  Attackers adapt: rules written by people react in minutes after a silent trial, and models are retrained later.
+
+
+  If the model fails, local rules apply; if those fail, small amounts pass, medium ones need confirmation, large ones stop,
+  and debits that can wait are held. An alarm fires when the block rate leaves its usual range in either direction, because
+  a filter that finds nothing is broken.'

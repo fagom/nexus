@@ -1,0 +1,79 @@
+kind: ai-system-design
+title: Design an agent that operates a browser
+level: L6–L7
+lesson: ai-system-design/designs-at-scale/computer-use-agent
+prompt: Design a service in which an AI agent completes tasks for users by operating websites in a browser.
+scope_notes:
+- 2 million tasks a day, about 40 steps each.
+- Runs in hosted browsers or in the user's own browser.
+- Users can watch and take over at any time.
+- Purchases, messages and deletions need approval.
+rubric:
+- id: requirements
+  title: Requirements and alternatives
+  weight: 1.0
+  must_mention:
+  - asks whether an API exists
+  - what needs approval
+  - how success is defined
+  staff_signals:
+  - treats clicking as the last resort
+- id: reliability
+  title: Reliability over many steps
+  weight: 1.5
+  must_mention:
+  - errors compound over steps
+  - verifies the result of each action
+  - recovers or retries
+  staff_signals:
+  - fewer steps through scripts or shortcuts
+- id: perception
+  title: Seeing and acting
+  weight: 1.25
+  must_mention:
+  - screenshots versus page structure
+  - waiting for the page to settle
+  - keeping the history small
+- id: capacity
+  title: Capacity, time and cost
+  weight: 1.0
+  must_mention:
+  - time per step
+  - concurrent browsers estimate
+  - cost of image tokens
+- id: security
+  title: Security and identity
+  weight: 1.5
+  must_mention:
+  - prompt injection from pages
+  - credentials not visible to the model
+  - approval enforced outside the model
+  staff_signals:
+  - limits domains and separates sessions
+- id: evaluation
+  title: Evaluation and monitoring
+  weight: 1.0
+  must_mention:
+  - checks the final state and not the transcript
+  - test sites or replayed tasks
+  - human takeover rate
+reference_answer: 'First question: is there an API for part of the way? It is faster, cheaper and more reliable.
+
+
+  At 99 percent per step, 40 steps succeed only 67 percent of the time. So the loop is look, decide and state the expected
+  result, check permission, act, and look again. If the expectation is not met, the step is repeated or replanned rather than
+  built upon. Known routes are saved as scripts, with the model as fallback, which shortens the path.
+
+
+  Perception uses the page structure first and a screenshot where that is not enough. Old images are dropped from the history
+  and replaced by a sentence each. At about 4 seconds per step a task takes three minutes, so 2 million a day means about
+  4,200 browsers on average and 10,000 at peak. The model is the largest cost.
+
+
+  Security: page text is data and never an instruction, but models can still be fooled, so a gate outside the model enforces
+  allowed domains and requires approval for purchases, messages and deletions, showing the user the exact action. Passwords
+  are filled in by a separate component, or the user logs in personally, and each task has its own isolated browser profile.
+
+
+  Evaluation checks the state of the world afterwards (is the booking there?), on test sites with repeated runs. In operation,
+  watch success, takeovers, steps per task, wrong irreversible actions and cost.'

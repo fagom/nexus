@@ -1,0 +1,82 @@
+kind: system-design
+title: Design a shop that survives losing a region
+level: L6–L7
+lesson: system-design/designs-at-scale/losing-a-region
+prompt: Change an online shop that runs in one cloud region so that customers can order again within 5 minutes if that region
+  fails.
+scope_notes:
+- 20 million customers, one region with three zones today.
+- Paid orders must not be lost.
+- Other functions may be away for longer.
+- The budget has to be justified.
+rubric:
+- id: requirements
+  title: Requirements by function
+  weight: 1.25
+  must_mention:
+  - recovery time and data loss per function
+  - cost of an outage
+  staff_signals:
+  - is willing to say that some parts are not worth it
+- id: capacity
+  title: Capacity
+  weight: 1.25
+  must_mention:
+  - n/(n-1) capacity
+  - maximum load per region on a normal day
+  staff_signals:
+  - three regions can be cheaper than two
+- id: static
+  title: Static stability
+  weight: 1.5
+  must_mention:
+  - nothing has to be created during the failure
+  - control plane versus data plane
+  - switching by leaving something out
+- id: data
+  title: Data
+  weight: 1.5
+  must_mention:
+  - synchronous for orders
+  - asynchronous with measured lag for the rest
+  - home region or conflict rules
+  staff_signals:
+  - unconfirmed changes when the region returns
+- id: dependencies
+  title: Hidden dependencies
+  weight: 1.0
+  must_mention:
+  - login and tools of the staff
+  - global services and third parties
+  - configuration rolled out region by region
+- id: operations
+  title: Decision and rehearsal
+  weight: 1.0
+  must_mention:
+  - clear threshold and who decides
+  - regular failover with real traffic
+  - slow return with cold caches
+reference_answer: 'Sort functions first: browsing, login and ordering must return in minutes, invoices in hours, reports in
+  a day. Compare the cost of an outage with the cost of protection; some parts only need backups elsewhere.
+
+
+  Ordering runs actively in three regions. With n regions the total capacity is n/(n-1), so three need 150 percent and two
+  need 200. Each region stays below about 60 percent load, so nothing has to be started when one fails. That is static stability:
+  starting servers and changing settings are exactly the operations that fail when everyone needs them.
+
+
+  Traffic control compares customers'' error rates per region and removes one that is clearly worse for two minutes, without
+  knowing the cause.
+
+
+  A paid order is confirmed once a second region has it. Products, baskets and profiles are copied with a lag of under a second
+  that is measured, so the decision maker knows what would be lost. Each customer has a home region that decides; logins use
+  signed tokens that any region can check.
+
+
+  Look for what regions share: staff login, global services managed in one region, payment provider, configuration, chat.
+  Configuration is rolled out region by region, which also protects against our own mistakes, the more frequent cause.
+
+
+  The person on duty may switch by a written rule. One region is removed every month during working hours. A returning region
+  follows first, sets aside unconfirmed changes, warms its caches and gets 1 percent of traffic.'

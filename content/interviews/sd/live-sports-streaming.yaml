@@ -1,0 +1,86 @@
+kind: system-design
+title: Design live streaming for a sports final
+level: L6–L7
+lesson: system-design/designs-at-scale/live-sports-streaming
+prompt: Design the live stream of a final watched by 50 million people at the same time.
+scope_notes:
+- 50 million viewers at once at about 6 Mbit/s.
+- At most 20 seconds behind the stadium, start within 2 seconds.
+- 30 million people arrive in the last ten minutes.
+- There is no second attempt.
+rubric:
+- id: requirements
+  title: Requirements and sizing
+  weight: 1.25
+  must_mention:
+  - total bandwidth estimate
+  - requests versus distinct files
+  - what counts as failure
+  staff_signals:
+  - better blurred than frozen
+- id: pipeline
+  title: Redundant pipeline
+  weight: 1.25
+  must_mention:
+  - two complete paths
+  - aligned segments
+  - several quality levels
+  staff_signals:
+  - origin chooses per segment
+- id: latency
+  title: Latency budget
+  weight: 1.0
+  must_mention:
+  - chain from camera to player
+  - player buffer as the largest part
+  - trade-off with stability
+- id: origin
+  title: Protecting the origin
+  weight: 1.5
+  must_mention:
+  - one request per region
+  - requests for segments that do not exist yet
+  - reads isolated from writes
+  staff_signals:
+  - holding requests open on a known timetable
+- id: ramp
+  title: The rush before kick-off
+  weight: 1.0
+  must_mention:
+  - scaled up in advance
+  - login and permission checks fail open
+  - random delay on reconnect
+- id: operations
+  title: Preparation and emergencies
+  weight: 1.25
+  must_mention:
+  - several CDNs with switching
+  - ordered fallback steps
+  - measuring on devices by network
+  staff_signals:
+  - rehearsals with smaller events
+reference_answer: '50 million at 6 Mbit/s is 300 Tbit/s, more than any single network has spare, so several CDNs and boxes
+  at internet providers are needed. Players make about 50 million requests a second, but only some 15 new files a second exist.
+  The load is trivial to cache except in the moment when a new segment appears.
+
+
+  Two separate feeds go to encoders in two regions that cut at the same points with the same numbers. The origin picks each
+  segment from either path, so a fault is invisible. Ten quality levels let players adapt.
+
+
+  Delay adds up from transport, encoding, distribution and mostly the player''s buffer, which is insurance; around ten seconds
+  suits sport.
+
+
+  Early requests for the next segment would storm the origin. CDNs collapse them to one per region, and because the timetable
+  is known, the origin holds the request open until the segment arrives. Writes have their own path, and current segments
+  go before rewinding.
+
+
+  Everything is scaled up before the rush. Permissions are fetched when the app opens; if the check fails, people are let
+  in. Reconnects wait a random time.
+
+
+  Prepared steps for an emergency: drop the top quality, switch off recommendations, pause rewinding, move viewers between
+  CDNs, lengthen the buffer, hold back new viewers. Watch the share of frozen pictures by network and region. Rehearse with
+  smaller events and freeze changes beforehand.'

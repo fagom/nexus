@@ -1,0 +1,83 @@
+kind: system-design
+title: Design a content delivery network
+level: L6–L7
+lesson: system-design/designs-at-scale/cdn-edge-network
+prompt: Design a global network that serves cached content near users and lets customers remove content worldwide in under
+  a second.
+scope_notes:
+- 300 locations, 100 million requests a second at peak.
+- Millions of customer domains with their own rules and certificates.
+- Purges must be effective worldwide in under a second.
+- The network must survive bad configuration as well as attacks.
+rubric:
+- id: requirements
+  title: Requirements and sizing
+  weight: 1.0
+  must_mention:
+  - bandwidth estimate
+  - origin load from the miss rate
+  staff_signals:
+  - reasons in misses, not hits
+- id: routing
+  title: Getting to the edge
+  weight: 1.0
+  must_mention:
+  - anycast or DNS routing
+  - losing a location
+  - TLS ending near the user
+- id: caching
+  title: Cache hierarchy
+  weight: 1.5
+  must_mention:
+  - regional second level
+  - consistent hashing in a location
+  - one fetch for many waiting requests
+  - serving stale content
+  staff_signals:
+  - hot objects on every server
+- id: purge
+  title: Purging
+  weight: 1.25
+  must_mention:
+  - purge by tag
+  - mark invalid first, delete later
+  - race between purge and fill
+  staff_signals:
+  - locations that were offline
+- id: config
+  title: Configuration rollout
+  weight: 1.5
+  must_mention:
+  - staged rollout with automatic stop
+  - validation before distribution
+  - keeping the last good version
+  staff_signals:
+  - fail-open for optional features
+- id: operations
+  title: Attacks and measuring
+  weight: 0.75
+  must_mention:
+  - dropping attack traffic early
+  - cache-busting requests
+  - error rate per location
+reference_answer: '100 million requests a second at 50 KB is about 40 Tbit/s. At 95 percent hits, 5 million a second reach
+  customers; at 98 percent, 2 million. So the miss rate is the number to improve.
+
+
+  Anycast brings users to a nearby location, where TLS ends; a failing location withdraws its route. Inside a location, consistent
+  hashing gives each object one home, except hot objects, which are on every server. Misses go to a regional tier, and only
+  that asks the origin, with one fetch while others wait. If the origin is down, stale content is served; errors are cached
+  for a second.
+
+
+  Purges by tag are first recorded as a marker with a time, effective at once, and objects are removed in the background.
+  A response is stored only if its origin request began after the purge.
+
+
+  Configuration is replicated to every server because no request may wait for a central database. This is the greatest danger,
+  so every version is checked with the real parser, limited in size, rolled out in stages with an automatic stop, and a server
+  that cannot read it keeps the last good one. Optional features such as bot scoring fail open. Only attack blocking and an
+  emergency stop use a fast channel with a very narrow format.
+
+
+  Attacks are spread by anycast and dropped as early as possible; limits per origin protect against uncacheable requests.'

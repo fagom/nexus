@@ -1,0 +1,82 @@
+kind: ai-system-design
+title: Design an AI code reviewer
+level: L6–L7
+lesson: ai-system-design/designs-at-scale/ai-code-review
+prompt: Design a service that reviews every pull request in thousands of repositories with AI.
+scope_notes:
+- 5,000 repositories, 100,000 pull requests a day.
+- First feedback within minutes, as comments on the right lines.
+- Teams can set their own rules.
+- Low-risk changes should later be merged automatically.
+rubric:
+- id: requirements
+  title: Requirements and scope
+  weight: 1.0
+  must_mention:
+  - leaves style to linters
+  - latency expectation
+  - what a useful comment is
+- id: cost
+  title: Cost and depth
+  weight: 1.25
+  must_mention:
+  - cost per review estimate
+  - different depth by risk and size
+  staff_signals:
+  - treats developer attention as the scarce resource
+- id: quality
+  title: Finding and filtering
+  weight: 1.5
+  must_mention:
+  - separate verification pass
+  - false-positive control
+  - evidence such as a failing test
+  staff_signals:
+  - prefers fewer comments, with a measured trade-off
+- id: context
+  title: Repository context
+  weight: 1.25
+  must_mention:
+  - callers and dependencies beyond the diff
+  - symbol index or code search
+  - team rules and history
+- id: security
+  title: Security
+  weight: 1.5
+  must_mention:
+  - pull request content is untrusted
+  - analysis tools run in a sandbox
+  - short-lived tokens per repository
+  staff_signals:
+  - configuration files can execute code
+  - prompt injection in code comments
+- id: operations
+  title: Measuring and auto-merge
+  weight: 1.25
+  must_mention:
+  - share of comments acted on
+  - incremental review of new pushes
+  - missed bugs measured with planted errors
+  staff_signals:
+  - separates correctness from blast radius
+reference_answer: 'A deep multi-agent review can cost around 20 dollars. For 100,000 pull requests a day that is 2 million
+  dollars, so a sorter decides the depth: trivial changes get a glance, small ones get one agent, and large or sensitive ones
+  the full treatment.
+
+
+  Pipeline: webhook, debounce, sorter, context, several searchers in parallel, a prover, and one combined comment. Searchers
+  may be generous. The prover tries to refute each suspicion and needs a concrete failing course of events, ideally a test.
+  Style is left to linters, and comments per change are limited, because false alarms teach people to ignore the tool.
+
+
+  Context comes from a symbol index: callers, callees, tests, plus team rules and earlier incidents. The agent can search
+  further within a budget. New pushes are reviewed incrementally, and fixed findings are closed.
+
+
+  Security: a pull request is a stranger''s program, including linter settings and build files. Everything touching it runs
+  in a sandbox with no secrets and no internet. A tiny separate service issues tokens for one repository and one hour, and
+  another posts the comments.
+
+
+  Measure the share of comments acted on, planted and escaped bugs, and time to merge. Automatic merging needs two separate
+  answers, correct and small blast radius, inside limits the owning team sets, with automatic rollback.'

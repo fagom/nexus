@@ -1,0 +1,87 @@
+kind: system-design
+title: Migrate a huge live database without downtime
+level: L6–L7
+lesson: system-design/designs-at-scale/live-database-migration
+prompt: Move a 500 TB database serving 1 million queries a second to a new system without users noticing.
+scope_notes:
+- 50,000 writes a second, 300 services use it.
+- No interruption longer than a few seconds.
+- Going back must be possible at any time.
+- The structure of the new system differs.
+rubric:
+- id: requirements
+  title: Reason and sizing
+  weight: 1.0
+  must_mention:
+  - why the move is needed
+  - time for copying
+  - time for catching up
+  staff_signals:
+  - asks whether data can be deleted first
+- id: copy
+  title: Copy and catch up
+  weight: 1.5
+  must_mention:
+  - log position noted before the snapshot
+  - snapshot plus change log
+  - idempotent application by version
+  staff_signals:
+  - deleted rows
+- id: verify
+  title: Proving equality
+  weight: 1.5
+  must_mention:
+  - checksums at the same position
+  - shadow reads
+  - every class of difference explained
+  staff_signals:
+  - business totals
+- id: switch
+  title: Switching over
+  weight: 1.5
+  must_mention:
+  - reads first, gradually
+  - short stop for writes
+  - old side rejects late writers
+  - by shard or customer
+  staff_signals:
+  - version numbers instead of notifying all services
+- id: rollback
+  title: The way back
+  weight: 1.25
+  must_mention:
+  - changes flow back into the old system
+  - rollback after hours or days
+  staff_signals:
+  - criteria written before each stage
+- id: finish
+  title: Finishing
+  weight: 0.75
+  must_mention:
+  - finding forgotten users
+  - switching off the old system
+  - not adding features during the move
+reference_answer: 'First ask why, and whether half the data can go. Copying 500 TB at 1 GB/s takes almost six days, during
+  which 25 billion changes arrive. If the new system writes 150,000 a second, catching up takes about three more days.
+
+
+  First bring all services behind one switch. Note the log position, take a snapshot from a replica, load it in index order,
+  then apply changes from the noted position. Each change carries a version and is applied only if newer, so overlap is harmless;
+  deletions are kept as markers until the end.
+
+
+  Prove equality three ways: checksums over ranges at the same position, real queries sent to both with only the old answer
+  returned, and business totals. Every kind of difference is explained, not tolerated as a percentage.
+
+
+  Move shard by shard, starting with an internal account. Reads shift gradually. For writes, the old side raises its version
+  and refuses older requests, the last changes drain, the switch moves, and ordinary retries land on the new side, all within
+  a second or two. Services that missed the change are rejected by the database itself.
+
+
+  From then on changes flow from new to old, so returning is possible days later. If the structure differs, move first and
+  restructure afterwards, or test the translation separately in both directions.
+
+
+  It is finished when forgotten users have been found by short announced shutdowns, the reverse copying is removed and the
+  old system is switched off.'

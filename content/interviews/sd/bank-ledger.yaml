@@ -1,0 +1,83 @@
+kind: system-design
+title: Design a bank ledger across regions
+level: L6–L7
+lesson: system-design/designs-at-scale/bank-ledger
+prompt: Design the ledger of a bank with 50 million customers that loses no confirmed booking when a region fails.
+scope_notes:
+- About 1,200 bookings a second on average, 10,000 at peak.
+- Transfers, holds for card payments, balance in under 50 ms.
+- No confirmed booking lost if a region fails; back within two minutes.
+- Some accounts receive thousands of bookings a second.
+rubric:
+- id: invariants
+  title: Invariants first
+  weight: 1.25
+  must_mention:
+  - money is neither created nor lost
+  - no duplicates
+  - no overdraft without permission
+  staff_signals:
+  - states them before drawing anything
+- id: model
+  title: Ledger model
+  weight: 1.5
+  must_mention:
+  - double entry
+  - immutable entries with reversals
+  - balance as a derived value
+  - holds with expiry
+- id: hot
+  title: Hot accounts
+  weight: 1.25
+  must_mention:
+  - limit of one account with cross-region commits
+  - batching or group commit
+  - sub-accounts
+  staff_signals:
+  - notices that sharding does not help
+- id: regions
+  title: Region failure
+  weight: 1.5
+  must_mention:
+  - synchronous majority
+  - one leader per account
+  - minority side stops confirming
+  staff_signals:
+  - price of the round trip per booking
+- id: idempotency
+  title: Idempotency
+  weight: 0.75
+  must_mention:
+  - key created by the client
+  - stored in the same transaction
+- id: reconciliation
+  title: Finding mistakes
+  weight: 1.0
+  must_mention:
+  - sum over all accounts is zero
+  - recalculating balances
+  - comparison with other banks
+  staff_signals:
+  - account and owner for unexplained differences
+reference_answer: 'Start with what must never happen: money appears or disappears, a confirmed booking is lost, a transfer
+  runs twice, or an account goes below its limit.
+
+
+  Every transfer writes two entries that sum to zero, in one transaction with both balances and the client''s idempotency
+  key. Entries are never changed; mistakes are reversed by new entries. The balance is a stored sum that records the last
+  entry it includes. Card holds are bookings with an expiry.
+
+
+  1,200 a second is little. One hot account is the problem: with a 60 ms round trip per commit, a single account manages about
+  16 bookings a second. Batching hundreds of bookings into one replicated commit fixes this; receiving accounts can also be
+  split into sub-accounts.
+
+
+  An entry is confirmed when two of three regions have it. Each account has one leader at a time. If a region fails, the majority
+  elects another and nothing confirmed is lost. A region cut off from the majority shows balances with a time stamp but stops
+  confirming, because two truths are worse than a short standstill. Small card payments can go through a simple stand-in system
+  with fixed limits.
+
+
+  Checks run at several levels: the database refuses unbalanced transactions, the global sum is verified hourly, balances
+  are recalculated nightly, and external accounts are reconciled daily with differences booked to an owned account.'

@@ -1,0 +1,83 @@
+kind: system-design
+title: Design a serverless function platform
+level: L6–L7
+lesson: system-design/designs-at-scale/serverless-platform
+prompt: Design a platform that runs customers' functions on demand, from zero to thousands of copies, without customers managing
+  servers.
+scope_notes:
+- 1 million active functions, 10 million calls a second at peak.
+- Code or container images up to 10 GB.
+- Under 10 ms of added time when warm, under a second when cold.
+- Synchronous and asynchronous calls; customers do not trust one another.
+rubric:
+- id: requirements
+  title: Requirements and sizing
+  weight: 1.25
+  must_mention:
+  - concurrency = rate x duration
+  - cost of keeping idle functions warm
+  - synchronous versus asynchronous
+  staff_signals:
+  - sees that slow dependencies multiply the fleet
+- id: path
+  title: Request path
+  weight: 1.0
+  must_mention:
+  - front end with limits
+  - finding a warm environment
+  - placement of new ones
+- id: coldstart
+  title: Cold starts
+  weight: 1.5
+  must_mention:
+  - pre-warmed pool or snapshots
+  - loading images lazily in blocks
+  - caching and deduplication
+  staff_signals:
+  - tail latency of block loading
+- id: isolation
+  title: Isolation
+  weight: 1.0
+  must_mention:
+  - microVM per environment
+  - never shared between customers
+  - per-customer concurrency limits
+- id: overload
+  title: Overload and async
+  weight: 1.25
+  must_mention:
+  - reject synchronous calls early
+  - durable queue for asynchronous calls
+  - retries and dead letters
+  staff_signals:
+  - isolates noisy customers in the queue
+- id: operations
+  title: Cells and failure
+  weight: 1.0
+  must_mention:
+  - cells limit damage
+  - zone loss with spare capacity
+  - watching cold start share
+  staff_signals:
+  - caps cell size at what has been tested
+reference_answer: '10 million calls a second at 100 ms is about 1 million running at once, roughly 512 TB at 512 MB each.
+  If a dependency slows down and duration triples, the fleet must triple with no change in traffic, so duration matters as
+  much as rate.
+
+
+  A front end authenticates and checks the concurrency limit. An assignment service finds a warm idle environment; otherwise
+  placement picks a worker with room. Each environment is a microVM for one customer and handles one call at a time.
+
+
+  Cold starts are first avoided (environments kept for a time that depends on the function''s pattern) and then made fast:
+  VMs restored from snapshots, images split into content-addressed blocks loaded on first touch through worker, zone and object-store
+  tiers. Most blocks are shared or never read. Erasure-coded blocks hide a slow cache node.
+
+
+  Under overload, synchronous calls are rejected at once, because the caller will not wait. Asynchronous calls are written
+  durably, spread over several queues per customer, retried with growing pauses and finally dead-lettered.
+
+
+  The platform is built from cells of a fixed maximum size that has been load-tested beyond its limit. Workers span three
+  zones with enough spare capacity to lose one. Measure share of cold starts, added p99 latency and age of the oldest waiting
+  event.'

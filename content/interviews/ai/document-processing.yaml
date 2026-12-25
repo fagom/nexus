@@ -1,0 +1,77 @@
+kind: ai-system-design
+title: Design a pipeline for millions of documents
+level: L6–L7
+lesson: ai-system-design/designs-at-scale/document-processing
+prompt: Design a system that turns millions of scanned and digital documents into searchable text and structured fields.
+scope_notes:
+- 10 million files (60 million pages) within three days, then 2 million pages a day.
+- New pages ready within 10 minutes.
+- Fields such as amounts must be wrong in fewer than 1 of 1,000 cases.
+- Every value must be traceable to its place on the page.
+rubric:
+- id: requirements
+  title: Requirements
+  weight: 1.0
+  must_mention:
+  - asks what a wrong value causes
+  - backlog versus daily load
+  - types of documents
+- id: cost
+  title: Throughput and cost
+  weight: 1.25
+  must_mention:
+  - pages per second
+  - cost of using a large model for everything
+  - errors multiply across fields
+- id: routing
+  title: Routing per page
+  weight: 1.25
+  must_mention:
+  - digital text read out directly
+  - cheap recogniser versus large model
+  - escalates after a poor result
+  staff_signals:
+  - the page as unit of work
+- id: accuracy
+  title: Noticing wrong values
+  weight: 1.5
+  must_mention:
+  - rules such as totals and check digits
+  - does not rely on the model's confidence
+  - second independent reading
+  staff_signals:
+  - names plausible but wrong values as the main danger
+- id: people
+  title: Human review
+  weight: 1.0
+  must_mention:
+  - prioritises by risk
+  - shows the crop beside the value
+  - corrections feed the evaluation
+- id: operations
+  title: Robustness and reprocessing
+  weight: 1.25
+  must_mention:
+  - poison files set aside
+  - no document lost silently
+  - versioned steps and lineage
+  staff_signals:
+  - random checks of values nobody flagged
+reference_answer: '60 million pages in three days are 230 per second. A large model for everything costs millions, at an assumed
+  5 cents a page 3 million dollars. More than half of the pages may already contain digital text. And 99 percent per field
+  over 20 fields leaves only 82 percent of invoices entirely right, so recognition alone is not enough.
+
+
+  The original is stored unchanged under a hash, which also finds duplicates. Files are split into pages. A small classifier
+  sends each page to direct extraction, a cheap recogniser or a large model, and all return the same format with positions.
+  A poor result moves the page up one level. Daily pages have precedence over the backlog.
+
+
+  Fields are checked by what the document knows about itself: totals, check digits, order of dates, master data. Important
+  fields without a rule are read by two different methods. Disagreements go to people, sorted by likely error times damage,
+  as a crop beside the value.
+
+
+  Files that crash workers repeatedly go to quarantine, and received must equal finished plus set aside plus in progress.
+  Each step is stored with its version, so a better model can be applied from the middle, results are compared before switching,
+  and human corrections are never overwritten. A daily random sample of unflagged values measures the errors nobody noticed.'

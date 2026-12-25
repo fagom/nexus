@@ -1,0 +1,85 @@
+kind: system-design
+title: Design a cloud data warehouse
+level: L6–L7
+lesson: system-design/designs-at-scale/data-warehouse
+prompt: Design an analytical database that answers questions over trillions of rows, with compute that customers switch on
+  and off.
+scope_notes:
+- Tables up to 10 PB, queries usually filtered by time.
+- Several teams query the same data without slowing one another down.
+- Hundreds of concurrent readers and batch writers.
+- Billing per second of compute.
+rubric:
+- id: requirements
+  title: Requirements and sizing
+  weight: 1.0
+  must_mention:
+  - analytical versus transactional load
+  - scan time estimate
+  - typical filters
+  staff_signals:
+  - shows that skipping beats faster scanning
+- id: storage
+  title: Storage format
+  weight: 1.25
+  must_mention:
+  - columnar files
+  - immutable files with a list per table version
+  - compaction of small files
+  staff_signals:
+  - cheap clones and time travel
+- id: pruning
+  title: Reading less
+  weight: 1.5
+  must_mention:
+  - min and max per file and column
+  - clustering or sorting
+  - filters that defeat pruning
+  staff_signals:
+  - pruning for joins or top-k
+- id: compute
+  title: Compute and isolation
+  weight: 1.25
+  must_mention:
+  - separate compute from storage
+  - independent clusters per team
+  - local cache on workers
+  staff_signals:
+  - cost of warm spare machines
+- id: execution
+  title: Joins and skew
+  weight: 1.25
+  must_mention:
+  - broadcast versus shuffle join
+  - skewed keys
+  - spilling to disk
+- id: operations
+  title: Metadata and change
+  weight: 1.0
+  must_mention:
+  - transactional metadata store
+  - commit conflicts
+  - compatible schema changes during rollout
+  staff_signals:
+  - expand and contract
+reference_answer: 'Reading 1 PB at 64 GB/s takes over four hours. Only 5 of 100 columns: 13 minutes. Only 7 of 730 days: 7.5
+  seconds. So the design is about not reading.
+
+
+  Object storage holds immutable columnar files of a few megabytes. The metadata store holds, per table version, the list
+  of files with minimum and maximum of each column. A write creates new files and commits by switching the list in one transaction,
+  so readers keep a consistent snapshot without locks, and clones and time travel are just lists. Many tiny writes are batched
+  and compacted in the background.
+
+
+  The planner prunes files, then a customer''s own cluster scans the rest, using local disks as a cache. Clusters are independent,
+  so finance and analysts share data but not compute.
+
+
+  Joins broadcast a small side or shuffle both. A key with 40 percent of rows overloads one worker, so it is detected and
+  split. Intermediate results spill to local disk and then to object storage.
+
+
+  The metadata store is the critical part: transactional, replicated, cached. Schema changes there are expanded, dual-written,
+  backfilled and only later contracted, because old and new code run side by side during a rollout and data changes cannot
+  simply be rolled back.'

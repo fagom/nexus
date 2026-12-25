@@ -258,6 +258,16 @@
       lessons: [support-assistant, enterprise-search, coding-agent, deep-research-agent, voice-agent,
                 llm-gateway]
 
+    - slug: designs-at-scale
+      num: "11"
+      title: Designs at Full Scale
+      color: rose
+      level: staff
+      summary: Long case studies with real numbers, deep dives, outages and the interviewer's follow-ups.
+      lessons: [chat-assistant, ai-search-engine, inference-platform, vector-database,
+                agent-platform, code-sandboxes, computer-use-agent, evaluation-platform,
+                ai-code-review, image-video-generation, document-processing, memory-at-scale]
+
 - id: machine-learning
   title: Machine Learning System Design
   summary: Classic ML from first principles to production — training, features, ranking, fraud and training large models.
@@ -453,6 +463,16 @@
       summary: The products big companies run and ask about — timelines, search, counters, live fan-out, editors, calls and maps.
       lessons: [for-you-timeline, realtime-search, trending-top-k, distributed-counters, ad-click-aggregation,
                 live-comments, collaborative-editor, video-calls, maps-routing, leaderboard, stock-exchange]
+
+    - slug: designs-at-scale
+      num: "13"
+      title: Designs at Full Scale
+      color: rose
+      level: staff
+      summary: Long case studies with real numbers, deep dives, outages and the interviewer's follow-ups.
+      lessons: [serverless-platform, data-warehouse, stream-processor, cdn-edge-network,
+                bank-ledger, flash-sale, fraud-checks, git-and-ci-hosting,
+                live-sports-streaming, multiplayer-game, live-database-migration, losing-a-region]
 
 - id: low-level-design
   title: Low-Level Design

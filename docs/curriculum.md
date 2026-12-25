@@ -7,8 +7,8 @@ best articles. Building happens outside the app.
 |---|---|---|
 | Claude, from First Prompt to Production | Written | 31 lessons, 7 modules |
 | Claude Code Plugins | Written | 21 lessons, 6 modules |
-| AI System Design | Written | 52 lessons, 10 modules |
-| System Design | Written | 84 lessons, 12 modules |
+| AI System Design | Written | 64 lessons, 11 modules |
+| System Design | Written | 96 lessons, 13 modules |
 | Machine Learning System Design | Written | 35 lessons, 6 modules |
 | Low-Level Design | Written | 22 lessons, 2 modules |
 | Data Structures & Algorithms | Written | 45 lessons, 14 modules |
@@ -46,7 +46,8 @@ For people who finished the *Extending Claude Code* module of the Claude course.
 ## AI System Design
 
 For engineers who can design an ordinary web service. Modules 1 to 4 suit someone new to AI; 5 to 8 are what
-an AI engineer uses every week; 9 and 10 are senior and staff interview depth.
+an AI engineer uses every week; 9 to 11 are senior and staff interview depth. Module 11 is longer: about 30 minutes per design, with real numbers,
+an outage, and the interviewer's follow-up questions.
 
 | # | Module | Level | Lessons |
 |---|---|---|---|
@@ -60,6 +61,7 @@ an AI engineer uses every week; 9 and 10 are senior and staff interview depth.
 | 8 | Serving models | Advanced | Prefill, decode and the KV cache · Continuous batching · Quantization · Speculative decoding · Prefix-aware routing · Separating prefill from decode · GPU sizing and cost |
 | 9 | Adapting models | Advanced | When fine-tuning pays · LoRA and distillation · Reinforcement learning from graders |
 | 10 | Whole designs | Staff | A support assistant · Enterprise search over private documents · A coding agent · A deep-research agent · A voice agent · An LLM gateway for a whole company |
+| 11 | Designs at full scale | Staff | A chat assistant · An AI search engine · An inference platform · A vector database · An agent platform · Code sandboxes · A computer-use agent · An evaluation platform · AI code review · Image and video generation · Document processing · Memory for an assistant |
 
 Classic machine learning (recommenders, ranking, feature stores, ads, fraud) and training large models are in
 a track of their own, Machine Learning System Design, because they answer a different interview. Its
@@ -67,7 +69,8 @@ syllabus is below.
 
 ## System Design
 
-Learn to design systems that stay fast, correct and calm, and to explain every decision.
+Learn to design systems that stay fast, correct and calm, and to explain every decision. Module 13
+is longer: about 30 minutes per design, with real numbers, an outage, and the interviewer's follow-up questions.
 
 | # | Module | Level | Lessons |
 |---|---|---|---|
@@ -83,6 +86,7 @@ Learn to design systems that stay fast, correct and calm, and to explain every d
 | 10 | Advanced Distributed Systems | Staff | Several regions · Clocks and order · CRDTs · The long tail · Backpressure and load shedding · Cells · Capacity and cost |
 | 11 | Infrastructure at Scale | Staff | A cache for a billion reads a second · A store for the social graph · SQL around the globe · Permissions for billions of things · Configuration for the whole world in ten seconds · A scheduler for millions of jobs · Who runs where? The cluster manager · Locks that expire · Building the log yourself · A store that loses nothing · Releasing without fear, and when it burns |
 | 12 | Product Systems at Scale | Staff | The For You timeline · Searching for what was written ten seconds ago · What's trending · Counting views and likes · Clicks that cost money · Live comments for millions · Writing together in one document · Video calls · Maps, routes and arrival times · A leaderboard in real time · Inside a stock exchange |
+| 13 | Designs at Full Scale | Staff | A serverless platform · A cloud data warehouse · A stream processor with exactly-once results · A CDN and edge network · A bank's ledger across regions · A flash sale · Fraud checks inside a payment · Hosting for Git and CI · Live sport for 50 million viewers · The backend of a multiplayer game · Moving a huge database while it's running · Surviving the loss of a region |
 
 ## Machine Learning System Design
 
