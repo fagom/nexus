@@ -4,7 +4,7 @@
 [![Conventional Commits](https://img.shields.io/badge/commits-conventional-fe5196.svg)](https://www.conventionalcommits.org)
 
 Nexus is an open-source, self-hosted **interview preparation hub** for software engineers, from junior to
-principal level. It puts visual lessons, coding practice with a sandboxed judge, runnable Python, Java and
+principal level. It puts reading courses, coding practice with a sandboxed judge, runnable Python, Java and
 AI labs, a study planner and AI mock interviews in one app that runs on your own machine.
 
 **[Website](https://fagom.github.io/nexus/)** ·
@@ -18,10 +18,10 @@ AI labs, a study planner and AI mock interviews in one app that runs on your own
 
 | | |
 |---|---|
-| **426 lessons** | System design (84), Java (53), AI system design (52), data structures and algorithms (45), Python (41), machine learning system design (35), Claude (31), Neovim (24), low-level design (22), Claude Code plugins (21), Git (18). AI system design, Claude and Claude Code plugins are [reading courses](docs/curriculum.md): written lessons with walkthroughs, quizzes, videos and article links. Each of the others is a step-through diagram, explained step by step, with a written explanation (trade-offs, failure modes, production concerns) and interview questions. |
+| **426 lessons** | System design (84), Java (53), AI system design (52), data structures and algorithms (45), Python (41), machine learning system design (35), Claude (31), Neovim (24), low-level design (22), Claude Code plugins (21), Git (18). Every track is a [reading course](docs/curriculum.md), from beginner to advanced: short written lessons with walkthroughs, quizzes, sorting and ordering exercises, videos, links to good articles, and interview questions. Below most lessons, **Go deeper** opens a longer, step-by-step explanation (trade-offs, failure modes, production concerns). |
 | **180 animations** | Short captioned animations with pause, scrub and speed controls, beside the diagrams where movement helps: consistent hashing, the KV cache, two pointers, garbage collection. |
 | **164 coding problems** | Solve in Python, Go or Java. Tests run in throwaway Docker containers with no network. |
-| **175 hands-on labs** | Runnable cells and 351 auto-checked tasks: Java up to Spring Boot, NumPy, pandas, scikit-learn, LangChain, LangGraph, Deep Agents, and a lab in every machine learning, Git and Neovim lesson (the Neovim labs drive a real headless editor). |
+| **175 hands-on labs** | At `/labs`: runnable cells and 351 auto-checked tasks: Java up to Spring Boot, NumPy, pandas, scikit-learn, LangChain, LangGraph, Deep Agents, and a lab in every machine learning, Git and Neovim lesson (the Neovim labs drive a real headless editor). |
 | **Study planner** | Your dates and hours become a day-by-day calendar with spaced reviews, `.ics` export and rebalancing. Or make an open-ended plan: no end date, so many days a week, until you have covered what you chose. |
 | **Whiteboard** | An Excalidraw board beside any lesson, lab or problem (Alt+W), saved to your account, for jotting down a design as you go. |
 | **Mock interviews** | An AI interviewer for system design and AI system design, graded against a rubric (needs an Anthropic or OpenAI API key). |
@@ -29,7 +29,7 @@ AI labs, a study planner and AI mock interviews in one app that runs on your own
 
 ## Screenshots
 
-### Lessons you step through
+### A step-by-step diagram
 ![A system design lesson showing a request travelling from browser to server, step by step](docs/screenshots/lesson.png)
 
 ### A whiteboard beside any page
@@ -82,7 +82,7 @@ Everything else works without a key. Calls made with your key are billed by the 
 
 1. **Onboarding:** pick your level, interview date, study days and focus areas.
 2. **Study plan:** create a plan (with a date, or *Custom, no end date*) and work through "Today" on the dashboard. Missed days? Press *Rebalance*.
-3. **Learn:** step through lessons with the arrow keys, then answer the interview questions.
+3. **Learn:** read a lesson, try its quizzes, then answer the interview questions. Open **Go deeper** when you want the long version.
 4. **Practise:** solve problems, run the labs, and take mock interviews.
 5. **Review:** reviews come back after 3, 10 and 30 days. Keep notes, snippets and bookmarks as you go.
 

@@ -18,7 +18,14 @@ minor release may need manual upgrade steps; [UPGRADING.md](UPGRADING.md) lists 
   retrieval, agents, evals, safety, serving, fine-tuning and six whole designs.
 - **Machine Learning System Design track:** the 35 lessons on classic ML, ranking, training large models and
   their case studies, moved out of AI system design with their labs.
-- `docs/curriculum.md`: the syllabuses of the three reading courses.
+- **Every other track is a reading course too:** system design, machine learning system design, low-level design,
+  data structures and algorithms, Python, Java, Git and Neovim, 322 lessons rewritten in the new format. Lesson
+  addresses stay the same, so progress, notes and bookmarks are kept.
+- **Go deeper:** the earlier, longer explanation of those lessons, and of 36 in AI system design, opens section
+  by section below the new text.
+- **Practise it:** a reading lesson lists the coding problems that use its idea.
+- Walkthroughs in reading lessons can show arrays, trees, graphs, lists, stacks, maps and tables as well as diagrams.
+- `docs/curriculum.md`: the syllabuses of all eleven courses.
 - **Claude Code plugins course:** 21 reading lessons on the manifest, skills, agents, hooks, servers and mods,
   designing plugins for agents, safety review, state and context cost, marketplaces, versions and tags,
   debugging, and plugin evals with `claude plugin eval`.
@@ -32,6 +39,10 @@ minor release may need manual upgrade steps; [UPGRADING.md](UPGRADING.md) lists 
 
 - **The app is laid out as a course reader:** a course catalogue on the home page, a page per course with its
   outcomes and contents, and a reader with the course outline beside the lesson. A top bar replaces the sidebar.
+- Modules run from beginner to advanced. In machine learning system design the case studies come before training at
+  scale, in system design interview craft moved, and in data structures and algorithms linked lists come fourth.
+- The labs are no longer in the menu. They stay at `/labs` and in study plans.
+- Study plans count the reading time of the new lessons.
 - In diagrams, two arrows in opposite directions between the same boxes no longer cover each other.
 - There are two database migrations. The second moves your progress, notes and lab work to the machine learning
   track, and points notes, bookmarks and study plans at the lessons that replace the old ones. Progress on the

@@ -49,6 +49,10 @@ docker exec -i supabase_db_nexus pg_restore -U postgres -d postgres --clean --if
   their own, and your progress and lab work on them move along. 41 lessons were replaced: notes, bookmarks and
   study plans point at the new ones, but progress on the old ones and the code in their labs are not kept. If you
   want that code, copy it before you upgrade.
+- The other tracks were rewritten as reading courses. Lesson addresses did not change, so progress, notes and
+  bookmarks stay. The earlier text is under *Go deeper* in each lesson, and the labs are at `/labs`.
+- Some modules changed places (data structures and algorithms, system design, machine learning). An existing study
+  plan keeps its dates; press *Rebalance* or make a new plan to follow the new order.
 
 ### 0.4.0
 
