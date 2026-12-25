@@ -23,6 +23,7 @@ interview:
   - q: What does MCP give you, and what doesn't it?
     level: intermediate
     a: It standardises how an application finds and calls tools and data, so one server works with many clients and I don't write a new adapter for each. It doesn't make tools good, safe or fast. A badly designed tool stays bad, permissions are still my job, and a server from a stranger is code and text that I have to trust. If only one application uses the function, an ordinary function call is simpler.
+deeper: [agents/tool-calling, agents/mcp]
 ---
 A model can only write text. It can't read a database, send an email or look at the clock. And yet assistants do all of that. How?
 

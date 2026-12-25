@@ -23,6 +23,7 @@ interview:
   - q: Under what conditions would you turn it off?
     level: advanced
     a: When the GPU is already well filled. Then there's no idle computing power left, and checking rejected guesses takes capacity away from other users. Also when few guesses are accepted, for example with creative text or a draft model that doesn't fit. I watch the acceptance rate and the goodput, and many servers can switch it off automatically above a certain load.
+deeper: [inference/speculative-decoding]
 ---
 A minister dictates a letter. The secretary has known them for years and types ahead: *"With kind…"*, *"regards"*. The minister glances at it and nods. Only when the guess is wrong do they say the right word themselves.
 

@@ -23,6 +23,7 @@ interview:
   - q: Quality has been falling for two weeks and nobody has released anything. What do you check?
     level: advanced
     a: What changed without a release. Has the provider updated the model behind an alias? Has the mix of questions changed, for example because of a new campaign or a new country? Were documents added or removed, or is the sync stuck? Is a tool returning errors that the agent politely hides? I split the quality by topic, language and version. If only one group has got worse, I'm nearly there.
+deeper: [llm-platform/eval-platform]
 ---
 A customer writes: *"On Tuesday your assistant said my bike would arrive on Friday. It didn't."* You open the logs and find:
 

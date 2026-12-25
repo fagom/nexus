@@ -93,7 +93,7 @@ function lessonFiles(dir: string): string[] {
   });
 }
 
-const lessons = ["system-design", "machine-learning"]
+const lessons = ["system-design", "machine-learning", "ai-system-design/_in-depth"]
   .flatMap((t) => lessonFiles(path.join(CONTENT, t)))
   .map((f) => ({ file: path.relative(CONTENT, f), doc: parse(readFileSync(f, "utf8")) as { steps?: { scene?: Scene }[] } }))
   .filter((l) => l.doc?.steps?.length);

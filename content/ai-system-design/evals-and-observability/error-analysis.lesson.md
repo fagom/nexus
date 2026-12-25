@@ -23,6 +23,7 @@ interview:
   - q: How large should an eval set be?
     level: intermediate
     a: Large enough that the decision I want to make isn't an accident. To find gross problems, 30 to 50 good cases are enough. If I want to tell 90% from 93%, I need several hundred, because with 50 cases one single case is already two points. I start small and let real failures add to it. Which cases are in it matters more than how many.
+deeper: [evals-safety/llm-evals]
 ---
 A team has a dashboard. It shows "helpfulness 4.3", "coherence 4.6" and "relevance 4.1", all in green. The customers complain.
 

@@ -1,0 +1,508 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    q:
+      kind: queue
+      x: 0.0
+      y: 2.5
+      label: waiting requests
+    sched:
+      kind: service
+      x: 3.5
+      y: 2.5
+      label: scheduler
+      sub: per iteration
+    gpu:
+      kind: gpu
+      x: 7.0
+      y: 2.5
+      label: shared GPU
+    pre:
+      kind: gpu
+      x: 10.5
+      y: 0.5
+      label: prefill pool
+    dec:
+      kind: gpu
+      x: 10.5
+      y: 4.5
+      label: decode pool
+    kv:
+      kind: cache
+      x: 7.0
+      y: 5.0
+      label: KV blocks
+    out:
+      kind: client
+      x: 14.0
+      y: 2.5
+      label: streams
+  links:
+    a:
+      from: q
+      to: sched
+    b:
+      from: sched
+      to: gpu
+    c:
+      from: gpu
+      to: kv
+      both: true
+    d:
+      from: sched
+      to: pre
+    e:
+      from: pre
+      to: dec
+      label: KV transfer
+    f:
+      from: dec
+      to: out
+    g:
+      from: gpu
+      to: out
+  flows: []
+title: LLM Request Scheduling
+level: staff
+minutes: 40
+summary: Why prefill and decode interfere, and how chunking, disaggregation, admission policy and prefix caching
+  fix it.
+key_points:
+- Prefill is compute-bound and sets TTFT; decode is memory-bound and sets TPOT.
+- Chunked prefill bounds step time on the same GPUs.
+- Disaggregation removes interference at the cost of moving the KV cache.
+- Admit only when memory allows; preempt by swap or recompute.
+- Reuse shared prefixes and route to them.
+interview:
+- q: Users see tokens stutter. Likely cause?
+  a: Long prefills interleaved with decode on the same GPU.
+  level: advanced
+- q: Why is throughput alone misleading?
+  a: It can rise while every user misses their latency target.
+  level: advanced
+further_reading:
+- title: 'DistServe: Disaggregating Prefill and Decoding'
+  url: https://arxiv.org/abs/2401.09670
+  source: arXiv
+- title: 'SGLang: Efficient Execution of Structured Language Model Programs'
+  url: https://arxiv.org/abs/2312.07104
+  source: arXiv
+goals:
+- text: Explain the two phases and their bottlenecks
+  step: 2
+- text: Choose between chunked prefill and disaggregation
+  step: 4
+- text: Measure goodput rather than raw throughput
+  step: 5
+steps:
+- short: Phases
+  chapter: setup
+  title: Read the prompt, then write one token at a time
+  body:
+  - Two kinds of work with different bottlenecks share the same hardware.
+  scene:
+    entities:
+      q:
+        kind: queue
+        x: 0.0
+        y: 2.5
+        label: waiting requests
+      gpu:
+        kind: gpu
+        x: 7.0
+        y: 2.5
+        label: shared GPU
+      out:
+        kind: client
+        x: 14.0
+        y: 2.5
+        label: streams
+    links:
+      g:
+        from: gpu
+        to: out
+    flows: []
+- short: Stall
+  chapter: problem
+  title: A long prompt freezes everyone
+  body:
+  - While 16k tokens are prefilled, no decoding user gets their next token.
+  scene:
+    entities:
+      q:
+        kind: queue
+        x: 0.0
+        y: 2.5
+        label: waiting requests
+      gpu:
+        kind: gpu
+        x: 7.0
+        y: 2.5
+        label: shared GPU
+        state: hot
+      out:
+        kind: client
+        x: 14.0
+        y: 2.5
+        label: streams
+    links:
+      g:
+        from: gpu
+        to: out
+    flows: []
+- short: Chunk
+  chapter: solution
+  title: A slice of prefill per step
+  body:
+  - Each iteration runs the decodes plus one bounded prefill chunk.
+  changes:
+  - + chunked prefill
+  scene:
+    entities:
+      q:
+        kind: queue
+        x: 0.0
+        y: 2.5
+        label: waiting requests
+      sched:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: scheduler
+        sub: per iteration
+        state: new
+      gpu:
+        kind: gpu
+        x: 7.0
+        y: 2.5
+        label: shared GPU
+      kv:
+        kind: cache
+        x: 7.0
+        y: 5.0
+        label: KV blocks
+        state: new
+      out:
+        kind: client
+        x: 14.0
+        y: 2.5
+        label: streams
+    links:
+      a:
+        from: q
+        to: sched
+      b:
+        from: sched
+        to: gpu
+      c:
+        from: gpu
+        to: kv
+        both: true
+      g:
+        from: gpu
+        to: out
+    flows:
+    - route:
+      - a
+      - b
+      - g
+      kind: req
+    - route:
+      - c
+      kind: req
+      bounce: true
+- short: Admit
+  chapter: technique
+  title: Reserve memory before starting
+  body:
+  - Run a request only if its cache can grow; otherwise wait or preempt.
+  scene:
+    entities:
+      q:
+        kind: queue
+        x: 0.0
+        y: 2.5
+        label: waiting requests
+      sched:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: scheduler
+        sub: per iteration
+      gpu:
+        kind: gpu
+        x: 7.0
+        y: 2.5
+        label: shared GPU
+      kv:
+        kind: cache
+        x: 7.0
+        y: 5.0
+        label: KV blocks
+        tags:
+        - text: blocks reserved
+          tone: amber
+      out:
+        kind: client
+        x: 14.0
+        y: 2.5
+        label: streams
+    links:
+      a:
+        from: q
+        to: sched
+      b:
+        from: sched
+        to: gpu
+      c:
+        from: gpu
+        to: kv
+        both: true
+      g:
+        from: gpu
+        to: out
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+    - route:
+      - c
+      kind: req
+      bounce: true
+    - route:
+      - g
+      kind: req
+- short: Split
+  chapter: solution
+  title: Separate pools for separate phases
+  body:
+  - Prefill on some GPUs, decode on others, with the cache handed over.
+  callout:
+    kind: interview
+    text: 'Name the price: fast interconnect and a ratio you must keep tuned.'
+  changes:
+  - + prefill/decode disaggregation
+  scene:
+    entities:
+      q:
+        kind: queue
+        x: 0.0
+        y: 2.5
+        label: waiting requests
+      sched:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: scheduler
+        sub: per iteration
+      gpu:
+        kind: gpu
+        x: 7.0
+        y: 2.5
+        label: shared GPU
+        state: faded
+      pre:
+        kind: gpu
+        x: 10.5
+        y: 0.5
+        label: prefill pool
+        state: new
+      dec:
+        kind: gpu
+        x: 10.5
+        y: 4.5
+        label: decode pool
+        state: new
+      kv:
+        kind: cache
+        x: 7.0
+        y: 5.0
+        label: KV blocks
+      out:
+        kind: client
+        x: 14.0
+        y: 2.5
+        label: streams
+    links:
+      a:
+        from: q
+        to: sched
+      b:
+        from: sched
+        to: gpu
+      c:
+        from: gpu
+        to: kv
+        both: true
+      d:
+        from: sched
+        to: pre
+      e:
+        from: pre
+        to: dec
+        label: KV transfer
+      f:
+        from: dec
+        to: out
+      g:
+        from: gpu
+        to: out
+    flows:
+    - route:
+      - a
+      - d
+      - e
+      - f
+      kind: data
+- short: Prefix
+  chapter: insight
+  title: Don't read the same thing twice
+  body:
+  - Shared system prompts and history are cached and requests routed to them.
+  callout:
+    kind: tip
+    text: Stable text first, variable text last.
+  scene:
+    entities:
+      q:
+        kind: queue
+        x: 0.0
+        y: 2.5
+        label: waiting requests
+      sched:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: scheduler
+        sub: per iteration
+      gpu:
+        kind: gpu
+        x: 7.0
+        y: 2.5
+        label: shared GPU
+      pre:
+        kind: gpu
+        x: 10.5
+        y: 0.5
+        label: prefill pool
+      dec:
+        kind: gpu
+        x: 10.5
+        y: 4.5
+        label: decode pool
+      kv:
+        kind: cache
+        x: 7.0
+        y: 5.0
+        label: KV blocks
+      out:
+        kind: client
+        x: 14.0
+        y: 2.5
+        label: streams
+    links:
+      a:
+        from: q
+        to: sched
+      b:
+        from: sched
+        to: gpu
+      c:
+        from: gpu
+        to: kv
+        both: true
+      d:
+        from: sched
+        to: pre
+      e:
+        from: pre
+        to: dec
+        label: KV transfer
+      f:
+        from: dec
+        to: out
+      g:
+        from: gpu
+        to: out
+    flows:
+    - route:
+      - c
+      kind: req
+      bounce: true
+    - route:
+      - a
+      - b
+      - g
+      kind: req
+- short: Measure
+  chapter: tradeoff
+  title: Goodput at the target
+  body:
+  - The request rate served while TTFT and TPOT percentiles still pass.
+  callout:
+    kind: staff
+    text: Replay real length distributions; averages hide the interference.
+  scene:
+    entities:
+      q:
+        kind: queue
+        x: 0.0
+        y: 2.5
+        label: waiting requests
+      sched:
+        kind: service
+        x: 3.5
+        y: 2.5
+        label: scheduler
+        sub: per iteration
+      gpu:
+        kind: gpu
+        x: 7.0
+        y: 2.5
+        label: shared GPU
+      pre:
+        kind: gpu
+        x: 10.5
+        y: 0.5
+        label: prefill pool
+      dec:
+        kind: gpu
+        x: 10.5
+        y: 4.5
+        label: decode pool
+      kv:
+        kind: cache
+        x: 7.0
+        y: 5.0
+        label: KV blocks
+      out:
+        kind: client
+        x: 14.0
+        y: 2.5
+        label: streams
+    links:
+      a:
+        from: q
+        to: sched
+      b:
+        from: sched
+        to: gpu
+      c:
+        from: gpu
+        to: kv
+        both: true
+      d:
+        from: sched
+        to: pre
+      e:
+        from: pre
+        to: dec
+        label: KV transfer
+      f:
+        from: dec
+        to: out
+      g:
+        from: gpu
+        to: out
+    flows: []

@@ -1,0 +1,20 @@
+anim("Vector database at scale", (a) => {
+  const app = a.box(130, 280, { label: "app", color: "blue", w: 160 });
+  const co = a.box(470, 280, { label: "coordinator", color: "orange", w: 220, h: 100 });
+  const sh = [0, 1, 2].map((i) => a.box(950, 130 + i * 150, { label: `shard ${i + 1}`, sub: "vectors + index", shape: "db", color: "violet", w: 250, h: 110 }));
+  const note = a.text(470, 440, "", { size: 28, mono: true });
+  a.say("A billion vectors and their index do not fit on **one machine**. Split them into shards.");
+  a.show([app, co, ...sh, note]); a.show([a.link(app, co), ...sh.map((s) => a.link(co, s))]);
+  a.say("Similar vectors can be anywhere, so a query is sent to **every shard**.");
+  a.send(app, co); a.all(() => sh.forEach((s) => a.send(co, s)));
+  a.say("Each returns its own top 10. The coordinator **merges** them into the best 10.");
+  a.all(() => sh.forEach((s) => a.send(s, co, { color: "res", label: "top 10" }))); a.pulse(co); a.send(co, app, { color: "res" });
+  a.say("The slowest shard sets the latency, and more shards make that worse.");
+  a.paint(sh[2], "rose"); a.set(note, "waits for shard 3", { color: "err" }); a.paint(sh[2], "violet");
+  a.say("**Replicas** of each shard add read capacity and survive a failed machine.");
+  a.set(note, "3 shards × 2 replicas", { color: "res" });
+  a.say("Filtering by user or tenant is common. **Partitioning by tenant** lets a query touch just one shard.");
+  a.send(app, co, { color: "data", label: "tenant 7" }); a.send(co, sh[1], { color: "data" }); a.send(sh[1], co, { color: "res" }); a.set(note, "1 shard, not 3", { color: "res" });
+  a.say("New vectors go to a small fresh index first and are **merged** into the main one in the background.");
+  a.pulse(sh);
+});

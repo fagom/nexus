@@ -5,9 +5,11 @@ import { Link, useNavigate } from "react-router-dom";
 
 import { type Block, type Lesson, type Reference, useBookmark, useSaveProgress } from "@/api/client";
 import { BlockView } from "@/components/article/Blocks";
+import { GoDeeper } from "@/components/article/Deeper";
 import { Prose, slug } from "@/components/article/Prose";
 import { LevelBadge } from "@/components/common/Badges";
 import { Notes, QACard } from "@/components/lesson/Extras";
+import { Practice } from "@/components/lesson/Practice";
 import { Button } from "@/components/ui/button";
 
 const KIND: Record<Reference["kind"], { icon: LucideIcon; label: string; unit: string }> = {
@@ -105,8 +107,17 @@ export function Reader({ lesson: l }: { lesson: Lesson }) {
         <ul className="flex flex-col gap-2.5">{l.body.key_points.map((k) => <li key={k} className="flex gap-3"><CheckCircle2 className="mt-1 size-4 shrink-0 text-nexus-ink" /><Prose small className="[&_p]:my-0">{k}</Prose></li>)}</ul>
       </section>
 
-      <section className="mt-12" aria-labelledby="go-deeper">
-        <h2 id="go-deeper" className="mb-1 text-2xl font-semibold tracking-tight">Go deeper</h2>
+      {l.body.practice.length > 0 && (
+        <Practice slugs={l.body.practice} className="mt-12" title={<>
+          <h2 className="mb-1 text-2xl font-semibold tracking-tight">Practise it</h2>
+          <p className="mb-4 text-sm text-muted-foreground">Problems that use this idea. Write the solution yourself, here or in your own editor.</p>
+        </>} />
+      )}
+
+      <GoDeeper items={l.body.deeper ?? []} />
+
+      <section className="mt-12" aria-labelledby="sources">
+        <h2 id="sources" className="mb-1 text-2xl font-semibold tracking-tight">Sources and further reading</h2>
         <p className="mb-4 text-sm text-muted-foreground">The sources behind this lesson, and the best things to read or watch next.</p>
         <References items={l.body.references} />
       </section>

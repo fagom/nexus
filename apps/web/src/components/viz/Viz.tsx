@@ -4,7 +4,7 @@
  * cells keep their key between steps, so colours and pointers glide rather than jump.
  */
 import type {
-  ArrayViz, Cell, GraphViz, GridViz, ListViz, MapViz, SeqViz, TableViz, TreeViz, VizPanel, VizTone,
+  ArrayViz, Cell, GraphViz, GridViz, LinesViz, ListViz, MapViz, SeqViz, TableViz, TreeViz, VizPanel, VizTone,
 } from "@/api/client";
 import { cn } from "@/lib/utils";
 
@@ -33,7 +33,8 @@ function Title({ children }: { children?: string | null }) {
   return children ? <div className="mb-1.5 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{children}</div> : null;
 }
 
-const CELL = "flex size-10 items-center justify-center rounded-md border-2 font-mono text-sm transition-all duration-300";
+// Cells are square until their text needs more room.
+const CELL = "flex h-10 min-w-10 whitespace-pre px-1.5 items-center justify-center rounded-md border-2 font-mono text-sm transition-all duration-300";
 
 function ArrayPanel({ p }: { p: ArrayViz }) {
   const byIndex: Record<number, string[]> = {};
@@ -42,7 +43,7 @@ function ArrayPanel({ p }: { p: ArrayViz }) {
   return (
     <div>
       <Title>{p.title}</Title>
-      <div className="flex gap-1">
+      <div className="flex flex-wrap gap-1">
         {p.values.map((v, i) => {
           const inWin = p.window && i >= p.window[0] && i <= p.window[1];
           return (
@@ -72,7 +73,7 @@ function GridPanel({ p }: { p: GridViz }) {
   return (
     <div>
       <Title>{p.title}</Title>
-      <div className="inline-grid gap-1" style={{ gridTemplateColumns: `repeat(${p.cells[0]?.length ?? 1}, 2.5rem)` }}>
+      <div className="inline-grid gap-1" style={{ gridTemplateColumns: `repeat(${p.cells[0]?.length ?? 1}, minmax(2.5rem, max-content))` }}>
         {p.cells.flatMap((row, r) => row.map((v, c) => (
           <div key={`${r},${c}`} className={cn(CELL, "relative")} style={cellStyle(p.tones[`${r},${c}`])} data-testid="viz-cell">
             {fmt(v)}
@@ -91,7 +92,7 @@ function SeqPanel({ p }: { p: SeqViz }) {
       <Title>{p.title ?? p.type}</Title>
       <div className={cn("flex gap-1", stack ? "flex-col-reverse items-start" : "items-center")}>
         {p.items.map((v, i) => (
-          <div key={i} className={cn(CELL, stack ? "h-8 w-16" : "")} style={cellStyle(p.tones[i])} data-testid="viz-cell">{fmt(v)}</div>
+          <div key={i} className={cn(CELL, stack ? "h-8 min-w-16" : "")} style={cellStyle(p.tones[i])} data-testid="viz-cell">{fmt(v)}</div>
         ))}
         {p.items.length === 0 && <div className="font-mono text-xs text-muted-foreground">empty</div>}
       </div>
@@ -135,7 +136,7 @@ function TablePanel({ p }: { p: TableViz }) {
               {row.map((v, c) => {
                 const k = `${r},${c}`;
                 const tone: VizTone | undefined = k === cur ? "active" : deps.has(k) ? "blue" : p.tones[k];
-                return <td key={c} className="size-9 rounded-md border-2 text-center transition-all duration-300" style={cellStyle(tone)} data-testid="viz-cell">{fmt(v)}</td>;
+                return <td key={c} className="size-9 rounded-md border-2 px-1 text-center transition-all duration-300" style={cellStyle(tone)} data-testid="viz-cell">{fmt(v)}</td>;
               })}
             </tr>
           ))}
@@ -279,6 +280,25 @@ function ListPanel({ p }: { p: ListViz }) {
   );
 }
 
+function LinesPanel({ p }: { p: LinesViz }) {
+  const at: Record<number, string[]> = {};
+  Object.entries(p.pointers).forEach(([name, i]) => { (at[i] ??= []).push(name); });
+  return (
+    <div className="max-w-full">
+      <Title>{p.title}</Title>
+      <div className="flex flex-col gap-1">
+        {p.values.map((v, i) => (
+          <div key={i} className="flex items-center gap-2">
+            <div className="min-h-8 min-w-48 whitespace-pre-wrap rounded-md border-2 px-3 py-1 font-mono text-sm transition-all duration-300"
+                 style={cellStyle(p.tones[i])} data-testid="viz-cell">{fmt(v)}</div>
+            {at[i] && <span className="whitespace-nowrap font-mono text-[11px] font-semibold text-[var(--scene-req)]">← {at[i].join(", ")}</span>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function VizPanelView({ p }: { p: VizPanel }) {
   switch (p.type) {
     case "array": return <ArrayPanel p={p} />;
@@ -286,6 +306,7 @@ export function VizPanelView({ p }: { p: VizPanel }) {
     case "tree": return <TreePanel p={p} />;
     case "graph": return <GraphPanel p={p} />;
     case "list": return <ListPanel p={p} />;
+    case "lines": return <LinesPanel p={p} />;
     case "stack": case "queue": return <SeqPanel p={p} />;
     case "map": return <MapPanel p={p} />;
     case "table": return <TablePanel p={p} />;
@@ -294,7 +315,7 @@ export function VizPanelView({ p }: { p: VizPanel }) {
 
 export function Viz({ panels, className }: { panels: VizPanel[]; className?: string }) {
   return (
-    <div className={cn("flex size-full flex-wrap content-center items-start justify-center gap-x-10 gap-y-6 overflow-auto p-4", className)} role="img" aria-label="Algorithm state">
+    <div className={cn("flex size-full flex-wrap content-center items-start justify-center-safe gap-x-10 gap-y-6 overflow-auto p-4", className)} role="img" aria-label="Algorithm state">
       {panels.map((p, i) => <VizPanelView key={i} p={p} />)}
     </div>
   );

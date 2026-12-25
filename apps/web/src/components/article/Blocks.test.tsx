@@ -1,8 +1,13 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { highlight } from "@/lib/highlight";
-import { amount, Order, Quiz, shuffled, Sort, Think } from "./Blocks";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { GoDeeper } from "./Deeper";
+import { amount, Order, Quiz, shuffled, Slides, Sort, Think } from "./Blocks";
 
+// These two need a real browser.
+vi.mock("@/components/code/CodeRunner", () => ({ CodeRunner: () => null }));
+vi.mock("@/components/scene/Animation", () => ({ Animation: () => null }));
 afterEach(cleanup);
 const one = { q: "Which one?", options: ["A thing", "B thing", "C thing"], answer: 2, why: "Because of B." };
 
@@ -50,6 +55,16 @@ describe("article blocks", () => {
     expect(screen.getByText("Therefore.")).toBeTruthy();
   });
 
+  it("steps through a walkthrough drawn with data structures", () => {
+    const frame = (title: string, at: number) => ({ title, text: `Now at ${at}.`, links: [], hot: [],
+      viz: [{ type: "array", values: ["p", "q", "r"], pointers: { cursor: at }, tones: { [at]: "active" }, notes: {}, index: false }] });
+    render(<Slides b={{ type: "slides", title: "Moving", frames: [frame("Start", 0), frame("Next word", 2)] } as never} />);
+    for (const v of ["p", "q", "r", "↑cursor"]) expect(screen.getByText(v)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^next/i }));
+    expect(screen.getByText("Now at 2.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^next/i }).hasAttribute("disabled")).toBe(true);
+  });
+
   it("writes amounts the way people do", () => {
     expect([amount(0.5, "$"), amount(15, "×"), amount(4200, "tokens")]).toEqual(["$0.50", "15×", "4,200 tokens"]);
   });
@@ -62,5 +77,14 @@ describe("highlight", () => {
     expect(out.map((t) => t.text).join("")).toBe(code);
     expect(out.find((t) => t.kind === "comment")?.text).toBe("# note");
     expect(out.find((t) => t.kind === "string")?.text).toBe('"a # b"');
+  });
+
+  it("draws a part of Go deeper only once it is opened", () => {
+    const step = { short: "One", chapter: "setup", title: "A coat check", body: ["Hand over a coat."], changes: [], metrics: {}, viz: [], scene: { entities: {}, links: {}, flows: [] } };
+    const items = [{ id: "a/b/c", title: "Object store", metrics: [], steps: [step], explanation: "", code: [] }] as never;
+    render(<QueryClientProvider client={new QueryClient()}><GoDeeper items={items} /></QueryClientProvider>);
+    expect(screen.queryByText("Hand over a coat.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /A coat check/ }));
+    expect(screen.getByText("Hand over a coat.")).toBeTruthy();
   });
 });

@@ -23,6 +23,7 @@ interview:
   - q: Recall at 10 is 92%, but users are unhappy. What next?
     level: advanced
     a: I'd distrust the test set first. Perhaps the questions were written by people who know the documents and use their words. So I take real questions from the logs. Then I read bad answers and sort them. Passage found but ignored, found in an outdated version, question misunderstood, or the information doesn't exist at all. Each one needs something different, and only the first two show up near this metric.
+deeper: [rag/rag-evals]
 ---
 Two engineers have been arguing for a week whether the passages should have 300 or 600 tokens. Both have good arguments. Both have read articles.
 

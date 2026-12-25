@@ -24,6 +24,7 @@ interview:
   - q: You have 50 customers who each want their own variant of the model. How do you serve that?
     level: advanced
     a: With one base model and 50 LoRA adapters. The adapters are small, typically tens to hundreds of megabytes, so many of them fit in memory next to one copy of the base model. Servers such as vLLM can process requests for different adapters in the same batch. With 50 fully fine-tuned models I would need 50 copies and could hardly fill any of them.
+deeper: [fine-tuning/lora-peft, fine-tuning/distillation]
 ---
 A model with 8 billion parameters is supposed to learn to write Kite's product descriptions. To train it in the classic way, you change all 8 billion numbers. This takes several large GPUs, and in the end you have a second complete model of 16 gigabytes.
 

@@ -23,6 +23,7 @@ interview:
   - q: What do you put in the assignment for a sub-agent?
     level: intermediate
     a: The goal and why it matters, what it should and shouldn't look at, what is already known, which tools to use, the form of the result with a maximum length, and when to stop. I imagine handing it to a competent freelancer who has never heard of the project and can't ask questions. If two helpers have similar assignments, I also say where the border between them is.
+deeper: [agents/multi-agent]
 ---
 The idea is tempting. If one agent is good, a whole team must be better: a planner, a researcher, a writer, a critic, a boss. It looks great on a slide.
 

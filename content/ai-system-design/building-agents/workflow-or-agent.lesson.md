@@ -23,6 +23,7 @@ interview:
   - q: What makes a task suitable for an agent?
     level: intermediate
     a: The steps depend on what is found on the way, the result can be checked, mistakes can be undone or caught, and the outcome is worth the cost. Fixing a bug is the standard example. You can't list the steps, but the tests tell you if it worked, and version control undoes it. If one of the four is missing, I look for a way to add it, or I choose a workflow.
+deeper: [agents/agent-loops]
 ---
 Two ways to get across a city. A **tram** runs on rails. It always takes the same route, you know when it arrives, and it can't get lost. A **taxi** goes wherever the driver thinks best. It handles roadworks and strange addresses, and it costs more.
 

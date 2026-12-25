@@ -23,6 +23,7 @@ interview:
   - q: Design an email assistant that summarises messages and can reply.
     level: advanced
     a: Its input comes from strangers, it sees private data, and it can send, so it has all three parts of the trifecta. I separate them. One model without any tools reads the email and returns only fixed fields and a summary. Sending goes only to the people in the thread, as a draft that the user confirms. Links and images from outside aren't loaded in the display, because they are a hidden way out. And other mail is only searched when the user asks for it themselves, not because an email suggests it.
+deeper: [evals-safety/prompt-injection]
 ---
 Your assistant summarises incoming emails. One of them says, in white letters on a white background:
 

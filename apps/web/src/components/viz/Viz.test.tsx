@@ -28,6 +28,7 @@ describe("viz panels", () => {
     ["table", { cells: [[0, 1], [1, null]] }, 4],
     ["stack", { items: ["(", "["] }, 2],
     ["queue", { items: [1, 2, 3] }, 3],
+    ["lines", { values: ["total = 0", "return total"], pointers: { cursor: 1 } }, 2],
     ["map", { entries: [["a", 1], ["b", [2, 3]]] }, 2],
   ])("draws a %s", (type, props, cells) => {
     expect(draw({ type, ...props }).querySelectorAll('[data-testid="viz-cell"]')).toHaveLength(cells);

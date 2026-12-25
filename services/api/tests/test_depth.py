@@ -3,13 +3,14 @@ import re
 
 ENGINEERING = (("Decisions and trade-offs",), ("How it fails", "Failure modes"), ("In production",))
 DSA = (("Real costs and memory",), ("Where it is used",))
-MIN_WORDS = {"system-design": 160, "machine-learning": 100, "low-level-design": 300,
+MIN_WORDS = {"system-design": 160, "ai-system-design": 100, "machine-learning": 100, "low-level-design": 300,
              "python": 800, "java": 160, "dsa": 110, "git": 800, "neovim": 800}
 
 
 def _older(content):
-    """Reading lessons have their own checks in test_article.py."""
-    return [(lid, l) for lid, l in content.lessons.items() if not l.article]
+    """Step-by-step lessons, on their own or as "Go deeper". Reading lessons are checked in test_article.py."""
+    return [*((lid, l) for lid, l in content.lessons.items() if not l.article),
+            *((d.id, d) for l in content.lessons.values() for d in l.deeper)]
 
 
 def test_every_lesson_has_its_depth_sections(content):

@@ -1,0 +1,21 @@
+anim("Sandboxing agent code", (a) => {
+  const agent = a.box(150, 280, { label: "agent", color: "violet", w: 170 });
+  const box = a.zone(640, 290, 420, 360, "sandbox", { color: "orange" });
+  const run = a.box(640, 250, { label: "runs code", sub: "1 CPU · 512 MB · 10 s", color: "green", w: 330, h: 100 });
+  const host = a.box(1120, 130, { label: "your files", color: "slate", w: 200 });
+  const net = a.box(1120, 440, { label: "internet", color: "slate", w: 200 });
+  const note = a.text(640, 400, "", { size: 28, mono: true });
+  a.say("An agent writes code and wants to run it. Treat that code as **untrusted**, like a stranger's.");
+  a.show([agent, host, net]);
+  a.say("Run it in an isolated **sandbox** with its own filesystem and hard limits.");
+  a.show([box, run, note]); a.show(a.link(agent, run));
+  a.send(agent, run, { label: "code" }); a.send(run, agent, { color: "res", label: "output" });
+  a.say("An infinite loop or a memory bomb hits the **limit** and is killed. Your machine is fine.");
+  a.paint(run, "rose"); a.set(note, "killed: timeout", { color: "err" }); a.paint(run, "green");
+  a.say("It cannot see **your files** or secrets, because they were never put inside.");
+  a.send(run, host, { color: "err", label: "read ~/.ssh" }); a.set(note, "no such file", { color: "res" });
+  a.say("**No network** by default. Otherwise injected instructions could send data out.");
+  a.send(run, net, { color: "err", label: "upload" }); a.set(note, "network blocked", { color: "res" });
+  a.say("Containers share the kernel. For hostile code use a **microVM** or gVisor, and destroy it after use.");
+  a.paint(box, "violet");
+});

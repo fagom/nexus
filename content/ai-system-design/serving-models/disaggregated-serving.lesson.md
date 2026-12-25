@@ -23,6 +23,7 @@ interview:
   - q: Your prompts have 500 tokens on average and answers 1,000. Would you disaggregate?
     level: advanced
     a: Probably not. The prefills are short and hardly disturb anyone, and most of the work is decode. I'd use continuous batching with chunked prefill on shared machines. Separation is interesting when prompts are long compared with answers, for example with agents or documents, and when I have enough load to keep two pools busy.
+deeper: [llm-platform/inference-platform]
 ---
 A kitchen with one cook. They're plating twenty dishes, one after another, in a steady rhythm. Then someone calls: "Butcher a whole pig!" For half an hour nothing leaves the kitchen.
 

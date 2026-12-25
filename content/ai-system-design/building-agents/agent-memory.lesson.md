@@ -23,6 +23,7 @@ interview:
   - q: What goes wrong with memory in practice?
     level: intermediate
     a: It fills up with trivia, it keeps outdated facts next to new ones, and it applies something in the wrong place, for example a remark from work in a private chat. Wrong entries are stubborn too, since they shape later answers, which are then stored as well. So I store little, replace and don't only add, keep areas separate, and let people look inside.
+deeper: [agents/memory]
 ---
 *"As I told you last week, I'm allergic to nuts."*
 

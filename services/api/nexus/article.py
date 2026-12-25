@@ -14,7 +14,9 @@ Block types: quiz, video, read, note, slides, diagram, compare, cards, think, or
 
 Diagrams use a shorthand. A node is `id: <kind> <x>,<y> <label> | <small text>` on a grid; a link is
 `a -> b: label` (`~>` with moving dots, `..>` dashed, `<->` both ways). Slides share one set of nodes;
-each frame lists its own links, and nodes a frame does not use are faded.
+each frame lists its own links, and nodes a frame does not use are faded. For algorithms, a frame has
+`viz` instead: the panels of a step-by-step lesson (array, grid, tree, graph, list, lines, stack, queue, map, table),
+or `step: <n>` to show the panels of step n of the step-by-step lesson with the same name.
 """
 
 from __future__ import annotations
@@ -133,7 +135,15 @@ class Note(Strict):
 class Frame(Strict):
     title: str
     text: str
-    scene: dict
+    scene: dict | None = None
+    viz: list[dict] = []                  # algorithm panels (array, tree, table …) instead of a scene
+    step: int | None = None               # or: the panels of that step (1-based) of the "Go deeper" lesson
+
+    @model_validator(mode="after")
+    def _drawn(self):
+        if bool(self.scene) + bool(self.viz) + (self.step is not None) != 1:
+            raise ValueError(f"frame {self.title!r}: needs exactly one of nodes, viz and step")
+        return self
 
 
 class Slides(Strict):

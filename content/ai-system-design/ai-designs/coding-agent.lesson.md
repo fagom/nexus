@@ -24,6 +24,7 @@ interview:
   - q: Where does a coding agent fail most often, and what do you do about it?
     level: staff
     a: With tasks that are described unclearly, in projects without quick tests, and when it lacks knowledge that isn't in the code. So before starting I let it check whether the task is clear enough, and ask otherwise. I invest in the environment, so that tests run reliably and in minutes. And I collect project knowledge in a file that the agent reads. All three help human developers as well.
+deeper: [ai-case-studies/code-assistant, ai-case-studies/coding-agent]
 ---
 *Ticket 1482: "The CSV export breaks when a customer has an umlaut in their name."*
 

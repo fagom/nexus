@@ -115,3 +115,22 @@ def test_quiz_answers_are_not_all_in_one_place(content):
     picks = Counter(q["answer"] for l in _reading(content).values() for b in l.article if b.type == "quiz"
                     for q in b.model_dump()["questions"] if isinstance(q["answer"], int))
     assert max(picks.values()) <= 0.45 * picks.total(), picks
+
+
+def test_frames_can_draw_panels_instead_of_a_scene():
+    frame = {"title": "T", "text": "X"}
+    panels = [{"type": "array", "values": [1, 2]}]
+    assert article.Frame(**frame, viz=panels).viz == panels
+    assert article.Frame(**frame, step=1).step == 1
+    for wrong in ({}, {"viz": panels, "step": 1}):
+        with pytest.raises(ValueError, match="exactly one"):
+            article.Frame(**frame, **wrong)
+
+
+def test_reading_lessons_keep_the_panels_and_problems_of_the_older_lesson(content):
+    lesson = content.lessons["dsa/binary-search/bounds"]
+    drawn = [f["viz"] if isinstance(f, dict) else f.viz for b in lesson.model_dump()["article"] if b["type"] == "slides"
+             for f in b["frames"]]
+    assert drawn and all(drawn)
+    assert lesson.practice
+    assert lesson.deeper[0].steps

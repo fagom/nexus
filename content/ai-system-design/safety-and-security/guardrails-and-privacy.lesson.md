@@ -23,6 +23,7 @@ interview:
   - q: May you send customer data to a model provider?
     level: intermediate
     a: That's a question for the contract and the law, so I involve those responsible early. From the technical side I look at where the data is processed, how long it is kept, whether it is used for training, and whether we have a data processing agreement. Then I reduce. Often the model doesn't need the name or the address, so I replace them with placeholders and put them back in the answer. And the same rules apply to our own logs, which are easily forgotten.
+deeper: [evals-safety/guardrails-monitoring]
 ---
 A public assistant goes live. After one week:
 

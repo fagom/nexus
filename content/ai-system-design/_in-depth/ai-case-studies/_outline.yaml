@@ -1,0 +1,105 @@
+chatgpt-assistant:
+  title: Design a ChatGPT-style Assistant
+  level: staff
+  minutes: 35
+  summary: A conversational assistant for millions of users — chat storage, model routing, streaming, tools, safety, and GPU capacity and cost.
+  goals:
+    - text: Design the request path from message to streamed answer
+    - text: Plan capacity, routing and cost
+  key_points:
+    - "Path: client → API gateway (auth, rate limits) → orchestrator (history, system prompt, tools, safety) → model serving → SSE stream back."
+    - Conversations stored per user (partitioned by user id); long histories summarised to fit the context.
+    - Route by plan and difficulty across models; fall back across providers or regions on errors.
+    - Tools (search, code execution, files) run in sandboxes; outputs treated as untrusted.
+    - Safety — input and output classifiers, abuse rate limits, red-team evaluations.
+    - "Capacity: tokens/s at peak ÷ tokens/s per GPU replica → replicas; prefix caching for system prompts; quotas to protect the fleet."
+  videos:
+    - {youtube_id: zjkBMFhNj_g, title: "Intro to Large Language Models", channel: "Andrej Karpathy"}
+  further_reading:
+    - {title: "How does ChatGPT work?", url: "https://bytebytego.com/guides/how-does-chatgpt-work", source: ByteByteGo}
+  interview:
+    - q: Peak load is 50k concurrent conversations generating at 30 tokens/s each. How many GPU replicas?
+      a: 1.5M output tokens/s. If one 8-GPU replica sustains ~10k tokens/s with continuous batching at the target TPOT, that's ~150 replicas, plus headroom for prefill, failures and growth (~200). Then compute cost per token and look for levers (routing, caching, quantisation).
+      level: staff
+
+enterprise-rag:
+  title: Design Enterprise Search and Q&A (RAG)
+  level: advanced
+  minutes: 35
+  summary: Answer employee questions over millions of permissioned documents — connectors, permission-aware hybrid retrieval, grounded answers and evaluation.
+  goals:
+    - text: Design permission-aware ingestion and retrieval
+    - text: Ground and evaluate answers
+  key_points:
+    - Connectors per source with change feeds; parse, chunk with structure, embed, index with ACL metadata.
+    - Query — rewrite, hybrid retrieval with ACL pre-filter, rerank, assemble within a token budget.
+    - Generate with citations and abstention; document text is untrusted (prompt injection).
+    - Evaluate retrieval recall and answer faithfulness on a golden set; collect feedback.
+    - Freshness — incremental updates in minutes, fast deletes.
+  videos:
+    - {youtube_id: T-D1OfcDW1M, title: "What is Retrieval-Augmented Generation (RAG)?", channel: "IBM Technology"}
+  further_reading:
+    - {title: "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks", url: "https://arxiv.org/abs/2005.11401", source: arXiv}
+  interview:
+    - q: A document's permissions change to exclude a user. How quickly is that reflected, and how?
+      a: Permission changes flow through the connector's change feed into the index metadata within minutes; to be safe, also check ACLs at query time against the source of truth (or a fast permission cache) before returning chunks.
+      level: advanced
+
+code-assistant:
+  title: Design an AI Code Assistant
+  level: advanced
+  minutes: 30
+  summary: Inline completions and chat inside the editor — latency budgets, repository context retrieval, model routing and evaluation by acceptance and tests.
+  goals:
+    - text: Design low-latency completions with repo context
+    - text: Measure quality for code suggestions
+  key_points:
+    - Completions need ~100–300 ms — small fast models, fill-in-the-middle prompts, debounce and cancel stale requests.
+    - Context from the open file, cursor neighbourhood, recently edited files and retrieved repo symbols.
+    - Chat and multi-file edits route to larger models.
+    - Measure acceptance rate, retained code after N minutes, and test pass rates on benchmarks from your own code.
+    - Privacy — code never used for training without consent; secrets filtered from prompts.
+  interview:
+    - q: How would you retrieve relevant context from a large monorepo for a completion?
+      a: Precompute an index of symbols and embeddings per file; at request time combine the current file, imports and their definitions, recently viewed files, and top similar snippets — trimmed to a token budget with the most specific context closest to the cursor.
+      level: advanced
+
+coding-agent:
+  title: Design an Autonomous Coding Agent
+  level: staff
+  minutes: 35
+  summary: An agent that takes a task, edits a repository, runs tests and opens a pull request — sandboxes, tools, context management, evaluation and safety.
+  goals:
+    - text: Design the agent loop, tools and sandbox
+    - text: Evaluate and govern agent changes
+  key_points:
+    - Each task runs in an isolated sandbox with a repo checkout, a toolchain, limited network and resource caps.
+    - Tools — read/search files, edit, run commands and tests, view diffs; the loop plans, edits, tests and iterates.
+    - Context management — repository maps, search instead of reading everything, progress notes, sub-agents.
+    - Output is a PR for human review; CI and policy checks gate merges; secrets never reach the sandbox.
+    - Evaluate on task suites with hidden tests (resolve rate), cost and time per task.
+  further_reading:
+    - {title: "Building effective agents", url: "https://www.anthropic.com/engineering/building-effective-agents", source: Anthropic}
+  interview:
+    - q: How do you stop the agent from exfiltrating code or secrets?
+      a: No secrets in the sandbox, egress limited to package mirrors and the git host via scoped tokens, treat repo and web content as untrusted input, log every command, and require human review before anything leaves the sandbox (PR, messages).
+      level: staff
+
+llm-gateway:
+  title: Design an LLM Gateway and Router
+  level: staff
+  minutes: 30
+  summary: One internal entry point to many model providers — routing, fallbacks, quotas, caching, cost attribution, guardrails and observability.
+  goals:
+    - text: Design a provider-agnostic gateway
+    - text: Route requests by cost, latency and quality
+  key_points:
+    - Unified API over providers (Anthropic, OpenAI, self-hosted); per-team keys, quotas and budgets.
+    - Routing — by task type, size or a learned difficulty classifier; fallbacks on errors, timeouts or rate limits.
+    - Caching — provider prompt caching, plus exact or semantic response caches where safe.
+    - Guardrails and PII redaction centrally; logs and traces with retention controls.
+    - Cost attribution per team and feature; dashboards for latency, errors, spend.
+  interview:
+    - q: How do you route between a cheap and an expensive model without hurting quality?
+      a: Start with rules by task type, then train a router on logged requests labelled by whether the cheap model's answer was acceptable (via evals or judge); send to the expensive model when predicted risk is high, and A/B the router against always-expensive on quality and cost.
+      level: staff

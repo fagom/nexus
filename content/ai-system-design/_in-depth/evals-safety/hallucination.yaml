@@ -1,0 +1,328 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    q:
+      kind: user
+      x: 0
+      y: 2.2
+      label: question
+    ret:
+      kind: search
+      x: 2.8
+      y: 2.2
+      label: retrieve + rerank
+    th:
+      kind: guardrail
+      x: 2.8
+      y: 4.6
+      label: score < threshold
+      sub: → "not found"
+    llm:
+      kind: llm
+      x: 5.8
+      y: 2.2
+      label: answer from excerpts
+      sub: cite per sentence
+    chk:
+      kind: guardrail
+      x: 8.8
+      y: 2.2
+      label: entailment check
+      sub: drop unsupported
+    out:
+      kind: doc
+      x: 11.6
+      y: 2.2
+      label: answer + sources
+  links:
+    a:
+      from: q
+      to: ret
+    b:
+      from: ret
+      to: llm
+    c:
+      from: ret
+      to: th
+      style: dashed
+    d:
+      from: llm
+      to: chk
+    e:
+      from: chk
+      to: out
+    f:
+      from: chk
+      to: llm
+      label: regenerate
+      style: dashed
+      via:
+      - - 8.8
+        - 0.4
+      - - 5.8
+        - 0.4
+  flows:
+  - route:
+    - a
+    - b
+    - d
+    - e
+    kind: req
+    rate: 0.8
+goals:
+- text: Explain the causes of hallucination
+  step: 2
+- text: Apply grounding and verification patterns
+  step: 3
+steps:
+- short: Confident
+  chapter: problem
+  title: Fluent and wrong
+  body:
+  - A model will produce a plausible answer whether or not it has the facts.
+  scene:
+    entities:
+      q:
+        kind: user
+        x: 0
+        y: 2.2
+        label: question
+      llm:
+        kind: llm
+        x: 5.8
+        y: 2.2
+        label: answer from excerpts
+        sub: cite per sentence
+    links: {}
+    flows: []
+- short: Ground
+  chapter: technique
+  title: Give it sources
+  body:
+  - Retrieve and rerank, and answer only from the excerpts.
+  scene:
+    entities:
+      q:
+        kind: user
+        x: 0
+        y: 2.2
+        label: question
+      ret:
+        kind: search
+        x: 2.8
+        y: 2.2
+        label: retrieve + rerank
+        state: new
+      llm:
+        kind: llm
+        x: 5.8
+        y: 2.2
+        label: answer from excerpts
+        sub: cite per sentence
+    links:
+      a:
+        from: q
+        to: ret
+      b:
+        from: ret
+        to: llm
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+- short: Abstain
+  chapter: solution
+  title: Say "I don't know"
+  body:
+  - If the best score is low, don't ask the model to guess.
+  scene:
+    entities:
+      q:
+        kind: user
+        x: 0
+        y: 2.2
+        label: question
+      ret:
+        kind: search
+        x: 2.8
+        y: 2.2
+        label: retrieve + rerank
+      th:
+        kind: guardrail
+        x: 2.8
+        y: 4.6
+        label: score < threshold
+        sub: → "not found"
+        state: new
+      llm:
+        kind: llm
+        x: 5.8
+        y: 2.2
+        label: answer from excerpts
+        sub: cite per sentence
+    links:
+      a:
+        from: q
+        to: ret
+      b:
+        from: ret
+        to: llm
+      c:
+        from: ret
+        to: th
+        style: dashed
+    flows:
+    - route:
+      - a
+      - c
+      kind: err
+- short: Check
+  chapter: technique
+  title: Verify claims against sources
+  body:
+  - An entailment check rejects unsupported sentences and can retry.
+  changes:
+  - + citation check
+  scene:
+    entities:
+      q:
+        kind: user
+        x: 0
+        y: 2.2
+        label: question
+      ret:
+        kind: search
+        x: 2.8
+        y: 2.2
+        label: retrieve + rerank
+      th:
+        kind: guardrail
+        x: 2.8
+        y: 4.6
+        label: score < threshold
+        sub: → "not found"
+      llm:
+        kind: llm
+        x: 5.8
+        y: 2.2
+        label: answer from excerpts
+        sub: cite per sentence
+      chk:
+        kind: guardrail
+        x: 8.8
+        y: 2.2
+        label: entailment check
+        sub: drop unsupported
+        state: new
+    links:
+      a:
+        from: q
+        to: ret
+      b:
+        from: ret
+        to: llm
+      c:
+        from: ret
+        to: th
+        style: dashed
+      d:
+        from: llm
+        to: chk
+      f:
+        from: chk
+        to: llm
+        label: regenerate
+        style: dashed
+        via:
+        - - 8.8
+          - 0.4
+        - - 5.8
+          - 0.4
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      kind: req
+    - route:
+      - f
+      kind: err
+- short: Show
+  chapter: tradeoff
+  title: Let users verify
+  body:
+  - Return citations. Each extra check adds latency and cost.
+  callout:
+    kind: interview
+    text: Track both unsupported answers and unnecessary refusals.
+  scene:
+    entities:
+      q:
+        kind: user
+        x: 0
+        y: 2.2
+        label: question
+      ret:
+        kind: search
+        x: 2.8
+        y: 2.2
+        label: retrieve + rerank
+      th:
+        kind: guardrail
+        x: 2.8
+        y: 4.6
+        label: score < threshold
+        sub: → "not found"
+      llm:
+        kind: llm
+        x: 5.8
+        y: 2.2
+        label: answer from excerpts
+        sub: cite per sentence
+      chk:
+        kind: guardrail
+        x: 8.8
+        y: 2.2
+        label: entailment check
+        sub: drop unsupported
+      out:
+        kind: doc
+        x: 11.6
+        y: 2.2
+        label: answer + sources
+        state: new
+    links:
+      a:
+        from: q
+        to: ret
+      b:
+        from: ret
+        to: llm
+      c:
+        from: ret
+        to: th
+        style: dashed
+      d:
+        from: llm
+        to: chk
+      e:
+        from: chk
+        to: out
+      f:
+        from: chk
+        to: llm
+        label: regenerate
+        style: dashed
+        via:
+        - - 8.8
+          - 0.4
+        - - 5.8
+          - 0.4
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      - e
+      kind: req

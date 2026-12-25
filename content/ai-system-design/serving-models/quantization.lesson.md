@@ -23,6 +23,7 @@ interview:
   - q: You serve a 4-bit version to save money. How do you know it's good enough?
     level: intermediate
     a: I run my own evals with both versions and compare case by case, not only the average. I look especially at long contexts, maths, code, tool calls and rarer languages, since those suffer first. If I can, I send a small share of real traffic to it and compare. I also check that a smaller model at higher precision isn't the better deal for the same memory.
+deeper: [inference/quantization]
 ---
 How far is it to the station? "1,243.7182 metres" is precise. "About 1.2 kilometres" is quicker to say, and just as useful for walking there.
 

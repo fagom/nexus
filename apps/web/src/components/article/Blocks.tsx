@@ -9,6 +9,7 @@ import type { Block, Question, Scene } from "@/api/client";
 import { YouTube } from "@/components/common/YouTube";
 import { frameOf, SceneView } from "@/components/scene/Scene";
 import { Button } from "@/components/ui/button";
+import { Viz } from "@/components/viz/Viz";
 import { cn } from "@/lib/utils";
 
 import { Prose } from "./Prose";
@@ -105,7 +106,7 @@ export function Quiz({ b }: { b: Of<"quiz"> }) {
 
 export function Slides({ b }: { b: Of<"slides"> }) {
   const [at, setAt] = useState(0);
-  const frame = useMemo<Scene>(() => frameOf(b.frames.map((f) => f.scene)), [b]);
+  const frame = useMemo<Scene>(() => frameOf(b.frames.flatMap((f) => f.scene ? [f.scene] : [])), [b]);
   const f = b.frames[at]!;
   const last = b.frames.length - 1;
   const go = (n: number) => setAt(Math.min(last, Math.max(0, n)));
@@ -113,7 +114,10 @@ export function Slides({ b }: { b: Of<"slides"> }) {
     <Frame icon={Shapes} label="Walkthrough" title={b.title} aside={`${at + 1} of ${b.frames.length}`}>
       <div tabIndex={0} aria-label="Walkthrough. Use the left and right arrow keys." className="outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
            onKeyDown={(e) => { if (e.key === "ArrowRight") go(at + 1); if (e.key === "ArrowLeft") go(at - 1); }}>
-        <div style={{ background: "var(--scene-bg)" }}><SceneView scene={f.scene} frame={frame} compact className="h-auto max-h-[420px] w-full" label={`${b.title}: ${f.title}`} /></div>
+        <div style={{ background: "var(--scene-bg)" }}>
+          {f.scene ? <SceneView scene={f.scene} frame={frame} compact className="h-auto max-h-[420px] w-full" label={`${b.title}: ${f.title}`} />
+            : <Viz panels={f.viz ?? []} className="min-h-56 p-5" />}
+        </div>
         <div className="min-h-32 border-t border-border px-5 py-4" aria-live="polite">
           <p className="mb-1 font-semibold">{at + 1}. {f.title}</p>
           <Prose small>{f.text}</Prose>

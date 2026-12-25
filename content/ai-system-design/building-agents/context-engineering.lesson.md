@@ -23,6 +23,7 @@ interview:
   - q: What's the difference between prompt engineering and context engineering?
     level: beginner
     a: Prompt engineering is about how I word the instructions. Context engineering is about everything the model sees at each step, meaning instructions, tools, documents, history and results, and how that changes during a long task. For one question the wording matters most. For an agent with a hundred steps, the instructions are a small part, and the selection of the rest decides.
+deeper: [llms/context-windows, llm-platform/context-engineering]
 ---
 Picture your desk while you work on something difficult. In the morning there's one sheet with the task. By the afternoon there are forty printouts, three cold coffees and a note you can't find any more. You haven't become less intelligent. You just can't see the important things.
 

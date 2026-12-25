@@ -1,0 +1,454 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    demand:
+      kind: panel
+      x: 0
+      y: 0
+      w: 3.4
+      h: 2.6
+      label: demand
+      lines:
+      - 25 req/s peak
+      - × 350 output tokens
+      - = 8,750 tok/s
+      - + 62k input tok/s
+    node:
+      kind: panel
+      x: 4.2
+      y: 0
+      w: 3.4
+      h: 2.6
+      label: one 8×H100 node
+      lines:
+      - 70B FP8 = 70 GB
+      - KV room ~500 GB
+      - 3,000 out tok/s
+      - '@ ITL ≤ 40 ms'
+    fleet:
+      kind: panel
+      x: 8.4
+      y: 0
+      w: 3.6
+      h: 2.6
+      label: fleet and cost
+      lines:
+      - 3 nodes + 1 headroom
+      - 32 GPUs × $2.50/h
+      - ≈ $58k / month
+      - ≈ $0.009 / request
+    g1:
+      kind: gpu
+      x: 5.9
+      y: 4
+      label: node 1
+      load: 0.7
+    g2:
+      kind: gpu
+      x: 7.9
+      y: 4
+      label: node 2
+      load: 0.7
+    g3:
+      kind: gpu
+      x: 9.9
+      y: 4
+      label: node 3
+      load: 0.7
+    g4:
+      kind: gpu
+      x: 11.9
+      y: 4
+      label: spare
+      load: 0.1
+    lb:
+      kind: lb
+      x: 3.6
+      y: 4
+      label: router
+  links:
+    a:
+      from: demand
+      to: node
+    b:
+      from: node
+      to: fleet
+    c:
+      from: lb
+      to: g1
+    d:
+      from: lb
+      to: g2
+      via:
+      - - 5.9
+        - 5.1
+      - - 7.9
+        - 5.1
+    e:
+      from: lb
+      to: g3
+      via:
+      - - 5.9
+        - 5.4
+      - - 9.9
+        - 5.4
+  flows:
+  - route:
+    - a
+    - b
+    kind: data
+    rate: 0.5
+  - route:
+    - c
+    kind: req
+    rate: 1
+goals:
+- text: Compute memory for weights plus KV cache
+  step: 2
+- text: Estimate throughput and cost per million tokens
+  step: 3
+steps:
+- short: Demand
+  chapter: setup
+  title: Work in tokens
+  body:
+  - Requests per second × input and output tokens gives the throughput you need.
+  scene:
+    entities:
+      demand:
+        kind: panel
+        x: 0
+        y: 0
+        w: 3.4
+        h: 2.6
+        label: demand
+        lines:
+        - 25 req/s peak
+        - × 350 output tokens
+        - = 8,750 tok/s
+        - + 62k input tok/s
+    links: {}
+    flows: []
+- short: Fit
+  chapter: technique
+  title: What one node holds
+  body:
+  - Weights plus KV cache for the concurrent sequences must fit in GPU memory, with headroom.
+  scene:
+    entities:
+      demand:
+        kind: panel
+        x: 0
+        y: 0
+        w: 3.4
+        h: 2.6
+        label: demand
+        lines:
+        - 25 req/s peak
+        - × 350 output tokens
+        - = 8,750 tok/s
+        - + 62k input tok/s
+      node:
+        kind: panel
+        x: 4.2
+        y: 0
+        w: 3.4
+        h: 2.6
+        label: one 8×H100 node
+        lines:
+        - 70B FP8 = 70 GB
+        - KV room ~500 GB
+        - 3,000 out tok/s
+        - '@ ITL ≤ 40 ms'
+        state: new
+    links:
+      a:
+        from: demand
+        to: node
+    flows:
+    - route:
+      - a
+      kind: data
+- short: Fleet
+  chapter: solution
+  title: Divide demand by measured throughput
+  body:
+  - Load-test one node at your latency target, then size the fleet and price it per million tokens.
+  scene:
+    entities:
+      demand:
+        kind: panel
+        x: 0
+        y: 0
+        w: 3.4
+        h: 2.6
+        label: demand
+        lines:
+        - 25 req/s peak
+        - × 350 output tokens
+        - = 8,750 tok/s
+        - + 62k input tok/s
+      node:
+        kind: panel
+        x: 4.2
+        y: 0
+        w: 3.4
+        h: 2.6
+        label: one 8×H100 node
+        lines:
+        - 70B FP8 = 70 GB
+        - KV room ~500 GB
+        - 3,000 out tok/s
+        - '@ ITL ≤ 40 ms'
+      fleet:
+        kind: panel
+        x: 8.4
+        y: 0
+        w: 3.6
+        h: 2.6
+        label: fleet and cost
+        lines:
+        - 3 nodes + 1 headroom
+        - 32 GPUs × $2.50/h
+        - ≈ $58k / month
+        - ≈ $0.009 / request
+        state: new
+    links:
+      a:
+        from: demand
+        to: node
+      b:
+        from: node
+        to: fleet
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+- short: Spare
+  chapter: technique
+  title: Plan for failure and peaks
+  body:
+  - Add spare nodes and route by load.
+  scene:
+    entities:
+      demand:
+        kind: panel
+        x: 0
+        y: 0
+        w: 3.4
+        h: 2.6
+        label: demand
+        lines:
+        - 25 req/s peak
+        - × 350 output tokens
+        - = 8,750 tok/s
+        - + 62k input tok/s
+      node:
+        kind: panel
+        x: 4.2
+        y: 0
+        w: 3.4
+        h: 2.6
+        label: one 8×H100 node
+        lines:
+        - 70B FP8 = 70 GB
+        - KV room ~500 GB
+        - 3,000 out tok/s
+        - '@ ITL ≤ 40 ms'
+      fleet:
+        kind: panel
+        x: 8.4
+        y: 0
+        w: 3.6
+        h: 2.6
+        label: fleet and cost
+        lines:
+        - 3 nodes + 1 headroom
+        - 32 GPUs × $2.50/h
+        - ≈ $58k / month
+        - ≈ $0.009 / request
+      g1:
+        kind: gpu
+        x: 5.9
+        y: 4
+        label: node 1
+        load: 0.7
+        state: new
+      g2:
+        kind: gpu
+        x: 7.9
+        y: 4
+        label: node 2
+        load: 0.7
+        state: new
+      g3:
+        kind: gpu
+        x: 9.9
+        y: 4
+        label: node 3
+        load: 0.7
+        state: new
+      g4:
+        kind: gpu
+        x: 11.9
+        y: 4
+        label: spare
+        load: 0.1
+        state: new
+        tags:
+        - text: spare
+          tone: blue
+      lb:
+        kind: lb
+        x: 3.6
+        y: 4
+        label: router
+        state: new
+    links:
+      a:
+        from: demand
+        to: node
+      b:
+        from: node
+        to: fleet
+      c:
+        from: lb
+        to: g1
+      d:
+        from: lb
+        to: g2
+        via:
+        - - 5.9
+          - 5.1
+        - - 7.9
+          - 5.1
+      e:
+        from: lb
+        to: g3
+        via:
+        - - 5.9
+          - 5.4
+        - - 9.9
+          - 5.4
+    flows:
+    - route:
+      - c
+      kind: req
+    - route:
+      - d
+      kind: req
+    - route:
+      - e
+      kind: req
+- short: Levers
+  chapter: tradeoff
+  title: Lowering the bill
+  body:
+  - Smaller or quantised models, prefix caching, better batching, reserved capacity and moving batch work off-peak.
+  callout:
+    kind: interview
+    text: Compare with an API price at your real utilisation; idle GPUs are the hidden cost.
+  scene:
+    entities:
+      demand:
+        kind: panel
+        x: 0
+        y: 0
+        w: 3.4
+        h: 2.6
+        label: demand
+        lines:
+        - 25 req/s peak
+        - × 350 output tokens
+        - = 8,750 tok/s
+        - + 62k input tok/s
+      node:
+        kind: panel
+        x: 4.2
+        y: 0
+        w: 3.4
+        h: 2.6
+        label: one 8×H100 node
+        lines:
+        - 70B FP8 = 70 GB
+        - KV room ~500 GB
+        - 3,000 out tok/s
+        - '@ ITL ≤ 40 ms'
+      fleet:
+        kind: panel
+        x: 8.4
+        y: 0
+        w: 3.6
+        h: 2.6
+        label: fleet and cost
+        lines:
+        - 3 nodes + 1 headroom
+        - 32 GPUs × $2.50/h
+        - ≈ $58k / month
+        - ≈ $0.009 / request
+      g1:
+        kind: gpu
+        x: 5.9
+        y: 4
+        label: node 1
+        load: 0.7
+      g2:
+        kind: gpu
+        x: 7.9
+        y: 4
+        label: node 2
+        load: 0.7
+      g3:
+        kind: gpu
+        x: 9.9
+        y: 4
+        label: node 3
+        load: 0.7
+      g4:
+        kind: gpu
+        x: 11.9
+        y: 4
+        label: spare
+        load: 0.1
+      lb:
+        kind: lb
+        x: 3.6
+        y: 4
+        label: router
+    links:
+      a:
+        from: demand
+        to: node
+      b:
+        from: node
+        to: fleet
+      c:
+        from: lb
+        to: g1
+      d:
+        from: lb
+        to: g2
+        via:
+        - - 5.9
+          - 5.1
+        - - 7.9
+          - 5.1
+      e:
+        from: lb
+        to: g3
+        via:
+        - - 5.9
+          - 5.4
+        - - 9.9
+          - 5.4
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+      rate: 0.5
+    - route:
+      - c
+      kind: req
+      rate: 1

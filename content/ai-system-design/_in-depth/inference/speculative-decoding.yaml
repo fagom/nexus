@@ -1,0 +1,356 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    ctx:
+      kind: doc
+      x: 0
+      y: 2.2
+      label: context
+    draft:
+      kind: model
+      x: 3
+      y: 0.6
+      label: draft 1B
+      sub: guesses k = 5 tokens
+    target:
+      kind: llm
+      x: 6.4
+      y: 2.2
+      label: target 70B
+      sub: one pass verifies all 5
+    out:
+      kind: panel
+      x: 9.4
+      y: 0.8
+      w: 3.4
+      h: 2.8
+      label: result
+      lines:
+      - def ✓ add ✓ ( ✓
+      - a ✓ , ✗ → b
+      - 4 tokens / pass
+      - same distribution
+  links:
+    a:
+      from: ctx
+      to: draft
+    b:
+      from: draft
+      to: target
+      label: 5 draft tokens
+    c:
+      from: ctx
+      to: target
+      style: faint
+    d:
+      from: target
+      to: out
+  flows:
+  - route:
+    - a
+    - b
+    kind: data
+    rate: 1.4
+    count: 3
+  - route:
+    - d
+    kind: res
+    rate: 0.7
+goals:
+- text: Explain draft-and-verify decoding
+  step: 2
+- text: Know when it helps and when it doesn't
+  step: 3
+steps:
+- short: Serial
+  chapter: problem
+  title: One token per big forward pass
+  body:
+  - Decode spends most of its time reading the large model's weights to produce a single token.
+  scene:
+    entities:
+      ctx:
+        kind: doc
+        x: 0
+        y: 2.2
+        label: context
+      target:
+        kind: llm
+        x: 6.4
+        y: 2.2
+        label: target 70B
+        sub: one token per pass
+        state: hot
+      out:
+        kind: panel
+        x: 9.4
+        y: 0.8
+        w: 3.4
+        h: 2.8
+        label: result
+        lines:
+        - def ✓ add ✓ ( ✓
+        - a ✓ , ✗ → b
+        - 4 tokens / pass
+        - same distribution
+    links:
+      c:
+        from: ctx
+        to: target
+        style: faint
+      d:
+        from: target
+        to: out
+    flows:
+    - route:
+      - c
+      kind: req
+    - route:
+      - d
+      kind: req
+- short: Draft
+  chapter: technique
+  title: A small model guesses ahead
+  body:
+  - It proposes several tokens cheaply.
+  scene:
+    entities:
+      ctx:
+        kind: doc
+        x: 0
+        y: 2.2
+        label: context
+      draft:
+        kind: model
+        x: 3
+        y: 0.6
+        label: draft 1B
+        sub: guesses k = 5 tokens
+        state: new
+      target:
+        kind: llm
+        x: 6.4
+        y: 2.2
+        label: target 70B
+        sub: one pass verifies all 5
+      out:
+        kind: panel
+        x: 9.4
+        y: 0.8
+        w: 3.4
+        h: 2.8
+        label: result
+        lines:
+        - def ✓ add ✓ ( ✓
+        - a ✓ , ✗ → b
+        - 4 tokens / pass
+        - same distribution
+    links:
+      a:
+        from: ctx
+        to: draft
+      b:
+        from: draft
+        to: target
+        label: 5 draft tokens
+      c:
+        from: ctx
+        to: target
+        style: faint
+      d:
+        from: target
+        to: out
+    flows:
+    - route:
+      - a
+      kind: data
+- short: Verify
+  chapter: solution
+  title: Check them all in one pass
+  body:
+  - The large model scores the guesses together, keeps the longest acceptable prefix and corrects the first miss.
+  changes:
+  - + draft and verify
+  scene:
+    entities:
+      ctx:
+        kind: doc
+        x: 0
+        y: 2.2
+        label: context
+      draft:
+        kind: model
+        x: 3
+        y: 0.6
+        label: draft 1B
+        sub: guesses k = 5 tokens
+      target:
+        kind: llm
+        x: 6.4
+        y: 2.2
+        label: target 70B
+        sub: one pass verifies all 5
+      out:
+        kind: panel
+        x: 9.4
+        y: 0.8
+        w: 3.4
+        h: 2.8
+        label: result
+        lines:
+        - def ✓ add ✓ ( ✓
+        - a ✓ , ✗ → b
+        - 4 tokens / pass
+        - same distribution
+    links:
+      a:
+        from: ctx
+        to: draft
+      b:
+        from: draft
+        to: target
+        label: 5 draft tokens
+      c:
+        from: ctx
+        to: target
+        style: faint
+      d:
+        from: target
+        to: out
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+    - route:
+      - c
+      - d
+      kind: req
+- short: Exact
+  chapter: insight
+  title: The output distribution is unchanged
+  body:
+  - The acceptance rule makes results match what the large model would have produced, only faster.
+  scene:
+    entities:
+      ctx:
+        kind: doc
+        x: 0
+        y: 2.2
+        label: context
+      draft:
+        kind: model
+        x: 3
+        y: 0.6
+        label: draft 1B
+        sub: guesses k = 5 tokens
+      target:
+        kind: llm
+        x: 6.4
+        y: 2.2
+        label: target 70B
+        sub: one pass verifies all 5
+      out:
+        kind: panel
+        x: 9.4
+        y: 0.8
+        w: 3.4
+        h: 2.8
+        label: result
+        lines:
+        - def ✓ add ✓ ( ✓
+        - a ✓ , ✗ → b
+        - 4 tokens / pass
+        - same distribution
+    links:
+      a:
+        from: ctx
+        to: draft
+      b:
+        from: draft
+        to: target
+        label: 5 draft tokens
+      c:
+        from: ctx
+        to: target
+        style: faint
+      d:
+        from: target
+        to: out
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+      rate: 1.4
+      count: 3
+    - route:
+      - d
+      kind: res
+      rate: 0.7
+- short: When
+  chapter: tradeoff
+  title: It isn't always a win
+  body:
+  - Gains depend on the acceptance rate and on spare compute. With large batches the GPU is already busy and speculation
+    can hurt.
+  callout:
+    kind: interview
+    text: Predictable text such as code edits benefits most.
+  scene:
+    entities:
+      ctx:
+        kind: doc
+        x: 0
+        y: 2.2
+        label: context
+      draft:
+        kind: model
+        x: 3
+        y: 0.6
+        label: draft 1B
+        sub: guesses k = 5 tokens
+      target:
+        kind: llm
+        x: 6.4
+        y: 2.2
+        label: target 70B
+        sub: one pass verifies all 5
+      out:
+        kind: panel
+        x: 9.4
+        y: 0.8
+        w: 3.4
+        h: 2.8
+        label: result
+        lines:
+        - def ✓ add ✓ ( ✓
+        - a ✓ , ✗ → b
+        - 4 tokens / pass
+        - same distribution
+    links:
+      a:
+        from: ctx
+        to: draft
+      b:
+        from: draft
+        to: target
+        label: 5 draft tokens
+      c:
+        from: ctx
+        to: target
+        style: faint
+      d:
+        from: target
+        to: out
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+      rate: 1.4
+      count: 3
+    - route:
+      - d
+      kind: res
+      rate: 0.7

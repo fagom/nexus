@@ -636,10 +636,12 @@ def _restore(template: dict, asked: Settings, best: Plan, used: Settings, attemp
     for m in order + [m for m in used.skim_modules if m not in order]:
         if m in used.skim_modules and m not in asked.skim_modules:
             keep(replace(used, skim_modules=[x for x in used.skim_modules if x != m]))
-    for field_name, steps in (("mock_scale", (0.66, 1.0)), ("problem_scale", (0.55, 0.75, 1.0))):
+    for field_name, steps in (("mock_scale", (0.66, 1.0)), ("problem_scale", (0.45, 0.5, 0.55, 0.65, 0.75, 1.0))):
         for value in steps:
             if value > getattr(used, field_name):
                 keep(replace(used, **{field_name: value}))
+    for rounds in range(used.review_rounds + 1, asked.review_rounds + 1):
+        keep(replace(used, review_rounds=rounds))
     return best, used
 
 

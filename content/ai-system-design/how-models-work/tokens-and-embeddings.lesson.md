@@ -23,6 +23,7 @@ interview:
   - q: What is the difference between the embeddings inside a language model and those from an embedding model?
     level: intermediate
     a: Inside a language model, each token starts with a vector, which the layers then adjust to its context. It is a step on the way to the next token. An embedding model is trained to give one vector for an entire passage, so that passages with related meaning end up close together. That second kind is what I store in a vector index for search.
+deeper: [machine-learning/deep-learning/tokenization, machine-learning/deep-learning/embeddings]
 ---
 Ask a strong model to write a sonnet about photosynthesis and it does. Ask how many times the letter "r" occurs in "strawberry", and for years many of them got it wrong.
 

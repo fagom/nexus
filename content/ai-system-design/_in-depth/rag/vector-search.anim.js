@@ -1,0 +1,22 @@
+anim("Vector search with a graph", (a) => {
+  const P = [[180, 140], [360, 100], [250, 330], [470, 260], [610, 120], [640, 400], [800, 250], [950, 130], [970, 420], [1120, 300], [430, 470], [820, 500]];
+  const E = [[0, 1], [0, 2], [1, 3], [2, 3], [2, 10], [3, 4], [3, 5], [4, 6], [5, 6], [5, 10], [6, 7], [6, 8], [7, 9], [8, 9], [5, 11], [8, 11]];
+  const n = P.map(([x, y]) => a.box(x, y, { label: "", shape: "circle", w: 40, color: "slate" }));
+  const e = E.map(([i, j]) => a.link(n[i], n[j], { arrow: false }));
+  const note = a.text(1110, 540, "", { size: 26, mono: true });
+  a.say("Each document chunk is a **vector**, a point in space. A query is another point.");
+  a.show(n, { stagger: 0.08 });
+  const q = a.dot(1060, 380, { color: "res", r: 17, label: "query", dy: 36 });
+  a.show(q); a.show(note);
+  a.say("Comparing the query with **every** point is exact, but too slow for millions of them.");
+  a.all(() => n.forEach((p) => a.send(q, p, { color: "muted", dur: 1.6 }))); a.set(note, "12 comparisons", { color: "err" });
+  a.say("**HNSW** links each point to a few near neighbours, forming a graph you can walk.");
+  a.show(e, { stagger: 0.08 });
+  a.say("Start somewhere and keep moving to the neighbour **closest to the query**.");
+  a.set(note, " ");
+  [0, 1, 3, 5, 6, 8].forEach((i, k, path) => { a.paint(n[i], "violet", { dur: 0.3 }); if (k) a.send(n[path[k - 1]], n[i], { color: "data", dur: 0.6 }); });
+  a.say("No neighbour is closer, so stop. Only a small part of the data was looked at.");
+  a.paint(n[8], "green"); a.pulse(n[8]); a.set(note, "nearest found", { color: "res" });
+  a.say("It is **approximate**: sometimes the true nearest is missed. You trade a little recall for much more speed.");
+  a.say("Real indexes add upper layers with long links, to get into the right area quickly.");
+});

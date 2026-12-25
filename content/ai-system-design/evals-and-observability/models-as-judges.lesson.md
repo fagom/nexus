@@ -23,6 +23,7 @@ interview:
   - q: What typical biases do LLM judges have, and what do you do about them?
     level: intermediate
     a: They prefer longer answers, whichever answer comes first in a comparison, and text that sounds like their own. Against the first I ask narrow questions rather than for overall quality. Against the second I run each comparison twice with the order swapped, and count only matching results. Against the third I use a model from another family where it matters, and check against people.
+deeper: [evals-safety/llm-as-judge]
 ---
 You have 500 answers and want to know if they're friendly. Counting words won't tell you. Reading 500 answers takes a day, and tomorrow there'll be a new version.
 

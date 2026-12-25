@@ -6,9 +6,10 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
-import { type Chapter, type Lesson as LessonT, type Step, useBookmark, useAnimations, useLesson, useProblems, useSaveProgress, useStartInterview } from "@/api/client";
+import { type Chapter, type Lesson as LessonT, type Step, useBookmark, useAnimations, useLesson, useSaveProgress, useStartInterview } from "@/api/client";
 import { CodeRunner } from "@/components/code/CodeRunner";
 import { Notes, QACard } from "@/components/lesson/Extras";
+import { Practice } from "@/components/lesson/Practice";
 import { LevelBadge } from "@/components/common/Badges";
 import { Markdown } from "@/components/common/Markdown";
 import { YouTube } from "@/components/common/YouTube";
@@ -175,27 +176,6 @@ function Explanation({ text }: { text: string }) {
   );
 }
 
-function Practice({ slugs }: { slugs: string[] }) {
-  const problems = useProblems();
-  const rows = slugs.map((s) => problems.data?.find((p) => p.slug === s)).filter(Boolean);
-  return (
-    <section id="practice">
-      <SectionTitle>Practice this pattern</SectionTitle>
-      <ul className="grid gap-2 sm:grid-cols-2">
-        {rows.map((p) => (
-          <li key={p!.slug}>
-            <Link to={`/problems/${p!.slug}`} className="flex items-center gap-3 rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted">
-              <CheckCircle2 className={cn("size-4 shrink-0", p!.status === "solved" ? "text-ok" : p!.status === "attempted" ? "text-amber-500" : "text-muted-foreground/40")} />
-              <span className="flex-1">{p!.title}</span>
-              <span className={cn("text-xs", p!.difficulty === "easy" ? "text-ok" : p!.difficulty === "medium" ? "text-amber-500" : "text-red-500")}>{p!.difficulty}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 export function LessonPage() {
   const params = useParams();
   const id = params["*"] ? `${params.track}/${params["*"]}` : "";
@@ -319,7 +299,7 @@ function StepLesson({ id }: { id: string }) {
           </section>
         )}
 
-        {b.practice.length > 0 && <Practice slugs={b.practice} />}
+        {b.practice.length > 0 && <Practice slugs={b.practice} title={<SectionTitle>Practice this pattern</SectionTitle>} />}
 
 
         {b.code.length > 0 && (

@@ -23,6 +23,7 @@ interview:
   - q: You double the maximum batch size. Throughput goes up by 40%, and users complain. Why?
     level: advanced
     a: Each step now takes longer, because more requests are processed in it, so every user's text runs more slowly. And more prefills disturb the running answers. Throughput for the whole system and speed for each user pull in opposite directions. I set a target for the user, for example 95% of tokens within 40 milliseconds, and take the largest batch that still meets it.
+deeper: [inference/batching, llm-platform/request-scheduling]
 ---
 A bus drives the same route whether one person is on board or fifty. The fuel is nearly the same. So a ride with fifty passengers costs each a fiftieth.
 

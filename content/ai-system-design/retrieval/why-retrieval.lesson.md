@@ -23,6 +23,7 @@ interview:
   - q: Users say the assistant gives wrong answers. How do you find out whether the search or the model is to blame?
     level: intermediate
     a: I take thirty bad answers and look at the passages that were found for each. If the right passage isn't among them, the search failed, and no prompt will fix it. If it is there and the answer is still wrong, it's the model or the instructions. In my experience most cases are the first kind, so I'd improve search before I touch the prompt.
+deeper: [rag/why-rag]
 ---
 Imagine an exam. One student has learned for years and answers from memory. The other knows the subject less well, but may open the textbook. If the question is "What does paragraph 12 say about returns after 30 days?", you'd bet on the second.
 

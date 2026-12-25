@@ -23,6 +23,7 @@ interview:
   - q: A confidential document turned up in someone's answer. How do you proceed?
     level: staff
     a: First stop the damage. Block the source or the document in the index, and find out from the logs who saw it. Then the cause. Usually the rights in the source system were already wrong, and the search only made it visible. Or a change of rights hadn't arrived yet. I fix the case, measure how long rights changes take to arrive, and add an automatic test with accounts that mustn't see certain documents. And I tell the people responsible for data protection right away.
+deeper: [ai-case-studies/enterprise-rag]
 ---
 *"What's our policy on working from abroad?"*
 

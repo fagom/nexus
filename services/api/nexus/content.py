@@ -2,7 +2,8 @@
 
 content/
   tracks.yaml                              tracks → modules → ordered lesson slugs
-  <track>/<module>/<lesson>.lesson.md      a reading lesson: prose with interactive blocks (see article.py)
+  <track>/<module>/<lesson>.lesson.md      a reading lesson: prose with interactive blocks (see article.py);
+                                           the files below, if there are any, become its "Go deeper"
   <track>/<module>/<lesson>.yaml           a step-through lesson (steps, diagram, code …)
   <track>/<module>/<lesson>.md             its written deep-dive (markdown)
   <track>/<module>/<lesson>.depth.md       engineering depth, appended to the deep-dive
@@ -184,6 +185,15 @@ class ListViz(Strict):
     tones: dict[int, VizTone] = {}
 
 
+class LinesViz(Strict):
+    """Lines of text, one below the other: a file, a list of suggestions, the messages in a request."""
+    type: Literal["lines"]
+    title: str | None = None
+    values: list[Cell]
+    pointers: dict[str, int] = {}
+    tones: dict[int, VizTone] = {}
+
+
 class SeqViz(Strict):
     type: Literal["stack", "queue"]
     title: str | None = None
@@ -209,8 +219,14 @@ class TableViz(Strict):
     tones: dict[str, VizTone] = {}         # "r,c" → tone
 
 
-VizPanel = Annotated[ArrayViz | GridViz | TreeViz | GraphViz | ListViz | SeqViz | MapViz | TableViz,
+VizPanel = Annotated[ArrayViz | GridViz | TreeViz | GraphViz | ListViz | LinesViz | SeqViz | MapViz | TableViz,
                      Field(discriminator="type")]
+
+
+class _Panel(Strict):
+    """One panel on its own, to validate the ones in a reading lesson."""
+    panel: VizPanel
+
 
 # ------------------------------------------------------------ lessons ----
 
@@ -295,6 +311,8 @@ class Lesson(Strict):
     #: A reading lesson (`<slug>.lesson.md`): prose and interactive blocks in order. Replaces steps.
     article: list[reading.Block] = []
     references: list[reading.Reference] = []
+    #: "Go deeper" under a reading lesson: the longer step-by-step lessons on the same subject.
+    deeper: list["Deeper"] = []
 
     @model_validator(mode="after")
     def _goals(self):
@@ -302,9 +320,23 @@ class Lesson(Strict):
             if self.steps and g.step >= len(self.steps):
                 raise ValueError(f"goal {g.text!r} points at step {g.step}, lesson has {len(self.steps)}")
         for b in self.article:
-            for s in [f.scene for f in b.frames] if b.type == "slides" else [b.scene] if b.type == "diagram" else []:
+            for s in [f.scene for f in b.frames if f.scene] if b.type == "slides" else [b.scene] if b.type == "diagram" else []:
                 Scene.model_validate(s)
         return self
+
+
+class Deeper(Strict):
+    """An in-depth lesson shown under a reading lesson. Its id is the one its animation is published under."""
+    id: str
+    title: str
+    metrics: list[Metric] = []
+    steps: list[Step] = []
+    explanation: str = ""
+    diagram: Scene | None = None
+    code: list[CodeSample] = []
+
+
+Lesson.model_rebuild()
 
 
 class ModuleDef(Strict):
@@ -465,11 +497,20 @@ def _model(cls, data, where: Path | str):
         raise ContentError(f"{where}: {e}") from e
 
 
-def _filled(data: dict, where) -> dict:
-    """Fill the defaults of the diagrams in a reading lesson, so the web app gets complete scenes."""
+def _filled(data: dict, where, stepped: Lesson | None) -> dict:
+    """Fill the defaults of the diagrams in a reading lesson, so the web app gets complete scenes,
+    and replace `step: n` in a frame by the panels of that step of the lesson's step-by-step version."""
     for b in data["article"]:
         for holder in b["frames"] if b["type"] == "slides" else [b] if b["type"] == "diagram" else []:
-            holder["scene"] = _model(Scene, holder["scene"], where).model_dump(mode="json", by_alias=True)
+            if holder.get("scene"):
+                holder["scene"] = _model(Scene, holder["scene"], where).model_dump(mode="json", by_alias=True)
+            if (n := holder.pop("step", None)) is not None:
+                if not stepped or not 1 <= n <= len(stepped.steps) or not stepped.steps[n - 1].viz:
+                    raise ContentError(f"{where}: frame {holder['title']!r}: no panels at step {n}")
+                holder["viz"] = [p.model_dump(mode="json", by_alias=True) for p in stepped.steps[n - 1].viz]
+            elif holder.get("viz"):
+                holder["viz"] = [_model(_Panel, {"panel": p}, where).model_dump(mode="json", by_alias=True)["panel"]
+                                 for p in holder["viz"]]
     return data
 
 
@@ -498,6 +539,22 @@ def _with_steps(data: dict, md: Path) -> dict:
     return {**data, "steps": steps}
 
 
+def _stepped(folder: Path, slug: str, outline: dict | None = None) -> Lesson | None:
+    """The step-by-step lesson `<slug>.yaml` with its .md, .steps.md and .depth.md, or None.
+    It layers over the module's outline entry (summary, videos, Q&A… stay shared)."""
+    entry, p, md = (outline or {}).get(slug), folder / f"{slug}.yaml", folder / f"{slug}.md"
+    if not p.exists() and entry is None:
+        return None
+    data = {**(entry or {}), **(_load(p) if p.exists() else {})}
+    if md.exists():                       # the written deep-dive, kept as plain markdown
+        data["explanation"] = md.read_text(encoding="utf-8").strip()
+    return _model(Lesson, _with_steps(_with_depth(data, md), md), p if p.exists() else f"{folder / '_outline.yaml'}:{slug}")
+
+
+def _deeper(lid: str, l: Lesson) -> dict:
+    return {"id": lid, **l.model_dump(mode="json", by_alias=True, include=set(Deeper.model_fields) - {"id"})}
+
+
 class Content:
     def __init__(self, root: Path, allow_missing: bool = False):
         self.root = root
@@ -511,26 +568,31 @@ class Content:
                 op = root / t.id / m.slug / "_outline.yaml"
                 outline = (_load(op) or {}) if op.exists() else {}
                 for slug in m.lessons:
-                    p = root / t.id / m.slug / f"{slug}.yaml"
-                    source = p.with_name(f"{slug}.lesson.md")
+                    source = root / t.id / m.slug / f"{slug}.lesson.md"
+                    stepped = _stepped(source.parent, slug, outline)
                     if source.exists():
-                        if p.exists() or slug in outline:
-                            raise ContentError(f"{source}: the lesson also has a .yaml file or outline entry; keep one")
                         try:
                             data = reading.parse(source.read_text(encoding="utf-8"), str(source))
                         except ValueError as e:
                             raise ContentError(str(e)) from e
-                        self.lessons[f"{t.id}/{m.slug}/{slug}"] = _model(Lesson, _filled(data, source), source)
-                        continue
-                    md = root / t.id / m.slug / f"{slug}.md"   # the written deep-dive, kept as plain markdown
-                    extra_md = {"explanation": md.read_text(encoding="utf-8").strip()} if md.exists() else {}
-                    if p.exists():
-                        # A lesson file layers over its outline entry (summary, videos, Q&A… stay shared).
-                        data = _with_steps(_with_depth({**(outline.get(slug) or {}), **_load(p), **extra_md}, md), md)
-                        self.lessons[f"{t.id}/{m.slug}/{slug}"] = _model(Lesson, data, p)
-                    elif slug in outline:
-                        data = _with_steps(_with_depth({**outline[slug], **extra_md}, md), md)
-                        self.lessons[f"{t.id}/{m.slug}/{slug}"] = _model(Lesson, data, f"{op}:{slug}")
+                        # A step-by-step lesson of the same name becomes "Go deeper"; `deeper:` in the
+                        # front matter names more: <module>/<slug> under <track>/_in-depth/, or a full id.
+                        deeper = [_deeper(f"{t.id}/{m.slug}/{slug}", stepped)] if stepped else []
+                        for ref in data.pop("deeper", []):
+                            if ref.count("/") == 1:
+                                ref = f"{t.id}/_in-depth/{ref}"
+                            home, name = (root / ref).parent, ref.rpartition("/")[2]
+                            shared = home / "_outline.yaml"
+                            old = _stepped(home, name, _load(shared) if shared.exists() else None)
+                            if not old:
+                                raise ContentError(f"{source}: deeper: there is no lesson {ref!r}")
+                            deeper.append(_deeper(ref, old))
+                        if stepped:       # the problems to practise on stay with the lesson
+                            data.setdefault("practice", stepped.practice)
+                        self.lessons[f"{t.id}/{m.slug}/{slug}"] = _model(
+                            Lesson, {**_filled(data, source, stepped), "deeper": deeper}, source)
+                    elif stepped:
+                        self.lessons[f"{t.id}/{m.slug}/{slug}"] = stepped
                     elif allow_missing:
                         self.missing.append(f"{t.id}/{m.slug}/{slug}")
                         self.lessons[f"{t.id}/{m.slug}/{slug}"] = Lesson(

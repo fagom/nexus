@@ -1,0 +1,444 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    user:
+      kind: user
+      x: 0
+      y: 2.2
+      label: customer
+    app:
+      kind: service
+      x: 3
+      y: 2.2
+      label: app
+      sub: validate · authorise · execute
+    llm:
+      kind: llm
+      x: 3
+      y: -0.2
+      label: model
+      sub: emits tool calls
+    t1:
+      kind: tool
+      x: 7
+      y: 0.6
+      label: get_order
+      sub: read
+    t2:
+      kind: tool
+      x: 7
+      y: 2.4
+      label: get_tracking
+      sub: read
+    t3:
+      kind: tool
+      x: 7
+      y: 4.2
+      label: start_return
+      sub: write · confirm first
+    db:
+      kind: db
+      x: 10
+      y: 2.4
+      label: orders API
+      sub: as the user
+  links:
+    a:
+      from: user
+      to: app
+    b:
+      from: app
+      to: llm
+      both: true
+      label: messages + schemas
+    c:
+      from: app
+      to: t1
+    d:
+      from: app
+      to: t2
+    e:
+      from: app
+      to: t3
+      style: dashed
+    f:
+      from: t1
+      to: db
+    g:
+      from: t2
+      to: db
+  flows:
+  - route:
+    - b
+    kind: req
+    bounce: true
+    rate: 0.8
+  - route:
+    - c
+    - f
+    kind: data
+    rate: 0.6
+  - route:
+    - d
+    - g
+    kind: data
+    rate: 0.6
+goals:
+- text: Describe the tool-calling loop
+  step: 2
+- text: Design good tool schemas
+  step: 3
+steps:
+- short: Ask
+  chapter: setup
+  title: '"Where is my order?"'
+  body:
+  - The model can't know. It needs to call your systems.
+  scene:
+    entities:
+      user:
+        kind: user
+        x: 0
+        y: 2.2
+        label: customer
+      app:
+        kind: service
+        x: 3
+        y: 2.2
+        label: app
+        sub: validate · authorise · execute
+      llm:
+        kind: llm
+        x: 3
+        y: -0.2
+        label: model
+        sub: emits tool calls
+    links:
+      a:
+        from: user
+        to: app
+      b:
+        from: app
+        to: llm
+        both: true
+        label: messages + schemas
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+      bounce: true
+- short: Declare
+  chapter: technique
+  title: Describe the tools
+  body:
+  - You send names, descriptions and argument schemas. The model replies with a **request** to call one; your code
+    runs it.
+  callout:
+    kind: warning
+    text: The model never executes anything. You validate and you execute.
+  scene:
+    entities:
+      user:
+        kind: user
+        x: 0
+        y: 2.2
+        label: customer
+      app:
+        kind: service
+        x: 3
+        y: 2.2
+        label: app
+        sub: validate · authorise · execute
+      llm:
+        kind: llm
+        x: 3
+        y: -0.2
+        label: model
+        sub: emits tool calls
+      t1:
+        kind: tool
+        x: 7
+        y: 0.6
+        label: get_order
+        sub: read
+        state: new
+      t2:
+        kind: tool
+        x: 7
+        y: 2.4
+        label: get_tracking
+        sub: read
+        state: new
+    links:
+      a:
+        from: user
+        to: app
+      b:
+        from: app
+        to: llm
+        both: true
+        label: messages + schemas
+      c:
+        from: app
+        to: t1
+      d:
+        from: app
+        to: t2
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+      bounce: true
+- short: Loop
+  chapter: solution
+  title: Call, observe, answer
+  body:
+  - The app calls the order API, returns the result to the model, and the model writes the reply.
+  scene:
+    entities:
+      user:
+        kind: user
+        x: 0
+        y: 2.2
+        label: customer
+      app:
+        kind: service
+        x: 3
+        y: 2.2
+        label: app
+        sub: validate · authorise · execute
+      llm:
+        kind: llm
+        x: 3
+        y: -0.2
+        label: model
+        sub: emits tool calls
+      t1:
+        kind: tool
+        x: 7
+        y: 0.6
+        label: get_order
+        sub: read
+      t2:
+        kind: tool
+        x: 7
+        y: 2.4
+        label: get_tracking
+        sub: read
+      db:
+        kind: db
+        x: 10
+        y: 2.4
+        label: orders API
+        sub: as the user
+        state: new
+    links:
+      a:
+        from: user
+        to: app
+      b:
+        from: app
+        to: llm
+        both: true
+        label: messages + schemas
+      c:
+        from: app
+        to: t1
+      d:
+        from: app
+        to: t2
+      f:
+        from: t1
+        to: db
+      g:
+        from: t2
+        to: db
+    flows:
+    - route:
+      - c
+      kind: req
+      bounce: true
+    - route:
+      - f
+      kind: data
+      bounce: true
+    - route:
+      - d
+      kind: req
+      bounce: true
+    - route:
+      - g
+      kind: data
+      bounce: true
+- short: Act
+  chapter: technique
+  title: Actions with consequences
+  body:
+  - 'Starting a return changes data: check permissions against the signed-in user and confirm first.'
+  scene:
+    entities:
+      user:
+        kind: user
+        x: 0
+        y: 2.2
+        label: customer
+      app:
+        kind: service
+        x: 3
+        y: 2.2
+        label: app
+        sub: validate · authorise · execute
+      llm:
+        kind: llm
+        x: 3
+        y: -0.2
+        label: model
+        sub: emits tool calls
+      t1:
+        kind: tool
+        x: 7
+        y: 0.6
+        label: get_order
+        sub: read
+      t2:
+        kind: tool
+        x: 7
+        y: 2.4
+        label: get_tracking
+        sub: read
+      t3:
+        kind: tool
+        x: 7
+        y: 4.2
+        label: start_return
+        sub: write · confirm first
+        state: hot
+      db:
+        kind: db
+        x: 10
+        y: 2.4
+        label: orders API
+        sub: as the user
+    links:
+      a:
+        from: user
+        to: app
+      b:
+        from: app
+        to: llm
+        both: true
+        label: messages + schemas
+      c:
+        from: app
+        to: t1
+      d:
+        from: app
+        to: t2
+      e:
+        from: app
+        to: t3
+        style: dashed
+      f:
+        from: t1
+        to: db
+      g:
+        from: t2
+        to: db
+    flows:
+    - route:
+      - e
+      kind: req
+- short: Design
+  chapter: tradeoff
+  title: Good tools are few and clear
+  body:
+  - Overlapping tools confuse the model; huge results fill the context. Return compact, useful errors.
+  callout:
+    kind: interview
+    text: Authorisation belongs in the tool, never in the prompt.
+  scene:
+    entities:
+      user:
+        kind: user
+        x: 0
+        y: 2.2
+        label: customer
+      app:
+        kind: service
+        x: 3
+        y: 2.2
+        label: app
+        sub: validate · authorise · execute
+      llm:
+        kind: llm
+        x: 3
+        y: -0.2
+        label: model
+        sub: emits tool calls
+      t1:
+        kind: tool
+        x: 7
+        y: 0.6
+        label: get_order
+        sub: read
+      t2:
+        kind: tool
+        x: 7
+        y: 2.4
+        label: get_tracking
+        sub: read
+      t3:
+        kind: tool
+        x: 7
+        y: 4.2
+        label: start_return
+        sub: write · confirm first
+      db:
+        kind: db
+        x: 10
+        y: 2.4
+        label: orders API
+        sub: as the user
+    links:
+      a:
+        from: user
+        to: app
+      b:
+        from: app
+        to: llm
+        both: true
+        label: messages + schemas
+      c:
+        from: app
+        to: t1
+      d:
+        from: app
+        to: t2
+      e:
+        from: app
+        to: t3
+        style: dashed
+      f:
+        from: t1
+        to: db
+      g:
+        from: t2
+        to: db
+    flows:
+    - route:
+      - b
+      kind: req
+      bounce: true
+      rate: 0.8
+    - route:
+      - c
+      - f
+      kind: data
+      rate: 0.6
+    - route:
+      - d
+      - g
+      kind: data
+      rate: 0.6

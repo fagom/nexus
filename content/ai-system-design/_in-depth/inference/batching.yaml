@@ -1,0 +1,331 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    reqs:
+      kind: crowd
+      x: 0
+      y: 2.2
+      label: requests
+      count: 9
+    q:
+      kind: queue
+      x: 2.6
+      y: 2.2
+      label: scheduler queue
+      count: 4
+    sched:
+      kind: service
+      x: 5.2
+      y: 2.2
+      label: scheduler
+      sub: 'every step: evict done, admit new'
+    gpu:
+      kind: gpu
+      x: 8.4
+      y: 2.2
+      label: GPU batch
+      sub: 160 seqs · decode + prefill chunk
+      load: 0.8
+    done:
+      kind: client
+      x: 11
+      y: 0.6
+      label: finished → leave
+    kv:
+      kind: cache
+      x: 8.4
+      y: 4.6
+      label: paged KV pool
+      sub: admission check
+  links:
+    a:
+      from: reqs
+      to: q
+    b:
+      from: q
+      to: sched
+    c:
+      from: sched
+      to: gpu
+      both: true
+    d:
+      from: gpu
+      to: done
+    e:
+      from: gpu
+      to: kv
+      both: true
+      style: dashed
+  flows:
+  - route:
+    - a
+    - b
+    - c
+    kind: req
+    rate: 1.2
+    count: 2
+  - route:
+    - d
+    kind: res
+    rate: 1
+goals:
+- text: Explain continuous (in-flight) batching
+  step: 2
+- text: Trade throughput against per-request latency
+  step: 3
+steps:
+- short: Arrive
+  chapter: setup
+  title: Requests come at any time, lengths vary
+  body:
+  - A GPU is only efficient when working on many sequences together.
+  scene:
+    entities:
+      reqs:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: requests
+        count: 9
+      gpu:
+        kind: gpu
+        x: 8.4
+        y: 2.2
+        label: GPU batch
+        sub: 160 seqs · decode + prefill chunk
+        load: 0.8
+    links: {}
+    flows: []
+- short: Static
+  chapter: problem
+  title: Waiting for the slowest
+  body:
+  - With fixed batches, short answers finish early and their slots sit idle until the longest one ends.
+  scene:
+    entities:
+      reqs:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: requests
+        count: 9
+      gpu:
+        kind: gpu
+        x: 8.4
+        y: 2.2
+        label: GPU batch
+        sub: 160 seqs · decode + prefill chunk
+        load: 0.8
+        state: hot
+    links: {}
+    flows: []
+- short: Continuous
+  chapter: solution
+  title: Swap requests every step
+  body:
+  - The scheduler adds and removes sequences between decode steps, so slots are refilled at once.
+  changes:
+  - + continuous batching
+  scene:
+    entities:
+      reqs:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: requests
+        count: 9
+      q:
+        kind: queue
+        x: 2.6
+        y: 2.2
+        label: scheduler queue
+        count: 4
+        state: new
+      sched:
+        kind: service
+        x: 5.2
+        y: 2.2
+        label: scheduler
+        sub: 'every step: evict done, admit new'
+        state: new
+      gpu:
+        kind: gpu
+        x: 8.4
+        y: 2.2
+        label: GPU batch
+        sub: 160 seqs · decode + prefill chunk
+        load: 0.8
+      done:
+        kind: client
+        x: 11
+        y: 0.6
+        label: finished → leave
+        state: new
+    links:
+      a:
+        from: reqs
+        to: q
+      b:
+        from: q
+        to: sched
+      c:
+        from: sched
+        to: gpu
+        both: true
+      d:
+        from: gpu
+        to: done
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: data
+    - route:
+      - d
+      kind: req
+- short: Memory
+  chapter: technique
+  title: Admit by available cache
+  body:
+  - Pages of KV memory are handed out as sequences grow; if memory runs out, a request is paused or recomputed.
+  scene:
+    entities:
+      reqs:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: requests
+        count: 9
+      q:
+        kind: queue
+        x: 2.6
+        y: 2.2
+        label: scheduler queue
+        count: 4
+      sched:
+        kind: service
+        x: 5.2
+        y: 2.2
+        label: scheduler
+        sub: 'every step: evict done, admit new'
+      gpu:
+        kind: gpu
+        x: 8.4
+        y: 2.2
+        label: GPU batch
+        sub: 160 seqs · decode + prefill chunk
+        load: 0.8
+      done:
+        kind: client
+        x: 11
+        y: 0.6
+        label: finished → leave
+      kv:
+        kind: cache
+        x: 8.4
+        y: 4.6
+        label: paged KV pool
+        sub: admission check
+        state: new
+    links:
+      a:
+        from: reqs
+        to: q
+      b:
+        from: q
+        to: sched
+      c:
+        from: sched
+        to: gpu
+        both: true
+      d:
+        from: gpu
+        to: done
+      e:
+        from: gpu
+        to: kv
+        both: true
+        style: dashed
+    flows:
+    - route:
+      - e
+      kind: data
+- short: Chunk
+  chapter: tradeoff
+  title: Long prompts stall everyone
+  body:
+  - Processing a huge prompt blocks decode steps. Split prefill into chunks, or run prefill and decode on separate
+    GPUs.
+  callout:
+    kind: interview
+    text: Raise batch size until time per token breaks the target; that is your capacity.
+  scene:
+    entities:
+      reqs:
+        kind: crowd
+        x: 0
+        y: 2.2
+        label: requests
+        count: 9
+      q:
+        kind: queue
+        x: 2.6
+        y: 2.2
+        label: scheduler queue
+        count: 4
+      sched:
+        kind: service
+        x: 5.2
+        y: 2.2
+        label: scheduler
+        sub: 'every step: evict done, admit new'
+      gpu:
+        kind: gpu
+        x: 8.4
+        y: 2.2
+        label: GPU batch
+        sub: 160 seqs · decode + prefill chunk
+        load: 0.8
+      done:
+        kind: client
+        x: 11
+        y: 0.6
+        label: finished → leave
+      kv:
+        kind: cache
+        x: 8.4
+        y: 4.6
+        label: paged KV pool
+        sub: admission check
+    links:
+      a:
+        from: reqs
+        to: q
+      b:
+        from: q
+        to: sched
+      c:
+        from: sched
+        to: gpu
+        both: true
+      d:
+        from: gpu
+        to: done
+      e:
+        from: gpu
+        to: kv
+        both: true
+        style: dashed
+    flows:
+    - route:
+      - a
+      - b
+      - c
+      kind: req
+      rate: 1.2
+      count: 2
+    - route:
+      - d
+      kind: res
+      rate: 1

@@ -1,0 +1,122 @@
+tool-calling:
+  title: Tool Calling
+  level: advanced
+  minutes: 15
+  summary: Let a model call functions — schemas, the request/response loop, validation and error handling — the building block of every agent.
+  goals:
+    - text: Describe the tool-calling loop
+    - text: Design good tool schemas
+  key_points:
+    - You describe tools with names, descriptions and JSON-schema parameters; the model returns a structured call; your code executes it and returns the result.
+    - Good tools are few, well named, with clear descriptions and constrained parameters (enums, formats).
+    - Validate arguments, enforce permissions in your code (not the prompt), and return errors the model can act on.
+    - Make side-effecting tools idempotent and require confirmation for risky actions.
+  videos:
+    - {youtube_id: F8NKVhkZZWI, title: "What are AI Agents?", channel: "IBM Technology"}
+  further_reading:
+    - {title: "Building effective agents", url: "https://www.anthropic.com/engineering/building-effective-agents", source: Anthropic}
+  interview:
+    - q: The model keeps calling the search tool with malformed dates. Fixes?
+      a: Tighten the schema (format date, examples in the description), validate and return a clear error message that the model can correct from, and simplify — e.g. accept natural phrases like "last week" and parse them in code.
+      level: intermediate
+
+agent-loops:
+  title: Agent Loops and Workflows
+  level: advanced
+  minutes: 20
+  summary: From fixed workflows to autonomous agents — prompt chaining, routing, orchestrator-workers, and the ReAct loop — and how to keep them on track.
+  goals:
+    - text: Choose between a workflow and an agent
+    - text: Bound agent loops with budgets and checkpoints
+  key_points:
+    - Workflows (fixed steps, routing, parallel calls) are predictable and cheap; use them when the path is known.
+    - Agents loop think → act (tool) → observe until done; use them when steps can't be predicted.
+    - Bound loops with max steps, token/time budgets and stop conditions; checkpoint state so runs can resume.
+    - Evaluate on end-to-end task success, not single responses.
+    - Human-in-the-loop approval for irreversible actions.
+  further_reading:
+    - {title: "ReAct: Synergizing Reasoning and Acting in Language Models", url: "https://arxiv.org/abs/2210.03629", source: arXiv}
+    - {title: "Building effective agents", url: "https://www.anthropic.com/engineering/building-effective-agents", source: Anthropic}
+  interview:
+    - q: Your agent sometimes loops forever calling the same tool. How do you fix it?
+      a: Add a step and budget limit, detect repeated identical calls, return informative tool results (so it can tell nothing changed), give it an explicit "finish/give up" action, and log traces to find which prompt/tool behaviour causes the loop.
+      level: advanced
+
+mcp:
+  title: Model Context Protocol (MCP)
+  level: advanced
+  minutes: 15
+  summary: A standard way to expose tools, resources and prompts to any AI application — servers, clients, transports, and the security model.
+  goals:
+    - text: Explain MCP servers, clients and primitives
+    - text: Reason about MCP security and permissions
+  key_points:
+    - An MCP server exposes tools (actions), resources (readable data) and prompts; host applications connect through clients.
+    - Transports — stdio for local servers, streamable HTTP for remote ones, with OAuth for auth.
+    - Write a tool integration once, use it from any MCP-capable app.
+    - Risks — over-broad permissions, prompt injection via tool results, untrusted servers; apply least privilege and user approval.
+  videos:
+    - {youtube_id: kQmXtrmQ5Zg, title: "Building Agents with Model Context Protocol - Full Workshop", channel: "AI Engineer"}
+  further_reading:
+    - {title: "Model Context Protocol — introduction", url: "https://modelcontextprotocol.io/introduction", source: modelcontextprotocol.io}
+  interview:
+    - q: Why might a company standardise internal tool access on MCP?
+      a: One integration per system works across all their AI apps and agents, permissions and auditing are enforced in one place, and teams can ship servers independently instead of each app re-implementing connectors.
+      level: advanced
+
+memory:
+  title: Agent Memory
+  level: advanced
+  minutes: 15
+  summary: What an agent remembers within a task and across sessions — context management, summaries, scratchpads, and long-term memory stores.
+  goals:
+    - text: Distinguish short-term context from long-term memory
+    - text: Design memory writes and retrieval safely
+  key_points:
+    - Short-term — the context window; manage it by trimming, summarising and offloading big tool results to files.
+    - Long-term — facts and preferences saved to a store and retrieved when relevant (vector search or keyed lookups).
+    - Decide what is worth remembering and let users see and delete it.
+    - Memory can be poisoned by injected content — store provenance and validate before acting on memories.
+  interview:
+    - q: A coding agent runs for 2 hours and exceeds its context window. Strategies?
+      a: Keep a compact plan/progress file the agent updates, summarise completed steps, store large outputs (logs, files) outside the context and reference them, and use sub-agents with fresh contexts for subtasks that return only results.
+      level: advanced
+
+multi-agent:
+  title: Multi-agent Systems
+  level: advanced
+  minutes: 15
+  summary: Split work across several agents — orchestrator and workers, parallel research, critics — and when the extra cost and coordination are worth it.
+  goals:
+    - text: Know common multi-agent patterns
+    - text: Weigh multi-agent designs against a single agent
+  key_points:
+    - Orchestrator–workers — a lead agent plans and delegates subtasks to workers with their own contexts.
+    - Parallelism helps breadth-heavy tasks (research across many sources).
+    - Costs — many more tokens, harder debugging, error propagation between agents.
+    - Start with one agent and good tools; add agents when context limits or parallelism justify them.
+  interview:
+    - q: When is a multi-agent design better than a single agent?
+      a: When the task decomposes into independent subtasks that can run in parallel or need separate large contexts (e.g. researching 20 companies), and the value justifies several times the token cost. For sequential, tightly coupled tasks, one agent is simpler and usually better.
+      level: advanced
+
+sandboxing:
+  title: Sandboxing and Agent Safety
+  level: staff
+  minutes: 20
+  summary: Agents run code and take actions — isolate execution, limit permissions and network, and keep humans in control of irreversible steps.
+  goals:
+    - text: Design an isolated execution environment for agents
+    - text: Apply least privilege and approval gates
+  key_points:
+    - Run generated code in containers or microVMs with no network (or an allow-list), CPU/memory/time limits, and read-only filesystems where possible.
+    - Give agents scoped, short-lived credentials — never a human's full access.
+    - Treat all tool outputs and web content as untrusted input (prompt injection).
+    - Require explicit approval for irreversible or external actions (payments, sending messages, deleting data).
+    - Log every action for audit and replay.
+  further_reading:
+    - {title: "OWASP Top 10 for LLM Applications", url: "https://owasp.org/www-project-top-10-for-large-language-model-applications/", source: OWASP}
+  interview:
+    - q: Design the execution sandbox for a data-analysis agent that runs Python on user files.
+      a: One ephemeral container or microVM per session (gVisor/Firecracker), no network except an allow-listed package mirror, CPU/memory/disk quotas and wall-clock timeouts, user files mounted read-only with a writable scratch directory, outputs scanned and size-limited, and everything torn down after the session.
+      level: staff

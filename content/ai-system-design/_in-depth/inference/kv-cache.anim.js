@@ -1,0 +1,22 @@
+anim("The KV cache", (a) => {
+  const toks = ["The", "sky", "is", "blue", "today"];
+  const t = toks.map((s, i) => a.box(220 + i * 170, 150, { label: s, color: i < 3 ? "blue" : "green", w: 140, h: 76 }));
+  const kv = toks.map((_, i) => a.box(220 + i * 170, 360, { label: "K V", color: "violet", w: 140, h: 76 }));
+  const lab = a.text(640, 450, "cache of keys and values", { size: 26, color: "muted" });
+  const work = a.text(640, 530, "", { size: 32, mono: true, weight: 700 });
+  a.say("A model writes one token at a time, and each new token attends to **all the earlier ones**.");
+  a.show(t.slice(0, 3)); a.show(work);
+  a.say("Without a cache, every step **recomputes** the keys and values of the whole text again.");
+  a.pulse(t.slice(0, 3)); a.set(work, "step 4: recompute 4 tokens", { color: "err" });
+  a.show(t[3]); a.pulse(t.slice(0, 4)); a.set(work, "step 5: recompute 5 tokens", { color: "err" });
+  a.say("But the old ones never change. So compute each token's **K and V once** and keep them.");
+  a.show(kv.slice(0, 4), { stagger: 0.25 }); a.show(lab);
+  a.say("Now each step computes only the **newest token** and reads the rest from memory.");
+  a.show(t[4]); a.show(kv[4]);
+  a.all(() => [0, 1, 2, 3].forEach((i) => a.send(kv[i], t[4], { color: "res", dur: 1.4 })));
+  a.set(work, "step 5: compute 1 token", { color: "res" });
+  a.say("The catch: the cache grows with **every token of every request**, and it lives in GPU memory.");
+  a.paint(kv, "rose");
+  a.say("It often limits how many users fit on a GPU. **Prefix caching** shares the part requests have in common.");
+  a.paint(kv, "violet"); a.paint(kv.slice(0, 3), "teal");
+});

@@ -24,6 +24,7 @@ interview:
   - q: What are the dangers of automatic failover to another model?
     level: staff
     a: The second model interprets the prompt differently, may not support the same tools or formats, has different limits, and starts with an empty cache, so it's slow and expensive just when things are going wrong anyway. If all traffic moves at once, it may also overload the replacement. So I'd first use the same model at a different provider, run the teams' tests against the replacement regularly, send a small share of traffic there all the time, and mark in the logs which model answered.
+deeper: [ai-case-studies/llm-gateway]
 ---
 At Kite it began with one assistant. A year later:
 

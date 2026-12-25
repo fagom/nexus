@@ -23,6 +23,7 @@ interview:
   - q: How does an agent get access to a customer's GitHub without the token being stolen?
     level: advanced
     a: The token never enters the sandbox. The agent sends its request to a proxy outside it. That proxy knows which run this is, checks whether the action is allowed, for example only this repository and no deletion, and adds the token itself. The token is also short-lived and limited to what the run needs. If the agent is deceived, it can misuse the allowed actions during this run, but it can't take the key away with it.
+deeper: [agents/sandboxing]
 ---
 Your agent should evaluate a table. It writes a small program and runs it. Very practical, until you ask: **where** does it run?
 

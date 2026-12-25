@@ -23,6 +23,7 @@ interview:
   - q: Your management wants to replace the API with your own GPUs to save money. What do you calculate?
     level: advanced
     a: Our token volume over the day, because utilisation decides. A GPU costs the same at night. Then the price per million at realistic utilisation, perhaps 30 to 40%, including reserves, and the people who run it. I compare that with the API including its cache discounts. And I check quality, since an open model that needs two attempts isn't cheaper. For small or uneven loads the API nearly always wins.
+deeper: [inference/gpu-memory-cost]
 ---
 "Can't we run this ourselves? There are such good open models." The question comes up in every company. The honest answer is a calculation, and it takes ten minutes.
 

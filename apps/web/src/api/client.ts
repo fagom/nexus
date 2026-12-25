@@ -59,13 +59,14 @@ export type GraphViz = VizBase & {
 export type ListViz = VizBase & {
   type: "list"; values: Cell[]; next?: (number | null)[] | null; pointers: Record<string, number | null>; tones: Record<string, VizTone>;
 };
+export type LinesViz = VizBase & { type: "lines"; values: Cell[]; pointers: Record<string, number>; tones: Record<string, VizTone> };
 export type SeqViz = VizBase & { type: "stack" | "queue"; items: Cell[]; tones: Record<string, VizTone> };
 export type MapViz = VizBase & { type: "map"; entries: [Cell, Cell | Cell[]][]; tones: Record<string, VizTone> };
 export type TableViz = VizBase & {
   type: "table"; rows: string[]; cols: string[]; cells: Cell[][]; current?: [number, number] | null;
   deps: [number, number][]; tones: Record<string, VizTone>;
 };
-export type VizPanel = ArrayViz | GridViz | TreeViz | GraphViz | ListViz | SeqViz | MapViz | TableViz;
+export type VizPanel = ArrayViz | GridViz | TreeViz | GraphViz | ListViz | LinesViz | SeqViz | MapViz | TableViz;
 
 export type Step = {
   short: string; chapter: Chapter; title: string; body: string[];
@@ -81,8 +82,10 @@ export type LessonBody = {
   steps: Step[]; code: CodeSample[]; videos: Video[]; further_reading: { title: string; url: string; source?: string | null }[];
   interview: QA[]; key_points: string[]; prerequisites: string[];
   explanation: string; diagram?: Scene | null; practice: string[];
-  article: Block[]; references: Reference[];
+  article: Block[]; references: Reference[]; deeper: Deeper[];
 };
+/** An in-depth lesson under a reading lesson. */
+export type Deeper = Pick<LessonBody, "title" | "metrics" | "steps" | "explanation" | "code"> & { id: string; diagram?: Scene | null };
 
 // A reading lesson is a list of blocks; services/api/nexus/article.py defines and checks them.
 export type Reference = { kind: "docs" | "article" | "video" | "paper" | "course" | "code"; title: string; url: string; source: string; minutes?: number | null; why: string };
@@ -93,7 +96,7 @@ export type Block =
   | { type: "video"; youtube_id: string; title: string; channel: string; minutes: number; start?: number | null; why: string }
   | { type: "read"; title: string; url: string; source: string; minutes?: number | null; why: string }
   | { type: "note"; kind: "tip" | "insight" | "warning" | "example" | "definition"; title?: string | null; text: string }
-  | { type: "slides"; title: string; frames: { title: string; text: string; scene: Scene }[] }
+  | { type: "slides"; title: string; frames: { title: string; text: string; scene?: Scene | null; viz?: VizPanel[] }[] }
   | { type: "diagram"; title: string; caption?: string | null; scene: Scene }
   | { type: "compare"; title?: string | null; tabs: { label: string; text: string }[] }
   | { type: "cards"; title: string; items: { front: string; back: string }[] }

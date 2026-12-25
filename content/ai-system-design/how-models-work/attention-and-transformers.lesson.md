@@ -23,6 +23,7 @@ interview:
   - q: Why does the cost of processing a prompt grow faster than its length?
     level: intermediate
     a: Each token is compared with all the earlier ones, so the comparisons grow roughly with the square of the length. In practice other parts of the network grow linearly and dominate for short prompts, and there are optimised kernels and attention variants. But for very long inputs attention is what hurts, and the memory for the keys and values grows with every token.
+deeper: [machine-learning/deep-learning/attention, machine-learning/deep-learning/transformers]
 ---
 *"The trophy didn't fit in the suitcase because it was too big."*
 

@@ -261,6 +261,23 @@
 - id: machine-learning
   title: Machine Learning System Design
   summary: Classic ML from first principles to production — training, features, ranking, fraud and training large models.
+  course:
+    tagline: Learn how machines learn from data, and how to build systems around them that stay right after launch.
+    audience:
+      - Software engineers who work with ML teams and want to understand what they build
+      - Data scientists who want to bring models into production
+      - Engineers preparing for an ML system design interview
+    outcomes:
+      - Explain training, overfitting and metrics without formulas you can't justify
+      - Follow a word through embeddings, attention and a transformer
+      - Build features and training so that production sees the same as the test
+      - Design feeds, search, ads, fraud detection and moderation from start to finish
+      - Understand how large models are trained on thousands of GPUs
+      - Run experiments whose results you can trust
+    before:
+      - You can read a little Python
+      - School maths is enough, and every formula is worked through with small numbers
+    updated: December 2026
   modules:
     - slug: ml-foundations
       num: "01"
@@ -287,14 +304,13 @@
       lessons: [ml-design-framework, feature-stores, training-pipelines, recommenders-ranking,
                 ab-testing, drift-monitoring]
 
-    - slug: training-at-scale
+    - slug: ml-case-studies
       num: "04"
-      title: Training Large Models
-      color: orange
-      level: staff
-      summary: How large language models are pre-trained, post-trained and scaled across thousands of GPUs.
-      lessons: [pretraining, post-training, scaling-laws, distributed-training, moe-long-context,
-                gpu-cluster-scheduling, post-training-pipeline]
+      title: ML Case Studies
+      color: blue
+      level: advanced
+      summary: End-to-end designs — a feed, ad ranking, fraud detection and content moderation.
+      lessons: [recommendation-feed, ad-click-prediction, fraud-detection, content-moderation]
 
     - slug: ranking-scale
       num: "05"
@@ -306,17 +322,34 @@
                 search-ranking, spam-bot-detection, people-you-may-know, large-embedding-training,
                 experimentation-platform]
 
-    - slug: ml-case-studies
+    - slug: training-at-scale
       num: "06"
-      title: ML Case Studies
-      color: blue
+      title: Training Large Models
+      color: orange
       level: staff
-      summary: End-to-end designs — a feed, ad ranking, fraud detection and content moderation.
-      lessons: [recommendation-feed, ad-click-prediction, fraud-detection, content-moderation]
+      summary: How large language models are pre-trained, post-trained and scaled across thousands of GPUs.
+      lessons: [pretraining, post-training, scaling-laws, distributed-training, moe-long-context,
+                gpu-cluster-scheduling, post-training-pipeline]
 
 - id: system-design
   title: System Design
   summary: From one server to planet scale — the building blocks, the trade-offs, and whole-system designs.
+  course:
+    tagline: Learn to design systems that stay fast, correct and calm, and to explain every decision.
+    audience:
+      - Developers who build features and want to understand the system around them
+      - Engineers preparing for a system design interview, from mid level to staff
+      - Tech leads who have to choose between simple and scalable
+    outcomes:
+      - Follow a request through every layer and estimate its numbers in your head
+      - Choose databases, caches and queues by the questions a product asks
+      - Plan for failure, so that a broken part stays a small problem
+      - Work through 40 complete designs, from a link shortener to a stock exchange
+      - Put trade-offs into words that others can follow
+    before:
+      - You have built or worked on a program that uses a server and a database
+      - Nothing else is needed, and every term is explained when it first appears
+    updated: December 2026
   modules:
     - slug: foundations
       num: "01"
@@ -375,14 +408,13 @@
       summary: Who are you, what may you do, and how secrets and data stay secret.
       lessons: [authentication, authorization, encryption-secrets]
 
-    - slug: distributed
+    - slug: interview-craft
       num: "08"
-      title: Advanced Distributed Systems
-      color: slate
-      level: staff
-      summary: Staff-level depth — multi-region, time and ordering, overload, blast radius, capacity and cost.
-      lessons: [multi-region, clocks-ordering, crdts, tail-latency, backpressure-load-shedding, cell-architecture,
-                capacity-cost]
+      title: Interview Craft
+      color: sand
+      level: advanced
+      summary: How to run the 45 minutes — structure, estimation, trade-off talk, and what staff+ interviewers look for.
+      lessons: [sd-framework, estimation-drill, communicating-tradeoffs, staff-signals]
 
     - slug: case-studies
       num: "09"
@@ -394,8 +426,17 @@
                 typeahead, video-streaming, file-sync, proximity-ride-hailing, payment-system, kv-store, ticketing,
                 metrics-monitoring, search-engine]
 
-    - slug: infrastructure-scale
+    - slug: distributed
       num: "10"
+      title: Advanced Distributed Systems
+      color: slate
+      level: staff
+      summary: Staff-level depth — multi-region, time and ordering, overload, blast radius, capacity and cost.
+      lessons: [multi-region, clocks-ordering, crdts, tail-latency, backpressure-load-shedding, cell-architecture,
+                capacity-cost]
+
+    - slug: infrastructure-scale
+      num: "11"
       title: Infrastructure at Scale
       color: slate
       level: staff
@@ -405,31 +446,38 @@
                 progressive-delivery]
 
     - slug: product-scale
-      num: "11"
+      num: "12"
       title: Product Systems at Scale
       color: orange
-      level: advanced
+      level: staff
       summary: The products big companies run and ask about — timelines, search, counters, live fan-out, editors, calls and maps.
       lessons: [for-you-timeline, realtime-search, trending-top-k, distributed-counters, ad-click-aggregation,
                 live-comments, collaborative-editor, video-calls, maps-routing, leaderboard, stock-exchange]
 
-    - slug: interview-craft
-      num: "12"
-      title: Interview Craft
-      color: sand
-      level: beginner
-      summary: How to run the 45 minutes — structure, estimation, trade-off talk, and what staff+ interviewers look for.
-      lessons: [sd-framework, estimation-drill, communicating-tradeoffs, staff-signals]
-
 - id: low-level-design
   title: Low-Level Design
-  summary: Object design and concurrency — the machine-coding and class-design rounds, with exercises you run in Python, Go and Java.
+  summary: Object design and concurrency, from one vague sentence to classes that hold, and threads that don't trip over each other.
+  course:
+    tagline: Learn to turn a vague task into a handful of clear classes, and to keep them right when many threads use them.
+    audience:
+      - Developers who can program and want their code to stay easy to change
+      - Engineers preparing for a low-level design or machine-coding interview
+      - Anyone who has ever looked for a bug that disappears as soon as you look
+    outcomes:
+      - Get from one sentence to use cases, classes and working code
+      - Use SOLID and the classic patterns where they help, and leave them where they don't
+      - Work through seven complete designs, from a parking lot to a logging library
+      - Recognise races and deadlocks, and rule them out by design
+      - Choose between threads, pools, async and a simple lock
+    before:
+      - You can write functions and classes in one language. The examples are in short Python.
+    updated: December 2026
   modules:
     - slug: object-design
       num: "01"
       title: Object Design & Patterns
       color: sand
-      level: intermediate
+      level: beginner
       summary: Turn a vague prompt into classes that survive the follow-up questions — principles, patterns and the classic exercises.
       lessons: [lld-interview, solid-principles, creational-patterns, structural-patterns, behavioral-patterns, parking-lot,
                 elevator-system, vending-machine-design, splitwise-design, chess-game, cache-library, logging-library]
@@ -445,7 +493,22 @@
 
 - id: python
   title: Python
-  summary: Python from the basics to data work and AI frameworks, every lesson with a runnable, checked practical.
+  summary: Python from the basics to data work and AI agents, each idea from an everyday story to code you can use.
+  course:
+    tagline: From your first variable to agents you can let loose on users, with the reasons behind every step.
+    audience:
+      - Developers coming to Python from another language
+      - Analysts who want to work with data in code
+      - Engineers who are building applications with language models
+    outcomes:
+      - Write Python that others like to read, with types and tests
+      - Load, clean, combine and draw data with NumPy and pandas
+      - Evaluate a model honestly, without fooling yourself
+      - Build agents with LangChain, LangGraph and Deep Agents, with limits and approvals
+      - Trace, measure and improve an application that uses a language model
+    before:
+      - Nothing for the basics. For the parts on agents, it helps to have called a language model once.
+    updated: December 2026
   modules:
     - slug: basics
       num: "01"
@@ -509,6 +572,21 @@
 - id: java
   title: Java
   summary: Java from the first program to the JVM, concurrency, Spring Boot and how large companies run it.
+  course:
+    tagline: From your first class to a Spring service that survives the evening peak, with today's Java.
+    audience:
+      - Developers who are new to Java or last used it at version 8
+      - Backend engineers who work with Spring Boot
+      - Anyone preparing for a Java interview, from junior to staff
+    outcomes:
+      - Write modern Java with records, sealed types, streams and tests
+      - Explain what a HashMap, the garbage collector and the JIT really do
+      - Write concurrent code that is right, and know when virtual threads help
+      - Build Spring services with safe transactions, validation and access checks
+      - Make a service hold up under timeouts, retries, duplicates and overload
+    before:
+      - Nothing for the first modules. From concurrency on, some practice in writing programs helps.
+    updated: December 2026
   modules:
     - slug: basics
       num: "01"
@@ -595,7 +673,22 @@
 
 - id: dsa
   title: Data Structures & Algorithms
-  summary: The patterns behind coding interviews, each shown step by step and runnable in Python, Go and Java.
+  summary: The patterns behind coding interviews, each from an everyday story to the code and its costs.
+  course:
+    tagline: Learn the forty-odd ideas from which almost every algorithm question is built, and how to recognise them.
+    audience:
+      - Developers who are preparing for coding interviews
+      - Engineers who learned this once and want it back
+      - Anyone who wants to know why some code is fast and some isn't
+    outcomes:
+      - Estimate the cost of a solution before you write it
+      - Recognise which pattern a new question is asking for
+      - Write each pattern from memory, with its edge cases
+      - Explain why it's right, not only that it works
+      - Say where the idea is used in real systems
+    before:
+      - You can write loops and functions in one language. The examples are in short Python, "Go deeper" also has Go and Java.
+    updated: December 2026
   modules:
     - {slug: foundations, num: "01", title: Foundations, color: sand, level: beginner,
        summary: "Complexity, arrays in memory, recursion and sorting.",
@@ -606,18 +699,18 @@
     - {slug: two-pointers, num: "03", title: Two Pointers, color: violet, level: beginner,
        summary: "Walk two indices to replace a nested loop.",
        lessons: [opposite-ends, read-write, k-sum]}
-    - {slug: sliding-window, num: "04", title: Sliding Window, color: orange, level: intermediate,
-       summary: "Subarray and substring questions in one pass.",
-       lessons: [fixed-window, variable-window, window-counts]}
-    - {slug: stacks-queues, num: "05", title: Stacks & Queues, color: blue, level: intermediate,
-       summary: "Most-recent-first and first-come-first-served, plus their monotonic forms.",
-       lessons: [stacks, monotonic-stack, queues-deques]}
-    - {slug: binary-search, num: "06", title: Binary Search, color: teal, level: intermediate,
-       summary: "Halve the search space: in arrays, and over the answer itself.",
-       lessons: [bounds, rotated-arrays, search-on-answer]}
-    - {slug: linked-lists, num: "07", title: Linked Lists, color: rose, level: beginner,
+    - {slug: linked-lists, num: "04", title: Linked Lists, color: rose, level: beginner,
        summary: "Pointer surgery, fast and slow pointers, merging.",
        lessons: [reversal, fast-slow, merging]}
+    - {slug: sliding-window, num: "05", title: Sliding Window, color: orange, level: intermediate,
+       summary: "Subarray and substring questions in one pass.",
+       lessons: [fixed-window, variable-window, window-counts]}
+    - {slug: stacks-queues, num: "06", title: Stacks & Queues, color: blue, level: intermediate,
+       summary: "Most-recent-first and first-come-first-served, plus their monotonic forms.",
+       lessons: [stacks, monotonic-stack, queues-deques]}
+    - {slug: binary-search, num: "07", title: Binary Search, color: teal, level: intermediate,
+       summary: "Halve the search space: in arrays, and over the answer itself.",
+       lessons: [bounds, rotated-arrays, search-on-answer]}
     - {slug: trees, num: "08", title: Trees, color: olive, level: intermediate,
        summary: "Traversals, search trees and answers built from subtrees.",
        lessons: [traversals, level-order, bst, tree-dp]}
@@ -642,7 +735,22 @@
 
 - id: git
   title: Git
-  summary: Git from your first commit to history surgery, internals and team workflows, every lesson with a runnable lab in a real repository.
+  summary: Git from your first commit to history surgery, internals and team workflows.
+  course:
+    tagline: A clear picture of what Git does, so that no message frightens you any more.
+    audience:
+      - Beginners who are using Git for the first time
+      - Developers who know five commands by heart and hope nothing goes wrong
+      - Team leads who set the rules for branches, reviews and releases
+    outcomes:
+      - Explain commits, branches and remotes with a simple picture
+      - Resolve conflicts, clean up history and undo nearly every mistake
+      - Find lost commits and the commit that broke something
+      - Choose a branching model and secure it with checks
+      - React correctly when a secret has been pushed
+    before:
+      - Nothing. It helps to have used a terminal once.
+    updated: December 2026
   modules:
     - slug: foundations
       num: "01"
@@ -687,6 +795,21 @@
 - id: neovim
   title: Neovim
   summary: From your first keystrokes to a Lua configuration, a modern IDE setup and your own plugins.
+  course:
+    tagline: From your first keystrokes to an editor you've furnished yourself, up to date with Neovim 0.13.
+    audience:
+      - Developers who have never got further than :q! and want to
+      - Vim users who are moving to Neovim, Lua and the built-in tools
+      - Anyone who wants to write a plugin of their own
+    outcomes:
+      - Edit with verbs and nouns instead of the mouse
+      - Search and change a whole project from the keyboard
+      - Write a configuration that you understand line by line
+      - Set up language servers, completion, formatting and Git
+      - Build, test and publish a plugin
+    before:
+      - Nothing but a terminal. For the last two modules, some programming experience.
+    updated: December 2026
   modules:
     - slug: first-steps
       num: "01"

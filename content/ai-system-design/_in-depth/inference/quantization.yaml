@@ -1,0 +1,271 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    bf16:
+      kind: model
+      x: 0
+      y: 2.2
+      label: 70B in BF16
+      sub: 140 GB
+    calib:
+      kind: dataset
+      x: 0
+      y: 4.6
+      label: calibration set
+      sub: 512 samples
+    q:
+      kind: worker
+      x: 3.4
+      y: 2.2
+      label: quantiser
+      sub: per-group scales · outliers
+    fp8:
+      kind: model
+      x: 7
+      y: 0.6
+      label: FP8 W8A8
+      sub: 70 GB · ~1.7× decode
+    int4:
+      kind: model
+      x: 7
+      y: 3.8
+      label: INT4 weights
+      sub: 38 GB · −4% maths
+    ev:
+      kind: guardrail
+      x: 10.2
+      y: 2.2
+      label: eval gate
+      sub: per-category regressions
+  links:
+    a:
+      from: bf16
+      to: q
+    b:
+      from: calib
+      to: q
+      style: dashed
+    c:
+      from: q
+      to: fp8
+    d:
+      from: q
+      to: int4
+    e:
+      from: fp8
+      to: ev
+    f:
+      from: int4
+      to: ev
+  flows:
+  - route:
+    - a
+    - c
+    - e
+    kind: data
+    rate: 0.8
+  - route:
+    - d
+    - f
+    kind: data
+    rate: 0.6
+goals:
+- text: Explain post-training quantization and its trade-offs
+  step: 1
+- text: Estimate memory savings for a given model
+  step: 3
+steps:
+- short: Big
+  chapter: problem
+  title: 70B parameters at 16 bits
+  body:
+  - 'About 140 GB of weights: more than one GPU holds, before any cache.'
+  scene:
+    entities:
+      bf16:
+        kind: model
+        x: 0
+        y: 2.2
+        label: 70B in BF16
+        sub: 140 GB
+        state: hot
+    links: {}
+    flows: []
+- short: Fewer bits
+  chapter: technique
+  title: Store numbers more coarsely
+  body:
+  - A quantiser maps weights, and optionally activations, to 8 or 4 bits, using sample data to choose the scales.
+  scene:
+    entities:
+      bf16:
+        kind: model
+        x: 0
+        y: 2.2
+        label: 70B in BF16
+        sub: 140 GB
+      calib:
+        kind: dataset
+        x: 0
+        y: 4.6
+        label: calibration set
+        sub: 512 samples
+        state: new
+      q:
+        kind: worker
+        x: 3.4
+        y: 2.2
+        label: quantiser
+        sub: per-group scales · outliers
+        state: new
+    links:
+      a:
+        from: bf16
+        to: q
+      b:
+        from: calib
+        to: q
+        style: dashed
+    flows:
+    - route:
+      - a
+      kind: data
+    - route:
+      - b
+      kind: data
+- short: Formats
+  chapter: solution
+  title: What you get
+  body:
+  - FP8 roughly halves memory with little quality loss; INT4 quarters it and needs care.
+  scene:
+    entities:
+      bf16:
+        kind: model
+        x: 0
+        y: 2.2
+        label: 70B in BF16
+        sub: 140 GB
+      calib:
+        kind: dataset
+        x: 0
+        y: 4.6
+        label: calibration set
+        sub: 512 samples
+      q:
+        kind: worker
+        x: 3.4
+        y: 2.2
+        label: quantiser
+        sub: per-group scales · outliers
+      fp8:
+        kind: model
+        x: 7
+        y: 0.6
+        label: FP8 W8A8
+        sub: 70 GB · ~1.7× decode
+        state: new
+      int4:
+        kind: model
+        x: 7
+        y: 3.8
+        label: INT4 weights
+        sub: 38 GB · −4% maths
+        state: new
+    links:
+      a:
+        from: bf16
+        to: q
+      b:
+        from: calib
+        to: q
+        style: dashed
+      c:
+        from: q
+        to: fp8
+      d:
+        from: q
+        to: int4
+    flows:
+    - route:
+      - a
+      - b
+      kind: data
+    - route:
+      - c
+      kind: data
+    - route:
+      - d
+      kind: data
+- short: Gate
+  chapter: tradeoff
+  title: Prove it on your tasks
+  body:
+  - Average scores hide regressions in code, maths or rare languages. Evaluate before shipping.
+  callout:
+    kind: interview
+    text: Name the quality check, not just the compression ratio.
+  scene:
+    entities:
+      bf16:
+        kind: model
+        x: 0
+        y: 2.2
+        label: 70B in BF16
+        sub: 140 GB
+      calib:
+        kind: dataset
+        x: 0
+        y: 4.6
+        label: calibration set
+        sub: 512 samples
+      q:
+        kind: worker
+        x: 3.4
+        y: 2.2
+        label: quantiser
+        sub: per-group scales · outliers
+      fp8:
+        kind: model
+        x: 7
+        y: 0.6
+        label: FP8 W8A8
+        sub: 70 GB · ~1.7× decode
+      int4:
+        kind: model
+        x: 7
+        y: 3.8
+        label: INT4 weights
+        sub: 38 GB · −4% maths
+      ev:
+        kind: guardrail
+        x: 10.2
+        y: 2.2
+        label: eval gate
+        sub: per-category regressions
+        state: new
+    links:
+      a:
+        from: bf16
+        to: q
+      b:
+        from: calib
+        to: q
+        style: dashed
+      c:
+        from: q
+        to: fp8
+      d:
+        from: q
+        to: int4
+      e:
+        from: fp8
+        to: ev
+      f:
+        from: int4
+        to: ev
+    flows:
+    - route:
+      - e
+      - f
+      kind: data

@@ -23,6 +23,7 @@ interview:
   - q: How do you design an approval that may take three days?
     level: intermediate
     a: The run saves its state and the proposed action, sets the status to waiting, and ends. No process and no connection stays open. The person gets a message with exactly what will happen. Their click writes the decision and starts the run again from the saved state. I also decide what happens after a deadline, and check again before carrying it out, since the world may have changed in three days.
+deeper: [llm-platform/agent-platform]
 ---
 A chat answer takes ten seconds. If something goes wrong, the user presses "Try again".
 

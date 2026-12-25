@@ -1,0 +1,44 @@
+anim("The agent loop", (a) => {
+  const user = a.box(150, 250, { label: "user", color: "slate", w: 150 });
+  const model = a.box(520, 250, { label: "model", sub: "decides", color: "violet", w: 200, h: 100 });
+  const tool = a.box(900, 250, { label: "tools", sub: "act", color: "yellow", w: 200, h: 100 });
+  const state = a.box(520, 480, { label: "state", sub: "checkpoint", color: "teal", shape: "db", w: 190, h: 100 });
+  const human = a.box(900, 480, { label: "human", sub: "approves", color: "rose", w: 190 });
+  const l1 = a.link(user, model), l2 = a.link(model, tool), l3 = a.link(model, state, { dashed: true });
+  const steps = [0, 1, 2, 3, 4].map((n) => a.text(1140, 130, `step ${n} / 4`, { size: 30, weight: 700, mono: true, color: n === 4 ? "err" : "ink" }));
+
+  a.say("An agent is a model that **chooses its next action**, sees the result, and chooses again.");
+  a.show([user, model, tool]);
+  a.show([l1, l2]);
+  a.say("A goal arrives: **fix the failing test**. Nobody knows in advance how many steps it takes.");
+  a.send(user, model, { label: "goal" });
+  a.pulse(model);
+  a.show(steps[0]);
+  const turn = (n, call, result) => {
+    a.send(model, tool, { color: "ping", label: call });
+    a.pulse(tool);
+    a.send(tool, model, { color: "res", label: result });
+    a.pulse(model);
+    a.all(() => { a.hide(steps[n - 1], { dur: 0.2 }); a.show(steps[n], { dur: 0.3 }); });
+  };
+  a.say("**Think, act, observe.** It runs the tests and reads the failure.");
+  turn(1, "run tests", "1 failed");
+  a.say("The result goes back into the context, so the next decision uses it.");
+  turn(2, "read file", "source");
+  a.say("**Save state after every step**. After a crash it resumes here instead of repeating side effects.");
+  a.show([state, l3]);
+  a.send(model, state, { color: "data", label: "save" });
+  turn(3, "edit file", "saved");
+  a.send(model, state, { color: "data", label: "save" });
+  a.say("Some actions cannot be undone. The agent **asks a person** before pushing or deleting.");
+  a.show(human);
+  const ask = a.link(model, human, { color: "err" });
+  a.show(ask);
+  a.send(model, human, { color: "err", label: "push?" });
+  a.pulse(human);
+  a.send(human, model, { color: "res", label: "approved" });
+  a.say("It must also **stop**: cap steps, time, tokens and money, and notice when it repeats itself.");
+  a.all(() => { a.hide(steps[3], { dur: 0.2 }); a.show(steps[4], { dur: 0.3 }); });
+  a.pulse(steps[4]);
+  a.send(model, user, { color: "res", label: "done" });
+});

@@ -23,6 +23,7 @@ interview:
   - q: Your vector search is fast, but with a filter for one customer it returns too few results. Why?
     level: advanced
     a: The index looked for the nearest neighbours first and applied the filter afterwards. If only one percent of the data belongs to that customer, most of the candidates are thrown away. I can let the index keep searching until enough matches are found, use a database that filters while it walks through the index, or partition the data by customer. For a small customer, comparing with all their vectors exactly is often fastest.
+deeper: [rag/vector-search, llm-platform/vector-db-at-scale]
 ---
 You have 200,000 passages, each turned into a list of a thousand numbers. Now a question comes in, and it's turned into a thousand numbers as well. Which passages are closest?
 

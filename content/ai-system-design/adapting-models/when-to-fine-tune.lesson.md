@@ -23,6 +23,7 @@ interview:
   - q: When have you got a good case for fine-tuning?
     level: advanced
     a: When the task is narrow and stable, runs at high volume, and I have a test set that shows a large model can do it. Then I train a small model to do the same for a fraction of the cost and the waiting time. I also need good examples, at least several hundred, and a plan for who retrains it when the data or the base model changes.
+deeper: [fine-tuning/when-to-fine-tune]
 ---
 Kite's assistant knows nothing about the new cargo bikes. "Then we'll train it on our manuals," says someone in the meeting. Everybody nods. It sounds logical, since training is how you teach something, isn't it?
 

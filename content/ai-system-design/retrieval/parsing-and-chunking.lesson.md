@@ -23,6 +23,7 @@ interview:
   - q: Half of your documents are scanned PDFs with tables. What's your plan?
     level: advanced
     a: Ordinary text extraction finds nothing in a scan and destroys tables. I'd send those pages to a vision model that returns Markdown and keeps the tables. That costs more for each page but happens only once. I'd keep the page image and its position, so users can see the original. And I'd check a sample by hand, digit by digit, since a misread number in a table is the worst kind of mistake.
+deeper: [rag/chunking]
 ---
 A company builds an assistant for its price lists. The answers are wild. The team tries another model, another prompt, another database. After three weeks somebody opens the file of extracted text and finds this:
 

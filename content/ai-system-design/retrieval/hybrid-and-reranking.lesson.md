@@ -23,6 +23,7 @@ interview:
   - q: Your latency budget for search is 200 milliseconds. Is there room for a reranker?
     level: advanced
     a: Often yes. The two searches run in parallel and take perhaps 20 to 50 milliseconds, and a small reranker on a GPU can score 50 short passages in less than a hundred. If it is too slow, I rerank fewer candidates, shorten the passages or use a smaller model. I'd first measure how much it improves my own questions. If the right passage is nearly always among the top five already, it isn't worth it.
+deeper: [rag/hybrid-search, rag/reranking]
 ---
 A customer writes: *"Error E-47 on my display."*
 

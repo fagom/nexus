@@ -23,6 +23,7 @@ interview:
   - q: How do you decide which cases the assistant may close on its own?
     level: staff
     a: By damage and by evidence. For each category I look at what the worst mistake would cost and whether it can be undone. In the harmless ones it may act alone as soon as it's as good as our employees on a graded sample. In others it makes proposals. I widen this category by category, with a switch for each, and I take it back when the figures fall.
+deeper: [ai-case-studies/chatgpt-assistant]
 ---
 Now we put everything together. In this module we work through six complete designs, just as you would in an interview or on a real project. We always use the framework from the first module: **goal, constraints, flow, data, quality, safety, cost, launch**.
 

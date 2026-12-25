@@ -44,17 +44,19 @@ def test_no_lesson_is_thin(content):
 
 
 def test_dsa_lessons_are_complete(content):
-    dsa = {lid: l for lid, l in content.lessons.items() if lid.startswith("dsa/")}
+    assert all(l.practice and l.interview and l.key_points for lid, l in content.lessons.items() if lid.startswith("dsa/"))
+    dsa = {lid: l for lid, l in _step_through(content).items() if lid.startswith("dsa/")}
     assert len(dsa) >= 45
     for lid, l in dsa.items():
         assert l.steps and all(s.viz for s in l.steps), f"{lid}: every step needs a visual"
-        assert l.explanation and l.interview and l.key_points, lid
+        assert l.explanation, lid
         assert l.code and all(c.python and c.go and c.java for c in l.code), f"{lid}: code in all three languages"
-        assert l.practice, f"{lid}: needs practice problems"
 
 
 def _step_through(content):
-    return {lid: l for lid, l in content.lessons.items() if not l.article}
+    """Step-by-step lessons, on their own or as the "Go deeper" of a reading lesson."""
+    return {lid: l for lid, l in content.lessons.items() if not l.article} | {
+        d.id: d for l in content.lessons.values() for d in l.deeper}
 
 
 def test_every_older_lesson_is_step_through(content):
@@ -69,10 +71,11 @@ def test_at_scale_lessons_keep_their_depth(content):
             "machine-learning/ranking-scale/", "machine-learning/ml-case-studies/",
             *(f"machine-learning/training-at-scale/{s}" for s in training))
     thin = {}
-    for lid, lesson in content.lessons.items():
+    lessons = _step_through(content)
+    assert {lid for lid in content.lessons if lid.startswith(deep)} <= set(lessons)
+    for lid, lesson in lessons.items():
         if lid.startswith(deep):
-            text = " ".join([lesson.explanation, lesson.summary, *lesson.key_points,
-                             *(q.q + " " + q.a for q in lesson.interview),
+            text = " ".join([lesson.explanation,
                              *(line for s in lesson.steps for line in (s.title, *s.body))])
             if len(text.split()) < 1750 or len(lesson.steps) < 7:
                 thin[lid] = (len(text.split()), len(lesson.steps))
@@ -93,6 +96,13 @@ def test_every_step_is_explained(content):
 
 
 def test_dsa_and_java_write_ups_are_full(content):
-    short = {lid: len(l.explanation.split()) for lid, l in content.lessons.items()
+    short = {lid: len(l.explanation.split()) for lid, l in _step_through(content).items()
              if lid.startswith(("dsa/", "java/")) and len(l.explanation.split()) < 800}
     assert not short, short
+
+
+def test_go_deeper_is_kept(content):
+    """System Design keeps an in-depth version under every lesson; AI System Design where there was one."""
+    without = [lid for lid, l in content.lessons.items() if lid.startswith("system-design/") and not l.deeper]
+    assert not without, without
+    assert sum(len(l.deeper) for lid, l in content.lessons.items() if lid.startswith("ai-system-design/")) == 48

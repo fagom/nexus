@@ -23,6 +23,7 @@ interview:
   - q: How would you make a classification step give consistent results?
     level: intermediate
     a: I'd restrict the output to a fixed list of labels with a schema, define each label with an example, and include the borderline cases in the instructions. Then I'd run a test set several times and look at which items flip. Those are usually ambiguous for people as well, so I'd either clarify the definition or add an "unsure" label that goes to a person.
+deeper: [llms/sampling-decoding]
 ---
 Ask a model the same question twice and you'll often get two answers. Different words, sometimes a different order, now and then a different conclusion.
 

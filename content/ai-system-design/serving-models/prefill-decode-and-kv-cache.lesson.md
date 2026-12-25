@@ -23,6 +23,7 @@ interview:
   - q: How much memory does the KV cache of a request need?
     level: advanced
     a: For each token and each layer it stores a key and a value for each KV head. So two times layers times KV heads times head size times bytes per number. For a 70B model of the Llama 3 kind, that's 2 × 80 × 8 × 128 × 2 bytes, about 320 kilobytes per token. A context of 10,000 tokens needs over 3 gigabytes. With 100 such users it's more than the weights themselves, so memory for the cache decides how many requests fit.
+deeper: [inference/inference-basics, inference/kv-cache]
 ---
 Up to now, the model was an address on the internet for us. Now we go to the other side. You run a model **yourself**, on your own graphics processors, and suddenly the bill for the GPUs is yours.
 

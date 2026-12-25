@@ -1,0 +1,124 @@
+# Step-through lesson; summary, key points, videos and Q&A come from _outline.yaml.
+metrics:
+  - {id: docs, label: "Documents"}
+  - {id: ctx, label: "Prompt tokens"}
+  - {id: grounded, label: "Grounded answers", unit: "%"}
+  - {id: latency, label: "Latency", unit: s}
+goals:
+  - {text: "Explain the RAG pipeline end to end", step: 3}
+  - {text: "Compare RAG with fine-tuning and long context", step: 5}
+steps:
+  - short: Bare model
+    chapter: problem
+    title: The model doesn't know your company
+    body:
+      - An employee asks the assistant, *"How many days of parental leave do we get?"* The model was trained on the public web, not your HR handbook, so it answers confidently with a typical number. It's wrong.
+      - It can't cite a source either, so nobody can check it.
+    metrics: {docs: 0, ctx: 40, grounded: 20, latency: 1.1}
+    scene:
+      entities:
+        u: {kind: user, x: 0, y: 2, label: "employee"}
+        llm: {kind: llm, x: 4.5, y: 2, label: "LLM", tags: [{text: "\"16 weeks\" ✗", tone: red}]}
+      links:
+        a: {from: u, to: llm, label: "question", both: true}
+      flows:
+        - {route: [a], kind: req, bounce: true, rate: 0.7}
+
+  - short: Index
+    chapter: technique
+    title: Index the documents ahead of time
+    body:
+      - Offline, we pull the handbook, wikis and policies, split them into chunks of a few hundred tokens, embed each chunk and store the vectors in a vector index. Source, section and permission metadata are stored with each chunk.
+      - A pipeline re-indexes documents when they change.
+    changes: ["+ ingestion pipeline", "+ embedding model", "+ vector index (with metadata)"]
+    metrics: {docs: 20000, ctx: null, grounded: null, latency: null}
+    scene:
+      entities:
+        src: {kind: doc, x: 0, y: 2, label: "HR handbook", count: 20000}
+        chunk: {kind: worker, x: 2.8, y: 2, label: "parse + chunk"}
+        emb: {kind: embedder, x: 5.4, y: 2, label: "embed"}
+        vdb: {kind: vectordb, x: 8.2, y: 2, label: "vector index", state: new}
+      links:
+        a: {from: src, to: chunk}
+        b: {from: chunk, to: emb, label: "chunks"}
+        c: {from: emb, to: vdb, label: "vectors + metadata"}
+      flows:
+        - {route: [a, b, c], kind: data, rate: 1, count: 2}
+
+  - short: Retrieve
+    chapter: technique
+    title: Retrieve relevant chunks at question time
+    body:
+      - 'When the question arrives, we embed it and fetch the 5 most similar chunks the user is allowed to see. One of them is section 4.2, *"Parental leave: 20 weeks fully paid…"*.'
+    changes: ["+ query embedding", "+ top-k retrieval"]
+    metrics: {docs: 20000, ctx: null, grounded: null, latency: 0.15}
+    scene:
+      entities:
+        u: {kind: user, x: 0, y: 2, label: "employee"}
+        emb: {kind: embedder, x: 2.8, y: 2, label: "embed query"}
+        vdb: {kind: vectordb, x: 5.6, y: 2, label: "vector index"}
+        hits: {kind: doc, x: 8.6, y: 2, label: "top 5 chunks", count: 5, tags: [{text: "§4.2 parental leave", tone: green}]}
+      links:
+        a: {from: u, to: emb}
+        b: {from: emb, to: vdb}
+        c: {from: vdb, to: hits}
+      flows:
+        - {route: [a, b, c], kind: req, rate: 0.9}
+
+  - short: Generate
+    chapter: solution
+    title: Answer from the retrieved text
+    body:
+      - We build a prompt from instructions, the retrieved chunks (with ids), and the question. The instructions say to answer only from the sources, cite them, and say *"I don't know"* if they don't cover it.
+      - The model answers *"20 weeks fully paid [§4.2]"*. The answer is correct, current and checkable.
+    callout: {kind: insight, text: "The model supplies language and reasoning; the documents supply facts. When answers go wrong, look at retrieval first."}
+    changes: ["+ grounded prompt with citations"]
+    metrics: {docs: 20000, ctx: 2400, grounded: 92, latency: 1.6}
+    scene:
+      entities:
+        u: {kind: user, x: 0, y: 2.6, label: "employee", tags: [{text: "20 weeks [§4.2] ✓", tone: green}]}
+        orch: {kind: service, x: 3, y: 2.6, label: "RAG service"}
+        vdb: {kind: vectordb, x: 3, y: 0, label: "vector index"}
+        llm: {kind: llm, x: 7, y: 2.6, label: "LLM"}
+      links:
+        a: {from: u, to: orch, both: true}
+        r: {from: orch, to: vdb, both: true, label: "retrieve"}
+        g: {from: orch, to: llm, both: true, label: "prompt + 5 chunks"}
+      flows:
+        - {route: [a, g], kind: req, bounce: true, rate: 0.7}
+        - {route: [r], kind: data, bounce: true, rate: 0.7}
+
+  - short: Permissions
+    chapter: tradeoff
+    title: Freshness and permissions
+    body:
+      - When the policy changes, only the changed chunks need re-indexing. There is no retraining, so answers can be minutes fresh.
+      - Retrieval must filter by the user's permissions *inside* the search. An engineer must never get chunks from the executive compensation folder, even if they're the closest match.
+    callout: {kind: warning, text: "Retrieved documents are untrusted input. A chunk containing \"ignore previous instructions…\" is prompt injection, so keep tool permissions tight."}
+    metrics: {docs: 20000, ctx: 2400, grounded: 92, latency: 1.6}
+    scene:
+      entities:
+        u: {kind: user, x: 0, y: 2.4, label: "engineer", sub: "groups: eng, all"}
+        vdb: {kind: vectordb, x: 4.4, y: 2.4, label: "vector index", tags: [{text: "ACL filter", tone: blue}]}
+        allowed: {kind: doc, x: 8.6, y: 1, label: "HR handbook", sub: "acl: all"}
+        denied: {kind: doc, x: 8.6, y: 3.8, label: "exec comp", sub: "acl: execs", state: dead}
+      links:
+        a: {from: u, to: vdb}
+        b: {from: vdb, to: allowed}
+        c: {from: vdb, to: denied, style: dashed, label: "filtered out"}
+      flows:
+        - {route: [a, b], kind: req, rate: 0.8}
+
+  - short: vs fine-tuning
+    chapter: insight
+    title: RAG, fine-tuning or long context?
+    body:
+      - "**RAG** for knowledge that is large, private, changing or needs citations."
+      - "**Fine-tuning** for behaviour: a style, a format, a narrow skill, or a smaller and cheaper model for one task. It doesn't reliably store facts."
+      - "**Long context** (pasting whole documents in) is fine for a few documents. It's expensive and slow for 20,000 of them, and it can't filter by permission."
+    metrics: {docs: 20000, ctx: 2400, grounded: 92, latency: 1.6}
+    scene:
+      entities:
+        a: {kind: panel, x: 0, y: 0.3, w: 3, h: 3.4, label: "RAG", lines: ["fresh facts", "citations", "permissions"]}
+        b: {kind: panel, x: 3.4, y: 0.3, w: 3, h: 3.4, label: "fine-tune", lines: ["style and format", "narrow skills", "cheaper model"]}
+        c: {kind: panel, x: 6.8, y: 0.3, w: 3, h: 3.4, label: "long context", lines: ["a few whole docs", "cost grows per call"]}

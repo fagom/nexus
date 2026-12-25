@@ -23,6 +23,7 @@ interview:
   - q: Is a hallucination rate of zero achievable?
     level: intermediate
     a: Not for free text. For parts of it, yes. References, numbers and names can be checked against data, so I can guarantee that nothing invented is shown there. For interpretation and summaries I can only lower the rate and make mistakes easy to spot, with sources next to each statement. So I ask which statements must be certain, and move those out of the model's hands.
+deeper: [evals-safety/hallucination]
 ---
 Ask a model about a little-known professor: when were they born? The answer comes at once, with day, month and year. Ask again, and you get another date, just as firm.
 

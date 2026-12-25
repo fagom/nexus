@@ -23,6 +23,7 @@ interview:
   - q: Why does a model state wrong things confidently?
     level: intermediate
     a: It was trained to produce likely text, and a confident wrong sentence is often more likely than an admission of doubt. Many benchmarks also reward a lucky guess and give nothing for "I don't know", so training pushes towards guessing. Newer training tries to correct this. In my system I'd supply the facts, ask for sources and allow it to say that it doesn't know.
+deeper: [machine-learning/training-at-scale/pretraining, machine-learning/training-at-scale/post-training, machine-learning/training-at-scale/scaling-laws]
 ---
 Nobody ever sat down and taught a language model grammar. Nobody typed in that Paris is the capital of France. And still it knows both.
 

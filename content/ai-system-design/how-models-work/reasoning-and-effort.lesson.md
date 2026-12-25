@@ -23,6 +23,7 @@ interview:
   - q: Can you show users the model's reasoning as an explanation of the decision?
     level: advanced
     a: I wouldn't. The text is useful for the model, but it isn't a faithful record of how the answer came about, and providers usually show only a summary or nothing. For a decision that must be explained, I'd ask for the reasons as part of the answer, tied to facts from the input, and check those facts.
+deeper: [llms/reasoning-models]
 ---
 *"A bat and a ball cost \$1.10. The bat costs one dollar more than the ball. What does the ball cost?"*
 

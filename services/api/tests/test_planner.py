@@ -115,7 +115,7 @@ def test_fit_trims_until_the_chosen_days_are_enough(content, catalog):
 
 
 def test_fit_reports_what_it_gave_up_and_says_when_it_cannot_fit(content, catalog):
-    _, plan = _fit(content, catalog, _days("tue", "thu", "sat", per=150))
+    _, plan = _fit(content, catalog, _days("tue", "thu", "sat", per=120))
     t = plan.trimmed
     assert t["review_rounds"] < 3 and t["problems"][1] < t["problems"][0] and (t["dropped"] or t["skimmed"])
     assert sum(t["phase_weeks"]) == 26

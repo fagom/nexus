@@ -23,6 +23,7 @@ interview:
   - q: When would you insist on a fixed pipeline?
     level: intermediate
     a: When most questions can be answered with one lookup, when latency has to be under two seconds, or when the volume is so high that three to ten model calls for each question are too expensive. It is also easier to test, since the same question takes the same path. I could still give it one escape, so that if the first search isn't enough, the question goes to an agent.
+deeper: [llm-platform/ai-answer-search]
 ---
 Watch a librarian at work. Someone asks about "that shipwreck, before the war, with the gold". They don't look up those words. They try one term, look at the results, see the name of a ship, search for that name, find a book, and check the index at the back.
 

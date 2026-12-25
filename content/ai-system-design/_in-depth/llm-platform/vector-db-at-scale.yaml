@@ -1,0 +1,723 @@
+# Steps generated from scripts/steps — edit the storyboard and re-run build.py.
+diagram:
+  entities:
+    client:
+      kind: client
+      x: 0.0
+      y: 2.5
+      label: query
+    router:
+      kind: gateway
+      x: 3.0
+      y: 2.5
+      label: router
+      sub: planner
+    s1:
+      kind: vectordb
+      x: 6.8
+      y: 0.8
+      label: shard 1
+      sub: codes in RAM
+    s2:
+      kind: vectordb
+      x: 6.8
+      y: 4.2
+      label: shard 2
+    ssd:
+      kind: blob
+      x: 10.5
+      y: 2.5
+      label: full vectors · SSD
+    writer:
+      kind: service
+      x: 0.0
+      y: 5.6
+      label: writers
+    log:
+      kind: stream
+      x: 3.0
+      y: 5.6
+      label: log
+    mut:
+      kind: cache
+      x: 6.8
+      y: 6.8
+      label: fresh index
+      sub: in memory
+    build:
+      kind: worker
+      x: 10.5
+      y: 5.6
+      label: segment builder
+  links:
+    a:
+      from: client
+      to: router
+      both: true
+    b:
+      from: router
+      to: s1
+      both: true
+    c:
+      from: router
+      to: s2
+      both: true
+    d:
+      from: s1
+      to: ssd
+      both: true
+      label: rescore
+    e:
+      from: s2
+      to: ssd
+      both: true
+    f:
+      from: writer
+      to: log
+    g:
+      from: log
+      to: mut
+    h:
+      from: mut
+      to: build
+    i:
+      from: build
+      to: ssd
+    j:
+      from: router
+      to: mut
+      both: true
+  flows: []
+title: Billion-scale Vector Search
+level: staff
+minutes: 40
+summary: A billion vectors with filters and updates — memory arithmetic, HNSW, IVF-PQ and DiskANN, segments and
+  re-embedding.
+key_points:
+- Keep compact codes in memory and full vectors on disk.
+- HNSW is fast and large; disk graphs and IVF-PQ are cheaper.
+- New data in a mutable index, the rest in immutable segments.
+- Plan filtering by selectivity; partition by tenant.
+- A new embedding model means re-embedding everything.
+interview:
+- q: Recall dropped and nothing errored. How would you know?
+  a: Continuously compare a sample against exact search.
+  level: advanced
+- q: Why do selective filters hurt graph search?
+  a: Few matching nodes are reachable, so the search returns too few or poor results.
+  level: advanced
+further_reading:
+- title: 'DiskANN: Fast Accurate Billion-point Nearest Neighbor Search on a Single Node'
+  url: https://papers.nips.cc/paper/9527-rand-nsg-fast-accurate-billion-point-nearest-neighbor-search-on-a-single-node
+  source: NeurIPS
+- title: Efficient and robust approximate nearest neighbor search using HNSW graphs
+  url: https://arxiv.org/abs/1603.09320
+  source: arXiv
+goals:
+- text: Do the memory arithmetic and pick an index
+  step: 2
+- text: Handle updates, deletes and filters
+  step: 4
+- text: Change embedding models safely
+  step: 5
+steps:
+- short: Size
+  chapter: setup
+  title: Four terabytes of vectors
+  body:
+  - A billion embeddings do not fit cheaply in memory.
+  scene:
+    entities:
+      client:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: query
+      router:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: router
+        sub: planner
+      s1:
+        kind: vectordb
+        x: 6.8
+        y: 0.8
+        label: shard 1
+        sub: codes in RAM
+    links:
+      a:
+        from: client
+        to: router
+        both: true
+      b:
+        from: router
+        to: s1
+        both: true
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+      bounce: true
+- short: Compress
+  chapter: solution
+  title: Small codes in RAM, truth on disk
+  body:
+  - Search approximately in memory, then rescore the best candidates from SSD.
+  changes:
+  - + quantised index with disk rescoring
+  scene:
+    entities:
+      client:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: query
+      router:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: router
+        sub: planner
+      s1:
+        kind: vectordb
+        x: 6.8
+        y: 0.8
+        label: shard 1
+        sub: codes in RAM
+      s2:
+        kind: vectordb
+        x: 6.8
+        y: 4.2
+        label: shard 2
+        state: new
+      ssd:
+        kind: blob
+        x: 10.5
+        y: 2.5
+        label: full vectors · SSD
+        state: new
+    links:
+      a:
+        from: client
+        to: router
+        both: true
+      b:
+        from: router
+        to: s1
+        both: true
+      c:
+        from: router
+        to: s2
+        both: true
+      d:
+        from: s1
+        to: ssd
+        both: true
+        label: rescore
+      e:
+        from: s2
+        to: ssd
+        both: true
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      kind: req
+      bounce: true
+    - route:
+      - a
+      - c
+      - e
+      kind: req
+      bounce: true
+- short: Graph
+  chapter: technique
+  title: Navigate, don't scan
+  body:
+  - Layered or disk-based proximity graphs reach neighbours in a few hops.
+  callout:
+    kind: interview
+    text: 'Name the dials: recall, latency, memory, cost.'
+  scene:
+    entities:
+      client:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: query
+      router:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: router
+        sub: planner
+      s1:
+        kind: vectordb
+        x: 6.8
+        y: 0.8
+        label: shard 1
+        sub: codes in RAM
+      s2:
+        kind: vectordb
+        x: 6.8
+        y: 4.2
+        label: shard 2
+      ssd:
+        kind: blob
+        x: 10.5
+        y: 2.5
+        label: full vectors · SSD
+    links:
+      a:
+        from: client
+        to: router
+        both: true
+      b:
+        from: router
+        to: s1
+        both: true
+      c:
+        from: router
+        to: s2
+        both: true
+      d:
+        from: s1
+        to: ssd
+        both: true
+        label: rescore
+      e:
+        from: s2
+        to: ssd
+        both: true
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+      bounce: true
+    - route:
+      - a
+      - c
+      kind: req
+      bounce: true
+- short: Writes
+  chapter: technique
+  title: Fresh items live separately
+  body:
+  - New vectors enter a small mutable index, later built into segments.
+  scene:
+    entities:
+      client:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: query
+      router:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: router
+        sub: planner
+      s1:
+        kind: vectordb
+        x: 6.8
+        y: 0.8
+        label: shard 1
+        sub: codes in RAM
+      s2:
+        kind: vectordb
+        x: 6.8
+        y: 4.2
+        label: shard 2
+      ssd:
+        kind: blob
+        x: 10.5
+        y: 2.5
+        label: full vectors · SSD
+      writer:
+        kind: service
+        x: 0.0
+        y: 5.6
+        label: writers
+        state: new
+      log:
+        kind: stream
+        x: 3.0
+        y: 5.6
+        label: log
+        state: new
+      mut:
+        kind: cache
+        x: 6.8
+        y: 6.8
+        label: fresh index
+        sub: in memory
+        state: new
+      build:
+        kind: worker
+        x: 10.5
+        y: 5.6
+        label: segment builder
+        state: new
+    links:
+      a:
+        from: client
+        to: router
+        both: true
+      b:
+        from: router
+        to: s1
+        both: true
+      c:
+        from: router
+        to: s2
+        both: true
+      d:
+        from: s1
+        to: ssd
+        both: true
+        label: rescore
+      e:
+        from: s2
+        to: ssd
+        both: true
+      f:
+        from: writer
+        to: log
+      g:
+        from: log
+        to: mut
+      h:
+        from: mut
+        to: build
+      i:
+        from: build
+        to: ssd
+      j:
+        from: router
+        to: mut
+        both: true
+    flows:
+    - route:
+      - f
+      - g
+      kind: data
+    - route:
+      - h
+      - i
+      kind: data
+    - route:
+      - a
+      - j
+      kind: req
+      bounce: true
+- short: Filter
+  chapter: problem
+  title: '"Only my documents, this month"'
+  body:
+  - Post-filtering can return nothing. Estimate selectivity and switch strategy, and partition by tenant.
+  scene:
+    entities:
+      client:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: query
+      router:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: router
+        sub: planner
+        state: hot
+      s1:
+        kind: vectordb
+        x: 6.8
+        y: 0.8
+        label: shard 1
+        sub: codes in RAM
+      s2:
+        kind: vectordb
+        x: 6.8
+        y: 4.2
+        label: shard 2
+      ssd:
+        kind: blob
+        x: 10.5
+        y: 2.5
+        label: full vectors · SSD
+      writer:
+        kind: service
+        x: 0.0
+        y: 5.6
+        label: writers
+      log:
+        kind: stream
+        x: 3.0
+        y: 5.6
+        label: log
+      mut:
+        kind: cache
+        x: 6.8
+        y: 6.8
+        label: fresh index
+        sub: in memory
+      build:
+        kind: worker
+        x: 10.5
+        y: 5.6
+        label: segment builder
+    links:
+      a:
+        from: client
+        to: router
+        both: true
+      b:
+        from: router
+        to: s1
+        both: true
+      c:
+        from: router
+        to: s2
+        both: true
+      d:
+        from: s1
+        to: ssd
+        both: true
+        label: rescore
+      e:
+        from: s2
+        to: ssd
+        both: true
+      f:
+        from: writer
+        to: log
+      g:
+        from: log
+        to: mut
+      h:
+        from: mut
+        to: build
+      i:
+        from: build
+        to: ssd
+      j:
+        from: router
+        to: mut
+        both: true
+    flows:
+    - route:
+      - a
+      - b
+      kind: req
+      bounce: true
+- short: Re-embed
+  chapter: tradeoff
+  title: A new model, a new index
+  body:
+  - Build alongside, backfill, evaluate, switch. Old and new vectors never mix.
+  callout:
+    kind: warning
+    text: Vectors from different models are not comparable.
+  scene:
+    entities:
+      client:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: query
+      router:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: router
+        sub: planner
+      s1:
+        kind: vectordb
+        x: 6.8
+        y: 0.8
+        label: shard 1
+        sub: codes in RAM
+      s2:
+        kind: vectordb
+        x: 6.8
+        y: 4.2
+        label: shard 2
+      ssd:
+        kind: blob
+        x: 10.5
+        y: 2.5
+        label: full vectors · SSD
+      writer:
+        kind: service
+        x: 0.0
+        y: 5.6
+        label: writers
+      log:
+        kind: stream
+        x: 3.0
+        y: 5.6
+        label: log
+      mut:
+        kind: cache
+        x: 6.8
+        y: 6.8
+        label: fresh index
+        sub: in memory
+      build:
+        kind: worker
+        x: 10.5
+        y: 5.6
+        label: segment builder
+    links:
+      a:
+        from: client
+        to: router
+        both: true
+      b:
+        from: router
+        to: s1
+        both: true
+      c:
+        from: router
+        to: s2
+        both: true
+      d:
+        from: s1
+        to: ssd
+        both: true
+        label: rescore
+      e:
+        from: s2
+        to: ssd
+        both: true
+      f:
+        from: writer
+        to: log
+      g:
+        from: log
+        to: mut
+      h:
+        from: mut
+        to: build
+      i:
+        from: build
+        to: ssd
+      j:
+        from: router
+        to: mut
+        both: true
+    flows:
+    - route:
+      - f
+      - g
+      - h
+      - i
+      kind: data
+- short: Check
+  chapter: insight
+  title: Recall fails silently
+  body:
+  - Sample queries against brute force all the time.
+  callout:
+    kind: staff
+    text: For a few million vectors, use your existing database and stop there.
+  scene:
+    entities:
+      client:
+        kind: client
+        x: 0.0
+        y: 2.5
+        label: query
+      router:
+        kind: gateway
+        x: 3.0
+        y: 2.5
+        label: router
+        sub: planner
+      s1:
+        kind: vectordb
+        x: 6.8
+        y: 0.8
+        label: shard 1
+        sub: codes in RAM
+      s2:
+        kind: vectordb
+        x: 6.8
+        y: 4.2
+        label: shard 2
+        state: dead
+      ssd:
+        kind: blob
+        x: 10.5
+        y: 2.5
+        label: full vectors · SSD
+      writer:
+        kind: service
+        x: 0.0
+        y: 5.6
+        label: writers
+      log:
+        kind: stream
+        x: 3.0
+        y: 5.6
+        label: log
+      mut:
+        kind: cache
+        x: 6.8
+        y: 6.8
+        label: fresh index
+        sub: in memory
+      build:
+        kind: worker
+        x: 10.5
+        y: 5.6
+        label: segment builder
+    links:
+      a:
+        from: client
+        to: router
+        both: true
+      b:
+        from: router
+        to: s1
+        both: true
+      c:
+        from: router
+        to: s2
+        both: true
+      d:
+        from: s1
+        to: ssd
+        both: true
+        label: rescore
+      e:
+        from: s2
+        to: ssd
+        both: true
+      f:
+        from: writer
+        to: log
+      g:
+        from: log
+        to: mut
+      h:
+        from: mut
+        to: build
+      i:
+        from: build
+        to: ssd
+      j:
+        from: router
+        to: mut
+        both: true
+    flows:
+    - route:
+      - a
+      - b
+      - d
+      kind: req
+      bounce: true
