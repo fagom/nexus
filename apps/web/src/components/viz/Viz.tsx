@@ -136,7 +136,7 @@ function TablePanel({ p }: { p: TableViz }) {
               {row.map((v, c) => {
                 const k = `${r},${c}`;
                 const tone: VizTone | undefined = k === cur ? "active" : deps.has(k) ? "blue" : p.tones[k];
-                return <td key={c} className="size-9 rounded-md border-2 px-1 text-center transition-all duration-300" style={cellStyle(tone)} data-testid="viz-cell">{fmt(v)}</td>;
+                return <td key={c} className="h-9 min-w-9 rounded-md border-2 px-2 text-center transition-all duration-300" style={cellStyle(tone)} data-testid="viz-cell">{fmt(v)}</td>;
               })}
             </tr>
           ))}

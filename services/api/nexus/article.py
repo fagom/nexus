@@ -157,6 +157,9 @@ class Slides(Strict):
         if isinstance(data, dict) and "nodes" in data:
             data = dict(data)
             nodes = data.pop("nodes")
+            for f in data["frames"]:
+                if extra := set(f) - {"title", "text", "links", "hot", "all"}:
+                    raise ValueError(f"frame {f.get('title')!r}: {', '.join(sorted(extra))} can't be used together with nodes")
             data["frames"] = [{"title": f["title"], "text": f["text"],
                                "scene": scene(nodes, f.get("links") or [], f.get("hot") or [], fade=not f.get("all", False))}
                               for f in data["frames"]]

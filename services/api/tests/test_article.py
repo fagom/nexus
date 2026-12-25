@@ -127,6 +127,12 @@ def test_frames_can_draw_panels_instead_of_a_scene():
             article.Frame(**frame, **wrong)
 
 
+def test_a_panel_next_to_nodes_is_an_error_and_not_dropped():
+    panel = {"type": "table", "cells": [["a"]]}
+    with pytest.raises(ValueError, match="viz can't be used together with nodes"):
+        article.Slides(type="slides", title="t", nodes={}, frames=[{"title": x, "text": "x", "viz": [panel]} for x in "ab"])
+
+
 def test_reading_lessons_keep_the_panels_and_problems_of_the_older_lesson(content):
     lesson = content.lessons["dsa/binary-search/bounds"]
     drawn = [f["viz"] if isinstance(f, dict) else f.viz for b in lesson.model_dump()["article"] if b["type"] == "slides"
