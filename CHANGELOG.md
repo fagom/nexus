@@ -39,6 +39,7 @@ minor release may need manual upgrade steps; [UPGRADING.md](UPGRADING.md) lists 
 
 - **The app is laid out as a course reader:** a course catalogue on the home page, a page per course with its
   outcomes and contents, and a reader with the course outline beside the lesson. A top bar replaces the sidebar.
+  Problems and Playground are in it; Submissions and Snippets are in the account menu.
 - Modules run from beginner to advanced. In machine learning system design the case studies come before training at
   scale, in system design interview craft moved, and in data structures and algorithms linked lists come fourth.
 - The labs are no longer in the menu. They stay at `/labs` and in study plans.

@@ -67,13 +67,13 @@ export function Layout() {
       <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
         <TopNav onSearch={() => setPaletteOpen(true)} onMenu={() => setMenuOpen(true)} />
         {menuOpen && (
-          <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+          <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
             <div className="absolute inset-0 bg-black/50" onClick={() => setMenuOpen(false)} />
             <div className="absolute inset-y-0 left-0 flex w-80 max-w-[85vw] flex-col bg-sidebar shadow-xl">
               <nav className="flex shrink-0 flex-wrap gap-1 border-b border-border p-3" aria-label="Main">
                 {NAV.map(([label, to]) => <Link key={to} to={to} className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-sidebar-accent">{label}</Link>)}
               </nav>
-              {lessonId && <div className="min-h-0 flex-1"><CourseOutline lessonId={lessonId} /></div>}
+              {lessonId && <div className="min-h-0 flex-1 md:hidden"><CourseOutline lessonId={lessonId} /></div>}
               <button type="button" onClick={() => setMenuOpen(false)} className="absolute top-3 -right-11 grid size-9 place-items-center rounded-full bg-sidebar text-foreground" aria-label="Close menu">
                 <X className="size-4" />
               </button>
