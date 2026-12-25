@@ -12,7 +12,7 @@ AI labs, a study planner and AI mock interviews in one app that runs on your own
 **[Upcoming features](https://fagom.github.io/nexus/roadmap.html)** ·
 **[Contributing](CONTRIBUTING.md)**
 
-![Nexus dashboard with today's study items, streak and progress per track](docs/screenshots/dashboard.png)
+![Nexus home page with the next lesson, today's study items and the courses](docs/screenshots/dashboard.png)
 
 ## What you get
 
@@ -29,8 +29,9 @@ AI labs, a study planner and AI mock interviews in one app that runs on your own
 
 ## Screenshots
 
-### A step-by-step diagram
-![A system design lesson showing a request travelling from browser to server, step by step](docs/screenshots/lesson.png)
+### Courses you read
+![A caching lesson with a walkthrough and a quiz, beside the course outline](docs/screenshots/lesson.png)
+![The Python course page with its outcomes and contents](docs/screenshots/python-track.png)
 
 ### A whiteboard beside any page
 ![A caching sketch on the whiteboard beside a system design lesson](docs/screenshots/whiteboard.png)
@@ -39,14 +40,11 @@ AI labs, a study planner and AI mock interviews in one app that runs on your own
 ### Coding problems with a judge
 ![The Two Sum problem with a Python editor and an accepted result](docs/screenshots/problem-editor.png)
 
-### Hands-on labs
-![A machine learning lab running a training loop and plotting loss curves](docs/screenshots/lab.png)
+### Playground
+![The playground with a Python program and its output](docs/screenshots/playground.png)
 
 ### Study plan
-![A six month study plan laid out on a calendar](docs/screenshots/study-plan.png)
-
-### Python track
-![The Python track with modules from basics to LangChain](docs/screenshots/python-track.png)
+![An open-ended study plan laid out on a calendar](docs/screenshots/study-plan.png)
 
 ### Mock interviews
 ![A list of system design and AI system design mock interview prompts](docs/screenshots/interviews.png)
